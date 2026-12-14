@@ -32,6 +32,12 @@ class Field:
 class Locator:
     def __init__(self,n=1):self.n=n;self.first=Field()
     def count(self):return self.n
+    def unique(self):
+        if self.n!=1:raise ValueError('Strict locator requires one field')
+        return self.first
+    def is_editable(self):return self.unique().is_editable()
+    def input_value(self):return self.unique().input_value()
+    def fill(self,value,timeout):self.unique().fill(value,timeout)
 class Page:
     def __init__(self,url,n=1):self.url=url;self.fields=Locator(n)
     def locator(self,selector):return self.fields
