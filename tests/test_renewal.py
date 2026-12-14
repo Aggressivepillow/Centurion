@@ -88,3 +88,15 @@ class RenewalTests(unittest.TestCase):
         self.l.record(self.v,self.e,'present',attested=True,now=self.now+timedelta(seconds=1))
         later=self.now+timedelta(seconds=1)
         self.assertEqual(self.send(now=later)['state'],'renewal_smtp_accepted')
+
+    def test_recurrence_is_due_before_freshness_expires(self):
+        from privacy_guardian.review_queue import queue
+        later=self.now+timedelta(days=1)
+        self.assertIn(self.e,[r['id'] for r in queue(self.root,self.v,later) if r['kind']=='listing_review'])
+        row,data=eligible(self.root,self.v,self.c.registry,self.c.delivery,self.c.operations,self.r,now=later,today=later.date())
+        self.assertEqual(row['id'],self.r)
+        self.assertEqual(data['state'],'observed_recurrence')
+        stale=self.now+timedelta(days=8)
+        with self.assertRaises(ValueError):
+            eligible(self.root,self.v,self.c.registry,self.c.delivery,self.c.operations,self.r,now=stale,today=stale.date())
+        self.assertEqual(self.sent,[])

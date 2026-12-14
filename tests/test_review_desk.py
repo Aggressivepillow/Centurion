@@ -82,6 +82,7 @@ class DeskTests(unittest.TestCase):
         self.v.revoke(revoked_profile)
         before=self.d.items(self.now)
         self.assertNotIn(recurring,[x['id'] for x in before])
+        self.assertIn(recurring,[x['id'] for x in self.d.items(self.now+timedelta(days=1))])
         rows=self.d.items(self.now+timedelta(days=30))
         self.assertEqual([x['kind'] for x in rows],['authorization_review','email_review','listing_review','discovery_review'])
         self.assertEqual([x['id'] for x in rows[:3]],[revoked,reserved,recurring])

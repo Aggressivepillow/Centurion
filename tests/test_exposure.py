@@ -42,7 +42,7 @@ class ExposureTests(unittest.TestCase):
         self.assertEqual(self.l.record(self.v,i,'present',attested=True,now=self.now),'observed_recurrence')
         self.assertEqual(len(self.l.history(self.v,i)),4)
         self.assertFalse(self.l.list(self.v,self.now)[0]['due'])
-        self.assertTrue(self.l.list(self.v,self.now+timedelta(days=30))[0]['due'])
+        self.assertTrue(self.l.list(self.v,self.now+timedelta(days=1))[0]['due'])
     def test_ambiguous_and_no_match(self):
         i=self.add({'legal_name':'Synthetic Person'})
         self.assertEqual(self.l.get(i)['state'],'identity_review_required')
@@ -101,3 +101,19 @@ class ExposureTests(unittest.TestCase):
         self.assertEqual(self.l.get(i)['state'],'identity_review_required')
         self.add()
         self.assertEqual(self.l.get(i)['state'],'observed_recurrence')
+
+    def test_fresh_readd_refreshes_recurrence_but_same_timestamp_deduplicates(self):
+        i=self.add()
+        self.l.record(self.v,i,'explicit_absence',attested=True,now=self.now)
+        self.l.record(self.v,i,'present',attested=True,now=self.now)
+        before=len(self.l.history(self.v,i))
+        self.add()
+        self.assertEqual(len(self.l.history(self.v,i)),before)
+        later=self.now+timedelta(days=2)
+        self.assertEqual(self.l.add(self.v,self.i,self.b,self.url,self.attrs,attested=True,now=later),i)
+        data=self.l.get(i)
+        self.assertEqual(data['state'],'observed_recurrence')
+        self.assertEqual(data['updated'],later.isoformat(timespec='microseconds'))
+        self.assertEqual(data['next_review'],(later+timedelta(days=1)).isoformat(timespec='microseconds'))
+        self.assertEqual(self.l.history(self.v,i)[-1]['outcome'],'identity_corroborated')
+        self.assertEqual(len(self.l.history(self.v,i)),before+1)

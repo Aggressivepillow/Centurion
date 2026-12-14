@@ -18,3 +18,7 @@ The registry remains research-only; no new verified opt-out procedure was found 
 ## Recurrence context retention
 
 The encrypted listing payload retains a recurrence-context flag across blocked, uncertain and ambiguous-identity observations. These still require review and do not count as current verified presence. A subsequent high-confidence positive observation restores the observed-recurrence classification rather than silently downgrading it to ordinary presence. An explicit absence resets the flag; a later positive observation constitutes recurrence again. Older records are compatible without a schema migration: existing observed-recurrence states and last-conclusive absence establish context, but already-lost recurrence context in older inconclusive records is not reconstructed. Review intervals, external approvals and renewal eligibility rules are unchanged.
+
+## Recurrence review cadence
+
+New high-confidence observed recurrences schedule a next-day review rather than a 30-day review, consistently across manual attributes, operator-attested presence and corroborated excerpts. A fresh later high-confidence manual re-add of an already recurring listing records a new positive observation; identical-timestamp duplicates remain idempotent. Other conclusive observations retain 30-day reviews and blocked or uncertain checks retain seven-day reviews. Previously saved schedules are not silently migrated; freshly recheck those listings to apply the new cadence. No request is submitted or authorized by a due date.

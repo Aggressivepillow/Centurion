@@ -59,6 +59,13 @@ def recurrence_context(data):
             or data.get('last_conclusive')=='absent'
             or data.get('recurrence_context') is True)
 
+def review_delay(state):
+    # Recurrence evidence is only fresh for seven days for supervised renewal.
+    # Prompt a next-day review, without making any submission eligible itself.
+    if state=='observed_recurrence':return 1
+    if state=='review_required':return 7
+    return 30
+
 def aad(i):return b'pg-exposure-v1:'+i.encode('ascii')
 
 class ExposureLedger:
@@ -115,10 +122,11 @@ class ExposureLedger:
                 existing=db.execute('SELECT payload FROM exposures WHERE id=?',(row['id'],)).fetchone()
                 prior=self.decode(row['id'],existing['payload'])
                 if stamp(now)<prior['updated']:raise ValueError('Observation predates current record')
-                if prior['confidence']!=confidence.value or prior['state'] in ('operator_observed_absent','review_required'):
+                if (prior['confidence']!=confidence.value or prior['state'] in ('operator_observed_absent','review_required')
+                    or (prior['state']=='observed_recurrence' and confidence==Match.HIGH and stamp(now)>prior['updated'])):
                     recurrence=recurrence_context(prior)
                     state=('observed_recurrence' if recurrence else 'observed_present') if confidence==Match.HIGH else 'identity_review_required'
-                    prior.update(confidence=confidence.value,state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=30)))
+                    prior.update(confidence=confidence.value,state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=review_delay(state))))
                     if confidence==Match.HIGH:prior['last_conclusive']='present'
                     prior['recurrence_context']=recurrence
                     db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(row['id'],prior),row['id']))
@@ -154,7 +162,7 @@ class ExposureLedger:
                 data={'profile_id':profile_id,'broker_id':broker.id,'url':url}
                 recurrence=False
             state='observed_recurrence' if recurrence else 'observed_present'
-            data.update(confidence=Match.HIGH.value,state=state,last_conclusive='present',recurrence_context=recurrence,updated=t,next_review=stamp(now+timedelta(days=30)))
+            data.update(confidence=Match.HIGH.value,state=state,last_conclusive='present',recurrence_context=recurrence,updated=t,next_review=stamp(now+timedelta(days=review_delay(state))))
             if row:db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(i,data),i))
             else:db.execute('INSERT INTO exposures VALUES (?,?,?)',(i,fingerprint,self.seal(i,data)))
             digest=hmac.new(self.index,b'pg-excerpt-v1:'+i.encode('ascii')+b'\x00'+text.encode('utf-8'),hashlib.sha256).hexdigest()
@@ -209,7 +217,7 @@ class ExposureLedger:
             else:
                 data['recurrence_context']=recurrence_context(data)
                 state='review_required'
-            data.update(state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=7 if outcome in ('blocked','uncertain') else 30)))
+            data.update(state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=review_delay(state))))
             db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(i,data),i))
             evidence={'method':'operator_guided_exact_listing_review','marker':verification_marker,'source_authenticated':False} if verification_marker is not None else None
             self.event(db,i,outcome,now,evidence=evidence)
@@ -241,13 +249,11 @@ class ExposureLedger:
                 state='observed_recurrence' if recurrence else 'observed_present'
                 data.update(confidence=Match.HIGH.value,last_conclusive='present',recurrence_context=recurrence)
                 outcome='excerpt_corroborated_presence'
-                delay=30
             else:
                 data['recurrence_context']=recurrence_context(data)
                 state='review_required'
                 outcome='excerpt_inconclusive'
-                delay=7
-            data.update(state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=delay)))
+            data.update(state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=review_delay(state))))
             db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(i,data),i))
             self.event(db,i,outcome,now,evidence=dict(result,method='operator_selected_browser_text' if selected_browser else 'operator_supplied_plain_text',keyed_digest=digest))
         return dict(result,state=state,removal_verified=False)

@@ -61,3 +61,12 @@ class EvidenceTests(unittest.TestCase):
         self.record('No record found')
         r=self.l.add_excerpt(self.v,self.profile,self.b,self.url,self.text,attested=True,now=self.now+timedelta(days=2))
         self.assertEqual(r['state'],'observed_recurrence')
+
+    def test_recurrence_next_day_for_both_excerpt_paths(self):
+        self.l.record(self.v,self.i,'explicit_absence',attested=True,now=self.now)
+        later=self.now+timedelta(days=1)
+        self.record(now=later)
+        self.assertEqual(self.l.get(self.i)['next_review'],(later+timedelta(days=1)).isoformat(timespec='microseconds'))
+        later+=timedelta(days=2)
+        self.l.add_excerpt(self.v,self.profile,self.b,self.url,self.text,attested=True,now=later)
+        self.assertEqual(self.l.get(self.i)['next_review'],(later+timedelta(days=1)).isoformat(timespec='microseconds'))
