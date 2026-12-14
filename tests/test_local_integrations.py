@@ -38,8 +38,13 @@ class Locator:
     def is_editable(self):return self.unique().is_editable()
     def input_value(self):return self.unique().input_value()
     def fill(self,value,timeout):self.unique().fill(value,timeout)
+    def evaluate(self,script,timeout):
+        if self.n!=1:raise ValueError('Strict locator is ambiguous')
+        return self.form
 class Page:
-    def __init__(self,url,n=1):self.url=url;self.fields=Locator(n)
+    def __init__(self,url,n=1):
+        self.url=url;self.fields=Locator(n)
+        self.fields.form={'action':url,'method':'post','target':'','overrides':False}
     def locator(self,selector):return self.fields
 
 class LocalIntegrationTests(unittest.TestCase):

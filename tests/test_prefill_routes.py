@@ -15,8 +15,13 @@ class Inputs:
     def fill(self,value,timeout):
         if self.n!=1:raise ValueError('Strict locator is ambiguous')
         self.first.fill(value,timeout)
+    def evaluate(self,script,timeout):
+        if self.n!=1:raise ValueError('Strict locator is ambiguous')
+        return self.form
 class Page:
-    def __init__(self,url,n=1):self.url=url;self.inputs=Inputs(n)
+    def __init__(self,url,n=1):
+        self.url=url;self.inputs=Inputs(n)
+        self.inputs.form={'action':url,'method':'post','target':'','overrides':False}
     def locator(self,selector):
         assert selector=='input[type="email"]:visible'
         return self.inputs
