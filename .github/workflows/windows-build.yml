@@ -31,6 +31,11 @@ jobs:
         run: |
           $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList "--smoke-test" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Smoke test failed: $($p.ExitCode)" }
+      - name: DPAPI runtime smoke test
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList "--dpapi-smoke-test" -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "DPAPI smoke test failed: $($p.ExitCode)" }
       - name: Record build environment and verify package inventory
         shell: pwsh
         run: |
