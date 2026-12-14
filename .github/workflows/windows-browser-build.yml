@@ -49,6 +49,13 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw "Manifest generation failed" }
           python -m privacy_guardian.package_integrity verify dist/PrivacyGuardian --expected-commit $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw "Manifest validation failed" }
+          $hash = (Get-FileHash -LiteralPath dist/PrivacyGuardian/package-manifest.json -Algorithm SHA256).Hash.ToLowerInvariant()
+          python -m privacy_guardian.package_integrity verify dist/PrivacyGuardian --expected-commit $env:GITHUB_SHA --expected-manifest-sha256 $hash
+          if ($LASTEXITCODE -ne 0) { throw "Expected manifest digest validation failed" }
+          "## Windows package integrity" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          "Source commit: $env:GITHUB_SHA" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          "Manifest SHA-256: $hash" | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          "Unsigned development build; obtain the digest independently of the extracted bundle." | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: PrivacyGuardian-Windows-x64-browser
@@ -63,6 +70,7 @@ jobs:
           Copy-Item -LiteralPath deploy/windows/manage-install.ps1 -Destination installer-bundle
           Copy-Item -LiteralPath dist/PrivacyGuardian -Destination installer-bundle/payload -Recurse
           $manifest = Get-Content installer-bundle/payload/package-manifest.json -Raw | ConvertFrom-Json
+          $expectedDigest = (Get-FileHash -LiteralPath dist/PrivacyGuardian/package-manifest.json -Algorithm SHA256).Hash.ToLowerInvariant()
           $version = 'v'+$manifest.version+'-'+$env:GITHUB_SHA.Substring(0,12)+'-browser'
           $dest = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) ('PrivacyGuardian-Programs\'+$version)
           $vault = Join-Path $HOME '.privacy-guardian'
@@ -71,7 +79,11 @@ jobs:
           $sentinel = Join-Path $vault 'synthetic-preserve-test.txt'
           Set-Content -LiteralPath $sentinel -Value 'synthetic-only'
           try {
-            & ./installer-bundle/manage-install.ps1 -Action Install -Confirmed -ExpectedCommit $env:GITHUB_SHA
+            $badDigest = '0' * 64
+            $refused = $false
+            try { & ./installer-bundle/manage-install.ps1 -Action Install -Confirmed -ExpectedCommit $env:GITHUB_SHA -ExpectedManifestSha256 $badDigest } catch { $refused = $true }
+            if (-not $refused -or (Test-Path -LiteralPath $dest)) { throw 'Wrong manifest digest not refused.' }
+            & ./installer-bundle/manage-install.ps1 -Action Install -Confirmed -ExpectedCommit $env:GITHUB_SHA -ExpectedManifestSha256 $expectedDigest
             python -m privacy_guardian.package_integrity verify "$dest" --expected-commit $env:GITHUB_SHA
             if ($LASTEXITCODE -ne 0) { throw 'Installed inventory failed.' }
             foreach ($arg in @('--smoke-test','--browser-smoke-test','--dpapi-smoke-test')) {

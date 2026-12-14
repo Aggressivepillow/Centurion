@@ -4,12 +4,14 @@
 param(
     [ValidateSet('Install','Uninstall')][string]$Action = 'Install',
     [switch]$Confirmed,
-    [string]$ExpectedCommit
+    [string]$ExpectedCommit,
+    [string]$ExpectedManifestSha256
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if (-not $Confirmed) { throw 'Review the unsigned package and use -Confirmed to proceed.' }
 if ($ExpectedCommit -and $ExpectedCommit -cnotmatch '^[a-f0-9]{40}$') { throw 'Use the full source commit SHA.' }
+if ($ExpectedManifestSha256 -and $ExpectedManifestSha256 -cnotmatch '^[a-f0-9]{64}$') { throw 'Use the full lowercase manifest SHA-256 from the trusted workflow summary.' }
 
 function Assert-RegularTree([string]$Path) {
     $item = Get-Item -LiteralPath $Path -Force
@@ -35,6 +37,8 @@ function Verify-Payload([string]$Path) {
     if ($manifestItem.PSIsContainer -or ($manifestItem.Attributes -band [IO.FileAttributes]::ReparsePoint) -or $manifestItem.Length -gt 8MB) {
         throw 'Invalid package manifest.'
     }
+    $initialHash = (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($ExpectedManifestSha256 -and $initialHash -cne $ExpectedManifestSha256) { throw 'Unexpected package manifest digest.' }
     $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($manifest.format -cne 'PG-PACKAGE-1' -or $manifest.version -cnotmatch '^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$' -or $manifest.source_commit -cnotmatch '^[a-f0-9]{40}$') { throw 'Unsupported manifest.' }
     if ($ExpectedCommit -and $manifest.source_commit -cne $ExpectedCommit) { throw 'Unexpected source commit.' }
@@ -55,6 +59,7 @@ function Verify-Payload([string]$Path) {
         [void]$known.Remove($rel)
     }
     if ($known.Count -ne 0) { throw 'Package files missing.' }
+    if ((Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant() -cne $initialHash) { throw 'Manifest changed during verification.' }
     return $manifest
 }
 $payload = Join-Path $PSScriptRoot 'payload'
