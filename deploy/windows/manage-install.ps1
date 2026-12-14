@@ -60,6 +60,12 @@ function Verify-Payload([string]$Path) {
 $payload = Join-Path $PSScriptRoot 'payload'
 $manifest = Verify-Payload $payload
 $version = 'v'+$manifest.version+'-'+$manifest.source_commit.Substring(0,12)
+$editionFile = Join-Path $payload 'browser-edition.txt'
+if (Test-Path -LiteralPath $editionFile) {
+    if ((Get-Content -LiteralPath $editionFile -Raw).Trim() -cne 'PG-BROWSER-EDITION-1') { throw 'Invalid browser edition marker.' }
+    $version += '-browser'
+}
+$manifestHash = (Get-FileHash -LiteralPath (Join-Path $payload 'package-manifest.json') -Algorithm SHA256).Hash
 $local = [Environment]::GetFolderPath('LocalApplicationData')
 if (-not $local) { throw 'Local application directory unavailable.' }
 $base = Join-Path $local 'PrivacyGuardian-Programs'
@@ -80,7 +86,7 @@ if ($Action -eq 'Install') {
             Copy-Item -LiteralPath $entry.FullName -Destination $stage -Recurse -Force
         }
         $copied = Verify-Payload $stage
-        if ($copied.source_commit -cne $manifest.source_commit -or $copied.version -cne $manifest.version) { throw 'Staged package changed.' }
+        if ($copied.source_commit -cne $manifest.source_commit -or $copied.version -cne $manifest.version -or (Get-FileHash -LiteralPath (Join-Path $stage 'package-manifest.json') -Algorithm SHA256).Hash -cne $manifestHash) { throw 'Staged package changed.' }
         # Same-parent move; no merge into an existing version.
         [IO.Directory]::Move($stage,$dest)
     } finally {
@@ -96,7 +102,7 @@ if ($Action -eq 'Install') {
 } else {
     # Require the original matching package and intact installed payload.
     $installed = Verify-Payload $dest
-    if ($installed.source_commit -cne $manifest.source_commit -or $installed.version -cne $manifest.version) { throw 'Installed package does not match this bundle.' }
+    if ($installed.source_commit -cne $manifest.source_commit -or $installed.version -cne $manifest.version -or (Get-FileHash -LiteralPath (Join-Path $dest 'package-manifest.json') -Algorithm SHA256).Hash -cne $manifestHash) { throw 'Installed package does not match this bundle.' }
     if (Test-Path -LiteralPath $shortcut) {
         $shell = New-Object -ComObject WScript.Shell
         $link = $shell.CreateShortcut($shortcut)

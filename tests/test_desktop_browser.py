@@ -59,3 +59,15 @@ class DesktopBrowserTests(unittest.TestCase):
         self.v.revoke(self.i)
         with self.assertRaises(ValueError):self.run_session()
         self.assertEqual(self.fake.closed,0)
+
+    def test_atdata_email_only(self):
+        self.assertEqual(target('atdata-optout',date(2026,12,14)),'https://instantdata.atdata.com/optout')
+        self.assertEqual(self.c.browser_prefill(self.v,self.i,'atdata-optout',approved=True,confirm=lambda _:True,finish=lambda:None,today=date(2026,12,14),playwright_factory=lambda:self.fake),'prefilled_not_submitted')
+        self.assertEqual(self.fake.url,'https://instantdata.atdata.com/optout')
+        self.assertEqual(self.fake.field.value,'synthetic@example.invalid')
+        self.assertEqual(self.c.delivery.list(),[])
+        self.assertEqual(self.c.operations.status()['cases'],[])
+    def test_atdata_stale_and_cancel(self):
+        with self.assertRaises(ValueError):target('atdata-optout',date(2027,4,1))
+        self.assertEqual(self.c.browser_prefill(self.v,self.i,'atdata-optout',approved=True,confirm=lambda _:False,finish=lambda:None,today=date(2026,12,14),playwright_factory=lambda:self.fake),'cancelled')
+        self.assertEqual(self.fake.field.value,'')

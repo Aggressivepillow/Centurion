@@ -7,7 +7,7 @@ def available():
     return find_spec('playwright') is not None
 
 PROCEDURE='epsilon-dms'
-SUPPORTED={'epsilon-dms':'Epsilon DMS','pdl-sale-optout':'People Data Labs sale/sharing opt-out','peopleconnect-suppression':'PeopleConnect suppression'}
+SUPPORTED={'epsilon-dms':'Epsilon DMS','pdl-sale-optout':'People Data Labs sale/sharing opt-out','peopleconnect-suppression':'PeopleConnect suppression','atdata-optout':'AtData privacy opt-out'}
 
 def target(procedure_id,today=None):
     if procedure_id not in SUPPORTED:raise ValueError('No supported prefill adapter; complete manually')

@@ -75,6 +75,14 @@ jobs:
             $refused = $false
             try { & ./installer-bundle/manage-install.ps1 -Action Install -Confirmed -ExpectedCommit $env:GITHUB_SHA } catch { $refused = $true }
             if (-not $refused) { throw 'Duplicate install not refused.' }
+            $manifestPath = 'installer-bundle/payload/package-manifest.json'
+            $original = [IO.File]::ReadAllBytes((Resolve-Path $manifestPath).Path)
+            try {
+              Add-Content -LiteralPath $manifestPath -Value ' '
+              $refused = $false
+              try { & ./installer-bundle/manage-install.ps1 -Action Uninstall -Confirmed -ExpectedCommit $env:GITHUB_SHA } catch { $refused = $true }
+              if (-not $refused -or -not (Test-Path -LiteralPath $dest)) { throw 'Different manifest uninstall not refused.' }
+            } finally { [IO.File]::WriteAllBytes((Resolve-Path $manifestPath).Path,$original) }
             & ./installer-bundle/manage-install.ps1 -Action Uninstall -Confirmed -ExpectedCommit $env:GITHUB_SHA
             if ((Test-Path -LiteralPath $dest) -or (Get-Content -LiteralPath $sentinel) -ne 'synthetic-only') { throw 'Uninstall preservation check failed.' }
           } finally {

@@ -208,7 +208,7 @@ class App:
         from .playwright_assist import SUPPORTED,available
         i=self.selected(self.rt);profile=self.selected(self.pt)
         if i not in SUPPORTED or not profile:
-            return messagebox.showinfo('Browser assistance','Select an active self profile and one of the three supported email-only procedures: '+', '.join(SUPPORTED.values()))
+            return messagebox.showinfo('Browser assistance','Select an active self profile and one of the supported email-only procedures: '+', '.join(SUPPORTED.values()))
         if not available():
             return messagebox.showinfo('Optional browser support','Use the separate browser-enabled Windows package, or install requirements-browser.txt and Chromium in the source environment. The ordinary official-form button remains available.')
         if not messagebox.askyesno('Supervised browser','Confirm that current provider terms permit this assistance. Open the reviewed '+SUPPORTED[i]+' form in a temporary browser? No data is entered yet.'):return
