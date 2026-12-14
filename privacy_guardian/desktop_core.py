@@ -10,6 +10,8 @@ from .outbound import DeliveryLedger,send_approved
 from .mail_review import review_mailbox
 from .exposure import ExposureLedger,launch_search
 from .backup_set import create_backup
+from .oauth_store import OAuthStore
+from .oauth_sessions import enroll,review_saved
 
 def filter_brokers(rows,query='',category='All',priority='All'):
     q=query.strip().casefold()
@@ -75,6 +77,15 @@ class DesktopCore:
         return self.exposure_ledger(vault).add(vault,profile_id,self.broker(broker_id),url,attrs,attested=confirmed)
     def backup_identity(self,destination,passphrase):
         return create_backup(self.root,destination,passphrase)
+    def oauth_status(self,vault):
+        return OAuthStore(self.root,vault).status()
+    def oauth_enroll(self,vault,provider,mailbox,client,*,confirmed=False,**kwargs):
+        return enroll(OAuthStore(self.root,vault),provider,mailbox,client,confirmed=confirmed,**kwargs)
+    def oauth_review(self,vault,provider,*,confirmed=False,**kwargs):
+        return review_saved(OAuthStore(self.root,vault),self.delivery,provider,confirmed=confirmed,**kwargs)
+    def oauth_disconnect(self,vault,provider,*,confirmed=False):
+        if not confirmed:raise ValueError('Explicit local disconnect approval required')
+        OAuthStore(self.root,vault).disconnect(provider)
     def send_email(self,vault,profile_id,procedure_id,provider,address,token,*,approved,dedicated_confirmed=False,transport=None,today=None):
         return send_approved(vault,self.delivery,profile_id,procedure_id,provider,address,token,approve=approved,dedicated_confirmed=dedicated_confirmed,transport=transport,today=today)
     def review_mail(self,provider,address,token,*,confirmed=False,factory=None):

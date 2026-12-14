@@ -25,7 +25,8 @@ class App:
         self.profiles=ttk.Frame(tabs,padding=12);tabs.add(self.profiles,text='Identity vault')
         self.delivery=ttk.Frame(tabs,padding=12);tabs.add(self.delivery,text='Email requests')
         self.exposures=ttk.Frame(tabs,padding=12);tabs.add(self.exposures,text='Exposure review')
-        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures()
+        self.mailauth=ttk.Frame(tabs,padding=12);tabs.add(self.mailauth,text='Mailbox authorization')
+        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth()
         self.refresh_requests();self.poll()
     def tree(self,parent,columns):
         frame=ttk.Frame(parent);frame.pack(fill='both',expand=True)
@@ -220,6 +221,53 @@ class App:
                 rows=self.core.exposure_ledger(v).history(v,i)
                 messagebox.showinfo('Observation history','\n'.join(r['at']+' — '+r['outcome'] for r in rows[-20:]))
             self.with_vault(show)
+    def build_mailauth(self):
+        ttk.Label(self.mailauth,text='Optional encrypted mailbox authorization',font=('Segoe UI',16,'bold')).pack(anchor='w',pady=(0,8))
+        ttk.Label(self.mailauth,text='Use a dedicated mailbox and your own OAuth desktop client registration. Provider permissions can be broader than the read-only review performed here. No saved credential can authorize unattended sends.',wraplength=900).pack(anchor='w',pady=(0,12))
+        self.oauth_provider=tk.StringVar(value='gmail')
+        bar=ttk.Frame(self.mailauth);bar.pack(fill='x')
+        ttk.Combobox(bar,textvariable=self.oauth_provider,values=['gmail','outlook'],state='readonly',width=18).pack(side='left',padx=4)
+        for label,fn in [('Enroll mailbox',self.enroll_mailbox),('Review saved inbox',self.review_saved_inbox),('Show status',self.refresh_mailauth),('Disconnect locally',self.disconnect_mailbox)]:
+            ttk.Button(bar,text=label,command=fn).pack(side='left',padx=4)
+        self.auth_status=tk.StringVar(value='Locked — unlock vault to view connection status.')
+        ttk.Label(self.mailauth,textvariable=self.auth_status,wraplength=900).pack(anchor='w',pady=16)
+        ttk.Label(self.mailauth,text='Enrollment requires a Google Desktop OAuth client JSON or Microsoft public-client application ID. See docs/oauth-cache.md in the repository. Store client configuration outside GitHub. Sign-in opens the official provider browser; enrollment checks access to the nominated mailbox before storing credentials. The window may be temporarily unresponsive during sign-in or review.',wraplength=900).pack(anchor='w')
+        ttk.Label(self.mailauth,text='Disconnect removes the local cache, not provider consent. Revoke the application separately in your provider account settings when needed. No mailbox is reviewed in the background.',wraplength=900).pack(anchor='w',pady=12)
+    def show_oauth_status(self,v):
+        info=self.core.oauth_status(v)
+        self.auth_status.set(' • '.join(p+': '+('saved authorization' if active else 'not enrolled') for p,active in info.items()))
+    def refresh_mailauth(self):self.with_vault(self.show_oauth_status)
+    def enroll_mailbox(self):
+        provider=self.oauth_provider.get()
+        if not messagebox.askyesno('Authorize persistent mailbox access','Retain encrypted renewable credentials for a dedicated mailbox you are authorized to access? Provider scopes may be broader than this application’s read-only review.'):return
+        mailbox=self.ask_secret('Dedicated mailbox address')
+        if not mailbox:return
+        if provider=='gmail':
+            client=filedialog.askopenfilename(parent=self.w,title='Google Desktop client JSON',filetypes=[('JSON configuration','*.json')])
+        else:
+            client=simpledialog.askstring('Microsoft public client','Application (client) ID',parent=self.w)
+        if not client:return
+        def run(v):
+            self.core.oauth_enroll(v,provider,mailbox,client,confirmed=True)
+            self.show_oauth_status(v)
+            messagebox.showinfo('Mailbox','Encrypted authorization saved. No message sent.')
+        self.with_vault(run)
+    def review_saved_inbox(self):
+        provider=self.oauth_provider.get()
+        if not messagebox.askyesno('Review inbox','Authorize an on-demand read-only review of the saved dedicated mailbox?'):return
+        def run(v):
+            rows=self.core.oauth_review(v,provider,confirmed=True)
+            detail='\n'.join(str(r.get('procedure_id','Ambiguous'))+' • '+str(r.get('request_id','review required'))+' • UID '+r['uid'] for r in rows)
+            messagebox.showinfo('Unverified reply candidates',detail or 'No matching recent headers. This does not prove there are no replies.')
+            self.show_oauth_status(v)
+        self.with_vault(run)
+    def disconnect_mailbox(self):
+        provider=self.oauth_provider.get()
+        if not messagebox.askyesno('Disconnect','Delete this local credential cache? This does not revoke provider consent or stop already active requests.'):return
+        def run(v):
+            self.core.oauth_disconnect(v,provider,confirmed=True)
+            self.show_oauth_status(v)
+        self.with_vault(run)
     def build_profiles(self):
         ttk.Label(self.profiles,text='Profiles are encrypted locally. Passphrase required for each operation. No profile data is transmitted.').pack(anchor='w')
         bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)
@@ -300,6 +348,11 @@ def main():
         return
     if a.smoke_test:
         with TemporaryDirectory() as t:
+            # Assert the bundled provider libraries import before packaging is accepted.
+            from google_auth_oauthlib.flow import InstalledAppFlow
+            from google.oauth2.credentials import Credentials
+            from google.auth.transport.requests import Request
+            from msal import PublicClientApplication,SerializableTokenCache
             c=DesktopCore(t)
             assert len(c.registry.list())>=1002 and len(c.procedures())>=6
             w=tk.Tk();w.withdraw();app=App(w,c);w.update_idletasks();w.destroy()

@@ -14,3 +14,11 @@ data/
 *.vault-*
 *.backup
 backups/
+
+# Local OAuth app configurations and executable output
+client_secret*.json
+credentials.json
+token.json
+build/
+dist/
+*.spec
