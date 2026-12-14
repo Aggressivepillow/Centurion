@@ -10,12 +10,13 @@ on:
       - 'requirements-oauth.txt'
       - 'requirements.txt'
       - '.github/workflows/windows-build.yml'
+      - 'deploy/windows/manage-install.ps1'
 permissions:
   contents: read
 jobs:
   build:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -48,5 +49,40 @@ jobs:
         with:
           name: PrivacyGuardian-Windows-x64
           path: dist/PrivacyGuardian/
+          retention-days: 14
+          if-no-files-found: error
+
+      - name: Assemble and exercise per-user installation bundle
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Path installer-bundle | Out-Null
+          Copy-Item -LiteralPath deploy/windows/manage-install.ps1 -Destination installer-bundle
+          Copy-Item -LiteralPath dist/PrivacyGuardian -Destination installer-bundle/payload -Recurse
+          $manifest = Get-Content installer-bundle/payload/package-manifest.json -Raw | ConvertFrom-Json
+          $version = 'v'+$manifest.version+'-'+$env:GITHUB_SHA.Substring(0,12)
+          $dest = Join-Path ([Environment]::GetFolderPath('LocalApplicationData')) ('PrivacyGuardian-Programs\'+$version)
+          $vault = Join-Path $HOME '.privacy-guardian'
+          if (Test-Path -LiteralPath $vault) { throw 'Expected fresh disposable runner profile.' }
+          New-Item -ItemType Directory -Path $vault | Out-Null
+          $sentinel = Join-Path $vault 'synthetic-preserve-test.txt'
+          Set-Content -LiteralPath $sentinel -Value 'synthetic-only'
+          try {
+            & ./installer-bundle/manage-install.ps1 -Action Install -Confirmed -ExpectedCommit $env:GITHUB_SHA
+            python -m privacy_guardian.package_integrity verify "$dest" --expected-commit $env:GITHUB_SHA
+            if ($LASTEXITCODE -ne 0) { throw 'Installed inventory failed.' }
+            $p = Start-Process -FilePath (Join-Path $dest 'PrivacyGuardian.exe') -ArgumentList '--smoke-test' -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw 'Installed executable smoke failed.' }
+            $refused = $false
+            try { & ./installer-bundle/manage-install.ps1 -Action Install -Confirmed -ExpectedCommit $env:GITHUB_SHA } catch { $refused = $true }
+            if (-not $refused) { throw 'Duplicate install not refused.' }
+            & ./installer-bundle/manage-install.ps1 -Action Uninstall -Confirmed -ExpectedCommit $env:GITHUB_SHA
+            if ((Test-Path -LiteralPath $dest) -or (Get-Content -LiteralPath $sentinel) -ne 'synthetic-only') { throw 'Uninstall preservation check failed.' }
+          } finally {
+            Remove-Item -LiteralPath $sentinel -ErrorAction SilentlyContinue
+          }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrivacyGuardian-Windows-x64-install-bundle
+          path: installer-bundle/
           retention-days: 14
           if-no-files-found: error

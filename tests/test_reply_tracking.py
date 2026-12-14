@@ -34,7 +34,8 @@ class ReplyTrackingTests(unittest.TestCase):
         self.assertEqual(correlate(raw.replace(b'apollo.io',b'evil.invalid'),self.l)['classification'],'unmatched')
     def test_review(self):
         result=self.send()
-        now=datetime(2026,12,13,tzinfo=timezone.utc)
+        now=datetime.fromisoformat(self.l.list()[0]['updated'])+timedelta(seconds=1)
+        with self.assertRaises(ValueError):self.l.review(result['id'],'completion_claimed',attested=True,now=now-timedelta(days=1))
         with self.assertRaises(ValueError):self.l.review(result['id'],'completion_claimed')
         self.l.review(result['id'],'completion_claimed',attested=True,now=now)
         self.assertEqual(self.l.due(now),[])

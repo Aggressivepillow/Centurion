@@ -213,11 +213,20 @@ class App:
             return messagebox.showinfo('Optional browser support','Use the separate browser-enabled Windows package, or install requirements-browser.txt and Chromium in the source environment. The ordinary official-form button remains available.')
         if not messagebox.askyesno('Supervised browser','Confirm that current provider terms permit this assistance. Open the reviewed '+SUPPORTED[i]+' form in a temporary browser? No data is entered yet.'):return
         def run(v):
+            from .playwright_assist import select_email
+            values=v.get(profile)['attributes'].get('emails',[])
+            if isinstance(values,str):values=[values]
+            email_index=0
+            if len(values)>1:
+                choices='\n'.join(str(n+1)+'. '+select_email(v.get(profile),n) for n in range(len(values)))
+                picked=simpledialog.askinteger('Select email','Select the email for this request:\n'+choices,parent=self.w,minvalue=1,maxvalue=len(values))
+                if picked is None:return
+                email_index=picked-1
             def confirm(email):
                 return messagebox.askyesno('Approve email disclosure','Inspect the exact form in the opened browser. Enter this email: '+email+'? Site scripts may receive it before submission. No submission will be performed by the app.')
             def finish():
                 messagebox.showinfo('Review in browser','Email prefilled. You may finish the form yourself. Click OK only when finished; this closes the temporary browser. No submission or removal is recorded.')
-            result=self.core.browser_prefill(v,profile,i,approved=True,confirm=confirm,finish=finish,channel='msedge' if sys.platform=='win32' else None)
+            result=self.core.browser_prefill(v,profile,i,email_index=email_index,approved=True,confirm=confirm,finish=finish,channel='msedge' if sys.platform=='win32' else None)
             messagebox.showinfo('Browser assistance',result+' — no automatic submission recorded.')
         self.with_vault(run)
     def record(self):
