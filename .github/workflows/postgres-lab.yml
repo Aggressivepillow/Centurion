@@ -10,6 +10,9 @@ on:
       - 'privacy_guardian/postgres_subject_keys.py'
       - 'privacy_guardian/postgres_migration.py'
       - 'privacy_guardian/lab_api.py'
+      - 'privacy_guardian/lab_body_guard.py'
+      - 'requirements-browser.txt'
+      - 'tests_browser/**'
       - 'privacy_guardian/lab_dashboard.py'
       - 'privacy_guardian/lab_audit.py'
       - 'privacy_guardian/lab_server.py'
@@ -26,7 +29,7 @@ permissions:
 jobs:
   integration:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 15
     services:
       postgres:
         image: postgres:16
@@ -52,3 +55,9 @@ jobs:
       - run: python -m pip install -r requirements-postgres.txt -r requirements-dev.txt
       - run: python -m pip check
       - run: python -m unittest discover -s tests_postgres -v
+      - name: Install browser test dependencies
+        run: |
+          python -m pip install -r requirements-browser.txt
+          python -m playwright install --with-deps chromium
+      - name: End-to-end local dashboard test
+        run: python -m unittest discover -s tests_browser -v

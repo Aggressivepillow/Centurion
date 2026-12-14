@@ -12,12 +12,17 @@ HTML="""<!doctype html>
 CSS="""*{box-sizing:border-box}body{margin:0;background:#f4f6f8;color:#182631;font:16px system-ui,sans-serif}main{max-width:900px;margin:auto;padding:28px}header{padding:8px 0 18px;border-bottom:2px solid #16736a}h1{font-size:2rem;margin:5px 0}h2{font-size:1.2rem;margin-top:0}.eyebrow{font-size:.8rem;letter-spacing:.09em;color:#11675e;font-weight:700}section{background:white;border:1px solid #d6dfe5;padding:22px;margin:18px 0;border-radius:10px}form{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:14px}input,button,select{font:inherit;padding:9px 12px;border-radius:6px;border:1px solid #adbcc7}button{background:#11675e;color:white;border:0;cursor:pointer}button:disabled{background:#9ca8af;cursor:not-allowed}input{max-width:100%}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #3777b3;outline-offset:2px}.table{overflow:auto}table{width:100%;border-collapse:collapse}th,td{text-align:left;padding:12px;border-bottom:1px solid #dfe5ea}th{font-size:.85rem;color:#53636e}footer{font-size:.85rem;color:#53636e}.actions{margin-bottom:12px}"""
 JS="""'use strict';
 (() => {
-  let token = null, epoch = 0, busy = false;
+  let token = null, epoch = 0, busy = false, expiryTimer = null, expiresAt = 0;
   const $ = id => document.getElementById(id);
   const status = text => { $('status').textContent = text; };
   function lock(text) {
-    token = null; epoch++; $('records').replaceChildren(); $('bootstrap').value = '';
+    token = null; epoch++; clearTimeout(expiryTimer); expiryTimer = null; expiresAt = 0;
+    $('records').replaceChildren(); $('bootstrap').value = '';
     $('label').value = ''; controls(); status(text);
+  }
+  function expired() {
+    if(token && Date.now()>=expiresAt) {lock('Session expired. Sign in again.');return true;}
+    return false;
   }
   function controls() {
     for (const id of ['logout','refresh','create','label']) $(id).disabled = !token || busy;
@@ -34,7 +39,7 @@ JS="""'use strict';
     return response.json();
   }
   async function perform(fn) {
-    if (busy) return;
+    if (busy || expired()) return;
     busy = true; controls();
     try { await fn(); }
     catch (_) { if(token) status('Operation unavailable or changed. Refresh before another attempt.'); }
@@ -69,7 +74,13 @@ JS="""'use strict';
     e.preventDefault();if(busy||token)return;
     const secret=$('bootstrap').value;$('bootstrap').value='';
     perform(async()=>{try{
-      const r=await request('/session','POST',undefined,secret);token=r.access_token;epoch++;await refresh();
+      const started=Date.now(), generation=epoch;
+      const r=await request('/session','POST',undefined,secret);
+      if(generation!==epoch)return;
+      token=r.access_token;epoch++;expiresAt=started+Math.min(900,r.expires_in)*1000;
+      if(expired())return;
+      expiryTimer=setTimeout(()=>lock('Session expired. Sign in again.'),Math.max(0,expiresAt-Date.now()));
+      await refresh();
     }catch(_){lock('Sign-in rejected or unavailable.');}});
   });
   $('logout').addEventListener('click',()=>perform(async()=>{
@@ -81,6 +92,8 @@ JS="""'use strict';
     e.preventDefault();if(!token||busy)return;
     perform(async()=>{await request('/records','POST',{label:$('label').value,state:'planned'});$('label').value='';await refresh();});
   });
+  document.addEventListener('visibilitychange',()=>expired());
+  window.addEventListener('focus',()=>expired());
   window.addEventListener('pagehide',()=>lock('Locked'));
   controls();
 })();"""

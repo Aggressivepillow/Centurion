@@ -150,4 +150,6 @@ def create_app(store,bootstrap,*,synthetic_confirmed=False,clock=time.monotonic,
             data=value.model_dump();revision=data.pop('revision');payload(data)
             return {'revision':store.update(record_id,revision,data)}
         except ValueError:raise HTTPException(409,'Record unavailable or changed') from None
+    from .lab_body_guard import BodyGuard
+    app.add_middleware(BodyGuard,limit=MAX_BODY)
     return app
