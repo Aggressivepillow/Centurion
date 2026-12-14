@@ -19,7 +19,7 @@ class DesktopDeliveryTests(unittest.TestCase):
         self.assertEqual(result['state'],'smtp_accepted')
         self.assertEqual(len(sent),1)
         with self.assertRaises(ValueError):self.c.outbound_review(result['id'],'completion_claimed')
-        self.c.record_delivery(result['id'],'completion_claimed',confirmed=True)
+        self.c.outbound_review(result['id'],'completion_claimed',confirmed=True)
         self.assertEqual(self.c.outbound_rows()[0]['state'],'completion_claimed')
     def test_local_summary(self):
         result=write_status(self.root)
