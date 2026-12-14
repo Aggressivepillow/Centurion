@@ -102,3 +102,11 @@ class ReplyDetailTests(unittest.TestCase):
         c.uid=fetch
         with self.assertRaises(ValueError):
             review_selected('gmail','me@example.invalid','token',self.ledger,confirmed=True,choose=lambda _:0,factory=lambda *a,**k:c)
+
+    def test_line_endings_and_padded_quote_boundary(self):
+        from privacy_guardian.reply_detail import clean,category_hint
+        for newline in ('\n','\r\n','\r'):
+            text=newline.join(('Please verify your email.','On Monday Bob wrote:   ','Your information has been removed.'))
+            self.assertEqual(category_hint(clean(text,12000)),'confirmation_requested')
+        self.assertEqual(clean('a\r\nb\rc\n',20),'a\nb\nc\n')
+        self.assertEqual(clean('a\x1bb',20),'a b')

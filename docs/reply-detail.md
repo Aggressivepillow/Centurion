@@ -7,3 +7,5 @@ Plain-text preview only, limited to 12,000 characters. No HTML rendering, remote
 ## Verification-email triage
 
 Selected plain-text replies now provide a local suggested review step based on the untrusted category hint. Common confirmation wording is recognized; quoted reply lines and common forwarded-message boundaries are omitted from classification, subject-only claims are not classified, and common conditional or negative wording makes matching phrases ambiguous. The original bounded plain-text preview is retained for independent review. Heuristics can still be wrong and never authorize a link, code, disclosure, response or state transition. No message URLs are activated and no private data is sent to an AI. Pause is rechecked after fetching the selected reply. Synthetic tests cover verification hints, quotes, negation and pause during fetch.
+
+Normalize CRLF and CR line endings before cleaning untrusted text, and trim whitespace when recognizing quoted-reply boundaries. This preserves line structure and prevents padded reply separators from contaminating current-message hints. Regression cases cover all three line-ending styles.

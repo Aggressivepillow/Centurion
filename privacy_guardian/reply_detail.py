@@ -21,6 +21,7 @@ PHRASES={
 
 def clean(text,limit):
     # Preserve ordinary line breaks, but remove bidi controls, terminal escapes and other controls.
+    text=text.replace('\r\n','\n').replace('\r','\n')
     return ''.join(c if c.isprintable() or c=='\n' else ' ' for c in text)[:limit]
 
 NEXT_STEPS={
@@ -38,7 +39,7 @@ def hint_text(text):
     # signature separators. Preserve the full bounded preview for review.
     lines=[]
     for line in text.splitlines():
-        if re.match(r'^\s*(?:On .+wrote:|[- ]*Original Message[- ]*|[- ]*Forwarded message[- ]*|--\s*)$',line,re.I):
+        if re.fullmatch(r'(?:On .+wrote:|[- ]*Original Message[- ]*|[- ]*Forwarded message[- ]*|--)',line.strip(),re.I):
             break
         if line.lstrip().startswith('>'):continue
         lines.append(line)
