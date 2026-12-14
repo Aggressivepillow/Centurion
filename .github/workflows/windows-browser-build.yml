@@ -1,0 +1,44 @@
+name: Optional Windows browser build
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-browser-build.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install --upgrade 'pip>=26.2,<27'
+      - run: python -m pip install -r requirements-build.txt -r requirements-browser.txt
+      - run: python -m pip check
+      - run: python -c "from privacy_guardian.browser_smoke import run; run()"
+      - run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name PrivacyGuardian --collect-all playwright --add-data "privacy_guardian/data:privacy_guardian/data" desktop_entry.py
+      - name: Executable smoke tests
+        shell: pwsh
+        run: |
+          foreach ($arg in @('--smoke-test','--browser-smoke-test')) {
+            $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList $arg -Wait -PassThru
+            if ($p.ExitCode -ne 0) { throw "Smoke test failed: $arg / $($p.ExitCode)" }
+          }
+      - name: Verify package inventory
+        shell: pwsh
+        run: |
+          python -m pip freeze | Set-Content -Encoding utf8 dist/PrivacyGuardian/build-dependencies.txt
+          python -m privacy_guardian.package_integrity create dist/PrivacyGuardian $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw "Manifest generation failed" }
+          python -m privacy_guardian.package_integrity verify dist/PrivacyGuardian --expected-commit $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw "Manifest validation failed" }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PrivacyGuardian-Windows-x64-browser
+          path: dist/PrivacyGuardian/
+          retention-days: 14
+          if-no-files-found: error

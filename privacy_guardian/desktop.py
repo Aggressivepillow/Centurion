@@ -1,5 +1,6 @@
 """Native local desktop development pilot. All actual requests remain user-assisted."""
 import argparse
+import sys
 from . import __version__
 from pathlib import Path
 from tempfile import TemporaryDirectory
@@ -69,6 +70,8 @@ class App:
         self.action_box=ttk.Combobox(bar,textvariable=self.action,state='readonly',width=36);self.action_box.pack(side='left',padx=4)
         ttk.Button(bar,text='Record actual action',command=self.record).pack(side='left',padx=4)
         ttk.Button(bar,text='Refresh',command=self.refresh_requests).pack(side='left',padx=4)
+        browserbar=ttk.Frame(self.requests);browserbar.pack(fill='x',pady=4)
+        ttk.Button(browserbar,text='Supervised email prefill',command=self.prefill_selected_form).pack(side='left',padx=4)
         self.detail=tk.StringVar();ttk.Label(self.requests,textvariable=self.detail,wraplength=950).pack(anchor='w')
     def selected(self,tree):
         selection=tree.selection()
@@ -94,6 +97,22 @@ class App:
             try:
                 if not self.core.launch(i,confirmed=True):raise ValueError('Browser unavailable')
             except Exception:messagebox.showerror('Unable to open','Procedure is stale or browser unavailable. Review the official procedure manually.')
+    def prefill_selected_form(self):
+        from .playwright_assist import SUPPORTED,available
+        i=self.selected(self.rt);profile=self.selected(self.pt)
+        if i not in SUPPORTED or not profile:
+            return messagebox.showinfo('Browser assistance','Select an active self profile and one of the three supported email-only procedures: '+', '.join(SUPPORTED.values()))
+        if not available():
+            return messagebox.showinfo('Optional browser support','Use the separate browser-enabled Windows package, or install requirements-browser.txt and Chromium in the source environment. The ordinary official-form button remains available.')
+        if not messagebox.askyesno('Supervised browser','Confirm that current provider terms permit this assistance. Open the reviewed '+SUPPORTED[i]+' form in a temporary browser? No data is entered yet.'):return
+        def run(v):
+            def confirm(email):
+                return messagebox.askyesno('Approve email disclosure','Inspect the exact form in the opened browser. Enter this email: '+email+'? Site scripts may receive it before submission. No submission will be performed by the app.')
+            def finish():
+                messagebox.showinfo('Review in browser','Email prefilled. You may finish the form yourself. Click OK only when finished; this closes the temporary browser. No submission or removal is recorded.')
+            result=self.core.browser_prefill(v,profile,i,approved=True,confirm=confirm,finish=finish,channel='msedge' if sys.platform=='win32' else None)
+            messagebox.showinfo('Browser assistance',result+' — no automatic submission recorded.')
+        self.with_vault(run)
     def record(self):
         i=self.selected(self.rt);action=self.label_actions.get(self.action.get())
         if i and action and messagebox.askyesno('Attestation','Confirm that this tracking action or recorded event is accurate. This does not send a request.'):
@@ -545,9 +564,14 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--root',type=Path)
     parser.add_argument('--smoke-test',action='store_true')
+    parser.add_argument('--browser-smoke-test',action='store_true')
     parser.add_argument('--review-once',action='store_true')
     parser.add_argument('--version',action='version',version=__version__)
     a=parser.parse_args()
+    if a.browser_smoke_test:
+        from .browser_smoke import run
+        run()
+        return
     if a.review_once:
         write_status(a.root or Path.home()/'.privacy-guardian')
         return

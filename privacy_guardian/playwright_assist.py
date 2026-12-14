@@ -1,7 +1,10 @@
 """Supervised email-only opt-out form prefill. No automated submission or CAPTCHA interaction."""
 from urllib.parse import urlsplit
 from .browser_assist import reviewed_url
-from .vault import Vault
+from importlib.util import find_spec
+
+def available():
+    return find_spec('playwright') is not None
 
 PROCEDURE='epsilon-dms'
 SUPPORTED={'epsilon-dms':'Epsilon DMS','pdl-sale-optout':'People Data Labs sale/sharing opt-out','peopleconnect-suppression':'PeopleConnect suppression'}
@@ -41,14 +44,19 @@ def prefill(page,expected,email,*,confirmed=False):
     field.fill(email,timeout=5000)
     return 'prefilled_not_submitted'
 
-def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,today=None,procedure_id=PROCEDURE):
+def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,today=None,procedure_id=PROCEDURE,finish=None,channel=None,playwright_factory=None):
     if not approved: raise ValueError('Explicit browser session approval required')
     vault.require_external_actions()
     url=target(procedure_id,today)
     select_email(vault.get(profile_id),email_index)  # validate before opening browser
-    from playwright.sync_api import sync_playwright
-    with sync_playwright() as p:
-        browser=p.chromium.launch(headless=False,chromium_sandbox=True)
+    if channel not in (None,'msedge'):raise ValueError('Unsupported browser channel')
+    if playwright_factory is None:
+        from playwright.sync_api import sync_playwright
+        playwright_factory=sync_playwright
+    options={'headless':False,'chromium_sandbox':True}
+    if channel is not None:options['channel']=channel
+    with playwright_factory() as p:
+        browser=p.chromium.launch(**options)
         try:
             context=browser.new_context(accept_downloads=False,service_workers='block')
             try:
@@ -64,8 +72,10 @@ def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,today=N
                 vault.require_external_actions()
                 if target(procedure_id,today)!=url:raise ValueError('Procedure changed')
                 result=prefill(page,url,email,confirmed=True)
-                print('Email entered into the reviewed form. Review, submit and verify yourself. No submission has been recorded.')
-                input('Press Enter here after finishing the browser session: ')
+                if finish is not None:finish()
+                else:
+                    print('Email entered into the reviewed form. Review, submit and verify yourself. No submission has been recorded.')
+                    input('Press Enter here after finishing the browser session: ')
                 return result
             finally: context.close()
         finally: browser.close()

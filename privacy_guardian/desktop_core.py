@@ -67,6 +67,10 @@ class DesktopCore:
     def launch(self,procedure_id,*,confirmed=False):
         require_running(self.root)
         return open_procedure(procedure_id,confirmed=confirmed)
+    def browser_prefill(self,vault,profile_id,procedure_id,**kwargs):
+        from .playwright_assist import session
+        if vault.path.parent.resolve()!=self.root.resolve():raise ValueError('Vault directory mismatch')
+        return session(vault,profile_id,procedure_id=procedure_id,**kwargs)
     def initialize_vault(self,passphrase):
         if self.keyfile.exists() or self.vaultfile.exists():
             raise ValueError('Vault already exists or needs recovery')
