@@ -32,8 +32,41 @@ class App:
         self.mailauth=ttk.Frame(tabs,padding=12);tabs.add(self.mailauth,text='Mailbox authorization')
         self.maintenance=ttk.Frame(tabs,padding=12);tabs.add(self.maintenance,text='Maintenance')
         self.planning=ttk.Frame(tabs,padding=12);tabs.add(self.planning,text='Removal plan')
-        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth();self.build_maintenance();self.build_planning()
+        self.reports=ttk.Frame(tabs,padding=12);tabs.add(self.reports,text='Reports')
+        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth();self.build_maintenance();self.build_planning();self.build_reports()
         self.refresh_requests();self.poll()
+    def build_reports(self):
+        ttk.Label(self.reports,text='Local operational report',font=('Segoe UI',16,'bold')).pack(anchor='w')
+        ttk.Label(self.reports,text='Actual tracked records, not synthetic demo data. Operator observations and broker claims are not verified deletion. Unlock to view aggregate counts.',wraplength=930).pack(anchor='w',pady=8)
+        bar=ttk.Frame(self.reports);bar.pack(fill='x',pady=6)
+        ttk.Button(bar,text='Refresh report',command=self.refresh_report).pack(side='left',padx=4)
+        ttk.Button(bar,text='Export aggregate JSON',command=self.export_report).pack(side='left',padx=4)
+        ttk.Button(bar,text='Clear report',command=self.clear_report).pack(side='left',padx=4)
+        self.report_summary=tk.StringVar(value='Locked — report not loaded.')
+        ttk.Label(self.reports,textvariable=self.report_summary,wraplength=930).pack(anchor='w',pady=8)
+        self.report_tree=self.tree(self.reports,[('Category',220),('Metric',510),('Count',100)])
+    def clear_report(self):
+        self.report_tree.delete(*self.report_tree.get_children())
+        self.report_summary.set('Report cleared — unlock to refresh.')
+    def refresh_report(self):
+        def show(v):
+            r=self.core.operational_report(v)
+            self.report_tree.delete(*self.report_tree.get_children())
+            self.report_summary.set('As of '+r['generated_at']+' • '+str(r['exposures']['observed_present_or_recurring'])+' observed present/recurring • '+str(r['exposures']['operator_observed_absent_not_backend_deletion'])+' operator-observed absent • '+str(sum(r['due_reviews'].values()))+' due reviews')
+            def add(section,data,prefix=''):
+                for key,value in data.items():
+                    label=prefix+key.replace('_',' ')
+                    if isinstance(value,dict):add(section,value,label+' / ')
+                    elif type(value) is int:self.report_tree.insert('','end',values=(section,label,value))
+            for key in ('coverage','exposures','email_requests','manual_tracker','discovery_watches','due_reviews'):
+                add(key.replace('_',' ').title(),r[key])
+            self.report_tree.insert('','end',values=('Verification','Independently verified backend deletions',r['independently_verified_backend_deletions']))
+        self.with_vault(show)
+    def export_report(self):
+        if not messagebox.askyesno('Export report','Export aggregate counts only? The report still reveals local privacy activity. Save outside the repository and active data directory. Existing files will not be overwritten.'):return
+        path=filedialog.asksaveasfilename(parent=self.w,defaultextension='.json',filetypes=[('JSON report','*.json')])
+        if path:
+            self.with_vault(lambda v:(self.core.export_operational_report(v,path,confirmed=True),messagebox.showinfo('Report','Aggregate report saved.')))
     def tree(self,parent,columns):
         frame=ttk.Frame(parent);frame.pack(fill='both',expand=True)
         tree=ttk.Treeview(frame,columns=[x[0] for x in columns],show='headings',selectmode='browse')

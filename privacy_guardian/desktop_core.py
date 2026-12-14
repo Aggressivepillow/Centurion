@@ -111,6 +111,12 @@ class DesktopCore:
         return send_exposure(self.root,vault,self.registry,self.delivery,self.operations,exposure_id,provider,sender,token,**kwargs)
     def open_plan_form(self,vault,exposure_id,**kwargs):
         return open_exposure_form(self.root,vault,self.registry,self.delivery,self.operations,exposure_id,**kwargs)
+    def operational_report(self,vault,**kwargs):
+        from .operational_report import report
+        return report(self.root,vault,self.registry,self.delivery,self.operations,**kwargs)
+    def export_operational_report(self,vault,destination,**kwargs):
+        from .operational_report import export
+        return export(self.root,vault,self.registry,self.delivery,self.operations,destination,**kwargs)
     def health(self):
         return health(self.root)
     def change_passphrase(self,old,new,*,confirmed=False):
