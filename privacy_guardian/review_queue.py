@@ -38,7 +38,7 @@ def queue(root,vault,now=None):
                 rows.append({'kind':'listing_review','id':item['id'],'state':item['state'],'due':item['next_review']})
         for item in DiscoveryWatch(root,vault).list(now):
             if item['due']:
-                rows.append({'kind':'discovery_review','id':item['id'],'state':item['state'],'due':item['next_review']})
+                rows.append({'kind':'discovery_review','id':item['id'],'state':item['last_outcome'] or item['state'],'due':item['next_review']})
         from .service_cases import ServiceCases
         for item in ServiceCases(root,vault).list(now):
             if item['due']:rows.append({'kind':'privacy_service_review','id':item['id'],'state':item['state'],'due':item['next_review']})
