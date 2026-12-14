@@ -55,3 +55,41 @@ class LifecycleTests(unittest.TestCase):
                 recovered.send_plan_item(rv,i,'gmail','sender@example.invalid','synthetic-token',approve=lambda _:True,dedicated_confirmed=True,today=today,transport=lambda *args:self.fail('recovery must not send'))
             with self.assertRaises(ValueError):recovered.set_paused(False,confirmed=True)
             self.assertEqual(len(sent),1)
+
+    def test_supervised_form_lifecycle_and_recurring_review(self):
+        from datetime import date
+        from privacy_guardian.vault import Vault,generate_key
+        from privacy_guardian.listing_requests import start
+        from privacy_guardian.service_cases import ServiceCases
+        from privacy_guardian.listing_verification import record,review
+        from privacy_guardian.review_queue import queue
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);c=DesktopCore(root)
+            v=Vault(root/'identity.vault',generate_key())
+            attrs={'legal_name':'Synthetic Person','emails':'synthetic@example.invalid','phones':'5555550100'}
+            profile=v.put(attrs,'self');now=datetime(2026,12,14,tzinfo=timezone.utc)
+            l=c.exposure_ledger(v)
+            url='https://inmar.com/fictional'
+            i=l.add(v,profile,c.broker('inmar'),url,attrs,attested=True,now=now)
+            self.assertEqual(c.inspect_plan_item(v,i,today=now.date())['recommended_action'],'review_official_form')
+            seen=[]
+            self.assertTrue(c.open_plan_form(v,i,confirmed=True,today=now.date(),opener=lambda u:seen.append(u) or True))
+            self.assertEqual(seen,['https://inmar.bigidprivacy.cloud/consumer/'])
+            cases=ServiceCases(root,v)
+            req=start(root,v,c.registry,i,confirmed=True,now=now)
+            cases.record(req,'submitted',attested=True,now=now)
+            claim=now+timedelta(days=1)
+            cases.record(req,'provider_claimed',attested=True,now=claim)
+            args=(root,v,c.registry,c.delivery,i)
+            for days in (2,3):
+                record(*args,url,'explicit_listing_not_found',expected=l.get(i),attested=True,now=now+timedelta(days=days))
+            self.assertEqual(review(*args,now=now+timedelta(days=3))['status'],'repeated_operator_observed_absence')
+            later=now+timedelta(days=35)
+            l.record(v,i,'present',attested=True,now=later)
+            self.assertEqual(review(*args,now=later)['status'],'presence_observed_after_claim')
+            self.assertIn(i,[row['id'] for row in queue(root,v,later+timedelta(days=1)) if row['kind']=='listing_review'])
+            self.assertFalse(review(*args,now=later)['backend_deletion_verified'])
+            self.assertEqual(c.delivery.list(),[])
+            v.revoke(profile)
+            with self.assertRaises(ValueError):l.target(v,i)
+            self.assertNotIn(i,[row['id'] for row in queue(root,v,later+timedelta(days=1))])

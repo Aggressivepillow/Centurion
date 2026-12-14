@@ -60,7 +60,7 @@ class Operations:
             if db.execute('INSERT OR IGNORE INTO tracked VALUES (?,?,?,?)',(procedure_id,'not_started',None,t)).rowcount:
                 db.execute('INSERT INTO history(procedure_id,action,at) VALUES (?,?,?)',(procedure_id,'start',t))
     def record(self,procedure_id,action,*,attested=False,now=None,expected=None):
-        if not attested: raise ValueError('Operator must attest that this event actually occurred')
+        if attested is not True: raise ValueError('Operator must attest that this event actually occurred')
         now=now or now_utc()
         t=stamp(now)
         with self.db() as db:

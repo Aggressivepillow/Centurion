@@ -48,7 +48,7 @@ def search_url(vault,profile_id,broker,engine='google'):
     return hosts[engine]+'?'+urlencode({'q':f'site:{broker.domain} "{name}"'})
 
 def launch_search(vault,profile_id,broker,engine='google',*,confirmed=False,opener=None):
-    if not confirmed:raise ValueError('Explicit approval to disclose name to search provider required')
+    if confirmed is not True:raise ValueError('Explicit approval to disclose name to search provider required')
     import webbrowser
     return bool((opener or webbrowser.open)(search_url(vault,profile_id,broker,engine)))
 
@@ -100,8 +100,11 @@ class ExposureLedger:
         data={'outcome':outcome,'at':stamp(now)}
         if evidence is not None:data['evidence']=evidence
         db.execute('INSERT INTO observations VALUES (?,?,?)',(eid,i,self.seal(eid,data)))
+    def check_vault(self,vault):
+        if self.path.parent.resolve()!=vault.path.parent.resolve():raise ValueError('Data directory mismatch')
     def add(self,vault,profile_id,broker,url,attributes,*,attested=False,now=None):
-        if not attested:raise ValueError('Attest that the public listing was actually inspected')
+        if attested is not True:raise ValueError('Attest that the public listing was actually inspected')
+        self.check_vault(vault)
         profile=active_self(vault,profile_id)
         broker.validate()
         url=listing_url(url,broker)
@@ -117,6 +120,7 @@ class ExposureLedger:
         # Persist no observed raw personal attributes.
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
+            if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed during observation')
             row=db.execute('SELECT id FROM exposures WHERE fingerprint=?',(fingerprint,)).fetchone()
             if row:
                 existing=db.execute('SELECT payload FROM exposures WHERE id=?',(row['id'],)).fetchone()
@@ -174,6 +178,7 @@ class ExposureLedger:
             if not row:raise KeyError(i)
             return self.decode(i,row['payload'])
     def list(self,vault,now=None):
+        self.check_vault(vault)
         t=stamp(now or now_utc())
         results=[]
         with self.db() as db:
@@ -187,10 +192,12 @@ class ExposureLedger:
                             'due':bool(active and data['next_review'] and data['next_review']<=t)})
         return results
     def target(self,vault,i):
+        self.check_vault(vault)
         vault.require_external_actions()
         data=self.get(i);active_self(vault,data['profile_id']);return data['url']
     def record(self,vault,i,outcome,*,attested=False,now=None,expected=None,verification_marker=None):
-        if not attested:raise ValueError('Actual observation must be attested')
+        if attested is not True:raise ValueError('Actual observation must be attested')
+        self.check_vault(vault)
         if outcome not in ('present','explicit_absence','blocked','uncertain'):
             raise ValueError('Unsupported observation')
         now=now or now_utc()
@@ -224,7 +231,8 @@ class ExposureLedger:
             return state
     def record_excerpt(self,vault,i,broker,url,text,*,attested=False,now=None,expected=None,expected_profile=None,selected_browser=False):
         """Attested fresh single-listing text; only presence can be corroborated."""
-        if not attested:raise ValueError('Attest actual fresh single-record inspection')
+        if attested is not True:raise ValueError('Attest actual fresh single-record inspection')
+        self.check_vault(vault)
         from .evidence import assess
         broker.validate()
         url=listing_url(url,broker)
@@ -258,6 +266,7 @@ class ExposureLedger:
             self.event(db,i,outcome,now,evidence=dict(result,method='operator_selected_browser_text' if selected_browser else 'operator_supplied_plain_text',keyed_digest=digest))
         return dict(result,state=state,removal_verified=False)
     def history(self,vault,i):
+        self.check_vault(vault)
         data=self.get(i);active_self(vault,data['profile_id'])
         with self.db() as db:
             rows=db.execute('SELECT id,payload FROM observations WHERE exposure_id=? ORDER BY rowid',(i,)).fetchall()

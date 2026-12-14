@@ -51,7 +51,7 @@ class DesktopCore:
         if row['state']=='not_tracked': return ['start']
         return list(ACTIONS.get(row['state'],{}))
     def record(self,procedure_id,action,*,confirmed=False):
-        if not confirmed: raise ValueError('Explicit attestation required')
+        if confirmed is not True: raise ValueError('Explicit attestation required')
         if action=='start': self.operations.start(procedure_id)
         else: self.operations.record(procedure_id,action,attested=True)
     def due(self):

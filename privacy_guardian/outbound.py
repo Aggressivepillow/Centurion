@@ -177,7 +177,7 @@ class DeliveryLedger:
             rows=db.execute('SELECT id,procedure_id,state FROM delivery WHERE message_digest=? OR renewal_digest=? UNION SELECT d.id,d.procedure_id,d.state FROM delivery d JOIN followup f ON f.request_id=d.id WHERE f.message_digest=?',(digest,digest,digest)).fetchall()
             return dict(rows[0]) if len(rows)==1 else None
     def review(self,request_id,event,*,attested=False,now=None,expected=None,vault=None):
-        if not attested: raise ValueError('Explicit operator attestation required')
+        if attested is not True: raise ValueError('Explicit operator attestation required')
         transitions={
             'smtp_accepted':{'acknowledged','completion_claimed','manual_review'},
             'delivery_uncertain':{'smtp_accepted','acknowledged','manual_review'},

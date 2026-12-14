@@ -117,3 +117,16 @@ class ExposureTests(unittest.TestCase):
         self.assertEqual(data['next_review'],(later+timedelta(days=1)).isoformat(timespec='microseconds'))
         self.assertEqual(self.l.history(self.v,i)[-1]['outcome'],'identity_corroborated')
         self.assertEqual(len(self.l.history(self.v,i)),before+1)
+
+    def test_literal_attestation_and_directory_binding(self):
+        with self.assertRaises(ValueError):self.l.add(self.v,self.i,self.b,self.url,self.attrs,attested=1)
+        i=self.add()
+        with self.assertRaises(ValueError):self.l.record(self.v,i,'present',attested=1)
+        with self.assertRaises(ValueError):self.l.record_excerpt(self.v,i,self.b,self.url,'Synthetic Person',attested=1)
+        with self.assertRaises(ValueError):launch_search(self.v,self.i,self.b,confirmed=1,opener=lambda _:self.fail('nonliteral approval'))
+        other=Vault(self.root/'other'/'identity.vault',self.key)
+        with self.assertRaises(ValueError):self.l.list(other)
+        with self.assertRaises(ValueError):self.l.history(other,i)
+        with self.assertRaises(ValueError):self.l.target(other,i)
+        with self.assertRaises(ValueError):self.l.add(other,self.i,self.b,self.url,self.attrs,attested=True)
+        self.assertEqual(len(self.l.history(self.v,i)),1)
