@@ -7,6 +7,7 @@ from .operations import PROCEDURES
 # Separate exact-host allowlist for outbound browser handoffs. Third-party
 # portals are deliberately permitted only for their reviewed procedure.
 FORM_HOSTS={
+    'adstra-privacy':'privacy.adstradata.com',
     "datonics-privacy":"www.datonics.com",
     "lotame-privacy":"legal.epsilon.com",
     "stirista-privacy":"unsubscribe.stirista.com",
@@ -34,6 +35,9 @@ FORM_HOSTS={
     'transunion-privacy':'www.transunion.com',
 }
 
+# A reviewed public routing selector, never a dynamic or profile-derived query.
+FIXED_QUERY_URLS={'adstra-privacy':'https://privacy.adstradata.com/?multibrand-group=adstra-llc'}
+
 def reviewed_url(procedure_id,today=None):
     p=PROCEDURES.get(procedure_id)
     if not p: raise ValueError('Unknown reviewed procedure')
@@ -45,8 +49,10 @@ def reviewed_url(procedure_id,today=None):
         raise ValueError('Invalid reviewed destination')
     parsed=urlsplit(url)
     host=FORM_HOSTS.get(procedure_id)
+    fixed=FIXED_QUERY_URLS.get(procedure_id)
+    if fixed is not None and url!=fixed:raise ValueError('Invalid fixed portal destination')
     if (not host or parsed.scheme!='https' or parsed.hostname!=host
-        or parsed.netloc not in (host,host+':443') or parsed.query or parsed.fragment):
+        or parsed.netloc not in (host,host+':443') or (parsed.query and fixed is None) or parsed.fragment):
         raise ValueError('Invalid reviewed destination')
 
     return url

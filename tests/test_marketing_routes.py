@@ -9,6 +9,7 @@ class MarketingRoutesTests(unittest.TestCase):
     def test_supervised_only(self):
         day=date(2026,12,14)
         for domain,pid,url in (
+            ('adstradata.com','adstra-privacy','https://privacy.adstradata.com/?multibrand-group=adstra-llc'),
             ("datonics.com","datonics-privacy","https://www.datonics.com/privacy/privacy-choices"),
             ("lotame.com","lotame-privacy","https://legal.epsilon.com/dsr"),
             ("stirista.com","stirista-privacy","https://unsubscribe.stirista.com/"),

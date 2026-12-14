@@ -53,3 +53,16 @@ class CatalogSecurityTests(unittest.TestCase):
         with patch.dict(FORMS,{pid:dict(FORMS['epsilon-dms'])}):
             with self.assertRaises(ValueError):
                 browser.reviewed_url(pid,date(2026,12,14))
+
+    def test_fixed_portal_query_is_exact_and_never_dynamic(self):
+        pid='adstra-privacy';p=FORMS[pid];day=date.fromisoformat(p['reviewed'])
+        expected='https://privacy.adstradata.com/?multibrand-group=adstra-llc'
+        self.assertEqual(browser.reviewed_url(pid,day),expected)
+        for url in (expected+'&email=synthetic@example.invalid',expected+'&next=https://evil.invalid',
+                    expected.replace('adstra-llc','other-brand'),expected.replace('/?','/other?'),
+                    expected.replace('https://','http://'),expected+'#fragment',
+                    'https://privacy.adstradata.com/',expected.replace('adstra-llc','adstra%2Dllc'),
+                    expected.replace('privacy.adstradata.com','privacy.adstradata.com:443')):
+            with self.subTest(url=url),patch.dict(FORMS,{pid:dict(p,form=url)}):
+                with self.assertRaises(ValueError):browser.open_procedure(pid,confirmed=True,today=day,opener=lambda _:self.fail())
+        self.assertNotIn(pid,SUPPORTED)
