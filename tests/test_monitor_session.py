@@ -57,3 +57,42 @@ class MonitorSessionTests(unittest.TestCase):
     def test_session_limits(self):
         for kw in ({'confirmed':False},{'interval':10},{'polls':33},{'polls':10,'interval':3600},{'provider':'other'}):
             with self.assertRaises(ValueError):self.monitor(**kw)
+
+    def test_delta_counts_and_no_identifiers(self):
+        watch=self.c.discovery_watch(self.v)
+        prior=watch.list()[0]['id']
+        def emit(event):
+            self.events.append(event)
+            if event['status']=='reviewed' and event['completed_polls']==1:
+                watch.record(prior,'reviewed',attested=True)
+                watch.add(self.i,self.c.broker('zoominfo'),confirmed=True,now=datetime.now(timezone.utc)-timedelta(days=1))
+        self.assertEqual(self.monitor(emit=emit),2)
+        self.assertIsNone(self.events[0]['newly_due_reviews'])
+        self.assertEqual(self.events[1]['newly_due_reviews'],1)
+        self.assertEqual(self.events[1]['no_longer_due_reviews'],1)
+        self.assertEqual(self.events[1]['changed_due_reviews'],0)
+        self.assertNotIn(prior,str(self.events))
+    def test_mail_delta_counts_and_pause_after_fetch(self):
+        OAuthStore(self.root,self.v).write('gmail',{'mailbox':'synthetic@example.invalid'})
+        i=self.c.delivery.reserve(self.i,'apollo-privacy')
+        calls=[]
+        def review(*args,**kwargs):
+            calls.append(1)
+            return [] if len(calls)==1 else [{'classification':'possible_reply','request_id':i}]
+        self.assertEqual(self.monitor(provider='gmail',reviewer=review),2)
+        self.assertIsNone(self.events[0]['newly_correlated_requests'])
+        self.assertEqual(self.events[1]['newly_correlated_requests'],1)
+        self.assertNotIn(i,str(self.events))
+        self.events.clear()
+        def pause(*args,**kwargs):
+            self.c.set_paused(True,confirmed=True)
+            return []
+        self.assertEqual(self.monitor(provider='gmail',reviewer=pause),0)
+        self.assertEqual(self.events[-1]['status'],'review_stopped')
+    def test_disconnect_during_mail_fetch(self):
+        OAuthStore(self.root,self.v).write('gmail',{'mailbox':'synthetic@example.invalid'})
+        def disconnect(store,*args,**kwargs):
+            store.disconnect('gmail')
+            return []
+        self.assertEqual(self.monitor(provider='gmail',reviewer=disconnect),0)
+        self.assertEqual(self.events[-1]['status'],'review_stopped')

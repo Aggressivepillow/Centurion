@@ -15,7 +15,7 @@ from .controls import require_running
 def run(root,vault,*,confirmed=False,provider=None,polls=16,interval=900,
         stop=None,emit=print,reviewer=review_saved,clock=monotonic):
     root=Path(root)
-    if not confirmed or root.resolve()!=vault.path.parent.resolve():
+    if confirmed is not True or root.resolve()!=vault.path.parent.resolve():
         raise ValueError('Explicit session approval and active vault directory required')
     if provider is not None and provider not in PROVIDERS:raise ValueError('Unknown provider')
     if type(polls) is not int or not 1<=polls<=32 or type(interval) is not int or not 900<=interval<=3600 or (polls-1)*interval>=8*3600:
@@ -23,6 +23,7 @@ def run(root,vault,*,confirmed=False,provider=None,polls=16,interval=900,
     stop=stop if stop is not None else Event()
     deadline=clock()+8*3600
     completed=0
+    previous_due=None;previous_candidates=None
     def publish(status,**fields):
         emit({'mode':'bounded_monitor_session','status':status,'completed_polls':completed,
               'checked_at':datetime.now(timezone.utc).isoformat(),'state_changed':False,
@@ -40,9 +41,7 @@ def run(root,vault,*,confirmed=False,provider=None,polls=16,interval=900,
         for index in range(polls):
             if stop.is_set() or clock()>=deadline:break
             require_running(root)
-            items=queue(root,vault)
-            counts=dict(Counter(r['kind'] for r in items))
-            candidates=None
+            candidate_ids=None
             if store:
                 saved=store.read(provider)
                 if not saved or saved[1].get('mailbox')!=account:
@@ -55,10 +54,26 @@ def run(root,vault,*,confirmed=False,provider=None,polls=16,interval=900,
                     try:
                         if vault.get(row['profile_id'])['authorization']=='self':active.add(row['id'])
                     except KeyError:pass
-                candidates=len({r['request_id'] for r in replies if r.get('request_id') in active and r.get('classification')=='possible_reply'})
+                candidate_ids={r['request_id'] for r in replies if r.get('request_id') in active and r.get('classification')=='possible_reply'}
+                # Do not publish results after pause or mailbox disconnection.
+                saved=store.read(provider)
+                if not saved or saved[1].get('mailbox')!=account:
+                    raise ValueError('Mailbox authorization changed')
+            if stop.is_set() or clock()>=deadline:break
+            require_running(root)
+            items=queue(root,vault)
+            counts=dict(Counter(r['kind'] for r in items))
+            current_due={(r['kind'],r['id']):(r['state'],r['due']) for r in items}
+            new_due=None if previous_due is None else len(current_due.keys()-previous_due.keys())
+            resolved_due=None if previous_due is None else len(previous_due.keys()-current_due.keys())
+            changed_due=None if previous_due is None else sum(current_due[k]!=previous_due[k] for k in current_due.keys()&previous_due.keys())
+            new_candidates=None if candidate_ids is None or previous_candidates is None else len(candidate_ids-previous_candidates)
             if stop.is_set():break
             completed+=1
-            publish('reviewed',due_counts=counts,possible_reply_requests=candidates)
+            publish('reviewed',due_counts=counts,possible_reply_requests=None if candidate_ids is None else len(candidate_ids),
+                    newly_due_reviews=new_due,no_longer_due_reviews=resolved_due,changed_due_reviews=changed_due,
+                    newly_correlated_requests=new_candidates)
+            previous_due=current_due;previous_candidates=candidate_ids
             if index+1<polls:
                 if stop.wait(max(0,min(interval,deadline-clock()))):break
     except Exception:

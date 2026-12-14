@@ -736,7 +736,10 @@ class App:
             if r['status']=='reviewed':
                 count=sum(r['due_counts'].values())
                 replies=r['possible_reply_requests']
-                self.monitor_status.set(f"Poll {r['completed_polls']}/16 • {count} due reviews • "+('mail not checked' if replies is None else f'{replies} requests with possible replies'))
+                delta='' if r['newly_due_reviews'] is None else f" • +{r['newly_due_reviews']} newly due, {r['no_longer_due_reviews']} no longer due, {r['changed_due_reviews']} changed"
+                mail='mail not checked' if replies is None else f'{replies} requests with possible replies'
+                if r['newly_correlated_requests'] is not None:mail+=f" ({r['newly_correlated_requests']} newly correlated)"
+                self.monitor_status.set(f"Poll {r['completed_polls']}/16 • {count} due reviews • "+mail+delta)
             else:self.monitor_status.set('Monitoring '+r['status'].replace('_',' ')+f" • {r['completed_polls']} completed polls")
         if self.monitor_thread is not None and self.monitor_thread.is_alive():self.w.after(500,self.read_monitor_events)
     def stop_monitor(self):
