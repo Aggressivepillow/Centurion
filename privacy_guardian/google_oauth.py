@@ -20,7 +20,7 @@ def load_config(path):
         raise ValueError('Invalid Google desktop client')
     return {'installed':{'client_id':cid,'client_secret':secret,'auth_uri':installed['auth_uri'],'token_uri':TOKEN,'redirect_uris':['http://localhost']}}
 
-def sign_in(path,*,confirmed=False,factory=None):
+def interactive_credentials(path,*,confirmed=False,factory=None):
     if not confirmed:raise ValueError('Explicit dedicated mailbox consent required')
     config=load_config(path)
     if factory is None:
@@ -34,5 +34,7 @@ def sign_in(path,*,confirmed=False,factory=None):
     granted=getattr(creds,'granted_scopes',None)
     if not isinstance(token,str) or not token or (granted is not None and not set(SCOPES)<=set(granted)):
         raise ValueError('Required Gmail permission not granted')
-    # No credential serialization, token logging, or background refresh.
-    return token
+    return creds
+
+def sign_in(path,*,confirmed=False,factory=None):
+    return interactive_credentials(path,confirmed=confirmed,factory=factory).token

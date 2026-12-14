@@ -1,0 +1,90 @@
+"""Opt-in saved delegated credentials; review-only usage, no automatic send."""
+import json
+import uuid
+from .google_oauth import interactive_credentials,SCOPES as GOOGLE_SCOPES,TOKEN
+from .ms_oauth import SCOPES as MS_SCOPES
+from .mail_transport import connect,xoauth2
+from .mail_review import review_mailbox
+from .outbound import address
+
+AUTHORITY='https://login.microsoftonline.com/common'
+
+def google_data(creds):
+    data=json.loads(creds.to_json())
+    # Whitelist only the installed-app fields needed for refresh; reject other endpoints.
+    if data.get('token_uri')!=TOKEN or not data.get('refresh_token') or not data.get('client_id') or not data.get('client_secret'):
+        raise ValueError('Google refresh authorization unavailable')
+    granted=getattr(creds,'granted_scopes',None) or data.get('scopes',[])
+    if not set(GOOGLE_SCOPES)<=set(granted):raise ValueError('Required Google scope not granted')
+    return {k:data[k] for k in ('token','refresh_token','token_uri','client_id','client_secret','expiry') if k in data}|{'scopes':GOOGLE_SCOPES}
+
+def ms_factory(client_id,cache):
+    from msal import PublicClientApplication
+    return PublicClientApplication(client_id,authority=AUTHORITY,token_cache=cache)
+def ms_cache():
+    from msal import SerializableTokenCache
+    return SerializableTokenCache()
+def ms_token(app,mailbox):
+    accounts=app.get_accounts(username=mailbox)
+    if len(accounts)!=1 or str(accounts[0].get('username','')).casefold()!=mailbox.casefold():
+        raise ValueError('Exactly one matching Microsoft mailbox account required')
+    result=app.acquire_token_silent(MS_SCOPES,account=accounts[0])
+    token=result.get('access_token') if isinstance(result,dict) else None
+    if not isinstance(token,str) or not token:raise ValueError('Sign-in required again')
+    return token
+
+def enroll(store,provider,mailbox,client,*,confirmed=False,google_factory=None,cache_factory=None,app_factory=None,mail_factory=None):
+    if not confirmed:raise ValueError('Explicit permission to retain renewable mailbox credentials required')
+    mailbox=address(mailbox)
+    if store.read(provider) is not None:raise ValueError('Disconnect existing cache before enrolling')
+    if provider=='gmail':
+        creds=interactive_credentials(client,confirmed=True,factory=google_factory)
+        record={'mailbox':mailbox,'credentials':google_data(creds)}
+        token=creds.token
+    elif provider=='outlook':
+        client=str(uuid.UUID(client))
+        cache=(cache_factory or ms_cache)()
+        app=(app_factory or ms_factory)(client,cache)
+        result=app.acquire_token_interactive(scopes=MS_SCOPES,prompt='select_account',login_hint=mailbox)
+        if not isinstance(result,dict) or not result.get('access_token'):raise ValueError('Microsoft consent failed')
+        token=ms_token(app,mailbox)
+        record={'mailbox':mailbox,'client_id':client,'cache':cache.serialize()}
+    else:raise ValueError('Unsupported provider')
+    # Prove usable access to the exact nominated mailbox before retaining credentials.
+    with connect(provider,mailbox,token,mail_factory):pass
+    store.write(provider,record)
+    return {'provider':provider,'connected':True,'mode':'read_only_review'}
+
+def google_refresh(data):
+    if data.get('token_uri')!=TOKEN or data.get('scopes')!=GOOGLE_SCOPES:raise ValueError('Unexpected cached Google configuration')
+    from google.oauth2.credentials import Credentials
+    from google.auth.transport.requests import Request
+    creds=Credentials.from_authorized_user_info(data,scopes=GOOGLE_SCOPES)
+    if not creds.valid:creds.refresh(Request())
+    return creds.token,google_data(creds)
+
+def token_for_review(store,provider,*,confirmed=False,refresh_google=None,cache_factory=None,app_factory=None):
+    if not confirmed:raise ValueError('Explicit mailbox review approval required')
+    saved=store.read(provider)
+    if saved is None:raise ValueError('No enrolled mailbox')
+    revision,record=saved
+    mailbox=address(record['mailbox'])
+    if provider=='gmail':
+        token,updated=(refresh_google or google_refresh)(record['credentials'])
+        record['credentials']=updated
+    elif provider=='outlook':
+        cache=(cache_factory or ms_cache)()
+        cache.deserialize(record['cache'])
+        app=(app_factory or ms_factory)(str(uuid.UUID(record['client_id'])),cache)
+        token=ms_token(app,mailbox)
+        record['cache']=cache.serialize()
+    else:raise ValueError('Unsupported provider')
+    xoauth2(mailbox,token)
+    # Fail closed on concurrent disconnection/replacement rather than reviving an old session.
+    store.write(provider,record,expected=revision)
+    return mailbox,token
+
+def review_saved(store,ledger,provider,*,confirmed=False,limit=20,mail_factory=None,**kwargs):
+    mailbox,token=token_for_review(store,provider,confirmed=confirmed,**kwargs)
+    store.guard()
+    return review_mailbox(provider,mailbox,token,ledger,dedicated_confirmed=True,limit=limit,factory=mail_factory)
