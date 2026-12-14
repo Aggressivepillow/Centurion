@@ -1159,9 +1159,30 @@ class App:
         ttk.Button(actions,text='Research lead',command=self.show_research_lead).pack(side='left',padx=4)
         checks=ttk.Frame(self.planning);checks.pack(fill='x',pady=4)
         ttk.Button(checks,text='Verify original listing',command=self.verify_original_listing).pack(side='left',padx=4)
+        ttk.Button(checks,text='Post-claim follow-ups',command=self.show_post_claim_followups).pack(side='left',padx=4)
         self.refresh_pause_status()
-    def verify_original_listing(self):
-        i=self.selected(self.plan_tree)
+    def show_post_claim_followups(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Follow-ups','Select your active self profile in Identity vault first.')
+        chosen=[None]
+        def show(v):
+            from .listing_verification import followup_rows
+            rows=followup_rows(self.core.root,v,self.core.registry,self.core.delivery,profile)
+            dialog=tk.Toplevel(self.w);dialog.title('Post-claim listing follow-ups');dialog.geometry('1060x520')
+            ttk.Label(dialog,text='Derived local schedule for current directly linked claims. No external checks are automatic. Open an exact listing review to record actual observations.',wraplength=1000).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('Broker',190),('Status',270),('Follow-up',260),('Due UTC',230),('Due?',75)])
+            for row in rows:tree.insert('','end',iid=row['id'],values=(row['broker'],row['status'].replace('_',' '),row['reason'].replace('_',' '),row['due'],'Yes' if row['is_due'] else 'No'))
+            def select():
+                i=self.selected(tree)
+                if i:chosen[0]=i;dialog.destroy()
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=6)
+            ttk.Button(bar,text='Review selected listing',command=select).pack(side='left',padx=6)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=6)
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
+        if chosen[0]:self.verify_original_listing(chosen[0])
+    def verify_original_listing(self,exposure_id=None):
+        i=exposure_id or self.selected(self.plan_tree)
         if not i:return
         def run(v):
             from . import listing_verification as verify
@@ -1172,7 +1193,7 @@ class App:
             info=tk.StringVar()
             def refresh():
                 r=verify.review(*args)
-                info.set(r['status'].replace('_',' ')+' • '+str(r['guided_absence_checks'])+' guided checks after current claim')
+                info.set(r['status'].replace('_',' ')+' • '+str(r['guided_absence_checks'])+' guided checks after current claim. Follow-up: '+(r['followup_due'] or 'Not scheduled')+' ('+r['followup_reason'].replace('_',' ')+')')
             ttk.Label(dialog,textvariable=info,wraplength=710).pack(anchor='w',padx=10,pady=8)
             def visit():
                 if messagebox.askyesno('Visit listing','Open the exact saved listing in your browser? The site may log the visit.',parent=dialog):

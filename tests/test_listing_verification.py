@@ -82,3 +82,30 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(next(r for r in prioritize(result)['items'] if r['code']=='presence_after_claim')['priority'],'High')
         self.v.revoke(self.profile)
         with self.assertRaises(ValueError):read(3)
+
+    def test_derived_followup_schedule(self):
+        from privacy_guardian.profile_report import report
+        from privacy_guardian.listing_verification import followup_rows
+        def read(day):
+            return followup_rows(self.root,self.v,self.c.registry,self.c.delivery,self.profile,now=self.now+timedelta(days=day))
+        self.assertEqual(read(0),[])
+        self.claim()
+        self.assertTrue(read(0)[0]['is_due'])
+        self.assertEqual(read(0)[0]['reason'],'first_guided_review')
+        self.record(1)
+        self.assertFalse(read(1)[0]['is_due'])
+        self.assertTrue(read(2)[0]['is_due'])
+        self.assertEqual(read(2)[0]['reason'],'second_guided_absence_check')
+        self.record(2)
+        self.assertFalse(read(2)[0]['is_due'])
+        self.assertTrue(read(32)[0]['is_due'])
+        self.assertEqual(read(32)[0]['reason'],'routine_absence_recheck')
+        self.record(33,'access_blocked')
+        self.assertFalse(read(33)[0]['is_due'])
+        self.assertTrue(read(40)[0]['is_due'])
+        self.assertEqual(read(40)[0]['reason'],'retry_inconclusive_review')
+        self.assertEqual(report(self.root,self.v,self.profile,self.c.delivery,now=self.now+timedelta(days=40))['post_claim_followups'],{'scheduled':1,'due':1,'upcoming':0})
+        other=self.v.put({'legal_name':'Other Synthetic Person'},'self')
+        self.assertEqual(followup_rows(self.root,self.v,self.c.registry,self.c.delivery,other,now=self.now+timedelta(days=40)),[])
+        self.v.revoke(self.profile)
+        with self.assertRaises(ValueError):read(40)

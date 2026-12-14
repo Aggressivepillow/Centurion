@@ -26,7 +26,7 @@ def report(root,vault,profile_id,delivery,*,now=None):
         if data is not None:result['adult_subject_cases']=data
         return result
     active_self(vault,profile_id)
-    exposures=[];watches=[];services=[];patterns=Counter();verification=Counter()
+    exposures=[];watches=[];services=[];patterns=Counter();verification=Counter();followups=Counter()
     if (root/'exposures.vault').exists():
         l=ExposureLedger(root/'exposures.vault',vault.key)
         exposures=[x for x in l.list(vault,now) if x['state']!='authorization_unavailable' and l.get(x['id'])['profile_id']==profile_id]
@@ -47,7 +47,11 @@ def report(root,vault,profile_id,delivery,*,now=None):
                         continue
                     try:
                         if data['profile_id']!=profile_id:raise ValueError('Profile changed')
-                        status=classify(l,vault,item['id'],data,broker,requests,cases,now=now)['status']
+                        correlated=classify(l,vault,item['id'],data,broker,requests,cases,now=now)
+                        status=correlated['status']
+                        if correlated['followup_due'] is not None:
+                            followups['scheduled']+=1
+                            followups['due' if correlated['followup_is_due'] else 'upcoming']+=1
                     except (ValueError,KeyError):
                         status='correlation_unavailable'
                     verification[status]+=1
@@ -69,6 +73,7 @@ def report(root,vault,profile_id,delivery,*,now=None):
                   email_request_states=dict(req),discovery={'tracked':len(watches),'due':sum(x['due'] for x in watches)},
                   discovery_patterns=dict(patterns),
                   listing_verification=dict(verification),
+                  post_claim_followups={k:followups[k] for k in ('scheduled','due','upcoming')},
                   privacy_services={'tracked':len(services),'due':sum(x['due'] for x in services)},
                   phone_privacy={'registry_entries':len(phone),'registration_confirmed':sum(x['state']=='registration_confirmed' for x in phone),'due':sum(x['due'] for x in phone)})
     active_self(vault,profile_id)

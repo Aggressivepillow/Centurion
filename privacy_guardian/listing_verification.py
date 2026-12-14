@@ -32,7 +32,7 @@ def classify(ledger,vault,i,data,broker,requests,cases,*,now):
     broker.validate()
     if broker.id!=data['broker_id'] or listing_url(data['url'],broker)!=data['url']:
         raise ValueError('Listing or registry changed')
-    if ledger.get(i)!=data:raise ValueError('Listing changed during correlation')
+    if ledger.get(i)!=data or data['updated']>t:raise ValueError('Listing changed or observation is later than review time')
     from .planning import ROUTES
     route=ROUTES.get(broker.domain)
     claims=[]
@@ -65,7 +65,7 @@ def classify(ledger,vault,i,data,broker,requests,cases,*,now):
     status='no_current_direct_completion_claim'
     if claim:
         if data['confidence']!='high_confidence':status='identity_review_required'
-        elif data['state']=='observed_recurrence' or (data['state']=='observed_present' and claim<data['updated']<=t):status='presence_observed_after_claim'
+        elif data['state'] in ('observed_recurrence','observed_present') and claim<data['updated']<=t:status='presence_observed_after_claim'
         elif data['state']=='operator_observed_absent' and last==data['updated'] and first:
             if last<stamp(now-timedelta(days=30)):status='absence_recheck_due'
             elif datetime.fromisoformat(last)-datetime.fromisoformat(first)>=timedelta(days=1):status='repeated_operator_observed_absence'
@@ -73,10 +73,61 @@ def classify(ledger,vault,i,data,broker,requests,cases,*,now):
         else:status='post_claim_listing_review_required'
     active_self(vault,data['profile_id'])
     if ledger.get(i)!=data:raise ValueError('Listing changed during correlation')
-    return {'status':status,'latest_direct_claim':claim,'guided_absence_checks':n,
+    result={'status':status,'latest_direct_claim':claim,'guided_absence_checks':n,
             'first_guided_absence':first,'last_guided_absence':last,
             'listing_state':data['state'],'next_review':data['next_review'],
             'source_authenticated':False,'backend_deletion_verified':False,'external_actions':0}
+    result.update(followup_schedule(result,data,now=now))
+    return result
+
+def followup_schedule(result,data,*,now):
+    """Derived local reminders, never provider deadlines or authorization to act."""
+    claim=result['latest_direct_claim']
+    due=None;reason='no_current_claim'
+    if claim is not None:
+        status=result['status']
+        updated=data['updated']
+        if status=='presence_observed_after_claim':
+            due=updated;reason='reconcile_observed_presence'
+        elif status=='identity_review_required':
+            due=max(claim,updated);reason='corroborate_identity'
+        elif status in ('single_operator_observed_absence','repeated_operator_observed_absence','absence_recheck_due'):
+            first=datetime.fromisoformat(result['first_guided_absence'])
+            last=datetime.fromisoformat(result['last_guided_absence'])
+            repeated=last-first>=timedelta(days=1)
+            due=stamp((last+timedelta(days=30)) if repeated else (first+timedelta(days=1)))
+            reason='routine_absence_recheck' if repeated else 'second_guided_absence_check'
+        elif data['state']=='review_required' and updated>claim:
+            due=stamp(datetime.fromisoformat(updated)+timedelta(days=7));reason='retry_inconclusive_review'
+        else:
+            due=max(claim,updated);reason='first_guided_review'
+    return {'followup_due':due,'followup_reason':reason,'followup_is_due':bool(due and due<=stamp(now))}
+
+def followup_rows(root,vault,registry,delivery,profile_id,*,now=None):
+    """Selected-self local schedule; no new records or external requests."""
+    root=Path(root).resolve()
+    if any(p.resolve()!=root for p in (vault.path.parent,registry.path.parent,delivery.path.parent)):
+        raise ValueError('Data directory mismatch')
+    active_self(vault,profile_id)
+    now=now or datetime.now(timezone.utc);stamp(now)
+    if not (root/'exposures.vault').is_file():return []
+    ledger=ExposureLedger(root/'exposures.vault',vault.key)
+    brokers={b.id:b for b in registry.list()}
+    requests=delivery.list();cases=listing_cases(ledger)
+    rows=[]
+    for item in ledger.list(vault,now):
+        if item['state']=='authorization_unavailable':continue
+        data=ledger.get(item['id'])
+        if data['profile_id']!=profile_id:continue
+        broker=brokers.get(data['broker_id'])
+        if broker is None:continue
+        try:r=classify(ledger,vault,item['id'],data,broker,requests,cases,now=now)
+        except (KeyError,ValueError):continue
+        if r['followup_due'] is not None:
+            rows.append({'id':item['id'],'broker':broker.name,'status':r['status'],
+                         'due':r['followup_due'],'reason':r['followup_reason'],'is_due':r['followup_is_due']})
+    active_self(vault,profile_id)
+    return sorted(rows,key=lambda row:(not row['is_due'],row['due'],row['broker'],row['id']))
 
 def open_original(root,vault,registry,delivery,i,*,confirmed=False,opener=None):
     if confirmed is not True:raise ValueError('Explicit browser visit approval required')
