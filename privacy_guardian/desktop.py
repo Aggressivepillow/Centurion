@@ -1134,7 +1134,7 @@ class App:
     def build_profiles(self):
         ttk.Label(self.profiles,text='Profiles are encrypted locally. Passphrase required for each operation. No profile data is transmitted.').pack(anchor='w')
         bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)
-        for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Edit addresses',self.edit_addresses),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
+        for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Identify profiles',self.identify_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Edit addresses',self.edit_addresses),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
             ttk.Button(bar,text=name,command=cmd).pack(side='left',padx=3)
         self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)])
         ttk.Label(self.profiles,text='Use fictional data during the pilot. Preserve the wrapped key and encrypted backup separately.').pack(anchor='w',pady=8)
@@ -1156,6 +1156,26 @@ class App:
         self.pt.delete(*self.pt.get_children())
         for i in v.list_profiles():self.pt.insert('','end',iid=i,values=(i,v.get(i)['authorization']))
     def list_profiles(self):self.with_vault(self.render_profiles)
+    def identify_profiles(self):
+        if not messagebox.askyesno('Local profile names','Temporarily display saved profile names on this screen? Nothing will be sent or logged. Close the dialog before sharing your screen.'):return
+        def show(v):
+            dialog=tk.Toplevel(self.w);dialog.title('Identify profiles — local only');dialog.geometry('900x350')
+            ttk.Label(dialog,text='Select the correct name, then click Select profile. The main list retains IDs only.',wraplength=850).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('Legal name',300),('Profile ID',360),('Authorization',150)])
+            for i,name,authorization in v.identification_rows():
+                tree.insert('','end',iid=i,values=(name, i, authorization))
+            def choose():
+                i=self.selected(tree)
+                if not i:return
+                self.render_profiles(v)
+                if self.pt.exists(i):
+                    self.pt.selection_set(i);self.pt.focus(i);self.pt.see(i)
+                dialog.destroy()
+            bar=ttk.Frame(dialog);bar.pack(pady=8)
+            ttk.Button(bar,text='Select profile',command=choose).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='left',padx=4)
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
     def add_profile(self):
         answer=messagebox.askyesnocancel('Authorization','Is this your own profile? Choose No only for an adult who has explicitly consented.')
         if answer is None:return

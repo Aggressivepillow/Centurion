@@ -100,6 +100,21 @@ class Vault:
             self._check(db)
             return [r[0] for r in db.execute('SELECT id FROM profiles ORDER BY id')]
 
+    def identification_rows(self):
+        """Authenticated local name/ID summary; no address, phone or email."""
+        result=[]
+        with self._db() as db:
+            self._check(db)
+            for i,blob in db.execute('SELECT id,ciphertext FROM profiles ORDER BY id'):
+                data=json.loads(_open(self.key,blob,_aad(i)))
+                name=data['attributes'].get('legal_name')
+                if isinstance(name,list):name=' / '.join(name)
+                if not isinstance(name,str) or not name.strip():name='(no legal name)'
+                # Avoid terminal/control and bidi formatting in displayed names.
+                name=''.join(c if c.isprintable() else ' ' for c in name)
+                result.append((i,name,data['authorization']))
+        return result
+
     def set_aliases(self,profile_id,aliases,*,confirmed=False):
         """Edit only self-profile search aliases, retaining its stable ID and legal name."""
         from .name_variants import clean,suggestions
