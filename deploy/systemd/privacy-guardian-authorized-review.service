@@ -1,0 +1,11 @@
+[Unit]
+Description=Privacy Guardian authorized local aggregate review
+[Service]
+Type=oneshot
+WorkingDirectory=%h/privacy-guardian
+ExecStart=%h/privacy-guardian/.venv/bin/python -m privacy_guardian.service_cli review
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
+TimeoutStartSec=120
+RestrictAddressFamilies=AF_UNIX

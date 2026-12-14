@@ -22,3 +22,12 @@ token.json
 build/
 dist/
 *.spec
+
+# Aggregate local monitoring output and migration controls
+review-status.json
+service-review-status.json
+migration-manifest.json
+EXTERNAL_ACTIONS_PAUSED
+RECOVERY_REVIEW_REQUIRED
+MIGRATION_RETIRED
+MIGRATION_CUTOVER_PENDING

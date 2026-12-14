@@ -1,0 +1,8 @@
+[Unit]
+Description=Hourly authorized Privacy Guardian local review
+[Timer]
+OnCalendar=hourly
+OnStartupSec=2min
+Persistent=true
+[Install]
+WantedBy=timers.target

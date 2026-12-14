@@ -12,7 +12,7 @@ def main():
     a=p.parse_args()
     try:
         if a.command=='enroll':
-            print('Windows account can recover the full vault key without the passphrase for 30 days. Same-account software may recover it too.')
+            print('Your OS account can recover the full vault key without the passphrase for 30 days. Same-account software may recover it too. Linux requires an available unlocked Secret Service keyring.')
             if input('Type ENROLL to authorize: ')!='ENROLL':return
             r=enroll(a.root,getpass.getpass('Vault passphrase: '),confirmed=True)
         elif a.command=='revoke':

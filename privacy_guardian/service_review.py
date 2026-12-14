@@ -43,7 +43,7 @@ def review(root,key,now):
                     if data['profile_id'] in active and data['next_review'] and data['next_review']<=t:counts[kind]+=1
     return {n:counts[n] for n in ('manual_request','email_review','authorization_review','listing_review','discovery_review')}
 
-def run(root,*,now=None,backend=dpapi):
+def run(root,*,now=None,backend=None):
     root=Path(root)
     if not root.is_dir():raise ValueError('Local data directory required')
     now=now or datetime.now(timezone.utc)

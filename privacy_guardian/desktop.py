@@ -547,15 +547,15 @@ class App:
         ttk.Button(bar,text='Scheduled monitor status',command=self.show_scheduled_status).pack(side='left',padx=4)
         ttk.Button(bar,text='Run locked check now',command=self.run_locked_check).pack(side='left',padx=4)
         servicebar=ttk.Frame(self.maintenance);servicebar.pack(fill='x',pady=4)
-        ttk.Button(servicebar,text='Enroll Windows local review key',command=self.enroll_service_key).pack(side='left',padx=4)
+        ttk.Button(servicebar,text='Enroll OS local review key',command=self.enroll_service_key).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Revoke local review key',command=self.revoke_service_key).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Run authorized review',command=self.run_service_review).pack(side='left',padx=4)
         self.health_text=tk.StringVar(value='Run diagnostics to inspect local database integrity and procedure freshness.')
         ttk.Label(self.maintenance,textvariable=self.health_text,wraplength=930,justify='left').pack(anchor='w',pady=8)
         ttk.Label(self.maintenance,text='Diagnostics do not verify live broker integrations or provider credentials. Passphrase change keeps the same data encryption key, and old backups retain their previous passphrase. Close other instances and make a verified backup first.',wraplength=930).pack(anchor='w',pady=12)
     def enroll_service_key(self):
-        if sys.platform!='win32':return messagebox.showinfo('Local review','Windows DPAPI only. Continue using locked or manually unlocked monitoring.')
-        if not messagebox.askyesno('Optional Windows key enrollment','Allow this Windows account to decrypt the full vault key without a passphrase for up to 30 days? Other software running as this account may be able to recover the key, including access to saved OAuth credentials. The scheduled review itself is local-only. Use only on a trusted computer. This does not install a task.'):return
+        if sys.platform not in ('win32','linux'):return messagebox.showinfo('Local review','No supported OS credential provider. Continue using locked or manually unlocked monitoring.')
+        if not messagebox.askyesno('Optional OS key enrollment','Allow this OS account to decrypt the full vault key without a passphrase for up to 30 days? Linux requires an available unlocked Secret Service keyring. Other software running as this account may be able to recover the key, including access to saved OAuth credentials. The scheduled review itself is local-only. Use only on a trusted computer. This does not install a task.'):return
         secret=self.ask_secret('Vault passphrase')
         if secret is None:return
         try:
@@ -567,11 +567,11 @@ class App:
         if not messagebox.askyesno('Revoke local review','Delete the local protected credential and its last status? Stop any running scheduled review first. Copies and previously unlocked processes are unaffected.'):return
         try:
             from .service_credentials import revoke
-            revoke(self.core.root,confirmed=True)
-            messagebox.showinfo('Local review','Local credential removed. Remove the optional scheduled task separately.')
+            r=revoke(self.core.root,confirmed=True)
+            messagebox.showinfo('Local review','Local credential disabled. Remove the optional scheduled task separately. '+('Verify or remove the keyring entry manually; deletion is not guaranteed.' if r['keyring_cleanup']!='not_applicable' else ''))
         except Exception:messagebox.showerror('Local review','Revocation failed.')
     def run_service_review(self):
-        if not messagebox.askyesno('Local review','Run one local aggregate check using the optional Windows protected key? No mailbox or broker contact.'):return
+        if not messagebox.askyesno('Local review','Run one local aggregate check using the optional OS protected key? No mailbox or broker contact.'):return
         try:
             from .service_review import run
             import json
