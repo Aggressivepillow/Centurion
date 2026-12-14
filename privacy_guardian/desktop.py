@@ -9,7 +9,7 @@ from tkinter import ttk, messagebox, simpledialog, filedialog
 from .desktop_core import DesktopCore,filter_brokers
 from .operations_web import LABELS
 from .outbound import PROCEDURES
-from .monitor import write_status
+from .monitor import write_status,read_status
 from .review_queue import queue as review_queue
 
 class App:
@@ -541,9 +541,19 @@ class App:
         bar=ttk.Frame(self.maintenance);bar.pack(fill='x',pady=10)
         ttk.Button(bar,text='Run local diagnostics',command=self.refresh_health).pack(side='left',padx=4)
         ttk.Button(bar,text='Change vault passphrase',command=self.change_passphrase).pack(side='left',padx=4)
+        ttk.Button(bar,text='Scheduled monitor status',command=self.show_scheduled_status).pack(side='left',padx=4)
+        ttk.Button(bar,text='Run locked check now',command=self.run_locked_check).pack(side='left',padx=4)
         self.health_text=tk.StringVar(value='Run diagnostics to inspect local database integrity and procedure freshness.')
         ttk.Label(self.maintenance,textvariable=self.health_text,wraplength=930,justify='left').pack(anchor='w',pady=8)
         ttk.Label(self.maintenance,text='Diagnostics do not verify live broker integrations or provider credentials. Passphrase change keeps the same data encryption key, and old backups retain their previous passphrase. Close other instances and make a verified backup first.',wraplength=930).pack(anchor='w',pady=12)
+    def show_scheduled_status(self):
+        r=read_status(self.core.root)
+        self.health_text.set('Locked monitor: '+r['freshness']+(' • '+r['status']+' • '+r['checked_at']+' • due count: '+str(r['total']) if 'status' in r else '')+'\nEncrypted discovery and exposure schedules and current subject authorization are not checked. A recent snapshot does not prove a timer is installed or running.')
+    def run_locked_check(self):
+        try:
+            write_status(self.core.root)
+            self.show_scheduled_status()
+        except Exception:messagebox.showerror('Monitor','Local snapshot unavailable.')
     def refresh_health(self):
         try:
             import json
@@ -643,7 +653,8 @@ def main():
         run()
         return
     if a.review_once:
-        write_status(a.root or Path.home()/'.privacy-guardian')
+        result=write_status(a.root or Path.home()/'.privacy-guardian')
+        if result['status']=='unavailable':raise SystemExit(2)
         return
     if a.smoke_test:
         with TemporaryDirectory() as t:
