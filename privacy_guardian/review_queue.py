@@ -1,0 +1,26 @@
+"""Unified local review queue. No network, no automatic external actions."""
+from datetime import datetime,timezone
+from .operations import Operations
+from .outbound import DeliveryLedger
+from .exposure import ExposureLedger
+
+def queue(root,vault,now=None):
+    from pathlib import Path
+    root=Path(root)
+    if root.resolve()!=vault.path.parent.resolve():raise ValueError('Vault directory mismatch')
+    now=now or datetime.now(timezone.utc)
+    vault.list_profiles()
+    rows=[]
+    for item in Operations(root/'operations.db').status(now)['due']:
+        rows.append({'kind':'manual_request','id':item['procedure_id'],'state':item['state'],'due':item['due']})
+    for item in DeliveryLedger(root/'delivery.db').due(now):
+        # Revoked/deleted subjects must not trigger outbound follow-up recommendations.
+        try:active=vault.get(item['profile_id'])['authorization']=='self'
+        except KeyError:active=False
+        rows.append({'kind':'email_review' if active else 'authorization_review',
+                     'id':item['id'],'state':item['state'] if active else 'authorization_unavailable','due':item['next_review'] if active else None})
+    if (root/'exposures.vault').exists():
+        for item in ExposureLedger(root/'exposures.vault',vault.key).list(vault,now):
+            if item['due']:
+                rows.append({'kind':'listing_review','id':item['id'],'state':item['state'],'due':item['next_review']})
+    return sorted(rows,key=lambda r:(r['due'] is not None,r['due'] or '',r['kind'],r['id']))

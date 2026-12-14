@@ -1,0 +1,13 @@
+# v0.17 — expanded procedures and unified review
+
+People Data Labs official U.S. opt-out form https://www.peopledatalabs.com/do-not-sell-or-share and privacy center https://privacy.peopledatalabs.com/ reviewed 2026-12-13. Sale/sharing opt-out and other rights requests are separate assisted procedures; submit yourself after reviewing current eligibility and required acknowledgments. No claim that the provider holds a matching record or deletes all data.
+
+ZoomInfo professional profile removal is supported as an approved email request (privacy@zoominfo.com), based on the official Trust Center https://www.zoominfo.com/trust-center and privacy policy https://assets.ctfassets.net/kyld7105l6mt/1p7Oc2CKm5p9rrolTM5q6O/dae50888e08da5ac76bf7480190776b6/ZoomInfo_Privacy_Policy__Final_10.2025_.pdf sections VI and XIV. Reviewed 2026-12-13. Individual profile removal, not removal of company profiles. The email adapter uses the same explicit review, minimal disclosure, active self profile and duplicate suppression controls as Apollo and Traackr. No live sends tested.
+
+After locally enrolling an authorized dedicated mailbox, run:
+    python -m privacy_guardian.mail_watch_cli gmail --polls 4 --interval 900
+This is a foreground session, not an installed service. Requires explicit consent and vault passphrase. The interval is 15–60 minutes, at most 24 polls and at most eight hours between first and last poll. Ctrl+C stops. It retains unlocked key material in process memory until exit; do not run on a shared or untrusted computer. A failed refresh or review stops the session rather than retrying. Only aggregate candidate counts are output, not messages or personal data. Repeated counts may include the same message. No automatic acknowledgment, sender authentication, link opening or sends. Provider access and token renewal remain untested live.
+
+Unified review queue:
+    python -m privacy_guardian.review_queue_cli
+The desktop Exposure Review tab also shows aggregate due reviews. Queue combines manual requests, email reviews and encrypted listing reviews. Revoked/deleted profile email cases are labeled authorization review, and listing rechecks are suppressed. The manual tracker is still single-subject and does not enforce a profile ID. Queue is a local review aid, not an independent verification engine or automatic scheduler. No documented permission for automated broker listing fetches was established in this batch; actual browser observations remain assisted. No scraping or access-control bypass. Tests use fictional records and fake transports.

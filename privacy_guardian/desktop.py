@@ -8,6 +8,7 @@ from .desktop_core import DesktopCore,filter_brokers
 from .operations_web import LABELS
 from .outbound import PROCEDURES
 from .monitor import write_status
+from .review_queue import queue as review_queue
 
 class App:
     def __init__(self,window,core):
@@ -160,7 +161,7 @@ class App:
     def build_exposures(self):
         ttk.Label(self.exposures,text='Inspect your own public listings. Select a broker and a self profile in the other tabs.',wraplength=900).pack(anchor='w')
         bar=ttk.Frame(self.exposures);bar.pack(fill='x',pady=8)
-        for name,fn in [('Search Google',lambda:self.search_exposure('google')),('Search Bing',lambda:self.search_exposure('bing')),('Record listing',self.add_exposure),('List / due',self.list_exposures),('Open listing',self.open_exposure),('History',self.exposure_history)]:
+        for name,fn in [('Search Google',lambda:self.search_exposure('google')),('Search Bing',lambda:self.search_exposure('bing')),('Record listing',self.add_exposure),('List / due',self.list_exposures),('All due reviews',self.show_review_queue),('Open listing',self.open_exposure),('History',self.exposure_history)]:
             ttk.Button(bar,text=name,command=fn).pack(side='left',padx=3)
         self.xt=self.tree(self.exposures,[('Broker ID',230),('State',220),('Confidence',160),('Next review UTC',230),('Due',80)])
         row=ttk.Frame(self.exposures);row.pack(fill='x',pady=8)
@@ -169,6 +170,14 @@ class App:
         ttk.Button(row,text='Record actual observation',command=self.record_exposure).pack(side='left')
         ttk.Button(row,text='Clear display',command=lambda:self.xt.delete(*self.xt.get_children())).pack(side='left',padx=4)
         ttk.Label(self.exposures,text='A missing search result is not deletion. Record explicit absence only after checking the exact listing. No automatic scans.',wraplength=920).pack(anchor='w')
+    def show_review_queue(self):
+        def show(v):
+            items=review_queue(self.core.root,v)
+            counts={}
+            for item in items:counts[item['kind']]=counts.get(item['kind'],0)+1
+            detail='\n'.join(k+': '+str(n) for k,n in sorted(counts.items()))
+            messagebox.showinfo('All due reviews',detail or 'No currently due reviews. This does not prove no exposure.')
+        self.with_vault(show)
     def exposure_selection(self):
         broker=self.selected(self.bt);profile=self.selected(self.pt)
         if not broker or not profile:

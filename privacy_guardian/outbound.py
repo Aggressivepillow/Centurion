@@ -30,6 +30,15 @@ PROCEDURES={
   'scope':'business contact database opt-out and deletion request',
   'target':'business contact database',
   'sender_domain':'apollo.io',
+ },
+ 'zoominfo-profile':{
+  'recipient':'privacy@zoominfo.com',
+  'source':'https://www.zoominfo.com/trust-center',
+  'policy_source':'https://assets.ctfassets.net/kyld7105l6mt/1p7Oc2CKm5p9rrolTM5q6O/dae50888e08da5ac76bf7480190776b6/ZoomInfo_Privacy_Policy__Final_10.2025_.pdf',
+  'reviewed':'2026-12-13',
+  'scope':'individual professional profile removal',
+  'target':'professional directory',
+  'sender_domain':'zoominfo.com',
  }
 }
 HOSTS={'gmail':'smtp.gmail.com','outlook':'smtp.office365.com'}
@@ -67,7 +76,8 @@ def build_request(vault,profile_id,procedure_id,sender,*,email_index=0,today=Non
     msg['To']=p['recipient']
     msg['Subject']='Personal information privacy request'
     msg['Message-ID']=make_msgid(domain=sender.split('@')[1])
-    msg.set_content(f"""Hello,\n\nI am requesting deletion of personal information about me that your {p['target']} maintains, where applicable or voluntarily available. Please let me know your process and any lawful limitations. If you need to verify my identity, please provide your official verification procedure.\n\nName: {name}\nAssociated email: {subject_email}\n\nPlease confirm the scope and outcome of the request. Thank you.\n""")
+    request='I am requesting removal of my individual Professional Profile from your Directory, and deletion of associated personal information where applicable.' if procedure_id=='zoominfo-profile' else f'I am requesting deletion of personal information about me that your {p["target"]} maintains, where applicable or voluntarily available.'
+    msg.set_content(f"""Hello,\n\n{request} Please let me know your process and any lawful limitations. If you need to verify my identity, please provide your official verification procedure.\n\nName: {name}\nAssociated email: {subject_email}\n\nPlease confirm the scope and outcome of the request. Thank you.\n""")
     return msg
 
 class DeliveryLedger:
