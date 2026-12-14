@@ -406,43 +406,53 @@ class App:
             from .exposure import active_self
             active_self(v,profile)
             dialog=tk.Toplevel(self.w);dialog.title('Free discovery workbench');dialog.geometry('950x620')
-            ttk.Label(dialog,text='Select up to five mapped broker domains. Search opens your normal browser and discloses your name. Paste only specific HTTPS listing URLs, one per line. No search result is saved or considered a verified exposure.',wraplength=900).pack(anchor='w',padx=8,pady=6)
-            brokers=work.routes(self.core.registry)
+            ttk.Label(dialog,text='Select up to five mapped or research-only broker domains. Research-only entries cannot submit removal requests. Search opens your normal browser and discloses your name. Paste only specific HTTPS listing URLs, one per line. No search result is saved or considered a verified exposure.',wraplength=900).pack(anchor='w',padx=8,pady=6)
+            from .planning import ROUTES
+            brokers=work.routes(self.core.registry,include_research=True)
             choices=tk.Listbox(dialog,selectmode='extended',exportselection=False,height=7)
             choices.pack(fill='x',padx=8)
-            for b in brokers:choices.insert('end',b.name+' — '+b.domain)
+            for b in brokers:choices.insert('end',b.name+' — '+b.domain+(' [research only]' if b.domain not in ROUTES else ' [mapped]'))
             def ids():return [brokers[i].id for i in choices.curselection()]
             def act(kind):
                 try:
                     selected=ids()
                     if kind=='watch':
                         if messagebox.askyesno('Enroll watches','Create recurring local reminders for these selected brokers? No search is sent.',parent=dialog):
-                            r=work.enroll_watches(self.core.root,v,self.core.registry,profile,selected,confirmed=True)
+                            r=work.enroll_watches(self.core.root,v,self.core.registry,profile,selected,confirmed=True,include_research=True)
                             messagebox.showinfo('Discovery',str(len(r['watch_ids']))+' watches enrolled or already present.',parent=dialog)
                     elif messagebox.askyesno('Grouped search','Send your name and the selected broker domains to '+kind+' in your normal browser?',parent=dialog):
-                        work.group_search(self.core.root,v,self.core.registry,profile,selected,kind,confirmed=True)
-                except Exception:messagebox.showerror('Discovery','Select one to five current mapped brokers; operation rejected or unavailable.',parent=dialog)
+                        work.group_search(self.core.root,v,self.core.registry,profile,selected,kind,confirmed=True,include_research=True)
+                except Exception:messagebox.showerror('Discovery','Select one to five current mapped or research-only brokers; operation rejected or unavailable.',parent=dialog)
             bar=ttk.Frame(dialog);bar.pack(fill='x',pady=4)
             for label,kind in [('Search Google','google'),('Search Bing','bing'),('Enroll watches','watch')]:
                 ttk.Button(bar,text=label,command=lambda k=kind:act(k)).pack(side='left',padx=4)
+            def select_due():
+                try:
+                    due=set(work.due_group(self.core.root,v,self.core.registry,profile,include_research=True))
+                    choices.selection_clear(0,'end')
+                    for n,b in enumerate(brokers):
+                        if b.id in due:choices.selection_set(n)
+                    if not due:messagebox.showinfo('Discovery','No current due mapped or research watches.',parent=dialog)
+                except Exception:messagebox.showerror('Discovery','Due selection unavailable.',parent=dialog)
+            ttk.Button(bar,text='Select next due group',command=select_due).pack(side='left',padx=4)
             entry=tk.Text(dialog,height=5,wrap='none');entry.pack(fill='x',padx=8)
             found=[]
             results=tk.Listbox(dialog,exportselection=False,height=6);results.pack(fill='both',expand=True,padx=8,pady=5)
             def triage():
                 try:
-                    data=work.candidates(self.core.root,v,self.core.registry,profile,ids(),entry.get('1.0','end-1c'))
+                    data=work.candidates(self.core.root,v,self.core.registry,profile,ids(),entry.get('1.0','end-1c'),include_research=True)
                     found[:]=data['candidates'];results.delete(0,'end')
                     for r in found:results.insert('end',r['broker_id']+' — '+r['url'])
                     entry.delete('1.0','end')
                     messagebox.showinfo('Candidates',str(len(found))+' unverified candidates; '+str(data['rejected_count'])+' invalid/out-of-scope lines rejected.',parent=dialog)
-                except Exception:messagebox.showerror('Candidates','Invalid or oversized input; select up to five mapped brokers.',parent=dialog)
+                except Exception:messagebox.showerror('Candidates','Invalid or oversized input; select up to five mapped or research-only brokers.',parent=dialog)
             def open_one():
                 selection=results.curselection()
                 if not selection:return
                 r=found[selection[0]]
                 if r['broker_id'] not in ids():return messagebox.showinfo('Candidate','Select the original broker again.',parent=dialog)
                 if messagebox.askyesno('Open candidate','Visit this unverified broker URL in your normal browser? The site may log the visit. Inspect your own listing before recording it separately.',parent=dialog):
-                    try:work.open_candidate(self.core.root,v,self.core.registry,profile,r['broker_id'],r['url'],confirmed=True)
+                    try:work.open_candidate(self.core.root,v,self.core.registry,profile,r['broker_id'],r['url'],confirmed=True,include_research=True)
                     except Exception:messagebox.showerror('Candidate','Visit rejected or unavailable.',parent=dialog)
             def record_one():
                 selection=results.curselection()
@@ -456,7 +466,7 @@ class App:
                 def save():
                     value=excerpt.get('1.0','end-1c')
                     try:
-                        data=work.record_candidate(self.core.root,v,self.core.registry,profile,r['broker_id'],r['url'],value,confirmed=True)
+                        data=work.record_candidate(self.core.root,v,self.core.registry,profile,r['broker_id'],r['url'],value,confirmed=True,include_research=True)
                         excerpt.delete('1.0','end');detail.destroy()
                         dialog.grab_set()
                         self.render_exposures(v)

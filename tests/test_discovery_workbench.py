@@ -76,3 +76,38 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIsNone(w.record_candidate(*args,confirmed=True,today=self.today)['id'])
         self.v.revoke(self.i)
         with self.assertRaises(ValueError):w.record_candidate(*args,confirmed=True,today=self.today)
+
+    def test_research_scope_is_separate_and_corroborated(self):
+        from privacy_guardian.planning import ROUTES
+        from privacy_guardian.discovery_session import Session
+        from privacy_guardian.discovery_workbench import routes
+        from datetime import datetime,timezone
+        default={b.domain for b in routes(self.c.registry,today=self.today)}
+        expanded={b.domain for b in routes(self.c.registry,today=self.today,include_research=True)}
+        self.assertEqual(expanded-default,{'spokeo.com','nuwber.com','beenverified.com'})
+        self.assertNotIn('spokeo.com',ROUTES)
+        with self.assertRaises(ValueError):w.group_search(*self.args,['spokeo'],confirmed=True,today=self.today,opener=lambda u:self.fail())
+        seen=[]
+        self.assertTrue(w.group_search(*self.args,['spokeo'],confirmed=True,today=self.today,include_research=True,opener=lambda u:seen.append(u) or True))
+        self.assertIn('site:spokeo.com',parse_qs(urlsplit(seen[0]).query)['q'][0])
+        url='https://spokeo.com/fictional'
+        r=w.candidates(*self.args,['spokeo'],url,today=self.today,include_research=True)
+        self.assertEqual(len(r['candidates']),1)
+        r=w.record_candidate(*self.args,'spokeo',url,'Synthetic Subject private@example.invalid 555-555-0100',confirmed=True,today=self.today,include_research=True)
+        self.assertIsNotNone(r['id'])
+        self.assertEqual(self.c.removal_plan(self.v)[0]['recommended_action'],'research_procedure')
+        self.assertEqual(self.c.delivery.list(),[])
+    def test_free_due_group_uses_current_profile_and_expiry(self):
+        from datetime import datetime,timezone,timedelta
+        now=datetime(2026,12,14,tzinfo=timezone.utc)
+        watch=self.c.discovery_watch(self.v)
+        for bid in ('spokeo','nuwber','apollo'):
+            watch.add(self.i,self.c.broker(bid),confirmed=True,now=now-timedelta(days=1))
+        other=self.v.put({'legal_name':'Synthetic Other'},'self')
+        watch.add(other,self.c.broker('beenverified'),confirmed=True,now=now-timedelta(days=2))
+        self.assertEqual(w.due_group(*self.args,now=now),['apollo'])
+        self.assertEqual(set(w.due_group(*self.args,now=now,include_research=True)),{'spokeo','nuwber','apollo'})
+        self.assertEqual(w.due_group(*self.args,now=now+timedelta(days=120),include_research=True),[])
+        self.assertEqual(len(watch.list(now)),4)
+        self.v.revoke(self.i)
+        with self.assertRaises(ValueError):w.due_group(*self.args,now=now,include_research=True)

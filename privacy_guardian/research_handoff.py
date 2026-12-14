@@ -7,7 +7,7 @@ LEADS={
  'spokeo.com':{
     'form':'https://www.spokeo.com/optout',
     'source':'https://oag.ca.gov/node/186310',
-    'secondary':'https://www.hidemeguide.com/brokers/spokeo',
+    'secondary':'https://databrokertracker.com/opt-out/spokeo/',
     'note':'Older California registration and newer independent guidance identify the public listing opt-out. Direct form retrieval unavailable; verify the current scope and instructions yourself.'},
  'nuwber.com':{
     'form':'https://nuwber.com/removal/link',
@@ -16,7 +16,7 @@ LEADS={
     'note':'Independent guidance identifies a listing removal workflow. Direct policy/form not confirmed; verify the actual route on the provider site.'},
  'beenverified.com':{
     'form':'https://www.beenverified.com/svc/optout/search/comprehensive_optouts',
-    'source':'https://databrokertracker.com/brokers/beenverified/',
+    'source':'https://databrokertracker.com/opt-out/beenverified/',
     'secondary':'https://erase-yourself.com/guides/how-to-remove-yourself-from-beenverified/',
     'note':'Registry reporting and independent guidance identify this rights request URL. Direct retrieval unavailable; scope, eligibility and verification require manual review.'},
 }
