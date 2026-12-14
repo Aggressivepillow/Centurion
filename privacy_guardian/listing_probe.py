@@ -36,8 +36,7 @@ def classify(status):
             'absence_established':False,'backend_deletion_verified':False,'state_changed':False,
             'manual_inspection_required':True}
 
-def probe(root,vault,registry,delivery,i,*,confirmed=False,transport=None,today=None):
-    if confirmed is not True:raise ValueError('Explicit single status check approval required')
+def checked_target(root,vault,registry,delivery,i,*,today=None):
     vault.require_external_actions()
     _,data,broker=context(root,vault,registry,delivery,i)
     profile=active_self(vault,data['profile_id'])
@@ -51,13 +50,17 @@ def probe(root,vault,registry,delivery,i,*,confirmed=False,transport=None,today=
     # delegated subdomains. Mapping is not evidence of permission for crawling.
     if parts.hostname not in (broker.domain,'www.'+broker.domain):
         raise ValueError('Unrecognized listing hostname; inspect manually')
-    vault.require_external_actions()
-    _,latest,current_broker=context(root,vault,registry,delivery,i)
-    if latest!=data or current_broker!=broker or active_self(vault,data['profile_id'])!=profile:
-        raise ValueError('Listing or authorization changed')
+    def guard():
+        vault.require_external_actions()
+        _,latest,current_broker=context(root,vault,registry,delivery,i)
+        if latest!=data or current_broker!=broker or active_self(vault,data['profile_id'])!=profile:
+            raise ValueError('Listing or authorization changed')
+    guard()
+    return url,profile,guard
+
+def probe(root,vault,registry,delivery,i,*,confirmed=False,transport=None,today=None):
+    if confirmed is not True:raise ValueError('Explicit single status check approval required')
+    url,_,guard=checked_target(root,vault,registry,delivery,i,today=today)
     result=classify((transport or head)(url))
-    vault.require_external_actions()
-    _,latest,current_broker=context(root,vault,registry,delivery,i)
-    if latest!=data or current_broker!=broker or active_self(vault,data['profile_id'])!=profile:
-        raise ValueError('Listing or authorization changed during check')
+    guard()
     return result

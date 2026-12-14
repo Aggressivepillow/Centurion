@@ -411,7 +411,7 @@ class App:
             brokers=work.routes(self.core.registry,include_research=True)
             choices=tk.Listbox(dialog,selectmode='extended',exportselection=False,height=7)
             choices.pack(fill='x',padx=8)
-            for b in brokers:choices.insert('end',b.name+' — '+b.domain+(' [research only]' if b.domain not in ROUTES else ' [mapped]'))
+            for b in brokers:choices.insert('end',b.name+' — '+b.domain+(' [search only; no removal route]' if b.domain in work.SEARCH_ONLY else ' [research only]' if b.domain not in ROUTES else ' [mapped]'))
             def ids():return [brokers[i].id for i in choices.curselection()]
             def act(kind):
                 try:
@@ -808,7 +808,7 @@ class App:
             from . import listing_verification as verify
             args=(self.core.root,v,self.core.registry,self.core.delivery,i)
             _,expected,_=verify.context(*args)
-            dialog=tk.Toplevel(self.w);dialog.title('Original listing verification');dialog.geometry('760x500')
+            dialog=tk.Toplevel(self.w);dialog.title('Original listing verification');dialog.geometry('760x540')
             ttk.Label(dialog,text='Review the original URL, not the search results or provider email. Explicit absence means only that the listing was not found at the inspected URL. Login walls, CAPTCHA, redirects and network errors are inconclusive.',wraplength=710).pack(anchor='w',padx=10,pady=8)
             info=tk.StringVar()
             def refresh():
@@ -828,6 +828,14 @@ class App:
                     messagebox.showinfo('HTTP status hint',str(result['http_status'] or 'Unavailable')+' — '+result['classification'].replace('_',' ')+'. Inspect the actual listing manually. No observation recorded.',parent=dialog)
                 except Exception:messagebox.showerror('HTTP status hint','Check rejected or unavailable. Use normal browser inspection.',parent=dialog)
             ttk.Button(dialog,text='Check HTTP status once',command=probe_status).pack(anchor='w',padx=10,pady=4)
+            def assess_content():
+                if not messagebox.askyesno('One content assessment','Confirm this saved URL is your own single-record public listing and that the provider permits automated GET retrieval. Send one request without credentials, redirects or scripts? Only transient text match flags are shown. No observation is saved.',parent=dialog):return
+                try:
+                    from .content_probe import inspect
+                    r=inspect(*args,confirmed=True,terms_permit=True,single_record=True)
+                    messagebox.showinfo('Content assessment',r['classification'].replace('_',' ')+' — manual inspection required. No listing state changed; no absence or deletion established.',parent=dialog)
+                except Exception:messagebox.showerror('Content assessment','Check rejected or unavailable. Inspect manually.',parent=dialog)
+            ttk.Button(dialog,text='Assess permitted listing content once',command=assess_content).pack(anchor='w',padx=10,pady=4)
             def capture_selection():
                 from .playwright_assist import available
                 if not available():return messagebox.showinfo('Optional browser','Install the optional browser build or use the manual excerpt review.',parent=dialog)

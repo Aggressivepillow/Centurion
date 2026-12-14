@@ -84,7 +84,7 @@ class WorkbenchTests(unittest.TestCase):
         from datetime import datetime,timezone
         default={b.domain for b in routes(self.c.registry,today=self.today)}
         expanded={b.domain for b in routes(self.c.registry,today=self.today,include_research=True)}
-        self.assertEqual(expanded-default,{'spokeo.com','nuwber.com','beenverified.com'})
+        self.assertEqual(expanded-default,{'spokeo.com','nuwber.com','beenverified.com'}|w.SEARCH_ONLY)
         self.assertNotIn('spokeo.com',ROUTES)
         with self.assertRaises(ValueError):w.group_search(*self.args,['spokeo'],confirmed=True,today=self.today,opener=lambda u:self.fail())
         seen=[]
@@ -111,3 +111,13 @@ class WorkbenchTests(unittest.TestCase):
         self.assertEqual(len(watch.list(now)),4)
         self.v.revoke(self.i)
         with self.assertRaises(ValueError):w.due_group(*self.args,now=now,include_research=True)
+
+    def test_search_only_domain_without_submission(self):
+        from privacy_guardian.planning import ROUTES
+        seen=[]
+        self.assertTrue(w.group_search(*self.args,['whitepages','family-tree-now'],confirmed=True,today=self.today,include_research=True,opener=lambda u:seen.append(u) or True))
+        self.assertNotIn('whitepages.com',ROUTES)
+        r=w.record_candidate(*self.args,'whitepages','https://whitepages.com/fictional','Synthetic Subject private@example.invalid 555-555-0100',confirmed=True,today=self.today,include_research=True)
+        self.assertIsNotNone(r['id'])
+        self.assertEqual(self.c.removal_plan(self.v)[0]['recommended_action'],'research_procedure')
+        self.assertEqual(self.c.delivery.list(),[])

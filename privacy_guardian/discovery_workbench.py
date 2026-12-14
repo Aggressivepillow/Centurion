@@ -13,13 +13,15 @@ from .outbound import PROCEDURES as EMAILS
 from .discovery_watch import DiscoveryWatch
 
 MAX_GROUP=5
+# Existing curated seed domains for search only. No removal routes verified.
+SEARCH_ONLY={'whitepages.com','peoplefinders.com','familytreenow.com','fastpeoplesearch.com'}
 MAX_CANDIDATES=30
 ENGINES={'google':'https://www.google.com/search','bing':'https://www.bing.com/search'}
 
 def routes(registry,*,today=None,include_research=False):
     today=today or date.today()
     from .research_handoff import LEADS,RESEARCH_DATE
-    research_domains=set(LEADS) if include_research is True and 0<=(today-RESEARCH_DATE).days<=90 else set()
+    research_domains=(set(LEADS)|SEARCH_ONLY) if include_research is True and 0<=(today-RESEARCH_DATE).days<=90 else set()
     chosen={}
     for broker in registry.list():
         route=ROUTES.get(broker.domain)
