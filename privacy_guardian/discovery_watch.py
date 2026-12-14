@@ -9,6 +9,7 @@ from .exposure import ExposureLedger,active_self,launch_search
 from .removal import stamp
 
 OUTCOMES={'reviewed','blocked','deferred','no_results','paywalled','potential_match'}
+HISTORY_LIMIT=100
 class DiscoveryWatch:
     def __init__(self,root,vault):
         root=Path(root)
@@ -62,6 +63,33 @@ class DiscoveryWatch:
         if data['last_outcome'] is None:return None
         delay=data['interval_days'] if data['last_outcome'] in ('reviewed','no_results') else 7
         return stamp(datetime.fromisoformat(data['next_review'])-timedelta(days=delay))
+    @classmethod
+    def history_data(cls,data):
+        """Return bounded retained events; legacy last result is explicitly reconstructed."""
+        if 'review_history' in data:
+            return [dict(row) for row in data['review_history']],data.get('history_dropped',0)
+        if data['last_outcome'] is None:return [],0
+        return [{'at':cls.last_review(data),'outcome':data['last_outcome'],'source':'legacy_last_result'}],0
+
+    def history(self,i,profile_id):
+        active_self(self.vault,profile_id)
+        data=self.get(i)
+        if data['profile_id']!=profile_id:raise ValueError('Watch does not belong to selected profile')
+        rows,dropped=self.history_data(data)
+        active_self(self.vault,profile_id)
+        return {'events':rows,'dropped':dropped,'absence_verified':False,'removal_verified':False}
+
+    @classmethod
+    def pattern(cls,data):
+        rows,_=cls.history_data(data)
+        outcomes=[r['outcome'] for r in rows]
+        if not outcomes:return 'not_reviewed'
+        if outcomes[-1]=='potential_match':
+            if 'no_results' in outcomes[:-1]:return 'potential_match_after_no_results'
+            if outcomes.count('potential_match')>1:return 'repeated_potential_match'
+        if len(outcomes)>=2 and all(o in ('blocked','paywalled') for o in outcomes[-2:]):return 'repeated_access_limit'
+        return 'no_specific_pattern'
+
     def launch(self,i,registry,engine='google',*,confirmed=False,opener=None,approved_names=None,approved_addresses=None,address_confirmed=False):
         if confirmed is not True:raise ValueError('Explicit search disclosure approval required')
         if registry.path.parent.resolve()!=self.vault.path.parent.resolve():raise ValueError('Registry directory mismatch')
@@ -85,7 +113,11 @@ class DiscoveryWatch:
             if (previous is not None and current<=previous) or (previous is None and current<data['next_review']):
                 raise ValueError('Review timestamp must follow enrollment and any prior review')
             delay=data['interval_days'] if outcome in ('reviewed','no_results') else 7
-            data.update(last_outcome=outcome,last_review=current,next_review=stamp(now+timedelta(days=delay)))
+            history,dropped=self.history_data(data)
+            history.append({'at':current,'outcome':outcome,'source':'operator_attested'})
+            excess=max(0,len(history)-HISTORY_LIMIT)
+            data.update(review_history=history[excess:],history_dropped=dropped+excess,
+                        last_outcome=outcome,last_review=current,next_review=stamp(now+timedelta(days=delay)))
             db.execute('UPDATE discovery_watch SET payload=? WHERE id=?',(self.ledger.seal(i,data),i))
         return data['next_review']
     def remove(self,i,*,confirmed=False):

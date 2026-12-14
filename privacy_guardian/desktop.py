@@ -533,9 +533,27 @@ class App:
             counts=data['counts']
             ttk.Label(dialog,text=str(counts['eligible_domains'])+' current search domains / '+str(counts['directory_domains'])+' directory domains; '+str(counts['reviewed_domains'])+' with a recorded review outcome; '+str(counts['due_domains'])+' due domains.',wraplength=1040).pack(anchor='w',padx=10,pady=8)
             ttk.Label(dialog,text='Directory presence is not search eligibility. Recorded outcomes include deferred and inconclusive reviews. No results does not establish absence. Old or duplicate watches require review; this screen does not enroll or launch anything.',wraplength=1040).pack(anchor='w',padx=10,pady=6)
-            tree=self.tree(dialog,[('Domain',280),('Current search route',210),('Watch state',200),('Last outcome',170),('Next review UTC',220)])
-            for row in data['rows']:tree.insert('','end',values=(row['domain'],row['route'],row['watch'],row['outcome'] or '—',row['next_review'] or '—'))
-            ttk.Button(dialog,text='Close',command=dialog.destroy).pack(pady=6)
+            tree=self.tree(dialog,[('Domain',220),('Route',145),('Watch state',125),('Last outcome',135),('Pattern',225),('Events',65),('Next review UTC',200)])
+            indexed={}
+            for n,row in enumerate(data['rows']):
+                k=str(n);indexed[k]=row
+                tree.insert('','end',iid=k,values=(row['domain'],row['route'],row['watch'],row['outcome'] or '—',(row['pattern'] or '—').replace('_',' '),row['retained_events'],row['next_review'] or '—'))
+            def history():
+                row=indexed.get(self.selected(tree))
+                if not row or not row['watch_id']:return messagebox.showinfo('Discovery history','Choose a single enrolled watch without alias conflicts.',parent=dialog)
+                try:
+                    from .discovery_watch import DiscoveryWatch
+                    result=DiscoveryWatch(self.core.root,v).history(row['watch_id'],profile)
+                    detail=tk.Toplevel(dialog);detail.title('Discovery history — '+row['domain']);detail.geometry('850x460')
+                    ttk.Label(detail,text='Retained outcomes: '+str(len(result['events']))+'; older events dropped by retention limit: '+str(result['dropped'])+'. Legacy entries may represent only the last outcome. None proves presence, absence or removal.',wraplength=790).pack(anchor='w',padx=10,pady=8)
+                    historytree=self.tree(detail,[('Review UTC',270),('Outcome',240),('Source',240)])
+                    for event in reversed(result['events']):historytree.insert('','end',values=(event['at'],event['outcome'],event['source']))
+                    ttk.Button(detail,text='Close',command=detail.destroy).pack(pady=6)
+                    detail.transient(dialog);detail.grab_set();dialog.wait_window(detail);dialog.grab_set()
+                except Exception:messagebox.showerror('Discovery history','History unavailable or authorization changed.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=6)
+            ttk.Button(bar,text='Selected watch history',command=history).pack(side='left',padx=6)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=6)
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
     def guided_review_session(self):

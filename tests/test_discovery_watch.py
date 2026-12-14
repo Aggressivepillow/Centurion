@@ -88,3 +88,32 @@ class WatchTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as other:
             c=DesktopCore(Path(other))
             with self.assertRaises(ValueError):self.w.launch(i,c.registry,confirmed=True,opener=lambda _:self.fail())
+
+    def test_history_patterns_and_authorization(self):
+        i=self.add()
+        self.w.record(i,'no_results',attested=True,now=self.now)
+        self.w.record(i,'potential_match',attested=True,now=self.now+timedelta(days=1))
+        result=self.w.history(i,self.i)
+        self.assertEqual([r['outcome'] for r in result['events']],['no_results','potential_match'])
+        self.assertEqual(self.w.pattern(self.w.get(i)),'potential_match_after_no_results')
+        self.assertFalse(result['absence_verified']);self.assertFalse(result['removal_verified'])
+        other=self.v.put({'legal_name':'Other Synthetic Person'},'self')
+        with self.assertRaises(ValueError):self.w.history(i,other)
+        self.v.revoke(self.i)
+        with self.assertRaises(ValueError):self.w.history(i,self.i)
+
+    def test_history_retention_and_legacy(self):
+        i=self.add();self.w.record(i,'no_results',attested=True,now=self.now)
+        data=self.w.get(i);data.pop('review_history');data.pop('history_dropped')
+        with self.w.ledger.db() as db:
+            db.execute('UPDATE discovery_watch SET payload=? WHERE id=?',(self.w.ledger.seal(i,data),i))
+        self.assertEqual(self.w.history(i,self.i)['events'][0]['source'],'legacy_last_result')
+        from unittest.mock import patch
+        with patch('privacy_guardian.discovery_watch.HISTORY_LIMIT',3):
+            for n in range(1,5):self.w.record(i,'blocked',attested=True,now=self.now+timedelta(days=n))
+        result=self.w.history(i,self.i)
+        self.assertEqual(len(result['events']),3);self.assertEqual(result['dropped'],2)
+        self.assertEqual(self.w.pattern(self.w.get(i)),'repeated_access_limit')
+        check_db(self.root/'exposures.vault',self.v.key,True)
+        self.assertTrue(self.w.remove(i,confirmed=True))
+        with self.assertRaises(KeyError):self.w.history(i,self.i)
