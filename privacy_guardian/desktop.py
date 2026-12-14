@@ -178,7 +178,7 @@ class App:
         ttk.Button(bar,text='Record actual action',command=self.record).pack(side='left',padx=4)
         ttk.Button(bar,text='Refresh',command=self.refresh_requests).pack(side='left',padx=4)
         browserbar=ttk.Frame(self.requests);browserbar.pack(fill='x',pady=4)
-        ttk.Button(browserbar,text='Supervised email prefill',command=self.prefill_selected_form).pack(side='left',padx=4)
+        ttk.Button(browserbar,text='Supervised form prefill',command=self.prefill_selected_form).pack(side='left',padx=4)
         ttk.Button(browserbar,text='Local form worksheet',command=self.show_form_worksheet).pack(side='left',padx=4)
         self.detail=tk.StringVar();ttk.Label(self.requests,textvariable=self.detail,wraplength=950).pack(anchor='w')
     def selected(self,tree):
@@ -238,7 +238,7 @@ class App:
         from .playwright_assist import SUPPORTED,available
         i=self.selected(self.rt);profile=self.selected(self.pt)
         if i not in SUPPORTED or not profile:
-            return messagebox.showinfo('Browser assistance','Select an active self profile and one of the supported email-only procedures: '+', '.join(SUPPORTED.values()))
+            return messagebox.showinfo('Browser assistance','Select an active self profile and one of the supported supervised procedures: '+', '.join(SUPPORTED.values()))
         if not available():
             return messagebox.showinfo('Optional browser support','Use the separate browser-enabled Windows package, or install requirements-browser.txt and Chromium in the source environment. The ordinary official-form button remains available.')
         if not messagebox.askyesno('Supervised browser','Confirm that current provider terms permit this assistance. Open the reviewed '+SUPPORTED[i]+' form in a temporary browser? No data is entered yet.'):return
@@ -254,9 +254,11 @@ class App:
                 email_index=picked-1
             def confirm(email):
                 return messagebox.askyesno('Approve email disclosure','Inspect the exact form in the opened browser. Enter this email: '+email+'? Site scripts may receive it before submission. No submission will be performed by the app.')
+            def confirm_name(name):
+                return messagebox.askyesno('Approve separate name disclosure','A unique full-name field was found. Inspect it in the browser. Enter this legal name: '+name+'? Site scripts may receive it before submission. If the form uses separate names, complete manually instead.')
             def finish():
-                messagebox.showinfo('Review in browser','Email prefilled. You may finish the form yourself. Click OK only when finished; this closes the temporary browser. No submission or removal is recorded.')
-            result=self.core.browser_prefill(v,profile,i,email_index=email_index,approved=True,confirm=confirm,finish=finish,channel='msedge' if sys.platform=='win32' else None)
+                messagebox.showinfo('Review in browser','Approved fields prefilled. Complete any remaining fields yourself. Click OK only when finished; this closes the temporary browser. No submission or removal is recorded.')
+            result=self.core.browser_prefill(v,profile,i,email_index=email_index,approved=True,confirm=confirm,confirm_name=confirm_name if i=='pdl-sale-optout' else None,finish=finish,channel='msedge' if sys.platform=='win32' else None)
             messagebox.showinfo('Browser assistance',result+' — no automatic submission recorded.')
         self.with_vault(run)
     def record(self):

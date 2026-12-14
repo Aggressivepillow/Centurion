@@ -1,4 +1,4 @@
-"""Supervised email-only opt-out form prefill. No automated submission or CAPTCHA interaction."""
+"""Supervised opt-out form prefill. No automated submission or CAPTCHA interaction."""
 from urllib.parse import urlsplit
 from .browser_assist import reviewed_url
 from importlib.util import find_spec
@@ -16,7 +16,7 @@ def same_page(actual,expected):
     try:
         a,b=urlsplit(actual),urlsplit(expected)
         return (a.scheme=='https' and a.hostname==b.hostname and a.port in (None,443)
-                and not a.username and not a.password and a.path.rstrip('/')==b.path.rstrip('/')
+                and a.netloc in (b.hostname,b.hostname+':443') and a.path.rstrip('/')==b.path.rstrip('/')
                 and not a.query and not a.fragment)
     except ValueError: return False
 
@@ -35,7 +35,7 @@ def select_email(profile,index=0):
     if not isinstance(emails,list) or type(index) is not int or not 0<=index<len(emails): raise ValueError('Select valid email index')
     return validate_email(emails[index])
 
-def prefill(page,expected,email,*,confirmed=False):
+def prefill(page,expected,email,*,confirmed=False,guard=None):
     if confirmed is not True or not same_page(page.url,expected):
         raise ValueError('Explicit approval and exact reviewed form required')
     validate_email(email)
@@ -47,16 +47,54 @@ def prefill(page,expected,email,*,confirmed=False):
     field=inputs
     if not field.is_editable() or field.input_value():
         raise ValueError('Email field not empty/editable; complete manually')
-    if not same_page(page.url,expected) or inputs.count()!=1: raise ValueError('Page or email field changed')
+    if guard is not None:guard()
+    if not same_page(page.url,expected) or inputs.count()!=1 or not field.is_editable() or field.input_value(): raise ValueError('Page or email field changed')
+    if guard is not None:guard()
+    if not same_page(page.url,expected):raise ValueError('Page changed')
     field.fill(email,timeout=5000)
     return 'prefilled_not_submitted'
 
-def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,today=None,procedure_id=PROCEDURE,finish=None,channel=None,playwright_factory=None):
+def select_name(profile):
+    if profile.get('authorization')!='self':raise ValueError('Active self profile required')
+    name=profile['attributes'].get('legal_name')
+    if isinstance(name,list) and len(name)==1:name=name[0]
+    if not isinstance(name,str) or not name.strip() or len(name)>200 or any(not c.isprintable() for c in name):
+        raise ValueError('A single valid legal name is required')
+    return name
+
+def prefill_name(page,expected,name,*,confirm,guard=None):
+    """Optional full-name field; never guess labels or split a legal name."""
+    if not callable(confirm) or not isinstance(name,str) or not name.strip() or len(name)>200 or any(not c.isprintable() for c in name):
+        raise ValueError('Valid name and explicit disclosure callback required')
+    if guard is not None:guard()
+    if not same_page(page.url,expected):raise ValueError('Page changed')
+    field=page.locator('input[type="text"][autocomplete="name"]:visible')
+    if field.count()!=1 or not field.is_editable() or field.input_value():
+        return False
+    if confirm(name) is not True:return False
+    if guard is not None:guard()
+    if not same_page(page.url,expected) or field.count()!=1 or not field.is_editable() or field.input_value():
+        return False
+    if guard is not None:guard()
+    if not same_page(page.url,expected):raise ValueError('Page changed')
+    field.fill(name,timeout=5000)
+    return True
+
+def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,confirm_name=None,today=None,procedure_id=PROCEDURE,finish=None,channel=None,playwright_factory=None):
     if approved is not True or not callable(confirm): raise ValueError('Explicit browser session and disclosure approval required')
     vault.require_external_actions()
     url=target(procedure_id,today)
     profile=vault.get(profile_id)
     email=select_email(profile,email_index)  # validate before opening browser
+    if confirm_name is not None and (procedure_id!='pdl-sale-optout' or not callable(confirm_name)):
+        raise ValueError('Optional full-name assistance is limited to the documented PDL procedure')
+    name=None
+    if confirm_name is not None:
+        try:name=select_name(profile)
+        except ValueError:pass # leave name for manual completion
+    def guard():
+        vault.require_external_actions()
+        if vault.get(profile_id)!=profile or target(procedure_id,today)!=url:raise ValueError('Profile or procedure changed')
     if channel not in (None,'msedge'):raise ValueError('Unsupported browser channel')
     if playwright_factory is None:
         from playwright.sync_api import sync_playwright
@@ -69,21 +107,18 @@ def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,today=N
             context=browser.new_context(accept_downloads=False,service_workers='block')
             try:
                 page=context.new_page()
-                vault.require_external_actions()
-                if vault.get(profile_id)!=profile or target(procedure_id,today)!=url:raise ValueError('Profile or procedure changed')
+                guard()
                 page.goto(url,wait_until='domcontentloaded',timeout=30000)
                 if not same_page(page.url,url): raise ValueError('Unexpected redirect; use normal browser manually')
-                if vault.get(profile_id)!=profile:raise ValueError('Profile changed; restart session')
-                # Prompt immediately before entering email; script never presses submit.
+                guard()
                 if confirm(email) is not True: return 'cancelled'
-                # Recheck consent after operator confirmation.
-                if vault.get(profile_id)!=profile: raise ValueError('Profile changed; restart session')
-                vault.require_external_actions()
-                if target(procedure_id,today)!=url:raise ValueError('Procedure changed')
-                result=prefill(page,url,email,confirmed=True)
+                guard()
+                result=prefill(page,url,email,confirmed=True,guard=guard)
+                if name is not None and prefill_name(page,url,name,confirm=confirm_name,guard=guard):
+                    result='prefilled_email_and_name_not_submitted'
                 if finish is not None:finish()
                 else:
-                    print('Email entered into the reviewed form. Review, submit and verify yourself. No submission has been recorded.')
+                    print('Approved fields entered into the reviewed form. Complete any remaining fields, review, submit and verify yourself. No submission has been recorded.')
                     input('Press Enter here after finishing the browser session: ')
                 return result
             finally: context.close()

@@ -6,3 +6,7 @@ The ordinary Windows package remains independent of Playwright. The separate Opt
 ## Disclosure and field-selection hardening
 
 Browser launch and email disclosure require literal affirmative approval. The complete self-profile snapshot is checked again before navigation and disclosure, and malformed or empty email components are rejected. The prefill operation keeps a strict Playwright locator instead of selecting the first matching input; a newly ambiguous field selection stops assistance. These checks reduce accidental disclosure but cannot make website scripts or dynamic DOM changes atomic with operator approval. No additional fields, providers, automatic submission or live broker tests are introduced.
+
+## Optional full-name assistance
+
+People Data Labs sale/sharing opt-out supports an optional separately approved legal-name fill only if a single visible, empty, editable text input explicitly declares autocomplete=name. No name splitting, field inference, submission or consent checkbox automation. If the actual form differs, fill manually; the live DOM has not been verified. CLI opt-in: --procedure pdl-sale-optout --include-name. Desktop offers separate consent if a matching field exists. The browser session rechecks active profile, pause and reviewed destination before each field; a prior disclosure cannot be undone. Offline browser smoke and synthetic regression tests cover the name helper and refusal paths.

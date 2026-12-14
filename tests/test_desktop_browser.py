@@ -16,14 +16,14 @@ class Field:
     def fill(self,value,timeout):self.value=value
 class Fake:
     def __init__(self):
-        self.field=Field();self.chromium=self;self.closed=0
+        self.field=Field();self.name_field=Field();self.chromium=self;self.closed=0
     def __enter__(self):return self
     def __exit__(self,*args):pass
     def launch(self,**kwargs):self.options=kwargs;return self
     def new_context(self,**kwargs):self.context_options=kwargs;return self
     def new_page(self):return self
     def goto(self,url,**kwargs):self.url=url
-    def locator(self,selector):return self.field
+    def locator(self,selector):return self.name_field if 'autocomplete' in selector else self.field
     def close(self):self.closed+=1
 class DesktopBrowserTests(unittest.TestCase):
     def setUp(self):
@@ -85,4 +85,33 @@ class DesktopBrowserTests(unittest.TestCase):
             return True
         with self.assertRaises(ValueError):self.run_session(confirm=confirm)
         self.assertEqual(self.fake.field.value,'')
+        self.assertEqual(self.fake.closed,2)
+
+    def test_optional_pdl_name_separate_approval(self):
+        seen=[]
+        self.assertEqual(self.run_session(confirm_name=lambda name:seen.append(name) or True),'prefilled_email_and_name_not_submitted')
+        self.assertEqual(seen,['Synthetic'])
+        self.assertEqual(self.fake.name_field.value,'Synthetic')
+        self.assertEqual(self.fake.field.value,'synthetic@example.invalid')
+        self.assertEqual(self.c.delivery.list(),[])
+    def test_optional_name_cancel_and_unmatched(self):
+        self.assertEqual(self.run_session(confirm_name=lambda _:False),'prefilled_not_submitted')
+        self.assertEqual(self.fake.name_field.value,'')
+        self.fake=Fake()
+        self.fake.name_field.count=lambda:0
+        self.assertEqual(self.run_session(confirm_name=lambda _:self.fail('no unique name field')),'prefilled_not_submitted')
+    def test_pause_during_field_inspection(self):
+        def pause():
+            self.c.set_paused(True,confirmed=True)
+            return ''
+        self.fake.field.input_value=pause
+        with self.assertRaises(ValueError):self.run_session()
+        self.assertEqual(self.fake.field.value,'')
+    def test_revocation_during_name_confirmation(self):
+        def revoke(_):
+            self.v.revoke(self.i)
+            return True
+        with self.assertRaises(ValueError):self.run_session(confirm_name=revoke)
+        self.assertEqual(self.fake.name_field.value,'')
+        self.assertEqual(self.fake.field.value,'synthetic@example.invalid')
         self.assertEqual(self.fake.closed,2)

@@ -59,3 +59,19 @@ class PrefillTests(unittest.TestCase):
         p.inputs.input_value=changing
         with self.assertRaises(ValueError):prefill(p,url,'self@example.invalid',confirmed=True)
         self.assertEqual(p.inputs.first.value,'')
+
+    def test_name_field_must_be_unique_empty_and_separately_approved(self):
+        from privacy_guardian.playwright_assist import prefill_name
+        url=target('pdl-sale-optout',self.today)
+        p=Page(url)
+        p.locator=lambda selector:p.inputs
+        self.assertFalse(prefill_name(p,url,'Synthetic Person',confirm=lambda _:1))
+        self.assertEqual(p.inputs.first.value,'')
+        def changed(_):
+            p.inputs.n=2
+            return True
+        self.assertFalse(prefill_name(p,url,'Synthetic Person',confirm=changed))
+        self.assertEqual(p.inputs.first.value,'')
+        p.inputs.n=1
+        self.assertTrue(prefill_name(p,url,'Synthetic Person',confirm=lambda _:True))
+        self.assertEqual(p.inputs.first.value,'Synthetic Person')
