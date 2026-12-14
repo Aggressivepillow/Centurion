@@ -7,6 +7,7 @@ import re
 
 # Known registry-associated homepages, NOT verified search forms.
 HOMES={
+ 'fastbackgroundcheck.com':'https://www.fastbackgroundcheck.com/',
  'whitepages.com':'https://www.whitepages.com/',
  'fastpeoplesearch.com':'https://www.fastpeoplesearch.com/',
  'familytreenow.com':'https://www.familytreenow.com/',

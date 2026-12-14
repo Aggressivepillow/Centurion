@@ -4,21 +4,14 @@ on:
   push:
     branches: [main]
     paths:
-      - 'privacy_guardian/__init__.py'
+      - 'privacy_guardian/**'
       - '.github/workflows/windows-browser-build.yml'
-      - 'privacy_guardian/browser_evidence.py'
-      - 'privacy_guardian/playwright_assist.py'
-      - 'privacy_guardian/desktop.py'
-      - 'privacy_guardian/desktop_theme.py'
-      - 'privacy_guardian/direct_discovery.py'
-      - 'privacy_guardian/discovery_watch.py'
-      - 'privacy_guardian/operations.py'
+      - 'desktop_entry.py'
       - 'deploy/windows/manage-install.ps1'
       - 'requirements-browser.txt'
       - 'requirements-build.txt'
       - 'requirements-oauth.txt'
       - 'requirements.txt'
-      - 'privacy_guardian/browser_smoke.py'
 permissions:
   contents: read
 jobs:
