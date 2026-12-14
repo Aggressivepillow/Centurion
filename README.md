@@ -1,44 +1,18 @@
-# Privacy Guardian v0.1.0 — synthetic development foundation
+# Privacy Guardian — v0.10 development pilot
 
-Self-hosted personal privacy application. This milestone is a local-only simulation, not a data removal service. It makes no network calls, collects no real identities, and has no live broker adapters. Never input real PII or expose the demo on the internet.
+Self-hosted, local-first personal privacy management application. Includes an attributed 1,002-record research directory, six reviewed assisted procedures, encrypted local profiles, manual request tracking and reminder scheduling, optional supervised Epsilon browser prefill and dedicated mailbox review. **Zero fully automated live broker integrations.** Synthetic lifecycle tests are not proof of real removals.
 
-## Run on Windows (PowerShell)
-
+## Windows desktop
+Use the successful **Windows desktop build** GitHub Actions artifact (unsigned onedir build; extract all files). Or run from source:
 ```powershell
 py -3 -m venv .venv
 .venv\Scripts\python.exe -m pip install -r requirements.txt
-.venv\Scripts\python.exe -m privacy_guardian run
-.venv\Scripts\python.exe -m uvicorn privacy_guardian.web:app --host 127.0.0.1 --port 8765
+.venv\Scripts\python.exe -m privacy_guardian.desktop
 ```
+The desktop defaults to ~/.privacy-guardian. Use fictional identities for development testing. Do not upload profile data, keys, tokens or databases to the repository.
 
-Open http://127.0.0.1:8765 in your browser. Stop with Ctrl+C.
-
-## Run on Ubuntu
-
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m privacy_guardian run
-.venv/bin/python -m uvicorn privacy_guardian.web:app --host 127.0.0.1 --port 8765
-```
-
-## Simulate a removal and recurrence
-
-In another terminal using the virtual environment Python:
-
-```bash
-python -m privacy_guardian observe demo-a absent
-python -m privacy_guardian run
-python -m privacy_guardian observe demo-a present
-python -m privacy_guardian run
-python -m privacy_guardian status
-python -m privacy_guardian watch --seconds 60
-```
-
-The watch process handles due synthetic jobs only while running. It is not an installed service. Dashboard refresh is manual. SQLite is a temporary development choice; production migration to PostgreSQL is planned. No authentication is implemented; loopback only. Do not share the local port or use actual identity details.
+## Local web demo and Ubuntu
+Windows: scripts/start-windows.ps1. Ubuntu: sh scripts/start-ubuntu.sh. Open http://127.0.0.1:8765 with the locally generated dashboard token and username guardian. The web demo is synthetic except the separately protected manual operations console. Do not expose outside loopback. Docker Compose instructions in docs/operational-deployment.md. Desktop on Ubuntu may require python3-tk.
 
 ## Tests
-
-`python -m unittest discover -s tests -v` (standard library only). Dependencies are version ranges for development; lock and audit before production.
-
-See docs/architecture.md for scope and acceptance gates.
+Install requirements-dev.txt, then run python -m unittest discover -s tests -v. Dependencies are development ranges; lock and audit before production. See docs/desktop.md, docs/local-integrations.md and docs/architecture.md for remaining gates and limitations.

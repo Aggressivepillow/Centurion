@@ -1,0 +1,164 @@
+"""Native local desktop development pilot. All actual requests remain user-assisted."""
+import argparse
+from pathlib import Path
+from tempfile import TemporaryDirectory
+import tkinter as tk
+from tkinter import ttk, messagebox, simpledialog, filedialog
+from .desktop_core import DesktopCore,filter_brokers
+from .operations_web import LABELS
+
+class App:
+    def __init__(self,window,core):
+        self.w=window;self.core=core;self.due_signature=()
+        window.title('Privacy Guardian — local development pilot')
+        window.geometry('1100x720');window.minsize(800,520)
+        outer=ttk.Frame(window,padding=14);outer.pack(fill='both',expand=True)
+        ttk.Label(outer,text='Privacy Guardian',font=('Segoe UI',22,'bold')).pack(anchor='w')
+        ttk.Label(outer,text='Assisted requests only • No automatic live removals • Use synthetic profiles until validated').pack(anchor='w',pady=(0,12))
+        self.notice=tk.StringVar(value='Loading...')
+        ttk.Label(outer,textvariable=self.notice).pack(anchor='w',pady=(0,8))
+        tabs=ttk.Notebook(outer);tabs.pack(fill='both',expand=True)
+        self.brokers=ttk.Frame(tabs,padding=12);tabs.add(self.brokers,text='Broker directory')
+        self.requests=ttk.Frame(tabs,padding=12);tabs.add(self.requests,text='Removal tracker')
+        self.profiles=ttk.Frame(tabs,padding=12);tabs.add(self.profiles,text='Identity vault')
+        self.build_brokers();self.build_requests();self.build_profiles()
+        self.refresh_requests();self.poll()
+    def tree(self,parent,columns):
+        frame=ttk.Frame(parent);frame.pack(fill='both',expand=True)
+        tree=ttk.Treeview(frame,columns=[x[0] for x in columns],show='headings',selectmode='browse')
+        for name,width in columns:
+            tree.heading(name,text=name);tree.column(name,width=width,minwidth=80)
+        bar=ttk.Scrollbar(frame,orient='vertical',command=tree.yview)
+        tree.configure(yscrollcommand=bar.set);tree.pack(side='left',fill='both',expand=True);bar.pack(side='right',fill='y')
+        return tree
+    def build_brokers(self):
+        row=ttk.Frame(self.brokers);row.pack(fill='x',pady=(0,8))
+        self.query=tk.StringVar();self.category=tk.StringVar(value='All');self.priority=tk.StringVar(value='All')
+        ttk.Label(row,text='Search').pack(side='left')
+        search=ttk.Entry(row,textvariable=self.query,width=32);search.pack(side='left',padx=6)
+        self.records=self.core.registry.list()
+        for var,values in [(self.category,['All']+sorted({x.category for x in self.records})),(self.priority,['All','high','normal','low'])]:
+            box=ttk.Combobox(row,textvariable=var,values=values,state='readonly',width=20);box.pack(side='left',padx=4);box.bind('<<ComboboxSelected>>',lambda _:self.refresh_brokers())
+        ttk.Button(row,text='Search',command=self.refresh_brokers).pack(side='left',padx=4)
+        search.bind('<Return>',lambda _:self.refresh_brokers())
+        self.broker_count=tk.StringVar();ttk.Label(self.brokers,textvariable=self.broker_count).pack(anchor='w')
+        self.bt=self.tree(self.brokers,[('Broker',270),('Domain',280),('Category',160),('Priority',100),('Readiness',150)])
+        self.refresh_brokers()
+    def refresh_brokers(self):
+        try: rows=filter_brokers(self.records,self.query.get(),self.category.get(),self.priority.get())
+        except ValueError: return
+        self.bt.delete(*self.bt.get_children())
+        for b in rows:self.bt.insert('','end',iid=b.id,values=(b.name,b.domain,b.category,b.priority,b.readiness()))
+        self.broker_count.set(f'{len(rows)} of {len(self.records)} research candidates • No live integrations')
+    def build_requests(self):
+        ttk.Label(self.requests,text='Select a reviewed procedure. Submit on the official site; record only actual outcomes.').pack(anchor='w')
+        self.rt=self.tree(self.requests,[('Organization',200),('Scope',230),('State',170),('Due (UTC)',210),('Review',130)])
+        self.rt.bind('<<TreeviewSelect>>',lambda _:self.update_actions())
+        bar=ttk.Frame(self.requests);bar.pack(fill='x',pady=8)
+        ttk.Button(bar,text='Open official form',command=self.launch).pack(side='left',padx=4)
+        self.action=tk.StringVar()
+        self.action_box=ttk.Combobox(bar,textvariable=self.action,state='readonly',width=36);self.action_box.pack(side='left',padx=4)
+        ttk.Button(bar,text='Record actual action',command=self.record).pack(side='left',padx=4)
+        ttk.Button(bar,text='Refresh',command=self.refresh_requests).pack(side='left',padx=4)
+        self.detail=tk.StringVar();ttk.Label(self.requests,textvariable=self.detail,wraplength=950).pack(anchor='w')
+    def selected(self,tree):
+        selection=tree.selection()
+        return selection[0] if selection else None
+    def refresh_requests(self):
+        selected=self.selected(self.rt)
+        self.rt.delete(*self.rt.get_children())
+        self.procedure_rows={x['id']:x for x in self.core.procedures()}
+        for i,p in self.procedure_rows.items():
+            self.rt.insert('','end',iid=i,values=(p['broker'],p['scope'],p['state'],p['due'] or '—',p['review_status']))
+        if selected in self.procedure_rows:self.rt.selection_set(selected)
+        self.update_actions()
+    def update_actions(self):
+        i=self.selected(self.rt)
+        actions=self.core.actions(i) if i else []
+        self.label_actions={LABELS.get(a,'Start tracking' if a=='start' else a):a for a in actions}
+        self.action_box['values']=list(self.label_actions)
+        self.action.set(next(iter(self.label_actions),''))
+        self.detail.set(self.procedure_rows[i]['note'] if i else 'Select a procedure to see instructions.')
+    def launch(self):
+        i=self.selected(self.rt)
+        if i and messagebox.askyesno('Open official form','Open the reviewed website in your browser? No information will be filled or submitted.'):
+            try:
+                if not self.core.launch(i,confirmed=True):raise ValueError('Browser unavailable')
+            except Exception:messagebox.showerror('Unable to open','Procedure is stale or browser unavailable. Review the official procedure manually.')
+    def record(self):
+        i=self.selected(self.rt);action=self.label_actions.get(self.action.get())
+        if i and action and messagebox.askyesno('Attestation','Confirm that this tracking action or recorded event is accurate. This does not send a request.'):
+            try:self.core.record(i,action,confirmed=True);self.refresh_requests();self.refresh_due()
+            except Exception:messagebox.showerror('Not recorded','Invalid, duplicate or premature transition.')
+    def build_profiles(self):
+        ttk.Label(self.profiles,text='Profiles are encrypted locally. Passphrase required for each operation. No profile data is transmitted.').pack(anchor='w')
+        bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)
+        for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Add profile',self.add_profile),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup)]:
+            ttk.Button(bar,text=name,command=cmd).pack(side='left',padx=3)
+        self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)])
+        ttk.Label(self.profiles,text='Use fictional data during the pilot. Preserve the wrapped key and encrypted backup separately.').pack(anchor='w',pady=8)
+    def ask_secret(self,prompt):
+        return simpledialog.askstring('Vault',prompt,show='*',parent=self.w)
+    def with_vault(self,fn):
+        secret=self.ask_secret('Vault passphrase')
+        if secret is None:return
+        try:fn(self.core.unlock_vault(secret))
+        except Exception:messagebox.showerror('Vault','Operation rejected or authentication failed. No details logged.')
+    def init_vault(self):
+        a=self.ask_secret('New unique passphrase (12+ characters)')
+        if a is None:return
+        b=self.ask_secret('Repeat passphrase')
+        if a!=b:return messagebox.showerror('Vault','Passphrases differ.')
+        try:self.core.initialize_vault(a);messagebox.showinfo('Vault','Initialized. Keep your wrapped key and passphrase safe.')
+        except Exception:messagebox.showerror('Vault','Initialization failed or vault already exists.')
+    def render_profiles(self,v):
+        self.pt.delete(*self.pt.get_children())
+        for i in v.list_profiles():self.pt.insert('','end',iid=i,values=(i,v.get(i)['authorization']))
+    def list_profiles(self):self.with_vault(self.render_profiles)
+    def add_profile(self):
+        answer=messagebox.askyesnocancel('Authorization','Is this your own profile? Choose No only for an adult who has explicitly consented.')
+        if answer is None:return
+        if not answer and not messagebox.askyesno('Consent','Confirm explicit permission from this adult subject.'):return
+        attrs={}
+        for name in ('legal_name','emails','phones','addresses'):
+            value=self.ask_secret(name+' (optional except name; hidden)')
+            if value is None:return
+            if value.strip():attrs[name]=value.strip()
+        if 'legal_name' not in attrs:return messagebox.showerror('Profile','Name required.')
+        def add(v):v.put(attrs,'self' if answer else 'explicit_subject_consent');self.render_profiles(v)
+        self.with_vault(add)
+    def change_profile(self,action):
+        i=self.selected(self.pt)
+        if not i:return
+        if not messagebox.askyesno('Confirm',f'{action.title()} selected local profile? Prior requests and backups are unaffected.'):return
+        def change(v):getattr(v,action)(i);self.render_profiles(v)
+        self.with_vault(change)
+    def backup(self):
+        path=filedialog.asksaveasfilename(parent=self.w,defaultextension='.vault',filetypes=[('Encrypted vault','*.vault')])
+        if path:self.with_vault(lambda v:(v.backup(path),messagebox.showinfo('Backup','Snapshot saved. Preserve the wrapped key separately.')))
+    def refresh_due(self):
+        due=self.core.due()
+        self.notice.set(f'{len(due)} manual follow-up(s) due • {len(self.records)} research candidates • 0 independently verified removals')
+        signature=tuple((x['procedure_id'],x['due']) for x in due)
+        if signature and signature!=self.due_signature:self.w.bell()
+        self.due_signature=signature
+    def poll(self):
+        try:self.refresh_due()
+        finally:self.w.after(60000,self.poll)
+
+def main():
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--root',type=Path)
+    parser.add_argument('--smoke-test',action='store_true')
+    a=parser.parse_args()
+    if a.smoke_test:
+        with TemporaryDirectory() as t:
+            c=DesktopCore(t)
+            assert len(c.registry.list())>=1002 and len(c.procedures())>=6
+            w=tk.Tk();w.withdraw();app=App(w,c);w.update_idletasks();w.destroy()
+        return
+    window=tk.Tk()
+    App(window,DesktopCore(a.root))
+    window.mainloop()
+
+if __name__=='__main__':main()

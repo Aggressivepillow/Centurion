@@ -1,0 +1,54 @@
+"""Shared local desktop operations. No automated submissions or external scanning."""
+from pathlib import Path
+from .operations import Operations,ACTIONS
+from .registry import Registry
+from .research import import_research
+from .vault import Vault
+from .local_keys import create,unlock
+from .browser_assist import open_procedure
+
+def filter_brokers(rows,query='',category='All',priority='All'):
+    q=query.strip().casefold()
+    if len(q)>250: raise ValueError('Search too long')
+    return sorted((b for b in rows if
+        (not q or q in (' '.join((b.name,b.domain,b.category))).casefold())
+        and (category=='All' or b.category==category)
+        and (priority=='All' or b.priority==priority)),
+        key=lambda b:(b.name.casefold(),b.id))
+
+class DesktopCore:
+    def __init__(self,root=None):
+        self.root=Path(root) if root else Path.home()/'.privacy-guardian'
+        self.root.mkdir(mode=0o700,parents=True,exist_ok=True)
+        self.registry=Registry(self.root/'registry.db')
+        self.registry.seed()
+        self.import_info=import_research(self.registry)
+        self.operations=Operations(self.root/'operations.db')
+        self.keyfile=self.root/'identity.key'
+        self.vaultfile=self.root/'identity.vault'
+    def procedures(self):
+        status=self.operations.status()
+        tracked={x['procedure_id']:x for x in status['cases']}
+        return [dict(x,state=tracked.get(x['id'],{}).get('state','not_tracked'),
+            due=tracked.get(x['id'],{}).get('due')) for x in self.operations.catalog()]
+    def actions(self,procedure_id):
+        row=next((x for x in self.procedures() if x['id']==procedure_id),None)
+        if not row: raise ValueError('Unknown procedure')
+        if row['state']=='not_tracked': return ['start']
+        return list(ACTIONS.get(row['state'],{}))
+    def record(self,procedure_id,action,*,confirmed=False):
+        if not confirmed: raise ValueError('Explicit attestation required')
+        if action=='start': self.operations.start(procedure_id)
+        else: self.operations.record(procedure_id,action,attested=True)
+    def due(self):
+        return self.operations.status()['due']
+    def launch(self,procedure_id,*,confirmed=False):
+        return open_procedure(procedure_id,confirmed=confirmed)
+    def initialize_vault(self,passphrase):
+        if self.keyfile.exists() or self.vaultfile.exists():
+            raise ValueError('Vault already exists or needs recovery')
+        return Vault(self.vaultfile,create(self.keyfile,passphrase))
+    def unlock_vault(self,passphrase):
+        if not self.keyfile.is_file() or not self.vaultfile.is_file():
+            raise ValueError('Initialize or restore vault first')
+        return Vault(self.vaultfile,unlock(self.keyfile,passphrase))
