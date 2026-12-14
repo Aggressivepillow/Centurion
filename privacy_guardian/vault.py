@@ -119,6 +119,24 @@ class Vault:
             suggestions(data)
             db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(self.key,json.dumps(data,ensure_ascii=False).encode(),_aad(profile_id)),profile_id))
 
+    def set_addresses(self,profile_id,addresses,*,confirmed=False):
+        """Store explicitly supplied addresses only; never store generated variants."""
+        if confirmed is not True or not isinstance(addresses,list) or len(addresses)>8:
+            raise ValueError('Explicit bounded address edit required')
+        if any(not isinstance(a,str) or not a.strip() or len(a)>500 or any(not c.isprintable() for c in a) for a in addresses):
+            raise ValueError('Invalid address')
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            row=db.execute('SELECT ciphertext FROM profiles WHERE id=?',(profile_id,)).fetchone()
+            if row is None:raise KeyError(profile_id)
+            data=json.loads(_open(self.key,row[0],_aad(profile_id)))
+            if data['authorization']!='self':raise ValueError('Active self profile required')
+            if addresses:data['attributes']['addresses']=addresses
+            else:data['attributes'].pop('addresses',None)
+            _validate(data['attributes'],data['authorization'])
+            db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(self.key,json.dumps(data,ensure_ascii=False).encode(),_aad(profile_id)),profile_id))
+
     def revoke(self,profile_id):
         """Retain encrypted data for local review, but prevent future authorized use."""
         with self._db() as db:

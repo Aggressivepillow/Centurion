@@ -88,8 +88,8 @@ class DesktopCore:
         item=next((b for b in self.registry.list() if b.id==broker_id),None)
         if item is None:raise ValueError('Unknown broker')
         return item
-    def search_listing(self,vault,profile_id,broker_id,engine='google',*,confirmed=False,opener=None,approved_names=None):
-        return launch_search(vault,profile_id,self.broker(broker_id),engine,confirmed=confirmed,opener=opener,approved_names=approved_names)
+    def search_listing(self,vault,profile_id,broker_id,engine='google',*,confirmed=False,opener=None,approved_names=None,approved_addresses=None,address_confirmed=False):
+        return launch_search(vault,profile_id,self.broker(broker_id),engine,confirmed=confirmed,opener=opener,approved_names=approved_names,approved_addresses=approved_addresses,address_confirmed=address_confirmed)
     def discovery_watch(self,vault):
         return DiscoveryWatch(self.root,vault)
     def search_candidates(self,vault,profile_id,broker_id,key,**kwargs):

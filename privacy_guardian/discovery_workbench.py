@@ -51,7 +51,7 @@ def validate(root,vault,registry,profile_id,broker_ids,*,today=None,include_rese
     if any(i not in allowed for i in broker_ids):raise ValueError('Select currently mapped or explicitly permitted research domains')
     return profile,[allowed[i] for i in broker_ids]
 
-def group_search(root,vault,registry,profile_id,broker_ids,engine='google',*,confirmed=False,opener=None,today=None,include_research=False,approved_names=None):
+def group_search(root,vault,registry,profile_id,broker_ids,engine='google',*,confirmed=False,opener=None,today=None,include_research=False,approved_names=None,approved_addresses=None,address_confirmed=False):
     if confirmed is not True or engine not in ENGINES:raise ValueError('Explicit grouped search approval required')
     profile,brokers=validate(root,vault,registry,profile_id,broker_ids,today=today,include_research=include_research)
     name=profile['attributes'].get('legal_name')
@@ -62,6 +62,10 @@ def group_search(root,vault,registry,profile_id,broker_ids,engine='google',*,con
         from .name_variants import clause
         names=clause(profile,approved_names)
     else:names='"'+name+'"'
+    if approved_addresses is not None:
+        if address_confirmed is not True:raise ValueError('Separate address disclosure approval required')
+        from .address_variants import clause as address_clause
+        names+=' '+address_clause(profile,approved_addresses)
     q=names+' ('+' OR '.join('site:'+b.domain for b in brokers)+')'
     import webbrowser
     return bool((opener or webbrowser.open)(ENGINES[engine]+'?'+urlencode({'q':q})))

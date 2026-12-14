@@ -24,7 +24,8 @@ def values(attributes, field):
     return [v] if isinstance(v,str) else v
 
 def normalized_set(attributes, field):
-    f=phone if field=='phones' else normalize
+    from .address_variants import canonical
+    f=phone if field=='phones' else canonical if field=='addresses' else normalize
     return {n for v in values(attributes,field) if (n:=f(v))}
 
 @dataclass(frozen=True)

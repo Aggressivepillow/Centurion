@@ -468,8 +468,10 @@ class App:
                             r=work.enroll_watches(self.core.root,v,self.core.registry,profile,selected,confirmed=True,include_research=True)
                             messagebox.showinfo('Discovery',str(len(r['watch_ids']))+' watches enrolled or already present.',parent=dialog)
                     else:
-                        names=self.choose_search_names(v,profile,kind,dialog)
-                        if names:work.group_search(self.core.root,v,self.core.registry,profile,selected,kind,confirmed=True,include_research=True,approved_names=names)
+                        selection=self.choose_search_names(v,profile,kind,dialog)
+                        if selection:
+                            names,addresses=selection
+                            work.group_search(self.core.root,v,self.core.registry,profile,selected,kind,confirmed=True,include_research=True,approved_names=names,approved_addresses=addresses,address_confirmed=addresses is not None)
                 except Exception:messagebox.showerror('Discovery','Select one to five current mapped or research-only brokers; operation rejected or unavailable.',parent=dialog)
             bar=ttk.Frame(dialog);bar.pack(fill='x',pady=4)
             for label,kind in [('Search Google','google'),('Search Bing','bing'),('Enroll watches','watch')]:
@@ -545,8 +547,10 @@ class App:
                 if not i:return
                 try:
                     if kind in ('google','bing'):
-                        names=self.choose_search_names(v,watch.get(i)['profile_id'],kind,dialog)
-                        if names:watch.launch(i,self.core.registry,kind,confirmed=True,approved_names=names)
+                        selection=self.choose_search_names(v,watch.get(i)['profile_id'],kind,dialog)
+                        if selection:
+                            names,addresses=selection
+                            watch.launch(i,self.core.registry,kind,confirmed=True,approved_names=names,approved_addresses=addresses,address_confirmed=addresses is not None)
                     elif kind=='remove':
                         if messagebox.askyesno('Remove watch','Remove only this recurring review schedule?',parent=dialog):watch.remove(i,confirmed=True)
                     elif messagebox.askyesno('Record review','Confirm this is the actual search review outcome. This does not establish presence or absence.',parent=dialog):
@@ -629,8 +633,10 @@ class App:
         selected=self.exposure_selection()
         if not selected:return
         def run(v):
-            names=self.choose_search_names(v,selected[0],engine,self.w)
-            if names:self.core.search_listing(v,*selected,engine,confirmed=True,approved_names=names)
+            selection=self.choose_search_names(v,selected[0],engine,self.w)
+            if selection:
+                names,addresses=selection
+                self.core.search_listing(v,*selected,engine,confirmed=True,approved_names=names,approved_addresses=addresses,address_confirmed=addresses is not None)
         self.with_vault(run)
     def api_search_exposure(self):
         selected=self.exposure_selection()
@@ -1128,7 +1134,7 @@ class App:
     def build_profiles(self):
         ttk.Label(self.profiles,text='Profiles are encrypted locally. Passphrase required for each operation. No profile data is transmitted.').pack(anchor='w')
         bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)
-        for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
+        for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Edit addresses',self.edit_addresses),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
             ttk.Button(bar,text=name,command=cmd).pack(side='left',padx=3)
         self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)])
         ttk.Label(self.profiles,text='Use fictional data during the pilot. Preserve the wrapped key and encrypted backup separately.').pack(anchor='w',pady=8)
@@ -1165,12 +1171,14 @@ class App:
     def choose_search_names(self,v,profile_id,engine,parent):
         from .name_variants import suggestions
         names=suggestions(v.get(profile_id))
-        dialog=tk.Toplevel(parent);dialog.title('Approve search names');dialog.geometry('620x390')
+        dialog=tk.Toplevel(parent);dialog.title('Approve search names');dialog.geometry('680x450')
         ttk.Label(dialog,text='Select only names that belong to you. Selected names and broker domains will be disclosed to '+engine+' in one browser query. Three-part name suggestions may be wrong for compound names. Nothing is sent until you approve.',wraplength=570).pack(anchor='w',padx=12,pady=10)
         flags=[]
         for i,name in enumerate(names):
             flag=tk.BooleanVar(value=(i==0));flags.append(flag)
             ttk.Checkbutton(dialog,text=name,variable=flag).pack(anchor='w',padx=16,pady=2)
+        include_addresses=tk.BooleanVar(value=False)
+        ttk.Checkbutton(dialog,text='Optionally narrow search with my address variants (separate approval)',variable=include_addresses).pack(anchor='w',padx=12,pady=8)
         result=[]
         def approve():
             selected=[name for name,flag in zip(names,flags) if flag.get()]
@@ -1178,6 +1186,32 @@ class App:
         bar=ttk.Frame(dialog);bar.pack(pady=12)
         ttk.Button(bar,text='Open approved search',command=approve).pack(side='left',padx=4)
         ttk.Button(bar,text='Cancel',command=dialog.destroy).pack(side='left',padx=4)
+        dialog.transient(parent);dialog.grab_set();parent.wait_window(dialog)
+        if parent is not self.w and parent.winfo_exists():parent.grab_set()
+        if not result:return None
+        if not include_addresses.get():return tuple(result),None
+        addresses=self.choose_search_addresses(v,profile_id,engine,parent)
+        return (tuple(result),addresses) if addresses else None
+
+    def choose_search_addresses(self,v,profile_id,engine,parent):
+        from .address_variants import suggestions
+        addresses=suggestions(v.get(profile_id))
+        if not addresses:
+            messagebox.showinfo('Address search','No supported saved addresses. Edit addresses in Identity Vault, or use name-only search.',parent=parent)
+            return None
+        dialog=tk.Toplevel(parent);dialog.title('Separate address disclosure approval');dialog.geometry('800x480')
+        ttk.Label(dialog,text='Optional: selected full address variants will be sent to '+engine+' together with your selected names and broker domains. This may reveal your home address to the search provider and browser history. All are unchecked by default. No address is sent on cancellation.',wraplength=750).pack(anchor='w',padx=12,pady=10)
+        flags=[]
+        for address in addresses:
+            flag=tk.BooleanVar(value=False);flags.append(flag)
+            ttk.Checkbutton(dialog,text=address,variable=flag).pack(anchor='w',padx=16,pady=3)
+        result=[]
+        def approve():
+            chosen=[address for address,flag in zip(addresses,flags) if flag.get()]
+            if chosen:result.extend(chosen);dialog.destroy()
+        bar=ttk.Frame(dialog);bar.pack(pady=12)
+        ttk.Button(bar,text='Disclose selected addresses and search',command=approve).pack(side='left',padx=4)
+        ttk.Button(bar,text='Cancel search',command=dialog.destroy).pack(side='left',padx=4)
         dialog.transient(parent);dialog.grab_set();parent.wait_window(dialog)
         if parent is not self.w and parent.winfo_exists():parent.grab_set()
         return tuple(result)
@@ -1195,6 +1229,20 @@ class App:
             aliases=[a.strip() for a in value.split(';') if a.strip()]
             v.set_aliases(profile_id,aliases,confirmed=True)
             messagebox.showinfo('Aliases','Encrypted aliases updated. Legal name and profile ID unchanged.')
+        self.with_vault(run)
+
+    def edit_addresses(self):
+        profile_id=self.selected(self.pt)
+        if not profile_id:return messagebox.showinfo('Addresses','Select an active self profile first.')
+        def run(v):
+            from .exposure import active_self
+            profile=active_self(v,profile_id)
+            old=profile['attributes'].get('addresses',[])
+            if isinstance(old,str):old=[old]
+            value=simpledialog.askstring('Addresses','Enter your own current and previous addresses, separated by semicolons. Replaces saved addresses; blank clears. No external disclosure.',initialvalue='; '.join(old),show='*',parent=self.w)
+            if value is None:return
+            v.set_addresses(profile_id,[a.strip() for a in value.split(';') if a.strip()],confirmed=True)
+            messagebox.showinfo('Addresses','Encrypted addresses updated; profile ID unchanged.')
         self.with_vault(run)
 
     def change_profile(self,action):

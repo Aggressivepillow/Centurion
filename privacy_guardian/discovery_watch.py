@@ -62,14 +62,14 @@ class DiscoveryWatch:
         if data['last_outcome'] is None:return None
         delay=data['interval_days'] if data['last_outcome']=='reviewed' else 7
         return stamp(datetime.fromisoformat(data['next_review'])-timedelta(days=delay))
-    def launch(self,i,registry,engine='google',*,confirmed=False,opener=None,approved_names=None):
+    def launch(self,i,registry,engine='google',*,confirmed=False,opener=None,approved_names=None,approved_addresses=None,address_confirmed=False):
         if confirmed is not True:raise ValueError('Explicit search disclosure approval required')
         if registry.path.parent.resolve()!=self.vault.path.parent.resolve():raise ValueError('Registry directory mismatch')
         data=self.get(i)
         broker=next((b for b in registry.list() if b.id==data['broker_id']),None)
         if not broker or broker.domain!=data['domain']:raise ValueError('Broker changed; review watch')
         broker.validate()
-        return launch_search(self.vault,data['profile_id'],broker,engine,confirmed=True,opener=opener,approved_names=approved_names)
+        return launch_search(self.vault,data['profile_id'],broker,engine,confirmed=True,opener=opener,approved_names=approved_names,approved_addresses=approved_addresses,address_confirmed=address_confirmed)
     def record(self,i,outcome,*,attested=False,now=None,expected=None):
         if attested is not True or outcome not in OUTCOMES:raise ValueError('Actual review outcome must be attested')
         now=now or datetime.now(timezone.utc)
