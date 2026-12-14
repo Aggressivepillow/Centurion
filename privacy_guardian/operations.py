@@ -90,6 +90,8 @@ class Operations:
     def status(self,now=None):
         t=stamp(now or now_utc())
         with self.db() as db:
+            # One read transaction for cases and due rows; do not combine two snapshots.
+            db.execute('BEGIN')
             return {'mode':'operator_attested_manual','cases':[dict(r) for r in db.execute('SELECT * FROM tracked ORDER BY procedure_id')],
                     'due':[dict(r) for r in db.execute('SELECT * FROM tracked WHERE due<=? ORDER BY due',(t,))],
                     'independently_verified_removals':0}

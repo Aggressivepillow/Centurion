@@ -101,6 +101,9 @@ class DeliveryLedger:
             db.execute('CREATE UNIQUE INDEX IF NOT EXISTS delivery_renewal ON delivery(renewal_digest)')
             db.execute('CREATE TABLE IF NOT EXISTS followup(request_id TEXT PRIMARY KEY REFERENCES delivery(id), message_digest TEXT UNIQUE NOT NULL, prior_state TEXT NOT NULL, state TEXT NOT NULL, created TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS delivery_events(id INTEGER PRIMARY KEY,request_id TEXT NOT NULL,state TEXT NOT NULL,occurred TEXT NOT NULL)')
+            db.execute('CREATE INDEX IF NOT EXISTS delivery_events_request ON delivery_events(request_id)')
+            db.execute('CREATE INDEX IF NOT EXISTS delivery_due ON delivery(next_review)')
+            db.execute('CREATE INDEX IF NOT EXISTS delivery_state ON delivery(state)')
     def history(self,request_id):
         with self.connect() as db:
             return [dict(r) for r in db.execute('SELECT state,occurred FROM delivery_events WHERE request_id=? ORDER BY id',(request_id,))]
@@ -128,7 +131,7 @@ class DeliveryLedger:
         if state not in ('smtp_accepted','delivery_uncertain'):raise ValueError('Invalid delivery state')
         now=now or datetime.now(timezone.utc)
         with self.connect() as db:
-            if db.execute("UPDATE delivery SET state=?,updated=?,next_review=? WHERE id=? AND state='reserved'",(state,stamp(now),stamp(now+timedelta(days=14)) if state=='smtp_accepted' else None,request_id)).rowcount!=1:
+            if db.execute("UPDATE delivery SET state=?,updated=?,next_review=? WHERE id=? AND state='reserved' AND updated<=?",(state,stamp(now),stamp(now+timedelta(days=14)) if state=='smtp_accepted' else None,request_id,stamp(now))).rowcount!=1:
                 raise ValueError('Invalid delivery reservation')
             db.execute('INSERT INTO delivery_events(request_id,state,occurred) VALUES (?,?,?)',(request_id,state,stamp(now)))
     def reserve_renewal(self,request_id,expected,message_id,now=None):
@@ -162,8 +165,8 @@ class DeliveryLedger:
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             row=db.execute('SELECT prior_state,state FROM followup WHERE request_id=?',(request_id,)).fetchone()
-            current=db.execute('SELECT state FROM delivery WHERE id=?',(request_id,)).fetchone()
-            if not row or row['state']!='reserved' or not current or current['state']!='followup_reserved':
+            current=db.execute('SELECT state,updated FROM delivery WHERE id=?',(request_id,)).fetchone()
+            if not row or row['state']!='reserved' or not current or current['state']!='followup_reserved' or t<current['updated']:
                 raise ValueError('Follow-up reservation needs manual reconciliation')
             result='smtp_accepted' if accepted else 'delivery_uncertain'
             db.execute('UPDATE followup SET state=? WHERE request_id=?',(result,request_id))
@@ -209,7 +212,9 @@ class DeliveryLedger:
         with self.connect() as db:return [dict(r) for r in db.execute('SELECT * FROM delivery ORDER BY created')]
     def due(self,now=None):
         t=stamp(now or datetime.now(timezone.utc))
-        return [r for r in self.list() if r['state'] in ('reserved','followup_reserved','delivery_uncertain','manual_review','recurrence') or (r['next_review'] and r['next_review']<=t)]
+        with self.connect() as db:
+            return [dict(r) for r in db.execute("SELECT * FROM delivery WHERE state IN (?,?,?,?,?) OR (next_review<>'' AND next_review<=?) ORDER BY created,id",
+                       ('reserved','followup_reserved','delivery_uncertain','manual_review','recurrence',t))]
 
 def message_digest(value):
     if not isinstance(value,str) or not 3<=len(value)<=998 or not value.startswith('<') or not value.endswith('>') or any(c.isspace() or not c.isascii() or ord(c)<33 or ord(c)==127 for c in value):

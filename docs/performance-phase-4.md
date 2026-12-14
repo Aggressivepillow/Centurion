@@ -1,0 +1,7 @@
+# Performance phase 4 — concurrent database operations
+
+Existing delivery uniqueness and transactional reservation are retained. Added indexes on opaque delivery event request IDs, delivery state and next-review time; due filtering occurs in SQLite rather than materializing the entire ledger. Delivery and follow-up finalization reject timestamps preceding their current reservation. Manual operations status reads cases and due rows in one SQLite read transaction. Existing SQLite timeout and rollback-journal configuration retained; no automatic retry of external transmissions.
+
+Bounded synthetic concurrency tests: eight competing approved sends through a fake transport (one accepted, seven refused); eight concurrent same-listing additions (one exposure and initial observation); competing compare-and-set observations (one accepted); real SQLite write lock contention with a test-only short busy timeout (zero transmissions); injected finalization failure after simulated transmission (reserved state retained and no duplicate send); stale finalization rejection and indexed query plan. The ledger records uncertain or reserved work for manual reconciliation, not automatic resend.
+
+No live communications, personal data, timing benchmark, multi-process database stress or Windows-specific contention measurements. A reservation cannot make a network side effect atomic with SQLite; crash after transmission may retain a reserved state. SQLite locking is for cooperating local processes, not distributed deployment. CI pending.
