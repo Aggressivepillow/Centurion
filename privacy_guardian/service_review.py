@@ -36,12 +36,12 @@ def review(root,key,now):
             row=db.execute("SELECT value FROM exposure_meta WHERE name='keycheck'").fetchone()
             if not row or _open(k,row[0],b'pg-exposure-keycheck-v1')!=b'ready':raise ValueError('Invalid exposure key')
             tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-            for table,kind in (('exposures','listing_review'),('discovery_watch','discovery_review')):
+            for table,kind in (('exposures','listing_review'),('discovery_watch','discovery_review'),('service_cases','privacy_service_review')):
                 if table not in tables:continue
                 for i,blob in db.execute('SELECT id,payload FROM '+table):
                     data=json.loads(_open(k,blob,aad(i)))
                     if data['profile_id'] in active and data['next_review'] and data['next_review']<=t:counts[kind]+=1
-    return {n:counts[n] for n in ('manual_request','email_review','authorization_review','listing_review','discovery_review')}
+    return {n:counts[n] for n in ('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review')}
 
 def run(root,*,now=None,backend=None):
     root=Path(root)

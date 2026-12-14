@@ -27,4 +27,7 @@ def queue(root,vault,now=None):
         for item in DiscoveryWatch(root,vault).list(now):
             if item['due']:
                 rows.append({'kind':'discovery_review','id':item['id'],'state':item['state'],'due':item['next_review']})
+        from .service_cases import ServiceCases
+        for item in ServiceCases(root,vault).list(now):
+            if item['due']:rows.append({'kind':'privacy_service_review','id':item['id'],'state':item['state'],'due':item['next_review']})
     return sorted(rows,key=lambda r:(r['due'] is not None,r['due'] or '',r['kind'],r['id']))

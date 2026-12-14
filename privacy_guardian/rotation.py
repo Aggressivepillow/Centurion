@@ -42,8 +42,8 @@ def exposures(path,old,new):
         row=db.execute("SELECT value FROM exposure_meta WHERE name='keycheck'").fetchone()
         if not row or _open(ok,row[0],b'pg-exposure-keycheck-v1')!=b'ready':raise ValueError('Invalid source exposure key')
         tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
-        if tables-{'exposures','observations','exposure_meta','discovery_watch'}:raise ValueError('Unsupported exposure schema')
-        for table in ('exposures','observations','discovery_watch'):
+        if tables-{'exposures','observations','exposure_meta','discovery_watch','service_cases'}:raise ValueError('Unsupported exposure schema')
+        for table in ('exposures','observations','discovery_watch','service_cases'):
             if table not in tables:continue
             indexed=table!='observations'
             rows=db.execute('SELECT id,payload'+(',fingerprint' if indexed else '')+' FROM '+table).fetchall()
@@ -51,7 +51,7 @@ def exposures(path,old,new):
             for row in rows:
                 i,blob=row[:2];raw=_open(ok,blob,aad(i));data=json.loads(raw)
                 if indexed:
-                    values=[data['profile_id'],data['broker_id'],data['url']] if table=='exposures' else ['discovery-watch',data['profile_id'],data['broker_id']]
+                    values=([data['profile_id'],data['broker_id'],data['url']] if table=='exposures' else ['service-case',data['profile_id'],data['service_id'],data['target']] if table=='service_cases' else ['discovery-watch',data['profile_id'],data['broker_id']])
                     if not hmac.compare_digest(row[2],fingerprint(oi,values)):raise ValueError('Source index mismatch')
                     db.execute('UPDATE '+table+' SET payload=?,fingerprint=? WHERE id=?',(_seal(nk,raw,aad(i)),fingerprint(ni,values),i))
                 else:

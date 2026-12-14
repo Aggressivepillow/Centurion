@@ -43,7 +43,8 @@ def check_db(path,key,exposure=False):
             row=db.execute("SELECT value FROM exposure_meta WHERE name='keycheck'").fetchone()
             if not row or _open(k,row[0],b'pg-exposure-keycheck-v1')!=b'ready':raise ValueError('Exposure key mismatch')
             tables=['exposures','observations']
-            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='discovery_watch'").fetchone():tables.append('discovery_watch')
+            for optional in ('discovery_watch','service_cases'):
+                if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(optional,)).fetchone():tables.append(optional)
             for table in tables:
                 for i,blob in db.execute('SELECT id,payload FROM '+table):
                     json.loads(_open(k,blob,aad(i)))

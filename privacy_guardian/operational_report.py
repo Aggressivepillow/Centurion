@@ -16,7 +16,7 @@ from .playwright_assist import SUPPORTED
 EXPOSURE_STATES=('observed_present','observed_recurrence','operator_observed_absent','identity_review_required','review_required','authorization_unavailable')
 EMAIL_STATES=('reserved','followup_reserved','smtp_accepted','delivery_uncertain','acknowledged','completion_claimed','manual_review','recurrence','authorization_unavailable')
 MANUAL_STATES=('not_started','submitted','acknowledged','completion_claimed','manual_review','recurrence')
-DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review')
+DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review')
 
 def counts(values,allowed):
     c=Counter(v if v in allowed else 'unknown' for v in values)
@@ -38,10 +38,12 @@ def report(root,vault,registry,delivery,operations,*,now=None):
     current_forms={i for i,p in FORMS.items() if current(p)}
     current_emails={i for i,p in EMAILS.items() if current(p)}
     mapped_domains={d for d,(kind,pid) in ROUTES.items() if d in domains and pid in (current_emails if kind=='email' else current_forms)}
-    exposures=[];watches=[]
+    from .service_cases import ServiceCases,STATES as SERVICE_STATES
+    exposures=[];watches=[];services=[]
     if (root/'exposures.vault').exists():
         exposures=ExposureLedger(root/'exposures.vault',vault.key).list(vault,now)
         watches=DiscoveryWatch(root,vault).list(now)
+        services=ServiceCases(root,vault).list(now)
     delivery_rows=delivery.list()
     manual=operations.status(now)['cases']
     exposure_states=counts((r['state'] for r in exposures),EXPOSURE_STATES)
@@ -70,6 +72,7 @@ def report(root,vault,registry,delivery,operations,*,now=None):
         'manual_tracker':{'states':counts((r['state'] for r in manual),MANUAL_STATES),'profile_attribution':'unavailable_legacy_single_subject_tracker'},
         'discovery_watches':{'active':len(active_watches),'due':sum(bool(r['due']) for r in active_watches),
                              'authorization_unavailable':len(watches)-len(active_watches)},
+        'privacy_services':{'states':counts((r['state'] for r in services),SERVICE_STATES),'due':sum(r['due'] for r in services)},
         'due_reviews':due,
         'controls':{'external_actions_paused':paused(root),'inspection_recovery':(root/'RECOVERY_REVIEW_REQUIRED').exists() or (root/'RECOVERY_REVIEW_REQUIRED').is_symlink()},
         'independently_verified_backend_deletions':0,

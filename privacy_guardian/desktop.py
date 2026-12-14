@@ -33,8 +33,58 @@ class App:
         self.maintenance=ttk.Frame(tabs,padding=12);tabs.add(self.maintenance,text='Maintenance')
         self.planning=ttk.Frame(tabs,padding=12);tabs.add(self.planning,text='Removal plan')
         self.reports=ttk.Frame(tabs,padding=12);tabs.add(self.reports,text='Reports')
-        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth();self.build_maintenance();self.build_planning();self.build_reports()
+        self.privacy_services=ttk.Frame(tabs,padding=12);tabs.add(self.privacy_services,text='Privacy services')
+        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth();self.build_maintenance();self.build_planning();self.build_reports();self.build_privacy_services()
         self.refresh_requests();self.poll()
+    def build_privacy_services(self):
+        from .services import CATALOG
+        ttk.Label(self.privacy_services,text='Additional privacy workflows',font=('Segoe UI',16,'bold')).pack(anchor='w')
+        ttk.Label(self.privacy_services,text='Track search deindexing, website requests, account closure, marketing preferences and breach reviews separately. No automated closure or submission. Select an active self profile to add a case.',wraplength=930).pack(anchor='w',pady=8)
+        self.service_choice=tk.StringVar(value='google')
+        bar=ttk.Frame(self.privacy_services);bar.pack(fill='x',pady=5)
+        ttk.Combobox(bar,textvariable=self.service_choice,values=[s.id for s in CATALOG],state='readonly',width=18).pack(side='left',padx=4)
+        ttk.Button(bar,text='Add case',command=self.add_service_case).pack(side='left',padx=4)
+        ttk.Button(bar,text='List cases',command=lambda:self.with_vault(self.render_service_cases)).pack(side='left',padx=4)
+        ttk.Button(bar,text='Review selected',command=self.review_service_case).pack(side='left',padx=4)
+        ttk.Button(bar,text='Open official guide',command=self.open_service_guide).pack(side='left',padx=4)
+        self.st=self.tree(self.privacy_services,[('Service',180),('State',280),('Next review',240),('Due',80)])
+    def render_service_cases(self,v):
+        from .service_cases import ServiceCases
+        self.st.delete(*self.st.get_children())
+        for r in ServiceCases(self.core.root,v).list():
+            self.st.insert('','end',iid=r['id'],values=(r['service_id'] or 'Unavailable',r['state'],r['next_review'] or '—','Yes' if r['due'] else 'No'))
+    def add_service_case(self):
+        from .services import service
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Privacy service','Select an active self profile first.')
+        item=service(self.service_choice.get())
+        if not messagebox.askyesno('Privacy service',item.instruction+'\n\nConfirm this concerns your own information/account and you reviewed the consequences?'):return
+        url=self.ask_secret('Provider or source HTTPS URL (no query, fragment, credentials or secret links)')
+        if not url:return
+        def add(v):
+            from .service_cases import ServiceCases
+            ServiceCases(self.core.root,v).add(profile,item.id,url,confirmed=True,consequences_reviewed=True)
+            self.render_service_cases(v)
+        self.with_vault(add)
+    def review_service_case(self):
+        i=self.selected(self.st)
+        if not i:return
+        def run(v):
+            from .service_cases import ServiceCases,OUTCOMES
+            from .services import service
+            ledger=ServiceCases(self.core.root,v);data=ledger.get(i);item=service(data['service_id'])
+            state=simpledialog.askstring('Review actual outcome',item.verification+'\nCurrent state: '+data['state']+'\nEnter actual state: submitted, provider_claimed, review_required, recurrence, or '+OUTCOMES[item.scope],parent=self.w)
+            if state and messagebox.askyesno('Attest outcome','Confirm this specific outcome actually occurred. It does not establish backend deletion.'):
+                ledger.record(i,state,attested=True);self.render_service_cases(v)
+        self.with_vault(run)
+    def open_service_guide(self):
+        i=self.selected(self.st)
+        if not i:return
+        if not messagebox.askyesno('Official guide','Open the fixed Google or Bing guidance page? No saved target or profile data is sent by the app.'):return
+        def run(v):
+            from .service_cases import ServiceCases
+            ServiceCases(self.core.root,v).guide(i,confirmed=True)
+        self.with_vault(run)
     def build_reports(self):
         ttk.Label(self.reports,text='Local operational report',font=('Segoe UI',16,'bold')).pack(anchor='w')
         ttk.Label(self.reports,text='Actual tracked records, not synthetic demo data. Operator observations and broker claims are not verified deletion. Unlock to view aggregate counts.',wraplength=930).pack(anchor='w',pady=8)
@@ -58,7 +108,7 @@ class App:
                     label=prefix+key.replace('_',' ')
                     if isinstance(value,dict):add(section,value,label+' / ')
                     elif type(value) is int:self.report_tree.insert('','end',values=(section,label,value))
-            for key in ('coverage','exposures','email_requests','manual_tracker','discovery_watches','due_reviews'):
+            for key in ('coverage','exposures','email_requests','manual_tracker','discovery_watches','privacy_services','due_reviews'):
                 add(key.replace('_',' ').title(),r[key])
             self.report_tree.insert('','end',values=('Verification','Independently verified backend deletions',r['independently_verified_backend_deletions']))
         self.with_vault(show)

@@ -1,0 +1,85 @@
+"""Encrypted self-service privacy task tracking, separate from exposure/removal evidence."""
+import hashlib
+import hmac
+import json
+import uuid
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
+from urllib.parse import urlsplit,urlunsplit
+from .services import service,validate_target,draft
+from .exposure import ExposureLedger,active_self
+from .removal import stamp
+
+STATES=('planned','submitted','provider_claimed','observed_search_absent','observed_listing_absent','account_closure_claimed','preference_confirmed','breach_reviewed','review_required','recurrence','authorization_unavailable')
+OUTCOMES={'search_deindexing':'observed_search_absent','public_listing_removal':'observed_listing_absent','account_closure':'account_closure_claimed','sale_opt_out':'preference_confirmed','breach_review':'breach_reviewed'}
+GUIDES={'google':'https://support.google.com/websearch/answer/9673730?hl=en','bing':'https://support.microsoft.com/en-gb/bing/how-to-report-a-concern-or-contact-bing'}
+def target(value):
+    p=urlsplit(validate_target(value))
+    if p.query or p.fragment:raise ValueError('Remove query parameters and fragments')
+    return urlunsplit(('https',p.hostname,p.path or '/','',''))
+
+class ServiceCases:
+    def __init__(self,root,vault):
+        root=Path(root)
+        if root.resolve()!=vault.path.parent.resolve():raise ValueError('Data directory mismatch')
+        vault.list_profiles();self.vault=vault
+        self.ledger=ExposureLedger(root/'exposures.vault',vault.key)
+        with self.ledger.db() as db:
+            db.execute('CREATE TABLE IF NOT EXISTS service_cases(id TEXT PRIMARY KEY,fingerprint TEXT UNIQUE NOT NULL,payload BLOB NOT NULL)')
+    def add(self,profile_id,service_id,url,*,confirmed=False,consequences_reviewed=False,now=None):
+        if confirmed is not True:raise ValueError('Explicit self-service enrollment required')
+        active_self(self.vault,profile_id)
+        item=service(service_id);url=target(url)
+        draft(service_id,authorized=True,confirmed=consequences_reviewed)
+        now=now or datetime.now(timezone.utc);t=stamp(now)
+        fp=hmac.new(self.ledger.index,json.dumps(['service-case',profile_id,service_id,url],separators=(',',':')).encode(),hashlib.sha256).hexdigest()
+        i=str(uuid.uuid4())
+        data={'profile_id':profile_id,'service_id':service_id,'target':url,'state':'planned','updated':t,'next_review':t,'history':[{'state':'planned','at':t}]}
+        with self.ledger.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT id FROM service_cases WHERE fingerprint=?',(fp,)).fetchone()
+            if row:return row['id']
+            db.execute('INSERT INTO service_cases VALUES (?,?,?)',(i,fp,self.ledger.seal(i,data)))
+        return i
+    def get(self,i):
+        with self.ledger.db() as db:
+            row=db.execute('SELECT payload FROM service_cases WHERE id=?',(i,)).fetchone()
+            if not row:raise KeyError(i)
+            data=self.ledger.decode(i,row['payload'])
+        active_self(self.vault,data['profile_id'])
+        return data
+    def list(self,now=None):
+        t=stamp(now or datetime.now(timezone.utc));result=[]
+        with self.ledger.db() as db:
+            for i,blob in db.execute('SELECT id,payload FROM service_cases ORDER BY id'):
+                data=self.ledger.decode(i,blob)
+                try:active_self(self.vault,data['profile_id']);active=True
+                except (ValueError,KeyError):active=False
+                result.append({'id':i,'service_id':data['service_id'] if active else None,'state':data['state'] if active else 'authorization_unavailable','next_review':data['next_review'] if active else None,'due':bool(active and data['next_review'] and data['next_review']<=t)})
+        return result
+    def record(self,i,state,*,attested=False,now=None):
+        if attested is not True:raise ValueError('Explicit actual-event attestation required')
+        now=now or datetime.now(timezone.utc);t=stamp(now)
+        with self.ledger.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT payload FROM service_cases WHERE id=?',(i,)).fetchone()
+            if not row:raise KeyError(i)
+            data=self.ledger.decode(i,row['payload']);active_self(self.vault,data['profile_id'])
+            outcome=OUTCOMES[service(data['service_id']).scope]
+            old=data['state']
+            allowed={'planned':{'submitted','review_required',outcome},'submitted':{'provider_claimed','review_required',outcome},'provider_claimed':{'review_required',outcome},'review_required':{'submitted','provider_claimed',outcome},'recurrence':{'submitted','review_required',outcome},outcome:{'review_required','recurrence',outcome}}
+            if state not in allowed.get(old,set()) or t<data['updated']:raise ValueError('Invalid transition or stale observation')
+            # No generic deletion state. Absence, closure claim, and preference are distinct.
+            delay=14 if state in ('submitted','provider_claimed') else 7 if state in ('review_required','recurrence') else 30
+            if len(data['history'])>=1000:raise ValueError('History limit reached; review manually')
+            data.update(state=state,updated=t,next_review=stamp(now+timedelta(days=delay)))
+            data['history'].append({'state':state,'at':t})
+            db.execute('UPDATE service_cases SET payload=? WHERE id=?',(self.ledger.seal(i,data),i))
+        return state
+    def guide(self,i,*,confirmed=False,opener=None):
+        if confirmed is not True:raise ValueError('Explicit browser handoff required')
+        self.vault.require_external_actions()
+        data=self.get(i);url=GUIDES.get(data['service_id'])
+        if not url:raise ValueError('No reviewed fixed guide for this service')
+        import webbrowser
+        return bool((opener or webbrowser.open)(url))
