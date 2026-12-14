@@ -6,6 +6,7 @@ from .research import import_research
 from .vault import Vault
 from .local_keys import create,unlock
 from .browser_assist import open_procedure
+from .outbound import DeliveryLedger
 
 def filter_brokers(rows,query='',category='All',priority='All'):
     q=query.strip().casefold()
@@ -24,6 +25,7 @@ class DesktopCore:
         self.registry.seed()
         self.import_info=import_research(self.registry)
         self.operations=Operations(self.root/'operations.db')
+        self.delivery=DeliveryLedger(self.root/'delivery.db')
         self.keyfile=self.root/'identity.key'
         self.vaultfile=self.root/'identity.vault'
     def procedures(self):
@@ -42,6 +44,12 @@ class DesktopCore:
         else: self.operations.record(procedure_id,action,attested=True)
     def due(self):
         return self.operations.status()['due']
+    def outbound_rows(self):
+        return [{k:r[k] for k in ('id','procedure_id','state','updated','next_review')} for r in self.delivery.list()]
+    def outbound_review(self,request_id,event,*,confirmed=False):
+        self.delivery.review(request_id,event,attested=confirmed)
+    def outbound_due(self):
+        return self.delivery.due()
     def launch(self,procedure_id,*,confirmed=False):
         return open_procedure(procedure_id,confirmed=confirmed)
     def initialize_vault(self,passphrase):

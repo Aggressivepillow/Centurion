@@ -1,6 +1,9 @@
 """Explicitly approved privacy requests. No bulk sending or uncertain-delivery retries."""
 from datetime import date,datetime,timedelta,timezone
 from email.message import EmailMessage
+from email import policy
+from email.parser import BytesParser
+from contextlib import contextmanager
 from email.utils import make_msgid
 from pathlib import Path
 import hashlib
@@ -77,8 +80,17 @@ class DeliveryLedger:
             if 'message_digest' not in columns:
                 db.execute('ALTER TABLE delivery ADD COLUMN message_digest TEXT')
             db.execute('CREATE INDEX IF NOT EXISTS delivery_message ON delivery(message_digest)')
+            db.execute('CREATE TABLE IF NOT EXISTS delivery_events(id INTEGER PRIMARY KEY,request_id TEXT NOT NULL,state TEXT NOT NULL,occurred TEXT NOT NULL)')
+    def history(self,request_id):
+        with self.connect() as db:
+            return [dict(r) for r in db.execute('SELECT state,occurred FROM delivery_events WHERE request_id=? ORDER BY id',(request_id,))]
+    @contextmanager
     def connect(self):
-        db=sqlite3.connect(self.path,timeout=10);db.row_factory=sqlite3.Row;return db
+        db=sqlite3.connect(self.path,timeout=10)
+        db.row_factory=sqlite3.Row
+        try:
+            with db: yield db
+        finally: db.close()
     def reserve(self,profile_id,procedure_id,now=None,*,message_id=None):
         profile_id=str(uuid.UUID(profile_id))
         if procedure_id not in PROCEDURES:raise ValueError('Unknown procedure')
@@ -87,6 +99,7 @@ class DeliveryLedger:
         try:
             with self.connect() as db:
                 db.execute('INSERT INTO delivery(id,profile_id,procedure_id,state,created,updated,next_review,message_digest) VALUES (?,?,?,?,?,?,NULL,?)',(request_id,profile_id,procedure_id,'reserved',now,now,message_digest(message_id) if message_id else None))
+                db.execute('INSERT INTO delivery_events(request_id,state,occurred) VALUES (?,?,?)',(request_id,'reserved',now))
         except sqlite3.IntegrityError:
             raise ValueError('Existing request: review ledger; no automatic duplicate sends') from None
         return request_id
@@ -96,6 +109,7 @@ class DeliveryLedger:
         with self.connect() as db:
             if db.execute("UPDATE delivery SET state=?,updated=?,next_review=? WHERE id=? AND state='reserved'",(state,stamp(now),stamp(now+timedelta(days=14)) if state=='smtp_accepted' else None,request_id)).rowcount!=1:
                 raise ValueError('Invalid delivery reservation')
+            db.execute('INSERT INTO delivery_events(request_id,state,occurred) VALUES (?,?,?)',(request_id,state,stamp(now)))
     def by_message(self,message_id):
         with self.connect() as db:
             rows=db.execute('SELECT id,procedure_id,state FROM delivery WHERE message_digest=?',(message_digest(message_id),)).fetchall()
@@ -120,6 +134,7 @@ class DeliveryLedger:
             delay=30 if event=='completion_claimed' else 14 if event in ('smtp_accepted','acknowledged') else None
             due=stamp(now+timedelta(days=delay)) if delay else None
             db.execute('UPDATE delivery SET state=?,updated=?,next_review=? WHERE id=?',(event,stamp(now),due,request_id))
+            db.execute('INSERT INTO delivery_events(request_id,state,occurred) VALUES (?,?,?)',(request_id,event,stamp(now)))
     def list(self):
         with self.connect() as db:return [dict(r) for r in db.execute('SELECT * FROM delivery ORDER BY created')]
     def due(self,now=None):
@@ -149,10 +164,17 @@ def send_approved(vault,ledger,profile_id,procedure_id,provider,sender,token,*,a
     if provider not in HOSTS:raise ValueError('Unsupported provider')
     xoauth2(address(sender),token)
     msg=build_request(vault,profile_id,procedure_id,sender,email_index=email_index,today=today)
+    # Freeze the exact candidate before calling the UI review callback.
+    # Reject modifications to any header or content rather than sending a mutated object.
+    frozen=msg.as_bytes(policy=policy.SMTP)
     if not approve(msg):return {'state':'cancelled'}
+    if msg.as_bytes(policy=policy.SMTP)!=frozen:
+        raise ValueError('Request changed during approval')
+    msg=BytesParser(policy=policy.default).parsebytes(frozen)
     # Re-read profile immediately before disclosure; reject changes/revocation.
     current=build_request(vault,profile_id,procedure_id,sender,email_index=email_index,today=today)
-    if current.get_content()!=msg.get_content():raise ValueError('Profile changed; review again')
+    if current.get_content().replace('\r\n','\n')!=msg.get_content().replace('\r\n','\n') or any(str(current[h])!=str(msg[h]) for h in ('From','To','Subject')):
+        raise ValueError('Profile changed; review again')
     request_id=ledger.reserve(profile_id,procedure_id,message_id=str(msg['Message-ID']))
     try:
         (transport or smtp_send)(provider,sender,token,msg)

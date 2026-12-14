@@ -1,0 +1,7 @@
+# v0.13 — integrated inbox and outbound review
+
+Run python -m privacy_guardian.inbox_cli gmail (or outlook) with a dedicated mailbox and a valid externally obtained IMAP OAuth token. Only a bounded set of recent headers is retrieved read-only via TLS and BODY.PEEK; no content, attachments, links, modification, or credentials persisted. Header references and matching sender domain suggest candidate replies, not authenticated sender identity or independent removal. Partial headers fail closed. The user reviews the actual broker message separately. Matching an outgoing Message-ID is not proof of authenticity; spoofed headers are possible. There is no automatic case transition.
+
+Desktop Email requests tab shows outbound ledger states, due dates, attested reviews and last 20 event records. New delivery records record a transactional history; old records retain current state but do not acquire invented past events. Approval now rejects mutations to the prepared message; the exact approved message is sent only after current profile revalidation. Connections are explicitly closed. Remaining authorization races between local consent and network transmission require production coordination. No automatic resends or unattended sending.
+
+The desktop notification count includes due outbound cases. Actual email send and inbox review are still CLI operations. Tests use mocked transports and fictional data, not real inboxes or live brokers. No independent listing verification or automated exposure discovery. No new broker procedures. No actual requests sent.

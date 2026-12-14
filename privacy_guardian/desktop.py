@@ -21,7 +21,8 @@ class App:
         self.brokers=ttk.Frame(tabs,padding=12);tabs.add(self.brokers,text='Broker directory')
         self.requests=ttk.Frame(tabs,padding=12);tabs.add(self.requests,text='Removal tracker')
         self.profiles=ttk.Frame(tabs,padding=12);tabs.add(self.profiles,text='Identity vault')
-        self.build_brokers();self.build_requests();self.build_profiles()
+        self.delivery=ttk.Frame(tabs,padding=12);tabs.add(self.delivery,text='Email requests')
+        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery()
         self.refresh_requests();self.poll()
     def tree(self,parent,columns):
         frame=ttk.Frame(parent);frame.pack(fill='both',expand=True)
@@ -90,6 +91,33 @@ class App:
         if i and action and messagebox.askyesno('Attestation','Confirm that this tracking action or recorded event is accurate. This does not send a request.'):
             try:self.core.record(i,action,confirmed=True);self.refresh_requests();self.refresh_due()
             except Exception:messagebox.showerror('Not recorded','Invalid, duplicate or premature transition.')
+    def build_delivery(self):
+        ttk.Label(self.delivery,text='Outbound ledger: SMTP acceptance is not delivery or deletion. Record only reviewed actual events.').pack(anchor='w',pady=(0,8))
+        self.dt=self.tree(self.delivery,[('Procedure',190),('State',170),('Updated UTC',220),('Review due UTC',220)])
+        bar=ttk.Frame(self.delivery);bar.pack(fill='x',pady=8)
+        self.delivery_event=tk.StringVar(value='acknowledged')
+        ttk.Combobox(bar,textvariable=self.delivery_event,values=['smtp_accepted','acknowledged','completion_claimed','manual_review','recurrence'],state='readonly',width=24).pack(side='left',padx=4)
+        ttk.Button(bar,text='Record reviewed event',command=self.record_delivery).pack(side='left',padx=4)
+        ttk.Button(bar,text='Refresh',command=self.refresh_delivery).pack(side='left',padx=4)
+        ttk.Button(bar,text='View event history',command=self.delivery_history).pack(side='left',padx=4)
+        ttk.Label(self.delivery,text='To send or review inbox headers, use the outbound_cli or inbox_cli documented in the repository. No tokens stored here.',wraplength=950).pack(anchor='w')
+        self.refresh_delivery()
+    def refresh_delivery(self):
+        self.dt.delete(*self.dt.get_children())
+        for r in self.core.outbound_rows():
+            self.dt.insert('','end',iid=r['id'],values=(r['procedure_id'],r['state'],r['updated'],r['next_review'] or '—'))
+    def record_delivery(self):
+        i=self.selected(self.dt)
+        if i and messagebox.askyesno('Review attestation','Confirm this event actually occurred. This is not independent removal verification.'):
+            try:
+                self.core.outbound_review(i,self.delivery_event.get(),confirmed=True)
+                self.refresh_delivery();self.refresh_due()
+            except Exception:messagebox.showerror('Not recorded','Invalid transition or unavailable ledger.')
+    def delivery_history(self):
+        i=self.selected(self.dt)
+        if i:
+            events=self.core.delivery.history(i)
+            messagebox.showinfo('Event history','\n'.join(x['occurred']+' — '+x['state'] for x in events[-20:]) or 'No history for older records.')
     def build_profiles(self):
         ttk.Label(self.profiles,text='Profiles are encrypted locally. Passphrase required for each operation. No profile data is transmitted.').pack(anchor='w')
         bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)
@@ -138,8 +166,9 @@ class App:
         if path:self.with_vault(lambda v:(v.backup(path),messagebox.showinfo('Backup','Snapshot saved. Preserve the wrapped key separately.')))
     def refresh_due(self):
         due=self.core.due()
-        self.notice.set(f'{len(due)} manual follow-up(s) due • {len(self.records)} research candidates • 0 independently verified removals')
-        signature=tuple((x['procedure_id'],x['due']) for x in due)
+        outbound=self.core.outbound_due()
+        self.notice.set(f'{len(due)} manual follow-up(s) • {len(outbound)} email review(s) due • {len(self.records)} research candidates')
+        signature=tuple((x['procedure_id'],x['due']) for x in due)+tuple((x['id'],x['state'],x['next_review']) for x in outbound)
         if signature and signature!=self.due_signature:self.w.bell()
         self.due_signature=signature
     def poll(self):

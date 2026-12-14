@@ -38,7 +38,7 @@ def connect(provider,address,token,factory=None):
         try: connection.logout()
         except (OSError,imaplib.IMAP4.error): pass
 
-def recent_headers(connection,limit=20):
+def recent_headers(connection,limit=20,*,correlator=None):
     if type(limit) is not int or not 1<=limit<=50: raise ValueError('Mailbox limit must be 1–50')
     # Use sequence range from read-only mailbox count, avoiding an unbounded SEARCH response.
     status,count=connection.status('INBOX','(MESSAGES)')
@@ -49,23 +49,27 @@ def recent_headers(connection,limit=20):
     if not total: return []
     first=max(1,total-limit+1)
     result=[]
-    status,rows=connection.fetch(f'{first}:{total}','(UID BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE)]<0.16384>)')
+    status,rows=connection.fetch(f'{first}:{total}','(UID BODY.PEEK[HEADER.FIELDS (FROM SUBJECT DATE IN-REPLY-TO REFERENCES MESSAGE-ID)]<0.16384>)')
     if status!='OK': raise ValueError('Header retrieval failed')
     for row in rows:
         if not isinstance(row,tuple) or len(row)!=2: continue
         metadata,raw=row
-        if not isinstance(raw,bytes) or len(raw)>HEADER_LIMIT: continue
+        if not isinstance(metadata,bytes) or not isinstance(raw,bytes) or len(raw)>HEADER_LIMIT: continue
         uid=re.search(rb'\bUID (\d+)\b',metadata)
         if not uid: continue
         message=BytesHeaderParser(policy=policy.default).parsebytes(raw)
         def safe(name):
             # Escape controls (including terminal ANSI sequences); bounded local review only.
             return ''.join(c if c.isprintable() else ' ' for c in str(message.get(name,'')))[:500]
-        result.append({'uid':uid[1].decode(),'from':safe('From'),'subject':safe('Subject'),'date':safe('Date'),'sender_verified':False,'review_required':True})
+        item={'uid':uid[1].decode(),'from':safe('From'),'subject':safe('Subject'),'date':safe('Date'),'sender_verified':False,'review_required':True}
+        if correlator is not None:
+            # An incomplete partial header must never be treated as a correlated reply.
+            item['correlation']=correlator(raw) if len(raw)<HEADER_LIMIT and (raw.endswith(b'\r\n\r\n') or raw.endswith(b'\n\n')) else {'classification':'incomplete_header','review_required':True}
+        result.append(item)
         if len(result)>=limit: break
     return result
 
-def mailbox_review(provider,address,token,*,dedicated_confirmed=False,limit=20,factory=None):
+def mailbox_review(provider,address,token,*,dedicated_confirmed=False,limit=20,factory=None,correlator=None):
     if not dedicated_confirmed: raise ValueError('Confirm this is a dedicated authorized mailbox')
     with connect(provider,address,token,factory) as connection:
-        return recent_headers(connection,limit)
+        return recent_headers(connection,limit,correlator=correlator)

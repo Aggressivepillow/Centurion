@@ -19,7 +19,7 @@ def review_connection(connection,ledger,limit=20):
     for row in rows:
         if not isinstance(row,tuple) or len(row)!=2:continue
         metadata,raw=row
-        if not isinstance(metadata,bytes) or not isinstance(raw,bytes) or len(raw)>MAX_HEADERS:continue
+        if not isinstance(metadata,bytes) or not isinstance(raw,bytes) or len(raw)>=MAX_HEADERS or not (raw.endswith(b'\r\n\r\n') or raw.endswith(b'\n\n')):continue
         uid=re.search(rb'\bUID (\d+)\b',metadata)
         if not uid:continue
         try:match=correlate(raw,ledger)
