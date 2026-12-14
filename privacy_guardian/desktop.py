@@ -503,7 +503,60 @@ class App:
         ttk.Button(watchbar,text='Due API searches',command=self.due_api_searches).pack(side='left',padx=4)
         extra=ttk.Frame(self.exposures);extra.pack(fill='x',pady=4)
         ttk.Button(extra,text='Direct broker discovery',command=self.direct_discovery).pack(side='left',padx=4)
+        ttk.Button(extra,text='Guided review session',command=self.guided_review_session).pack(side='left',padx=4)
         ttk.Label(self.exposures,text='Search candidates are not proof of exposure or deletion. Optional API results are transient. Record only independently inspected listings.',wraplength=920).pack(anchor='w')
+    def guided_review_session(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Guided discovery','Select your active self profile first.')
+        if not messagebox.askyesno('Guided review','Prepare up to five permitted brokers, due watches first, then new brokers? Each visit and outcome requires separate approval. Recording an outcome enrolls a recurring local reminder if necessary.'):return
+        def show(v):
+            from .guided_review import Session
+            from .direct_discovery import OUTCOMES
+            session=Session(self.core.root,v,self.core.registry,profile,confirmed=True)
+            dialog=tk.Toplevel(self.w);dialog.title('Guided broker review');dialog.geometry('1050x550')
+            ttk.Label(dialog,text='Review one broker at a time. Open an approved search or homepage, inspect your own results, then record the actual outcome. No results is not proof of absence. Potential matches require separate evidence review.',wraplength=990).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('Broker',220),('Domain',230),('Due / new',230),('Visit opened',100),('Outcome',150)])
+            summary=tk.StringVar()
+            ttk.Label(dialog,textvariable=summary).pack(anchor='w',padx=10)
+            def refresh():
+                current=self.selected(tree)
+                tree.delete(*tree.get_children());items=session.items()
+                for x in items:
+                    tree.insert('','end',iid=x['id'],values=(x['name'],x['domain'],x['due'] or 'New',str(x['launched']),x['outcome'] or 'Pending'))
+                pending=[x['id'] for x in items if x['outcome'] is None]
+                if pending:
+                    selected=current if current in pending else pending[0]
+                    tree.selection_set(selected);tree.focus(selected);tree.see(selected)
+                summary.set(str(len(items)-len(pending))+' of '+str(len(items))+' reviewed in this session.')
+            def launch(engine):
+                bid=self.selected(tree)
+                if not bid:return
+                try:
+                    if engine=='homepage':
+                        if not messagebox.askyesno('Open homepage','Open the selected known homepage without including profile data in its URL? Only type your own details after reviewing the site.',parent=dialog):return
+                        session.launch(bid,engine,confirmed=True)
+                    else:
+                        chosen=self.choose_search_names(v,profile,engine,dialog)
+                        if not chosen:return
+                        names,addresses=chosen
+                        session.launch(bid,engine,confirmed=True,approved_names=names,approved_addresses=addresses,address_confirmed=addresses is not None)
+                    refresh()
+                except Exception:messagebox.showerror('Guided review','Visit unavailable, not supported for this broker, or watch changed. Reopen if needed.',parent=dialog)
+            outcome=tk.StringVar(value='deferred')
+            def record():
+                bid=self.selected(tree)
+                if not bid:return
+                if not messagebox.askyesno('Record actual outcome','Confirm this outcome for the selected broker only: '+outcome.get()+'. This is not proof of removal or absence. Save a recurring local review?',parent=dialog):return
+                try:session.record(bid,outcome.get(),attested=True);outcome.set('deferred');refresh()
+                except Exception:messagebox.showerror('Guided review','Outcome rejected. Open a review first (except defer), or reopen if the watch changed.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
+            for name,engine in [('Google','google'),('Bing','bing'),('Homepage','homepage')]:
+                ttk.Button(bar,text=name,command=lambda e=engine:launch(e)).pack(side='left',padx=4)
+            ttk.Combobox(bar,textvariable=outcome,values=OUTCOMES,state='readonly',width=18).pack(side='left',padx=4)
+            ttk.Button(bar,text='Record outcome / next',command=record).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
+            refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
     def direct_discovery(self):
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Direct discovery','Identify and select your real self profile first.')
