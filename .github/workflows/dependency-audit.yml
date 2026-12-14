@@ -1,6 +1,11 @@
 name: Dependency vulnerability audit
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'requirements*.txt'
+      - '.github/workflows/dependency-audit.yml'
 permissions:
   contents: read
 jobs:
