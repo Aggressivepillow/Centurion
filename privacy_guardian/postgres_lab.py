@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime,timezone,timedelta
 
-SCHEMA_VERSION=2
+SCHEMA_VERSION=3
 KINDS={'verification','followup','recurrence_check','mail_review'}
 SCHEMA=(
 """CREATE SCHEMA IF NOT EXISTS guardian_lab""",
@@ -48,6 +48,28 @@ OUTBOX_SCHEMA=(
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY, outbox_id uuid NOT NULL REFERENCES guardian_lab.outbox(id),
     event text NOT NULL CHECK(event IN ('approved','dispatching','accepted','uncertain','cancelled')),
     occurred timestamptz NOT NULL DEFAULT clock_timestamp())""",
+)
+SUBJECT_SCHEMA=(
+"""CREATE TABLE guardian_lab.subject_logins (
+    login_name name PRIMARY KEY, subject_id uuid UNIQUE NOT NULL,
+    active boolean NOT NULL DEFAULT true)""",
+"""CREATE TABLE guardian_lab.subject_records (
+    id uuid PRIMARY KEY, subject_id uuid NOT NULL REFERENCES guardian_lab.subject_logins(subject_id),
+    revision integer NOT NULL CHECK(revision BETWEEN 1 AND 2147483647),
+    ciphertext bytea NOT NULL CHECK(octet_length(ciphertext) BETWEEN 32 AND 8192),
+    updated timestamptz NOT NULL DEFAULT clock_timestamp())""",
+"""CREATE INDEX subject_records_subject ON guardian_lab.subject_records(subject_id)""",
+"""ALTER TABLE guardian_lab.subject_logins ENABLE ROW LEVEL SECURITY""",
+"""ALTER TABLE guardian_lab.subject_logins FORCE ROW LEVEL SECURITY""",
+"""CREATE POLICY own_active_login ON guardian_lab.subject_logins FOR SELECT
+    USING (login_name=session_user AND active)""",
+"""ALTER TABLE guardian_lab.subject_records ENABLE ROW LEVEL SECURITY""",
+"""ALTER TABLE guardian_lab.subject_records FORCE ROW LEVEL SECURITY""",
+"""CREATE POLICY own_active_records ON guardian_lab.subject_records
+    USING (EXISTS(SELECT 1 FROM guardian_lab.subject_logins s
+        WHERE s.login_name=session_user AND s.active AND s.subject_id=subject_records.subject_id))
+    WITH CHECK (EXISTS(SELECT 1 FROM guardian_lab.subject_logins s
+        WHERE s.login_name=session_user AND s.active AND s.subject_id=subject_records.subject_id))""",
 )
 def validate(job_key,broker_id,case_id,kind,due,max_attempts):
     # Require visibly synthetic identifiers; do not accept arbitrary URLs or PII.
@@ -99,6 +121,10 @@ class Queue:
             if version==1:
                 for sql in OUTBOX_SCHEMA:db.execute(sql)
                 db.execute('UPDATE guardian_lab.schema_version SET version=2 WHERE id=1')
+                version=2
+            if version==2:
+                for sql in SUBJECT_SCHEMA:db.execute(sql)
+                db.execute('UPDATE guardian_lab.schema_version SET version=3 WHERE id=1')
     def locked(self,db):
         row=db.execute('SELECT version FROM guardian_lab.schema_version WHERE id=1').fetchone()
         if not row or row['version']!=SCHEMA_VERSION:raise ValueError('Unsupported schema version; run authorized migration')

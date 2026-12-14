@@ -1,4 +1,4 @@
-# Privacy Guardian — v0.46 development pilot
+# Privacy Guardian — v0.47 development pilot
 
 Self-hosted, local-first personal privacy management pilot. Includes a 1,002-record research source directory, 12 reviewed assisted form procedures, three email procedures, three supervised email prefill routes, encrypted profiles and exposure review, recurring discovery watches, approved follow-ups, optional renewable mailbox authorization, local monitoring sessions, aggregate reporting, locked scheduled reminders, and backup and maintenance tools. **Zero fully automated live broker integrations.** Synthetic tests are not proof of real removals.
 

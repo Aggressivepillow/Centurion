@@ -13,3 +13,5 @@ Validation gates:
 - Before pilot: verify backup/restore and cutover offline, consent/revocation, refusal paths, network boundaries, error redaction, live procedure scope and logging. Human approval required to perform any live action.
 
 This is an explicit readiness checklist, not a claim that production security validation has been completed.
+
+v0.47: synthetic PostgreSQL queue, schema migrations, restricted runtime role, outbox and isolated subject-record RLS pilot are implemented. This does not establish production end-to-end tenant isolation, real vault migration or live delivery. See docs/postgres-subjects.md.
