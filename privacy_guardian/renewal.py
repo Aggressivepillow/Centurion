@@ -21,6 +21,9 @@ def eligible(root,vault,registry,delivery,operations,request_id,*,now=None,today
     row=next((r for r in delivery.list() if r['id']==request_id),None)
     if not row or row['state']!='completion_claimed' or row.get('renewal_digest') or not row.get('exposure_id'):
         raise ValueError('Previously completed linked request with unused renewal allowance required')
+    with delivery.connect() as db:
+        if db.execute("SELECT 1 FROM followup WHERE request_id=? AND state!='smtp_accepted'",(request_id,)).fetchone():
+            raise ValueError('Unresolved follow-up delivery')
     route,data=selection(root,vault,registry,delivery,operations,row['exposure_id'],today=today)
     if route['recommended_action']!='review_existing_email' or route['procedure_id']!=row['procedure_id'] or data['profile_id']!=row['profile_id'] or data['state']!='observed_recurrence' or data['confidence']!='high_confidence':
         raise ValueError('Fresh high-confidence recurrence on original listing required')
@@ -41,6 +44,19 @@ def eligible(root,vault,registry,delivery,operations,request_id,*,now=None,today
     if t<stamp(datetime.fromisoformat(row['created'])+timedelta(days=30)):
         raise ValueError('Minimum 30 days since original request')
     return row,data
+
+def readiness(root,vault,registry,delivery,operations,request_id,*,now=None,today=None):
+    """Local preflight only. No credentials, message generation or reservation."""
+    now=now or datetime.now(timezone.utc)
+    try:
+        row,data=eligible(root,vault,registry,delivery,operations,request_id,now=now,today=today or now.date())
+    except (KeyError,ValueError):
+        # Reuse the exact submission gate, but do not expose arbitrary exception
+        # messages from underlying data. Ineligible is not a diagnosis.
+        return {'status':'not_ready','evidence_expires':None,'send_authorized':False}
+    return {'status':'ready_for_review',
+            'evidence_expires':stamp(datetime.fromisoformat(data['updated'])+timedelta(days=7)),
+            'send_authorized':False}
 
 def build(vault,row,sender,*,email_index=0,today=None):
     msg=build_request(vault,row['profile_id'],row['procedure_id'],sender,email_index=email_index,today=today)

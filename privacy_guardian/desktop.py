@@ -278,6 +278,7 @@ class App:
         followbar=ttk.Frame(self.delivery);followbar.pack(fill='x',pady=4)
         ttk.Button(followbar,text='Review due follow-up',command=self.send_followup_email).pack(side='left',padx=4)
         ttk.Button(followbar,text='Review recurrence request',command=self.send_renewal_email).pack(side='left',padx=4)
+        ttk.Button(followbar,text='Renewal readiness',command=self.show_renewal_readiness).pack(side='left',padx=4)
         ttk.Button(followbar,text='Saved Gmail follow-up',command=lambda:self.saved_gmail_action('followup')).pack(side='left',padx=4)
         ttk.Button(followbar,text='Saved Gmail renewal',command=lambda:self.saved_gmail_action('renewal')).pack(side='left',padx=4)
         ttk.Label(self.delivery,text='Dedicated mailbox only. One approved status follow-up per due linked request. No automatic resends.',wraplength=950).pack(anchor='w')
@@ -356,6 +357,17 @@ class App:
             self.refresh_delivery();self.refresh_due()
             messagebox.showinfo('Follow-up delivery',r['state']+' — not verified removal.')
         self.with_vault(execute)
+    def show_renewal_readiness(self):
+        i=self.selected(self.dt)
+        if not i:return
+        def run(v):
+            from .renewal import readiness
+            result=readiness(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations,i)
+            if result['status']=='ready_for_review':
+                messagebox.showinfo('Renewal readiness','Eligible for supervised review now. Evidence freshness ends '+result['evidence_expires']+' UTC (procedure or authorization may expire sooner). No send authorized; exact message and mailbox review still required.')
+            else:
+                messagebox.showinfo('Renewal readiness','Not ready. Check the directly linked completed request, unused renewal allowance, active authorization, current procedure, unresolved follow-ups, 30-day minimum age and fresh high-confidence recurrence after a post-claim absence. Nothing sent.')
+        self.with_vault(run)
     def send_renewal_email(self):
         i=self.selected(self.dt)
         if not i:return

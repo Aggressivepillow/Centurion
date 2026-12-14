@@ -100,3 +100,26 @@ class RenewalTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             eligible(self.root,self.v,self.c.registry,self.c.delivery,self.c.operations,self.r,now=stale,today=stale.date())
         self.assertEqual(self.sent,[])
+
+    def test_readiness_is_local_and_expires(self):
+        from privacy_guardian.renewal import readiness
+        args=(self.root,self.v,self.c.registry,self.c.delivery,self.c.operations,self.r)
+        before=self.c.delivery.list()
+        result=readiness(*args,now=self.now,today=self.now.date())
+        self.assertEqual(result['status'],'ready_for_review')
+        self.assertEqual(result['evidence_expires'],(self.now+timedelta(days=7)).isoformat(timespec='microseconds'))
+        self.assertFalse(result['send_authorized'])
+        later=self.now+timedelta(days=8)
+        self.assertEqual(readiness(*args,now=later,today=later.date())['status'],'not_ready')
+        self.assertEqual(self.c.delivery.list(),before)
+        self.assertEqual(self.sent,[])
+        self.v.revoke(self.i)
+        self.assertEqual(readiness(*args,now=self.now,today=self.now.date())['status'],'not_ready')
+
+    def test_readiness_refuses_unresolved_followup(self):
+        from privacy_guardian.renewal import readiness
+        with self.c.delivery.connect() as db:
+            db.execute("INSERT INTO followup VALUES (?,?,?,?,?)",(self.r,'a'*64,'smtp_accepted','delivery_uncertain',self.start.isoformat(timespec='microseconds')))
+        self.assertEqual(readiness(self.root,self.v,self.c.registry,self.c.delivery,self.c.operations,self.r,now=self.now,today=self.now.date())['status'],'not_ready')
+        with self.assertRaises(ValueError):self.send()
+        self.assertEqual(self.sent,[])
