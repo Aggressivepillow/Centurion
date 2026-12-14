@@ -20,8 +20,11 @@ ENGINES={'google':'https://www.google.com/search','bing':'https://www.bing.com/s
 
 def routes(registry,*,today=None,include_research=False):
     today=today or date.today()
-    from .research_handoff import LEADS,RESEARCH_DATE
-    research_domains=(set(LEADS)|SEARCH_ONLY) if include_research is True and 0<=(today-RESEARCH_DATE).days<=90 else set()
+    from .research_handoff import LEADS,RESEARCH_DATE,lead
+    research_domains=set()
+    if include_research is True:
+        if 0<=(today-RESEARCH_DATE).days<=90:research_domains.update(SEARCH_ONLY)
+        research_domains.update(d for d in LEADS if 0<=(today-date.fromisoformat(lead(d)['research_date'])).days<=90)
     chosen={}
     for broker in registry.list():
         route=ROUTES.get(broker.domain)

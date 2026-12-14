@@ -4,6 +4,36 @@ from pathlib import Path
 from .exposure import ExposureLedger,active_self,listing_url
 
 LEADS={
+ "whitepages.com":{
+    "form":"https://www.whitepages.com/suppression-requests",
+    "source":"https://databrokerfiles.com/people-search-opt-out-list",
+    "secondary":"https://www.keepinfohome.com/p/how-to-stop-data-brokers-from-selling-your-information",
+    "note":"Secondary reports describe listing suppression and phone verification. Confirm the current official procedure and scope before entering information.",
+    "research_date":"2026-12-14"},
+ "peoplefinders.com":{
+    "form":"https://www.peoplefinders.com/opt-out",
+    "source":"https://databrokerfiles.com/people-search-opt-out-list",
+    "secondary":"https://ownyoursettings.org/protect/brokers",
+    "note":"Secondary reports describe email verification or record suppression. Confirm current fields and minimize disclosure; no shared-brand coverage assumed.",
+    "research_date":"2026-12-14"},
+ "familytreenow.com":{
+    "form":"https://www.familytreenow.com/optout",
+    "source":"https://databrokerfiles.com/people-search-opt-out-list",
+    "secondary":"https://ownyoursettings.org/protect/brokers",
+    "note":"Reports differ on request scope. Confirm whether the current form suppresses listings or only restricts sale and sharing before proceeding.",
+    "research_date":"2026-12-14"},
+ "fastpeoplesearch.com":{
+    "form":"https://www.fastpeoplesearch.com/optout",
+    "source":"https://databrokerfiles.com/people-search-opt-out-list",
+    "secondary":"https://www.keepinfohome.com/p/how-to-stop-data-brokers-from-selling-your-information",
+    "note":"Secondary reports describe a verification email and human security check. Complete only your own request manually; no CAPTCHA bypass.",
+    "research_date":"2026-12-14"},
+ "rocketreach.co":{
+    "form":"https://rocketreach.co/remove-profile",
+    "source":"https://databrokerfiles.com/rocketreach-opt-out",
+    "secondary":"https://oag.ca.gov/node/187542",
+    "note":"Recent secondary research identifies this profile-removal destination; the older California filing identifies a different rights-request address. Verify the current official policy and ownership before proceeding.",
+    "research_date":"2026-12-14"},
  'spokeo.com':{
     'form':'https://www.spokeo.com/optout',
     'source':'https://oag.ca.gov/node/186310',
@@ -24,7 +54,7 @@ RESEARCH_DATE=date(2026,12,13)
 
 def lead(domain):
     r=LEADS.get(domain)
-    return dict(r,domain=domain,classification='unverified_research_lead',research_date=RESEARCH_DATE.isoformat(),submission_enabled=False) if r else None
+    return dict(r,domain=domain,classification='unverified_research_lead',research_date=r.get('research_date',RESEARCH_DATE.isoformat()),submission_enabled=False) if r else None
 
 def selected(root,vault,registry,exposure_id,*,today=None):
     root=Path(root).resolve()
@@ -38,7 +68,7 @@ def selected(root,vault,registry,exposure_id,*,today=None):
     broker.validate();listing_url(data['url'],broker)
     r=lead(broker.domain)
     if r is None:raise ValueError('No curated research lead')
-    if not 0<=((today or date.today())-RESEARCH_DATE).days<=90:raise ValueError('Research lead requires revalidation')
+    if not 0<=((today or date.today())-date.fromisoformat(r['research_date'])).days<=90:raise ValueError('Research lead requires revalidation')
     return r
 
 def open_lead(root,vault,registry,exposure_id,kind,*,confirmed=False,opener=None,today=None):

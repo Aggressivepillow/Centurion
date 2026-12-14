@@ -45,3 +45,31 @@ class BrokerExpansionTests(unittest.TestCase):
     def test_unverified_leads_stay_unavailable(self):
         for pid in ('spokeo-public-listing','rocketreach-remove-profile'):
             with self.assertRaises(ValueError):reviewed_url(pid,self.today)
+
+    def test_new_research_leads_remain_nonexecuting(self):
+        from privacy_guardian.research_handoff import selected,open_lead
+        from privacy_guardian.planning import ROUTES as mapped
+        from privacy_guardian.discovery_workbench import routes
+        today=date(2026,12,14)
+        domains={'whitepages.com','peoplefinders.com','familytreenow.com','fastpeoplesearch.com','rocketreach.co'}
+        allowed={b.domain:b for b in routes(self.c.registry,today=today,include_research=True)}
+        self.assertTrue(domains<=set(allowed))
+        self.assertTrue(domains.isdisjoint(mapped))
+        self.assertNotIn('rocketreach.co',{b.domain for b in routes(self.c.registry,today=self.today,include_research=True)})
+        for domain in sorted(domains):
+            b=allowed[domain]
+            i=self.c.add_listing(self.v,self.profile,b.id,'https://'+domain+'/fictional',self.attrs,confirmed=True)
+            args=(self.root,self.v,self.c.registry,i)
+            info=selected(*args,today=today)
+            self.assertEqual(info['classification'],'unverified_research_lead')
+            self.assertEqual(info['research_date'],'2026-12-14')
+            self.assertFalse(info['submission_enabled'])
+            with self.assertRaises(ValueError):selected(*args,today=self.today)
+            with self.assertRaises(ValueError):selected(*args,today=date(2027,4,1))
+            with self.assertRaises(ValueError):open_lead(*args,'form',today=today,opener=lambda u:self.fail())
+            seen=[]
+            self.assertTrue(open_lead(*args,'form',confirmed=True,today=today,opener=lambda u:seen.append(u) or True))
+            self.assertEqual(seen,[info['form']])
+            self.assertNotIn('fictional',seen[0])
+            self.assertEqual(self.c.inspect_plan_item(self.v,i,today=today)['recommended_action'],'research_procedure')
+        self.assertEqual(self.c.delivery.list(),[])
