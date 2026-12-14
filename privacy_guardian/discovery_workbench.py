@@ -89,3 +89,16 @@ def enroll_watches(root,vault,registry,profile_id,broker_ids,*,confirmed=False,t
         vault.require_external_actions()
         ids.append(watch.add(profile_id,broker,confirmed=True))
     return {'watch_ids':ids,'external_requests':0}
+
+def record_candidate(root,vault,registry,profile_id,broker_id,url,text,*,confirmed=False,today=None,now=None):
+    """Link an actually inspected candidate to an encrypted exposure. No page fetch."""
+    if confirmed is not True:raise ValueError('Explicit single-listing attestation required')
+    profile,brokers=validate(root,vault,registry,profile_id,[broker_id],today=today)
+    from .evidence import assess
+    from .exposure import ExposureLedger
+    broker=brokers[0];url=listing_url(url,broker)
+    result=assess(profile,text)
+    if result['classification']!='corroborated_presence':
+        return dict(result,id=None,state='not_recorded',removal_verified=False)
+    if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed')
+    return ExposureLedger(Path(root)/'exposures.vault',vault.key).add_excerpt(vault,profile_id,broker,url,text,attested=True,now=now)

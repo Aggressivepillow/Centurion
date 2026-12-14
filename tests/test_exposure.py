@@ -62,3 +62,15 @@ class ExposureTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.l.add(self.v,self.i,self.b,self.url,self.attrs)
         i=self.add()
         with self.assertRaises(ValueError):self.l.record(self.v,i,'explicit_absence')
+
+    def test_stale_observation_refused(self):
+        i=self.add()
+        later=self.now+timedelta(days=1)
+        self.l.record(self.v,i,'explicit_absence',attested=True,now=later)
+        with self.assertRaises(ValueError):self.add()
+        with self.assertRaises(ValueError):self.l.record(self.v,i,'present',attested=True,now=self.now)
+        self.assertEqual(self.l.get(i)['state'],'operator_observed_absent')
+    def test_partial_contact_overlap_requires_review(self):
+        attrs=dict(self.attrs,emails=['test@example.invalid','other@example.invalid'])
+        i=self.add(attrs)
+        self.assertEqual(self.l.get(i)['state'],'identity_review_required')

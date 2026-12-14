@@ -65,8 +65,8 @@ def match(profile, listing):
     for field in ('emails','phones','addresses','birth_date'):
         p,q=normalized_set(a,field),normalized_set(b,field)
         if p and q:
-            if p&q: equal.add(field)
-            else: conflict.add(field)
+            if q-p: conflict.add(field)
+            elif p&q: equal.add(field)
     if conflict:
         return Match.REVIEW
     # Require two independent corroborating fields including a contact identifier.

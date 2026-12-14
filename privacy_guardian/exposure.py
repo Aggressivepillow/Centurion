@@ -107,6 +107,7 @@ class ExposureLedger:
             if row:
                 existing=db.execute('SELECT payload FROM exposures WHERE id=?',(row['id'],)).fetchone()
                 prior=self.decode(row['id'],existing['payload'])
+                if stamp(now)<prior['updated']:raise ValueError('Observation predates current record')
                 if prior['confidence']!=confidence.value or prior['state'] in ('operator_observed_absent','review_required'):
                     recurrence=prior['state']=='operator_observed_absent' or prior.get('last_conclusive')=='absent'
                     state=('observed_recurrence' if recurrence else 'observed_present') if confidence==Match.HIGH else 'identity_review_required'
@@ -118,6 +119,39 @@ class ExposureLedger:
             db.execute('INSERT INTO exposures VALUES (?,?,?)',(i,fingerprint,self.seal(i,data)))
             self.event(db,i,data['state'],now)
         return i
+    def add_excerpt(self,vault,profile_id,broker,url,text,*,attested=False,now=None):
+        """Create or refresh a corroborated listing atomically from transient text."""
+        if attested is not True:raise ValueError('Actual fresh single-listing inspection required')
+        if self.path.parent.resolve()!=vault.path.parent.resolve():raise ValueError('Data directory mismatch')
+        from .evidence import assess
+        vault.require_external_actions()
+        profile=active_self(vault,profile_id)
+        broker.validate();url=listing_url(url,broker)
+        result=assess(profile,text)
+        if result['classification']!='corroborated_presence':
+            return dict(result,id=None,state='not_recorded',removal_verified=False)
+        now=now or now_utc();t=stamp(now)
+        fingerprint=hmac.new(self.index,json.dumps([profile_id,broker.id,url],separators=(',',':')).encode(),hashlib.sha256).hexdigest()
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            vault.require_external_actions()
+            if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed during review')
+            row=db.execute('SELECT id,payload FROM exposures WHERE fingerprint=?',(fingerprint,)).fetchone()
+            if row:
+                i=row['id'];data=self.decode(i,row['payload'])
+                if t<data['updated']:raise ValueError('Observation predates current record')
+                recurrence=data['state']=='operator_observed_absent' or data.get('last_conclusive')=='absent' or data['state']=='observed_recurrence'
+            else:
+                i=str(uuid.uuid4())
+                data={'profile_id':profile_id,'broker_id':broker.id,'url':url}
+                recurrence=False
+            state='observed_recurrence' if recurrence else 'observed_present'
+            data.update(confidence=Match.HIGH.value,state=state,last_conclusive='present',updated=t,next_review=stamp(now+timedelta(days=30)))
+            if row:db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(i,data),i))
+            else:db.execute('INSERT INTO exposures VALUES (?,?,?)',(i,fingerprint,self.seal(i,data)))
+            digest=hmac.new(self.index,b'pg-excerpt-v1:'+i.encode('ascii')+b'\x00'+text.encode('utf-8'),hashlib.sha256).hexdigest()
+            self.event(db,i,'excerpt_corroborated_presence',now,evidence=dict(result,method='operator_supplied_plain_text',keyed_digest=digest))
+        return dict(result,id=i,state=state,removal_verified=False)
     def get(self,i):
         with self.db() as db:
             row=db.execute('SELECT payload FROM exposures WHERE id=?',(i,)).fetchone()
@@ -150,6 +184,7 @@ class ExposureLedger:
             if not row:raise KeyError(i)
             data=self.decode(i,row['payload'])
             active_self(vault,data['profile_id'])
+            if stamp(now)<data['updated']:raise ValueError('Observation predates current record')
             if data['confidence']!=Match.HIGH.value and outcome in ('present','explicit_absence'):
                 raise ValueError('Identity is ambiguous; do not infer removal or recurrence')
             old=data['state']

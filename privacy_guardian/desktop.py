@@ -402,9 +402,31 @@ class App:
                 if messagebox.askyesno('Open candidate','Visit this unverified broker URL in your normal browser? The site may log the visit. Inspect your own listing before recording it separately.',parent=dialog):
                     try:work.open_candidate(self.core.root,v,self.core.registry,profile,r['broker_id'],r['url'],confirmed=True)
                     except Exception:messagebox.showerror('Candidate','Visit rejected or unavailable.',parent=dialog)
+            def record_one():
+                selection=results.curselection()
+                if not selection:return
+                r=found[selection[0]]
+                if r['broker_id'] not in ids():return messagebox.showinfo('Candidate','Select the original broker again.',parent=dialog)
+                if not messagebox.askyesno('Actual listing inspection','Confirm you just inspected this exact URL and will paste only your own single-record text, not a search snippet or other people’s details. No raw text is saved.',parent=dialog):return
+                detail=tk.Toplevel(dialog);detail.title('Corroborate candidate');detail.geometry('760x420')
+                ttk.Label(detail,text='Paste actual listing text. Name, email and phone must match without conflicting contact details. Inconclusive results are not saved.',wraplength=720).pack(anchor='w',padx=8,pady=6)
+                excerpt=tk.Text(detail,wrap='word',height=12);excerpt.pack(fill='both',expand=True,padx=8,pady=6)
+                def save():
+                    value=excerpt.get('1.0','end-1c')
+                    try:
+                        data=work.record_candidate(self.core.root,v,self.core.registry,profile,r['broker_id'],r['url'],value,confirmed=True)
+                        excerpt.delete('1.0','end');detail.destroy()
+                        dialog.grab_set()
+                        self.render_exposures(v)
+                        messagebox.showinfo('Candidate evidence',data['state'].replace('_',' ')+' — source not authenticated; not verified deletion.',parent=dialog)
+                    except Exception:messagebox.showerror('Candidate evidence','Review rejected or unavailable. No raw excerpt saved.',parent=detail if detail.winfo_exists() else dialog)
+                ttk.Button(detail,text='Assess and record',command=save).pack(pady=8)
+                detail.transient(dialog);detail.grab_set();dialog.wait_window(detail)
+                if dialog.winfo_exists():dialog.grab_set()
             bar2=ttk.Frame(dialog);bar2.pack(fill='x',pady=4)
             ttk.Button(bar2,text='Triage pasted URLs',command=triage).pack(side='left',padx=4)
             ttk.Button(bar2,text='Open selected candidate',command=open_one).pack(side='left',padx=4)
+            ttk.Button(bar2,text='Corroborate selected',command=record_one).pack(side='left',padx=4)
             ttk.Button(bar2,text='Close and discard',command=dialog.destroy).pack(side='right',padx=4)
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)

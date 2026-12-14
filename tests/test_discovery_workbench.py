@@ -45,3 +45,34 @@ class WorkbenchTests(unittest.TestCase):
         with self.assertRaises(ValueError):w.candidates(*self.args,self.ids,'https://apollo.io/fictional\n'*31,today=self.today)
         self.c.set_paused(True,confirmed=True)
         with self.assertRaises(ValueError):w.enroll_watches(*self.args,self.ids,confirmed=True,today=self.today)
+
+    def test_candidate_to_exposure(self):
+        from datetime import datetime,timezone,timedelta
+        from privacy_guardian.exposure import ExposureLedger
+        bid=next(b.id for b in w.routes(self.c.registry,today=self.today) if b.domain=='apollo.io')
+        url='https://apollo.io/fictional'
+        text='Synthetic Subject private@example.invalid 555-555-0100'
+        now=datetime(2026,12,13,tzinfo=timezone.utc)
+        def record(value,**kwargs):
+            return w.record_candidate(*self.args,bid,url,value,**({'confirmed':True,'today':self.today,'now':now}|kwargs))
+        self.assertIsNone(record('Synthetic Subject')['id'])
+        self.assertFalse((self.root/'exposures.vault').exists())
+        r=record(text);i=r['id']
+        self.assertEqual(r['state'],'observed_present')
+        self.assertFalse(r['source_authenticated'])
+        l=ExposureLedger(self.root/'exposures.vault',self.v.key)
+        self.assertEqual(record(text)['id'],i)
+        self.assertEqual(len(l.list(self.v)),1)
+        l.record(self.v,i,'explicit_absence',attested=True,now=now+timedelta(days=1))
+        with self.assertRaises(ValueError):record(text)
+        self.assertEqual(record(text,now=now+timedelta(days=2))['state'],'observed_recurrence')
+        raw=(self.root/'exposures.vault').read_bytes()
+        self.assertNotIn(text.encode(),raw);self.assertNotIn(b'private@example.invalid',raw)
+    def test_candidate_conflicts_and_authorization(self):
+        bid=next(b.id for b in w.routes(self.c.registry,today=self.today) if b.domain=='apollo.io')
+        text='Synthetic Subject private@example.invalid 555-555-0100 other@example.invalid'
+        args=(*self.args,bid,'https://apollo.io/fictional',text)
+        with self.assertRaises(ValueError):w.record_candidate(*args,today=self.today)
+        self.assertIsNone(w.record_candidate(*args,confirmed=True,today=self.today)['id'])
+        self.v.revoke(self.i)
+        with self.assertRaises(ValueError):w.record_candidate(*args,confirmed=True,today=self.today)
