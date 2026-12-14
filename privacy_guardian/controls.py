@@ -3,10 +3,20 @@ import os
 from pathlib import Path
 
 MARKER='EXTERNAL_ACTIONS_PAUSED'
+RETIRED='MIGRATION_RETIRED'
+PENDING='MIGRATION_CUTOVER_PENDING'
+RECOVERY='RECOVERY_REVIEW_REQUIRED'
+
+def present(root,name):
+    p=Path(root)/name
+    return p.exists() or p.is_symlink()
+
+def migration_blocked(root):
+    return any(present(root,n) for n in (RETIRED,PENDING))
 
 def paused(root):
     p=Path(root)/MARKER
-    return p.exists() or p.is_symlink()
+    return p.exists() or p.is_symlink() or migration_blocked(root)
 
 def require_running(root):
     if paused(root):raise ValueError('External operations are paused')
@@ -24,6 +34,6 @@ def set_paused(root,value,*,confirmed=False):
             os.close(fd)
         except FileExistsError:pass
     else:
-        if (root/'RECOVERY_REVIEW_REQUIRED').exists():raise ValueError('Inspection recovery cannot resume')
+        if present(root,RECOVERY) or migration_blocked(root):raise ValueError('Inspection recovery or retired/pending migration cannot resume')
         p.unlink(missing_ok=True)
     return {'external_actions_paused':paused(root)}

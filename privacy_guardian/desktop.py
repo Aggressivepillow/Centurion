@@ -520,7 +520,9 @@ class App:
             messagebox.showinfo('Delivery state',result['state']+' — not verified removal.')
         self.with_vault(run)
     def refresh_pause_status(self):
-        self.pause_status.set('Paused' if self.core.is_paused() else 'New external actions allowed; individual consent still required')
+        from .controls import migration_blocked,present,RECOVERY
+        if migration_blocked(self.core.root) or present(self.core.root,RECOVERY):self.pause_status.set('Inspection-only or retired/pending migration — resume blocked')
+        else:self.pause_status.set('Paused' if self.core.is_paused() else 'New external actions allowed; individual consent still required')
     def change_pause(self,value):
         if not messagebox.askyesno('External actions','Pause new managed operations?' if value else 'Resume new managed operations? Individual approval remains required.'):return
         try:

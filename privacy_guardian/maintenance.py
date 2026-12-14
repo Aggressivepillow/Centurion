@@ -11,6 +11,7 @@ from .outbound import PROCEDURES as EMAILS
 from datetime import date
 from .oauth_store import OAuthStore
 from .vault import Vault
+from .controls import migration_blocked,present,RETIRED,PENDING,RECOVERY
 
 DATABASES=('identity.vault','exposures.vault','oauth.vault','registry.db','operations.db','delivery.db')
 def health(root,today=None):
@@ -35,7 +36,7 @@ def health(root,today=None):
     else:key_status='present_acl_review_required' if os.name=='nt' else 'present'
     counts={'form_procedures':len(FORMS),'email_procedures':len(EMAILS),'stale_procedures':sum(not 0<=(today-date.fromisoformat(p['reviewed'])).days<=90 for p in [*FORMS.values(),*EMAILS.values()])}
     return {'mode':'local_diagnostics','databases':checks,'wrapped_key':key_status,
-            'recovery_mode':(root/'RECOVERY_REVIEW_REQUIRED').exists(),
+            'recovery_mode':present(root,RECOVERY),'migration_retired':present(root,RETIRED),'migration_pending':present(root,PENDING),
             'rewrap_lock_present':(root/'identity.key.rewrap-lock').exists(),
             'provider_credentials_verified':False,'live_integrations_verified':False,
             'database_payloads_verified':False,**counts}
@@ -52,7 +53,7 @@ def validate_encrypted(root,key):
 
 def change_local_passphrase(root,old,new,*,confirmed=False):
     root=Path(root)
-    if (root/'RECOVERY_REVIEW_REQUIRED').exists():raise ValueError('Inspection-only recovery')
+    if present(root,RECOVERY) or migration_blocked(root):raise ValueError('Inspection-only recovery or migration')
     change_passphrase(root/'identity.key',old,new,confirmed=confirmed,
                       validate=lambda key:validate_encrypted(root,key))
     return {'mode':'key_rewrapped','data_key_rotated':False,'old_backups_unchanged':True}
