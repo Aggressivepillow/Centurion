@@ -73,3 +73,24 @@ class BrokerExpansionTests(unittest.TestCase):
             self.assertNotIn('fictional',seen[0])
             self.assertEqual(self.c.inspect_plan_item(self.v,i,today=today)['recommended_action'],'research_procedure')
         self.assertEqual(self.c.delivery.list(),[])
+
+    def test_provider_documented_new_routes(self):
+        from privacy_guardian.playwright_assist import SUPPORTED
+        from privacy_guardian.discovery_workbench import routes
+        today=date(2026,12,14)
+        pairs=[["experian","experian.com","experian-consumer-privacy","https://consumerprivacy.experian.com/"],["lusha","lusha.com","lusha-contact-optout","https://www.lushaprivacy.com/removal-form/"],["seamless-ai","seamless.ai","seamless-privacy","https://preferences.seamless.ai/"]]
+        for bid,domain,pid,url in pairs:
+            b=self.c.broker(bid)
+            self.assertEqual(b.domain,domain)
+            i=self.c.add_listing(self.v,self.profile,bid,'https://'+domain+'/fictional',self.attrs,confirmed=True)
+            self.assertEqual(self.c.inspect_plan_item(self.v,i,today=today)['recommended_action'],'review_official_form')
+            self.assertEqual(self.c.inspect_plan_item(self.v,i,today=self.today)['recommended_action'],'revalidate_procedure')
+            self.assertNotIn(pid,SUPPORTED)
+            seen=[]
+            self.assertTrue(self.c.open_plan_form(self.v,i,confirmed=True,today=today,opener=lambda u:seen.append(u) or True))
+            self.assertEqual(seen,[url])
+            with self.assertRaises(ValueError):self.c.open_plan_form(self.v,i,today=today,opener=lambda u:self.fail())
+            with self.assertRaises(ValueError):reviewed_url(pid,date(2027,4,1))
+        self.assertTrue({domain for _,domain,_,_ in pairs}<={b.domain for b in routes(self.c.registry,today=today)})
+        self.assertEqual(self.c.delivery.list(),[])
+        self.assertEqual(self.c.operations.status()['cases'],[])

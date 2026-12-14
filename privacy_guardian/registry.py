@@ -63,6 +63,9 @@ class Broker:
 
 # These are names/domains to investigate, not verified integrations or current opt-out URLs.
 CANDIDATES=[
+    ("experian","Experian","experian.com","marketing"),
+    ("lusha","Lusha","lusha.com","professional"),
+    ("seamless-ai","Seamless.AI","seamless.ai","professional"),
     ('spokeo','Spokeo','spokeo.com','people_search'),
     ('whitepages','Whitepages','whitepages.com','people_search'),
     ('beenverified','BeenVerified','beenverified.com','people_search'),

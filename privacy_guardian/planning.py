@@ -9,6 +9,9 @@ from .request_reconciliation import listing_cases,related_cases
 
 # Exact explicitly mapped domains only; no fuzzy brand matching or imported URLs.
 ROUTES={
+ 'experian.com':('form','experian-consumer-privacy'),
+ 'lusha.com':('form','lusha-contact-optout'),
+ 'seamless.ai':('form','seamless-privacy'),
  'apollo.io':('email','apollo-privacy'),
  'zoominfo.com':('email','zoominfo-profile'),
  'traackr.com':('email','traackr-influencer'),
