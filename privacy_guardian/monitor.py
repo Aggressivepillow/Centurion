@@ -9,7 +9,7 @@ from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from .removal import stamp
 from .controls import paused
-from .local_storage import connect_local
+from .local_storage import connect_local,checked_file
 from .review_lock import exclusive,ReviewBusy
 
 MAX_STATUS_BYTES=8192
@@ -78,7 +78,7 @@ def read_status(root,now=None):
     if not p.exists() and not p.is_symlink():return {'freshness':'not_recorded'}
     now=now or datetime.now(timezone.utc)
     try:
-        if now.tzinfo is None or p.is_symlink() or not p.is_file():raise ValueError('Invalid status')
+        if now.tzinfo is None or checked_file(p).st_size>MAX_STATUS_BYTES:raise ValueError('Invalid status')
         with p.open('rb') as f:raw=f.read(MAX_STATUS_BYTES+1)
         if len(raw)>MAX_STATUS_BYTES:raise ValueError('Oversized status')
         data=json.loads(raw)

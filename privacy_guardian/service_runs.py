@@ -1,14 +1,16 @@
 """Durable fenced aggregate review runs. No external effects or identity data."""
 import sqlite3
+import json
+import hashlib
 import uuid
-from contextlib import contextmanager
+from contextlib import contextmanager,closing
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from .removal import stamp
 from .service_review import calculate,publish,credential_stamp
 from .service_credentials import load
 from .backup_set import regular,read_db
-from .local_storage import connect_local
+from .local_storage import connect_local,checked_file
 
 class Runs:
     def __init__(self,root):
@@ -21,6 +23,9 @@ class Runs:
                 id TEXT PRIMARY KEY, started TEXT NOT NULL, until_at TEXT NOT NULL,
                 finished TEXT, state TEXT NOT NULL CHECK(state IN ('running','ok','unavailable','expired')));
                 CREATE UNIQUE INDEX IF NOT EXISTS single_run ON runs(state) WHERE state='running';""")
+            db.execute('BEGIN IMMEDIATE')
+            if 'snapshot_digest' not in {r['name'] for r in db.execute('PRAGMA table_info(runs)')}:
+                db.execute('ALTER TABLE runs ADD COLUMN snapshot_digest TEXT')
     @contextmanager
     def db(self):
         db=connect_local(self.path);db.row_factory=sqlite3.Row
@@ -39,7 +44,7 @@ class Runs:
             db.execute("DELETE FROM runs WHERE state<>'running' AND finished<?",(stamp(now-timedelta(days=30)),))
             if db.execute('SELECT count(*) FROM runs').fetchone()[0]>=4096:raise ValueError('Review history capacity reached')
             i=str(uuid.uuid4())
-            db.execute("INSERT INTO runs VALUES (?,?,?,NULL,'running')",(i,t,stamp(now+timedelta(minutes=5))))
+            db.execute("INSERT INTO runs(id,started,until_at,finished,state) VALUES (?,?,?,NULL,'running')",(i,t,stamp(now+timedelta(minutes=5))))
             return i
     def finish(self,i,result,now,*,guard=None):
         if result['status'] not in ('ok','unavailable'):raise ValueError('Invalid aggregate outcome')
@@ -51,10 +56,42 @@ class Runs:
             # Publish only while holding the current lease transaction. A crash
             # between file replacement and commit can leave an unmatched run.
             if guard is not None:guard()
-            publish(self.root,result)
-            db.execute('UPDATE runs SET state=?,finished=? WHERE id=?',(result['status'],t,i))
+            snapshot=dict(result,run_id=i,finished_at=t)
+            publish(self.root,snapshot)
+            db.execute('UPDATE runs SET state=?,finished=?,snapshot_digest=? WHERE id=?',
+                       (result['status'],t,snapshot_digest(snapshot),i))
     def summary(self):
         with self.db() as db:return {r['state']:r['n'] for r in db.execute('SELECT state,count(*) AS n FROM runs GROUP BY state')}
+
+def snapshot_digest(snapshot):
+    return hashlib.sha256(json.dumps(snapshot,sort_keys=True,separators=(',',':')).encode()).hexdigest()
+
+def publication_status(root,now=None):
+    """Validate scheduled publication against the latest completed run, without writes.
+
+    Only fixed status metadata is returned, not raw snapshot contents.
+    """
+    root=Path(root);now=now or datetime.now(timezone.utc)
+    p=root/'service-review-status.json'
+    if not p.exists() and not p.is_symlink():return {'publication':'not_recorded'}
+    try:
+        if checked_file(p).st_size>16384:raise ValueError('Oversized snapshot')
+        with p.open('rb') as f:raw=f.read(16385)
+        if len(raw)>16384:raise ValueError('Oversized snapshot')
+        snapshot=json.loads(raw)
+        if not isinstance(snapshot,dict) or snapshot.get('format')!='PG-SERVICE-REVIEW-1':raise ValueError('Invalid snapshot')
+        run_id=snapshot.get('run_id')
+        if not isinstance(run_id,str) or str(uuid.UUID(run_id))!=run_id:raise ValueError('Unbound snapshot')
+        with closing(read_db(root/'service-runs.db')) as db:
+            row=db.execute("SELECT id,state,started,finished,snapshot_digest FROM runs ORDER BY started DESC,rowid DESC LIMIT 1").fetchone()
+        if not row or row[0]!=run_id or row[1] not in ('ok','unavailable') or row[1]!=snapshot.get('status') or row[3]!=snapshot.get('finished_at') or row[4]!=snapshot_digest(snapshot):
+            raise ValueError('Uncommitted, superseded or changed snapshot')
+        finished=datetime.fromisoformat(row[3])
+        if now.tzinfo is None or finished.tzinfo is None or finished>now+timedelta(minutes=2):raise ValueError('Invalid publication time')
+        if now-finished>timedelta(minutes=90):return {'publication':'stale'}
+        return {'publication':'committed','status':row[1],'finished_at':stamp(finished)}
+    except (OSError,ValueError,TypeError,KeyError,sqlite3.Error,OverflowError):
+        return {'publication':'unverified'}
 
 def scheduled(root,*,backend=None,clock=lambda:datetime.now(timezone.utc)):
     ledger=Runs(root);now=clock();i=ledger.claim(now)

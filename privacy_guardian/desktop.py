@@ -1361,10 +1361,10 @@ class App:
     def show_run_history(self):
         try:
             import json
-            from .service_runs import Runs
+            from .service_runs import Runs,publication_status
             path=self.core.root/'service-runs.db'
             if not path.exists():return messagebox.showinfo('Review runs','No scheduled execution history.')
-            self.health_text.set('Local run history (30-day retention):\n'+json.dumps(Runs(self.core.root).summary(),indent=2)+'\nNo indication of successful external removal.')
+            self.health_text.set('Local run history (30-day retention):\n'+json.dumps({'runs':Runs(self.core.root).summary(),'latest_snapshot':publication_status(self.core.root)},indent=2)+'\nNo indication of successful external removal.')
         except Exception:messagebox.showerror('Review runs','Run history unavailable.')
     def check_release_version(self):
         if not messagebox.askyesno('Release check','Check the public GitHub release version? GitHub will receive your network metadata, but no vault data. Nothing will be downloaded or installed.'):return
