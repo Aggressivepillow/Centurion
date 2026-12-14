@@ -6,6 +6,7 @@ Self-hosted, local-first personal privacy management application. Includes an at
 Use the successful **Windows desktop build** GitHub Actions artifact (unsigned onedir build; extract all files). Verify the package manifest before running. See docs/release-integrity.md. Or run from source:
 ```powershell
 py -3 -m venv .venv
+.venv\Scripts\python.exe -m pip install --upgrade 'pip>=26.2,<27'
 .venv\Scripts\python.exe -m pip install -r requirements-oauth.txt
 .venv\Scripts\python.exe -m privacy_guardian.desktop
 ```

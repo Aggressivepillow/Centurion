@@ -20,12 +20,14 @@ jobs:
       - name: Resolve project dependency sets in clean environment
         run: |
           python -m venv .audit-env
+          .audit-env/bin/python -m pip install --upgrade 'pip>=26.2,<27'
           .audit-env/bin/python -m pip install -r requirements-dev.txt -r requirements-build.txt -r requirements-browser.txt
           .audit-env/bin/python -m pip check
           mkdir -p audit-results
-          .audit-env/bin/python -m pip freeze > audit-results/resolved.txt
+          .audit-env/bin/python -m pip freeze --all > audit-results/resolved.txt
       - name: Audit resolved environment
         run: |
+          python -m pip install --upgrade 'pip>=26.2,<27'
           python -m pip install 'pip-audit>=2.7,<3'
           python -m pip_audit --strict --path .audit-env/lib/python3.12/site-packages --format json --output audit-results/vulnerabilities.json
       - name: Summarize affected packages and fixed versions

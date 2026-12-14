@@ -2,7 +2,7 @@ FROM python:3.12-slim
 ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 PG_DEMO_DB=/data/demo.sqlite3
 WORKDIR /app
 COPY requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt && groupadd -g 10001 guardian && useradd -u 10001 -g guardian -M guardian && mkdir /data && chown guardian:guardian /data
+RUN python -m pip install --no-cache-dir --upgrade 'pip>=26.2,<27' && python -m pip install --no-cache-dir -r requirements.txt && groupadd -g 10001 guardian && useradd -u 10001 -g guardian -M guardian && mkdir /data && chown guardian:guardian /data
 COPY privacy_guardian ./privacy_guardian
 USER 10001:10001
 EXPOSE 8765
