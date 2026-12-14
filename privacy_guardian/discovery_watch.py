@@ -41,20 +41,20 @@ class DiscoveryWatch:
             row=db.execute('SELECT payload FROM discovery_watch WHERE id=?',(i,)).fetchone()
             if row is None:raise KeyError(i)
             return self.ledger.decode(i,row['payload'])
-    def list(self,now=None):
+    def list(self,now=None,*,profile_id=None):
         current=stamp(now or datetime.now(timezone.utc))
         result=[]
         with self.ledger.db() as db:
-            rows=db.execute('SELECT id,payload FROM discovery_watch').fetchall()
-        for row in rows:
-            data=self.ledger.decode(row['id'],row['payload'])
-            try:active_self(self.vault,data['profile_id']);active=True
-            except (KeyError,ValueError):active=False
-            result.append({'id':row['id'],'broker_id':data['broker_id'],'state':'active' if active else 'authorization_unavailable',
+            records=[(row['id'],self.ledger.decode(row['id'],row['payload'])) for row in db.execute('SELECT id,payload FROM discovery_watch')]
+        active_ids=self.vault.active_self_ids()
+        for i,data in records:
+            if profile_id is not None and data['profile_id']!=profile_id:continue
+            active=data['profile_id'] in active_ids
+            result.append({'id':i,'broker_id':data['broker_id'],'state':'active' if active else 'authorization_unavailable',
                            'next_review':data['next_review'] if active else None,
-                           'due':active and data['next_review']<=current,'last_outcome':data['last_outcome'],
+                           'due':active and data['next_review']<=current,'last_outcome':data['last_outcome'] if active else None,
                            'last_review':self.last_review(data) if active else None})
-        return sorted(result,key=lambda x:(not x['due'],x['next_review'] or '',x['broker_id'],x['id']))
+        return sorted(result,key=lambda x:(not x['due'],x['next_review'] or '',x['broker_id'] or '',x['id']))
     @staticmethod
     def last_review(data):
         # Existing encrypted records have no last_review field. Recover it from

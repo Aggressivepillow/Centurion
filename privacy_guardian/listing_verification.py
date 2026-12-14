@@ -154,7 +154,7 @@ def all_followup_rows(root,vault,registry,delivery,*,profile_id=None,now=None):
         return []
     brokers={b.id:b for b in registry.list()}
     rows=[]
-    for item in ledger.list(vault,now):
+    for item in ledger.list(vault,now,profile_id=profile_id):
         if item['state']=='authorization_unavailable':continue
         data=ledger.get(item['id'])
         if profile_id is not None and data['profile_id']!=profile_id:continue

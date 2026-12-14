@@ -29,7 +29,7 @@ def report(root,vault,profile_id,delivery,*,now=None):
     exposures=[];watches=[];services=[];patterns=Counter();verification=Counter();followups=Counter()
     if (root/'exposures.vault').exists():
         l=ExposureLedger(root/'exposures.vault',vault.key)
-        exposures=[x for x in l.list(vault,now) if x['state']!='authorization_unavailable' and l.get(x['id'])['profile_id']==profile_id]
+        exposures=[x for x in l.list(vault,now,profile_id=profile_id) if x['state']!='authorization_unavailable']
         # Load shared inputs once; use exact current broker IDs and URLs only.
         if exposures:
             from .registry import Registry
@@ -58,7 +58,7 @@ def report(root,vault,profile_id,delivery,*,now=None):
                     verification[status]+=1
             else:verification['correlation_unavailable']=len(exposures)
         w=DiscoveryWatch(root,vault)
-        for x in w.list(now):
+        for x in w.list(now,profile_id=profile_id):
             if x['state']!='active':continue
             data=w.get(x['id'])
             if data['profile_id']!=profile_id:continue
@@ -66,7 +66,7 @@ def report(root,vault,profile_id,delivery,*,now=None):
             patterns[w.pattern(data)]+=1
             if x['due'] and data['last_outcome']=='potential_match':patterns['due_potential_match']+=1
         s=ServiceCases(root,vault)
-        services=[x for x in s.list(now) if x['state']!='authorization_unavailable' and s.get(x['id'])['profile_id']==profile_id]
+        services=[x for x in s.list(now,profile_id=profile_id) if x['state']!='authorization_unavailable']
     e=Counter(x['state'] for x in exposures)
     req=Counter(x['state'] for x in delivery.list() if x['profile_id']==profile_id)
     phone=rows(vault,profile_id,now=now)

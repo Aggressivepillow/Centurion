@@ -54,14 +54,15 @@ class ServiceCases:
             data=self.ledger.decode(i,row['payload'])
         active_self(self.vault,data['profile_id'])
         return data
-    def list(self,now=None):
+    def list(self,now=None,*,profile_id=None):
         t=stamp(now or datetime.now(timezone.utc));result=[]
         with self.ledger.db() as db:
-            for i,blob in db.execute('SELECT id,payload FROM service_cases ORDER BY id'):
-                data=self.ledger.decode(i,blob)
-                try:active_self(self.vault,data['profile_id']);active=True
-                except (ValueError,KeyError):active=False
-                result.append({'id':i,'service_id':data['service_id'] if active else None,'state':data['state'] if active else 'authorization_unavailable','next_review':data['next_review'] if active else None,'due':bool(active and data['next_review'] and data['next_review']<=t)})
+            records=[(i,self.ledger.decode(i,blob)) for i,blob in db.execute('SELECT id,payload FROM service_cases ORDER BY id')]
+        active_ids=self.vault.active_self_ids()
+        for i,data in records:
+            if profile_id is not None and data['profile_id']!=profile_id:continue
+            active=data['profile_id'] in active_ids
+            result.append({'id':i,'service_id':data['service_id'] if active else None,'state':data['state'] if active else 'authorization_unavailable','next_review':data['next_review'] if active else None,'due':bool(active and data['next_review'] and data['next_review']<=t)})
         return result
     def record(self,i,state,*,attested=False,now=None,expected=None):
         if attested is not True:raise ValueError('Explicit actual-event attestation required')

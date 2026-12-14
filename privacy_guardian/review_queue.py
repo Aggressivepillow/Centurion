@@ -28,10 +28,10 @@ def queue(root,vault,now=None):
     for item in Operations(root/'operations.db').status(now)['due']:
         rows.append({'kind':'manual_request','id':item['procedure_id'],'state':item['state'],'due':item['due']})
     delivery=DeliveryLedger(root/'delivery.db')
+    active_ids=vault.active_self_ids()
     for item in delivery.due(now):
-        # Revoked/deleted subjects must not trigger outbound follow-up recommendations.
-        try:active=vault.get(item['profile_id'])['authorization']=='self'
-        except KeyError:active=False
+        # Local display snapshot only. Every action independently rechecks consent.
+        active=item['profile_id'] in active_ids
         rows.append({'kind':'email_review' if active else 'authorization_review',
                      'id':item['id'],'state':item['state'] if active else 'authorization_unavailable','due':item['next_review'] if active else None})
     if (root/'exposures.vault').exists():

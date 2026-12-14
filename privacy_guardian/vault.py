@@ -116,6 +116,21 @@ class Vault:
             self._check(db)
             return [r[0] for r in db.execute('SELECT id FROM profiles ORDER BY id')]
 
+    def active_self_ids(self):
+        """Fresh local display/report snapshot, never an external action grant.
+
+        Only opaque identifiers are returned. Do not persist or reuse across
+        operations; action handlers must still authenticate the current profile.
+        """
+        with self._db() as db:
+            db.execute('BEGIN')
+            self._check(db)
+            result=set()
+            for i,blob in db.execute('SELECT id,ciphertext FROM profiles'):
+                data=json.loads(_open(self.key,blob,_aad(i)))
+                if data.get('authorization')=='self':result.add(i)
+            return frozenset(result)
+
     def identification_rows(self):
         """Authenticated local name/ID summary; no address, phone or email."""
         result=[]

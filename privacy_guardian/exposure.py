@@ -194,17 +194,17 @@ class ExposureLedger:
             row=db.execute('SELECT payload FROM exposures WHERE id=?',(i,)).fetchone()
             if not row:raise KeyError(i)
             return self.decode(i,row['payload'])
-    def list(self,vault,now=None):
+    def list(self,vault,now=None,*,profile_id=None):
         self.check_vault(vault)
         t=stamp(now or now_utc())
         results=[]
         with self.db() as db:
-            rows=db.execute('SELECT id,payload FROM exposures ORDER BY id').fetchall()
-        for row in rows:
-            data=self.decode(row['id'],row['payload'])
-            try:active_self(vault,data['profile_id']);active=True
-            except (KeyError,ValueError):active=False
-            results.append({'id':row['id'],'broker_id':data['broker_id'],'state':data['state'] if active else 'authorization_unavailable',
+            records=[(row['id'],self.decode(row['id'],row['payload'])) for row in db.execute('SELECT id,payload FROM exposures ORDER BY id')]
+        active_ids=vault.active_self_ids()
+        for i,data in records:
+            if profile_id is not None and data['profile_id']!=profile_id:continue
+            active=data['profile_id'] in active_ids
+            results.append({'id':i,'broker_id':data['broker_id'],'state':data['state'] if active else 'authorization_unavailable',
                             'confidence':data['confidence'],'next_review':data['next_review'] if active else None,
                             'due':bool(active and data['next_review'] and data['next_review']<=t)})
         return results
