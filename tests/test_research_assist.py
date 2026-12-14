@@ -16,14 +16,14 @@ class ResearchAssistTests(unittest.TestCase):
     def test_attributed_directory(self):
         meta,rows=load()
         self.assertEqual(meta['license'],'CC BY 4.0')
-        self.assertGreaterEqual(len(rows),900)
+        self.assertEqual(len(rows),1002)
         self.assertTrue(all(x.readiness()=='unverified' for x in rows))
         self.assertEqual(len({x.id for x in rows}),len(rows))
     def test_import_idempotent(self):
         r=Registry(self.root/'r.db')
         r.seed()
         first=import_research(r)
-        self.assertGreaterEqual(first['coverage']['known'],900)
+        self.assertGreaterEqual(first['coverage']['known'],1002)
         self.assertEqual(first['coverage']['live_integrations'],0)
         self.assertEqual(import_research(r)['added'],0)
         self.assertEqual(first['coverage']['known'],len(r.list()))
