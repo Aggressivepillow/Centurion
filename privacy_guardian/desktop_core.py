@@ -36,6 +36,9 @@ class DesktopCore:
         self.registry=Registry(self.root/'registry.db')
         self.registry.seed()
         self.import_info=import_research(self.registry)
+        from .incogni_benchmark import import_benchmark_gaps
+        import_benchmark_gaps(self.registry)
+        self.import_info['coverage']=self.registry.coverage()
         self.operations=Operations(self.root/'operations.db')
         self.delivery=DeliveryLedger(self.root/'delivery.db')
         self.keyfile=self.root/'identity.key'

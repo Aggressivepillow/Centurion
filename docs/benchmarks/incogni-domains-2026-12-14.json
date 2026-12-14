@@ -1,8 +1,15 @@
 {
   "source": "https://blog.incogni.com/data-brokers-incogni-covers/",
+  "reference": "User-supplied PDF, Data Broker Sites Incogni Covers _ Incogni Blog.pdf, pages 1–10",
+  "reference_sha256": "b3af7a5a1f8975f120a0f528d8cb3d41d34fd14dda3fe54189f259df30e69c69",
   "observed_on": "2026-12-14",
   "source_rows": 420,
-  "normalization": "Exact displayed website host, lowercase, remove leading www; collapse duplicates. Source-listed domains only, no copied descriptions or sensitivity rankings. No personal removal evidence.",
+  "normalization": "Extract printed website hosts, lowercase, remove leading www, collapse duplicates. No personal removal evidence or provider-specific categories inferred.",
+  "duplicate_hosts": [
+    "dataaxlenonprofit.com",
+    "ekata.com",
+    "floridaparcels.com"
+  ],
   "domains": [
     "33mileradius.com",
     "360mediadirect.com",
