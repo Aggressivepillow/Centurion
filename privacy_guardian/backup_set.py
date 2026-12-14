@@ -19,7 +19,9 @@ REQUIRED={'identity.key','identity.vault'}
 MAX_FILE=256*1024*1024
 
 def regular(path):
-    path=Path(path);info=path.lstat()
+    path=Path(path)
+    try:info=path.lstat()
+    except OSError as exc:raise ValueError('Invalid backup member') from exc
     if not stat.S_ISREG(info.st_mode) or getattr(info,'st_file_attributes',0)&getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',0) or info.st_size>MAX_FILE:
         raise ValueError('Invalid backup member')
     return path
