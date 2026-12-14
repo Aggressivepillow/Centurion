@@ -3,6 +3,7 @@ from datetime import datetime,timezone
 from .operations import Operations
 from .outbound import DeliveryLedger
 from .exposure import ExposureLedger
+from .discovery_watch import DiscoveryWatch
 
 def queue(root,vault,now=None):
     from pathlib import Path
@@ -23,4 +24,7 @@ def queue(root,vault,now=None):
         for item in ExposureLedger(root/'exposures.vault',vault.key).list(vault,now):
             if item['due']:
                 rows.append({'kind':'listing_review','id':item['id'],'state':item['state'],'due':item['next_review']})
+        for item in DiscoveryWatch(root,vault).list(now):
+            if item['due']:
+                rows.append({'kind':'discovery_review','id':item['id'],'state':item['state'],'due':item['next_review']})
     return sorted(rows,key=lambda r:(r['due'] is not None,r['due'] or '',r['kind'],r['id']))

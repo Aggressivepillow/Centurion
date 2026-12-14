@@ -42,7 +42,9 @@ def check_db(path,key,exposure=False):
             k=HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=b'pg-exposure-data-v1').derive(key)
             row=db.execute("SELECT value FROM exposure_meta WHERE name='keycheck'").fetchone()
             if not row or _open(k,row[0],b'pg-exposure-keycheck-v1')!=b'ready':raise ValueError('Exposure key mismatch')
-            for table in ('exposures','observations'):
+            tables=['exposures','observations']
+            if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='discovery_watch'").fetchone():tables.append('discovery_watch')
+            for table in tables:
                 for i,blob in db.execute('SELECT id,payload FROM '+table):
                     json.loads(_open(k,blob,aad(i)))
         else:

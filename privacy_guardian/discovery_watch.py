@@ -1,0 +1,78 @@
+"""Encrypted recurring self-search watchlist. Browser handoff only; no crawling."""
+import hashlib
+import hmac
+import json
+import uuid
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
+from .exposure import ExposureLedger,active_self,launch_search
+from .removal import stamp
+
+OUTCOMES={'reviewed','blocked','deferred'}
+class DiscoveryWatch:
+    def __init__(self,root,vault):
+        root=Path(root)
+        if root.resolve()!=vault.path.parent.resolve():raise ValueError('Vault directory mismatch')
+        vault.list_profiles()
+        self.vault=vault
+        self.ledger=ExposureLedger(root/'exposures.vault',vault.key)
+        with self.ledger.db() as db:
+            db.execute('CREATE TABLE IF NOT EXISTS discovery_watch(id TEXT PRIMARY KEY,fingerprint TEXT UNIQUE NOT NULL,payload BLOB NOT NULL)')
+    def add(self,profile_id,broker,*,confirmed=False,now=None):
+        if not confirmed:raise ValueError('Explicit watch enrollment required')
+        active_self(self.vault,profile_id);broker.validate()
+        now=now or datetime.now(timezone.utc)
+        fingerprint=hmac.new(self.ledger.index,json.dumps(['discovery-watch',profile_id,broker.id],separators=(',',':')).encode(),hashlib.sha256).hexdigest()
+        i=str(uuid.uuid4())
+        data={'profile_id':profile_id,'broker_id':broker.id,'domain':broker.domain,
+              'interval_days':broker.interval_days,'next_review':stamp(now),'last_outcome':None}
+        with self.ledger.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT id,payload FROM discovery_watch WHERE fingerprint=?',(fingerprint,)).fetchone()
+            if row:
+                prior=self.ledger.decode(row['id'],row['payload'])
+                if prior['domain']!=broker.domain:raise ValueError('Broker changed; remove and enroll again')
+                return row['id']
+            db.execute('INSERT INTO discovery_watch VALUES (?,?,?)',(i,fingerprint,self.ledger.seal(i,data)))
+        return i
+    def get(self,i):
+        with self.ledger.db() as db:
+            row=db.execute('SELECT payload FROM discovery_watch WHERE id=?',(i,)).fetchone()
+            if row is None:raise KeyError(i)
+            return self.ledger.decode(i,row['payload'])
+    def list(self,now=None):
+        current=stamp(now or datetime.now(timezone.utc))
+        result=[]
+        with self.ledger.db() as db:
+            rows=db.execute('SELECT id,payload FROM discovery_watch').fetchall()
+        for row in rows:
+            data=self.ledger.decode(row['id'],row['payload'])
+            try:active_self(self.vault,data['profile_id']);active=True
+            except (KeyError,ValueError):active=False
+            result.append({'id':row['id'],'broker_id':data['broker_id'],'state':'active' if active else 'authorization_unavailable',
+                           'next_review':data['next_review'] if active else None,
+                           'due':active and data['next_review']<=current,'last_outcome':data['last_outcome']})
+        return sorted(result,key=lambda x:(not x['due'],x['next_review'] or '',x['broker_id'],x['id']))
+    def launch(self,i,registry,engine='google',*,confirmed=False,opener=None):
+        if not confirmed:raise ValueError('Explicit search disclosure approval required')
+        data=self.get(i)
+        broker=next((b for b in registry.list() if b.id==data['broker_id']),None)
+        if not broker or broker.domain!=data['domain']:raise ValueError('Broker changed; review watch')
+        return launch_search(self.vault,data['profile_id'],broker,engine,confirmed=True,opener=opener)
+    def record(self,i,outcome,*,attested=False,now=None):
+        if not attested or outcome not in OUTCOMES:raise ValueError('Actual review outcome must be attested')
+        now=now or datetime.now(timezone.utc)
+        with self.ledger.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT payload FROM discovery_watch WHERE id=?',(i,)).fetchone()
+            if not row:raise KeyError(i)
+            data=self.ledger.decode(i,row['payload'])
+            active_self(self.vault,data['profile_id'])
+            delay=data['interval_days'] if outcome=='reviewed' else 7
+            data.update(last_outcome=outcome,next_review=stamp(now+timedelta(days=delay)))
+            db.execute('UPDATE discovery_watch SET payload=? WHERE id=?',(self.ledger.seal(i,data),i))
+        return data['next_review']
+    def remove(self,i,*,confirmed=False):
+        if not confirmed:raise ValueError('Explicit watch removal approval required')
+        with self.ledger.db() as db:
+            return db.execute('DELETE FROM discovery_watch WHERE id=?',(i,)).rowcount==1

@@ -173,7 +173,48 @@ class App:
         ttk.Button(row,text='Record actual observation',command=self.record_exposure).pack(side='left')
         ttk.Button(row,text='Optional Brave API search',command=self.api_search_exposure).pack(side='left',padx=4)
         ttk.Button(row,text='Clear display',command=lambda:self.xt.delete(*self.xt.get_children())).pack(side='left',padx=4)
+        watchbar=ttk.Frame(self.exposures);watchbar.pack(fill='x',pady=4)
+        ttk.Button(watchbar,text='Watch selected broker',command=self.add_watch).pack(side='left',padx=4)
+        ttk.Button(watchbar,text='Recurring discovery watchlist',command=self.show_watchlist).pack(side='left',padx=4)
         ttk.Label(self.exposures,text='Search candidates are not proof of exposure or deletion. Optional API results are transient. Record only independently inspected listings.',wraplength=920).pack(anchor='w')
+    def show_watchlist(self):
+        def show(v):
+            watch=self.core.discovery_watch(v)
+            dialog=tk.Toplevel(self.w);dialog.title('Recurring discovery watchlist');dialog.geometry('920x420')
+            ttk.Label(dialog,text='No-account recurring review. Opening a search does not establish exposure or absence.',wraplength=880).pack(anchor='w',padx=8,pady=8)
+            tree=self.tree(dialog,[('Broker ID',250),('State',180),('Next review UTC',260),('Outcome',130)])
+            def refresh():
+                tree.delete(*tree.get_children())
+                for r in watch.list():
+                    tree.insert('','end',iid=r['id'],values=(r['broker_id'],r['state'],r['next_review'] or '—',r['last_outcome'] or 'Not reviewed'))
+            def action(kind):
+                i=self.selected(tree)
+                if not i:return
+                try:
+                    if kind in ('google','bing'):
+                        if messagebox.askyesno('Search disclosure','Disclose your name and this broker domain to '+kind+'?',parent=dialog):
+                            watch.launch(i,self.core.registry,kind,confirmed=True)
+                    elif kind=='remove':
+                        if messagebox.askyesno('Remove watch','Remove only this recurring review schedule?',parent=dialog):watch.remove(i,confirmed=True)
+                    elif messagebox.askyesno('Record review','Confirm this is the actual search review outcome. This does not establish presence or absence.',parent=dialog):
+                        watch.record(i,kind,attested=True)
+                    refresh()
+                except Exception:messagebox.showerror('Watchlist','Operation rejected or unavailable.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
+            for label,kind in [('Google','google'),('Bing','bing'),('Reviewed','reviewed'),('Blocked','blocked'),('Defer','deferred'),('Remove','remove')]:
+                ttk.Button(bar,text=label,command=lambda k=kind:action(k)).pack(side='left',padx=3)
+            refresh()
+            # The unlocked vault is held only for this modal dialog's lifetime.
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
+    def add_watch(self):
+        selected=self.exposure_selection()
+        if not selected:return
+        if not messagebox.askyesno('Recurring review','Create a local recurring search reminder for the selected self profile and broker? No request is sent now.'):return
+        def run(v):
+            self.core.discovery_watch(v).add(selected[0],self.core.broker(selected[1]),confirmed=True)
+            messagebox.showinfo('Watchlist','Recurring search review added. No external request made.')
+        self.with_vault(run)
     def show_review_queue(self):
         def show(v):
             items=review_queue(self.core.root,v)
