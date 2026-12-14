@@ -29,7 +29,7 @@ jobs:
       - name: Resolve project dependency sets in clean environment
         run: |
           python -m venv .audit-env
-          .audit-env/bin/python -m pip install --upgrade 'pip>=26.2,<27'
+          .audit-env/bin/python -m pip install --upgrade 'pip==26.3.1'
           .audit-env/bin/python -m pip install -r requirements-dev.txt -r requirements-build.txt -r requirements-browser.txt -r requirements-postgres.txt
           .audit-env/bin/python -m pip check
           mkdir -p audit-results
@@ -37,8 +37,8 @@ jobs:
           .audit-env/bin/python -m privacy_guardian.build_sbom audit-results/environment.cdx.json --commit "$GITHUB_SHA"
       - name: Audit resolved environment
         run: |
-          python -m pip install --upgrade 'pip>=26.2,<27'
-          python -m pip install 'pip-audit>=2.7,<3'
+          python -m pip install --upgrade 'pip==26.3.1'
+          python -m pip install 'pip-audit==2.10.1'
           python -m pip_audit --strict --path .audit-env/lib/python3.12/site-packages --format json --output audit-results/vulnerabilities.json
       - name: Summarize affected packages and fixed versions
         if: always()

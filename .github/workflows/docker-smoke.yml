@@ -9,6 +9,7 @@ on:
       - 'compose.yaml'
       - '.dockerignore'
       - 'requirements.txt'
+      - 'requirements-constraints.txt'
       - 'privacy_guardian/web.py'
       - 'privacy_guardian/operations_web.py'
       - 'privacy_guardian/operations.py'
