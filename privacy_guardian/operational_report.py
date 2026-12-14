@@ -16,7 +16,7 @@ from .playwright_assist import SUPPORTED
 EXPOSURE_STATES=('observed_present','observed_recurrence','operator_observed_absent','identity_review_required','review_required','authorization_unavailable')
 EMAIL_STATES=('reserved','followup_reserved','smtp_accepted','delivery_uncertain','acknowledged','completion_claimed','manual_review','recurrence','authorization_unavailable')
 MANUAL_STATES=('not_started','submitted','acknowledged','completion_claimed','manual_review','recurrence')
-DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review')
+DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review','post_claim_followup')
 
 def counts(values,allowed):
     c=Counter(v if v in allowed else 'unknown' for v in values)

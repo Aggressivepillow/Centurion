@@ -50,6 +50,11 @@ class Desk:
             broker=next(b for b in self.registry.list() if b.id==data['broker_id'])
             listing_url(data['url'],broker);label=broker.name
             actions=('blocked','uncertain');visit=('listing',)
+        elif kind=='post_claim_followup':
+            from .listing_verification import context
+            _,data,broker=context(self.root,self.vault,self.registry,self.delivery,i)
+            label=broker.name+' — use Post-claim follow-ups for guided evidence recording'
+            visit=('listing',)
         elif kind=='discovery_review':
             watch=DiscoveryWatch(self.root,self.vault);data=watch.get(i)
             active_self(self.vault,data['profile_id'])

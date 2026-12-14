@@ -11,7 +11,8 @@ def priority(row):
     if kind in ('authorization_review','adult_consent_review'):return 0
     if kind=='email_review' and state in ('reserved','followup_reserved','delivery_uncertain'):return 1
     if state in ('observed_recurrence','recurrence'):return 2
-    if kind=='discovery_review' and state=='potential_match':return 3
+    if kind=='post_claim_followup' and state=='presence_observed_after_claim':return 2
+    if kind=='post_claim_followup' or (kind=='discovery_review' and state=='potential_match'):return 3
     return 4
 
 def order_key(row):
@@ -26,7 +27,8 @@ def queue(root,vault,now=None):
     rows=[]
     for item in Operations(root/'operations.db').status(now)['due']:
         rows.append({'kind':'manual_request','id':item['procedure_id'],'state':item['state'],'due':item['due']})
-    for item in DeliveryLedger(root/'delivery.db').due(now):
+    delivery=DeliveryLedger(root/'delivery.db')
+    for item in delivery.due(now):
         # Revoked/deleted subjects must not trigger outbound follow-up recommendations.
         try:active=vault.get(item['profile_id'])['authorization']=='self'
         except KeyError:active=False
@@ -36,6 +38,12 @@ def queue(root,vault,now=None):
         for item in ExposureLedger(root/'exposures.vault',vault.key).list(vault,now):
             if item['due']:
                 rows.append({'kind':'listing_review','id':item['id'],'state':item['state'],'due':item['next_review']})
+        from .listing_verification import all_followup_rows
+        from .registry import Registry
+        if (root/'registry.db').is_file():
+            for item in all_followup_rows(root,vault,Registry(root/'registry.db'),delivery,now=now):
+                if item['is_due']:
+                    rows.append({'kind':'post_claim_followup','id':item['id'],'state':item['status'],'due':item['due']})
         for item in DiscoveryWatch(root,vault).list(now):
             if item['due']:
                 rows.append({'kind':'discovery_review','id':item['id'],'state':item['last_outcome'] or item['state'],'due':item['next_review']})

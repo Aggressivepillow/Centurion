@@ -15,8 +15,8 @@ from .controls import require_running
 from .service_credentials import load,available,NAME,MAX_BYTES
 from . import dpapi
 
-DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review')
-REVIEW_KINDS=('legacy_request_review','authorization_review','uncertain_delivery_review','confirmation_or_followup_review','post_claim_review','listing_verification','recurrence_review','identity_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review')
+DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review','post_claim_followup')
+REVIEW_KINDS=('legacy_request_review','authorization_review','uncertain_delivery_review','confirmation_or_followup_review','post_claim_review','listing_verification','recurrence_review','identity_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review','post_claim_followup')
 
 def credential_stamp(root):
     root=Path(root);require_running(root)
@@ -43,6 +43,8 @@ def review(root,key,now,*,detailed=False):
         counts['manual_request']=db.execute('SELECT count(*) FROM tracked WHERE due<=?',(t,)).fetchone()[0]
         actions['legacy_request_review']=counts['manual_request']
     with closing(read_db(root/'delivery.db')) as db:
+        columns={row[1] for row in db.execute('PRAGMA table_info(delivery)')}
+        claims=[dict(zip(('profile_id','procedure_id','state','updated','exposure_id'),row)) for row in db.execute("SELECT profile_id,procedure_id,state,updated,exposure_id FROM delivery WHERE state='completion_claimed'")] if 'exposure_id' in columns else []
         for profile,state,due in db.execute('SELECT profile_id,state,next_review FROM delivery'):
             if state in ('reserved','followup_reserved','delivery_uncertain','manual_review','recurrence') or (due and due<=t):
                 counts['email_review' if profile in active else 'authorization_review']+=1
@@ -58,6 +60,25 @@ def review(root,key,now,*,detailed=False):
             row=db.execute("SELECT value FROM exposure_meta WHERE name='keycheck'").fetchone()
             if not row or _open(k,row[0],b'pg-exposure-keycheck-v1')!=b'ready':raise ValueError('Invalid exposure key')
             tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            # Separate derived post-claim reminders, not new ledger writes.
+            from .registry import Broker
+            from .listing_verification import classify_snapshot
+            with closing(read_db(root/'registry.db')) as reg:
+                brokers={i:Broker(**json.loads(payload)) for i,payload in reg.execute('SELECT id,payload FROM broker_registry')}
+            cases=[]
+            if 'service_cases' in tables:
+                for i,blob in db.execute('SELECT id,payload FROM service_cases'):
+                    data=json.loads(_open(k,blob,aad(i)))
+                    if data['service_id']=='broker-form':cases.append((i,data))
+            if claims or any(case['state']=='provider_claimed' for _,case in cases):
+                for i,blob in db.execute('SELECT id,payload FROM exposures'):
+                    data=json.loads(_open(k,blob,aad(i)))
+                    if data['profile_id'] not in active or data['broker_id'] not in brokers:continue
+                    observations=[json.loads(_open(k,payload,aad(eid))) for eid,payload in db.execute('SELECT id,payload FROM observations WHERE exposure_id=? ORDER BY rowid',(i,))]
+                    try:r=classify_snapshot(i,data,brokers[data['broker_id']],claims,cases,observations,now=now)
+                    except (ValueError,KeyError):continue
+                    if r['followup_is_due']:
+                        counts['post_claim_followup']+=1;actions['post_claim_followup']+=1
             for table,kind in (('exposures','listing_review'),('discovery_watch','discovery_review'),('service_cases','privacy_service_review')):
                 if table not in tables:continue
                 for i,blob in db.execute('SELECT id,payload FROM '+table):

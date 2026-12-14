@@ -33,6 +33,17 @@ def classify(ledger,vault,i,data,broker,requests,cases,*,now):
     if broker.id!=data['broker_id'] or listing_url(data['url'],broker)!=data['url']:
         raise ValueError('Listing or registry changed')
     if ledger.get(i)!=data or data['updated']>t:raise ValueError('Listing changed or observation is later than review time')
+    result=classify_snapshot(i,data,broker,requests,cases,ledger.history(vault,i),now=now)
+    active_self(vault,data['profile_id'])
+    if ledger.get(i)!=data:raise ValueError('Listing changed during correlation')
+    return result
+
+def classify_snapshot(i,data,broker,requests,cases,observations,*,now):
+    """Pure correlation of already authorized and decrypted local records."""
+    t=stamp(now)
+    broker.validate()
+    if broker.id!=data['broker_id'] or listing_url(data['url'],broker)!=data['url'] or data['updated']>t:
+        raise ValueError('Listing or registry changed, or future observation')
     from .planning import ROUTES
     route=ROUTES.get(broker.domain)
     claims=[]
@@ -45,7 +56,6 @@ def classify(ledger,vault,i,data,broker,requests,cases,*,now):
         if case['profile_id']==data['profile_id'] and case['target']==data['url'] and case['state']=='provider_claimed' and case['updated']<=t:
             claims.append(case['updated'])
     claim=max(claims,default=None)
-    observations=ledger.history(vault,i)
     # Only exact-target guided absence checks after the latest current, directly
     # associated provider claim count. Any subsequent contrary or ambiguous
     # observation resets the sequence. Search results never count.
@@ -71,8 +81,6 @@ def classify(ledger,vault,i,data,broker,requests,cases,*,now):
             elif datetime.fromisoformat(last)-datetime.fromisoformat(first)>=timedelta(days=1):status='repeated_operator_observed_absence'
             else:status='single_operator_observed_absence'
         else:status='post_claim_listing_review_required'
-    active_self(vault,data['profile_id'])
-    if ledger.get(i)!=data:raise ValueError('Listing changed during correlation')
     result={'status':status,'latest_direct_claim':claim,'guided_absence_checks':n,
             'first_guided_absence':first,'last_guided_absence':last,
             'listing_state':data['state'],'next_review':data['next_review'],
@@ -109,6 +117,12 @@ def followup_rows(root,vault,registry,delivery,profile_id,*,now=None):
     if any(p.resolve()!=root for p in (vault.path.parent,registry.path.parent,delivery.path.parent)):
         raise ValueError('Data directory mismatch')
     active_self(vault,profile_id)
+    return all_followup_rows(root,vault,registry,delivery,profile_id=profile_id,now=now)
+
+def all_followup_rows(root,vault,registry,delivery,*,profile_id=None,now=None):
+    root=Path(root).resolve()
+    if any(p.resolve()!=root for p in (vault.path.parent,registry.path.parent,delivery.path.parent)):
+        raise ValueError('Data directory mismatch')
     now=now or datetime.now(timezone.utc);stamp(now)
     if not (root/'exposures.vault').is_file():return []
     ledger=ExposureLedger(root/'exposures.vault',vault.key)
@@ -118,7 +132,7 @@ def followup_rows(root,vault,registry,delivery,profile_id,*,now=None):
     for item in ledger.list(vault,now):
         if item['state']=='authorization_unavailable':continue
         data=ledger.get(item['id'])
-        if data['profile_id']!=profile_id:continue
+        if profile_id is not None and data['profile_id']!=profile_id:continue
         broker=brokers.get(data['broker_id'])
         if broker is None:continue
         try:r=classify(ledger,vault,item['id'],data,broker,requests,cases,now=now)
@@ -126,7 +140,7 @@ def followup_rows(root,vault,registry,delivery,profile_id,*,now=None):
         if r['followup_due'] is not None:
             rows.append({'id':item['id'],'broker':broker.name,'status':r['status'],
                          'due':r['followup_due'],'reason':r['followup_reason'],'is_due':r['followup_is_due']})
-    active_self(vault,profile_id)
+    if profile_id is not None:active_self(vault,profile_id)
     return sorted(rows,key=lambda row:(not row['is_due'],row['due'],row['broker'],row['id']))
 
 def open_original(root,vault,registry,delivery,i,*,confirmed=False,opener=None):

@@ -109,3 +109,30 @@ class VerificationTests(unittest.TestCase):
         self.assertEqual(followup_rows(self.root,self.v,self.c.registry,self.c.delivery,other,now=self.now+timedelta(days=40)),[])
         self.v.revoke(self.profile)
         with self.assertRaises(ValueError):read(40)
+
+    def test_followup_queue_and_read_only_background_parity(self):
+        from privacy_guardian.review_queue import queue
+        from privacy_guardian.review_desk import Desk
+        from privacy_guardian.service_review import review
+        from privacy_guardian.backup_set import digest
+        self.claim()
+        def check(day,expected):
+            now=self.now+timedelta(days=day)
+            rows=[r for r in queue(self.root,self.v,now) if r['kind']=='post_claim_followup']
+            self.assertEqual(len(rows),expected)
+            paths=['registry.db','identity.vault','exposures.vault','operations.db','delivery.db']
+            before={p:digest(self.root/p) for p in paths}
+            counts,actions=review(self.root,self.v.key,now,detailed=True)
+            self.assertEqual(counts['post_claim_followup'],expected)
+            self.assertEqual(actions['post_claim_followup'],expected)
+            self.assertEqual(before,{p:digest(self.root/p) for p in paths})
+            if rows:
+                desk=Desk(self.root,self.v,self.c.registry,self.c.delivery,self.c.operations)
+                snap=desk.snapshot('post_claim_followup',self.i,now=now)
+                self.assertEqual(snap['actions'],())
+                self.assertEqual(snap['visit'],('listing',))
+            return rows
+        check(0,1)
+        self.record(1);check(1,0);check(2,1)
+        self.record(2);check(2,0);check(32,1)
+        self.v.revoke(self.profile);check(32,0)
