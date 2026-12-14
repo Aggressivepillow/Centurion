@@ -5,6 +5,17 @@ from .outbound import DeliveryLedger
 from .exposure import ExposureLedger
 from .discovery_watch import DiscoveryWatch
 
+def priority(row):
+    """Local review order only; never changes due dates or authorizes actions."""
+    kind,state=row['kind'],row['state']
+    if kind=='authorization_review':return 0
+    if kind=='email_review' and state in ('reserved','followup_reserved','delivery_uncertain'):return 1
+    if state in ('observed_recurrence','recurrence'):return 2
+    return 3
+
+def order_key(row):
+    return (priority(row),row['due'] is not None,row['due'] or '',row['kind'],row['id'])
+
 def queue(root,vault,now=None):
     from pathlib import Path
     root=Path(root)
@@ -30,4 +41,4 @@ def queue(root,vault,now=None):
         from .service_cases import ServiceCases
         for item in ServiceCases(root,vault).list(now):
             if item['due']:rows.append({'kind':'privacy_service_review','id':item['id'],'state':item['state'],'due':item['next_review']})
-    return sorted(rows,key=lambda r:(r['due'] is not None,r['due'] or '',r['kind'],r['id']))
+    return sorted(rows,key=order_key)

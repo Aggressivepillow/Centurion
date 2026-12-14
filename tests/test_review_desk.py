@@ -67,3 +67,34 @@ class DeskTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.d.record(r,'deferred',now=self.now)
         self.c.discovery_watch(self.v).record(i,'deferred',attested=True,now=self.now)
         with self.assertRaises(ValueError):self.d.record(r,'reviewed',attested=True,now=self.now+timedelta(days=7))
+
+    def test_queue_priority_and_due_filter(self):
+        ledger=self.c.exposure_ledger(self.v)
+        broker=self.c.broker('apollo')
+        self.watch()
+        recurring=ledger.add(self.v,self.profile,broker,'https://apollo.io/recurring',self.attrs,attested=True,now=self.now)
+        ledger.record(self.v,recurring,'explicit_absence',attested=True,now=self.now)
+        ledger.record(self.v,recurring,'present',attested=True,now=self.now)
+        future=ledger.add(self.v,self.profile,broker,'https://apollo.io/future',self.attrs,attested=True,now=self.now+timedelta(days=1))
+        reserved=self.c.delivery.reserve(self.profile,'apollo-privacy',now=self.now)
+        revoked_profile=self.v.put({'legal_name':'Another Synthetic Person'},'self')
+        revoked=self.c.delivery.reserve(revoked_profile,'apollo-privacy',now=self.now)
+        self.v.revoke(revoked_profile)
+        before=self.d.items(self.now)
+        self.assertNotIn(recurring,[x['id'] for x in before])
+        rows=self.d.items(self.now+timedelta(days=30))
+        self.assertEqual([x['kind'] for x in rows],['authorization_review','email_review','listing_review','discovery_review'])
+        self.assertEqual([x['id'] for x in rows[:3]],[revoked,reserved,recurring])
+        self.assertNotIn(future,[x['id'] for x in rows])
+        self.assertEqual(ledger.get(recurring)['state'],'observed_recurrence')
+        self.assertEqual(self.d.snapshot('authorization_review',revoked,now=self.now)['actions'],())
+        self.assertEqual(self.d.snapshot('email_review',reserved,now=self.now)['actions'],())
+
+    def test_priority_stable_oldest_first_within_class(self):
+        from privacy_guardian.review_queue import order_key
+        rows=[
+            {'kind':'discovery_review','state':'active','due':'2026-12-13','id':'b'},
+            {'kind':'discovery_review','state':'active','due':'2026-12-13','id':'a'},
+            {'kind':'listing_review','state':'observed_present','due':'2026-12-12','id':'c'},
+        ]
+        self.assertEqual([r['id'] for r in sorted(rows,key=order_key)],['c','a','b'])
