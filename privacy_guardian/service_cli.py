@@ -3,7 +3,7 @@ import getpass
 import json
 from pathlib import Path
 from .service_credentials import enroll,revoke
-from .service_review import run
+from .service_runs import scheduled as run
 
 def main():
     p=argparse.ArgumentParser()
@@ -20,6 +20,6 @@ def main():
             r=revoke(a.root,confirmed=True)
         else:r=run(a.root)
         print(json.dumps(r,indent=2))
-        if r.get('status')=='unavailable':p.exit(2)
+        if r.get('status') in ('unavailable','busy'):p.exit(2)
     except Exception:p.exit(2,'Local service credential or review unavailable.\n')
 if __name__=='__main__':main()

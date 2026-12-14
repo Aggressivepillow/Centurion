@@ -9,7 +9,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 from datetime import datetime,timezone,timedelta
 
-SCHEMA_VERSION=3
+SCHEMA_VERSION=4
 KINDS={'verification','followup','recurrence_check','mail_review'}
 SCHEMA=(
 """CREATE SCHEMA IF NOT EXISTS guardian_lab""",
@@ -125,6 +125,10 @@ class Queue:
             if version==2:
                 for sql in SUBJECT_SCHEMA:db.execute(sql)
                 db.execute('UPDATE guardian_lab.schema_version SET version=3 WHERE id=1')
+                version=3
+            if version==3:
+                db.execute('ALTER TABLE guardian_lab.subject_logins ADD COLUMN key_check bytea CHECK(key_check IS NULL OR octet_length(key_check) BETWEEN 32 AND 128)')
+                db.execute('UPDATE guardian_lab.schema_version SET version=4 WHERE id=1')
     def locked(self,db):
         row=db.execute('SELECT version FROM guardian_lab.schema_version WHERE id=1').fetchone()
         if not row or row['version']!=SCHEMA_VERSION:raise ValueError('Unsupported schema version; run authorized migration')

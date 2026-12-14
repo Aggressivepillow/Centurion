@@ -13,7 +13,7 @@ from psycopg.conninfo import make_conninfo
 import uvicorn
 from playwright.sync_api import sync_playwright,expect
 from privacy_guardian.postgres_lab import Queue
-from privacy_guardian.postgres_subjects import SubjectStore
+from privacy_guardian.postgres_subjects import SubjectStore,provision_key
 from privacy_guardian.vault import generate_key
 from privacy_guardian.lab_api import create_app
 from privacy_guardian.lab_audit import Audit
@@ -35,7 +35,8 @@ class BrowserLab(unittest.TestCase):
                 db.execute('DELETE FROM guardian_lab.subject_logins WHERE subject_id=%s',(subject,))
                 db.execute(sql.SQL('DROP ROLE {}').format(sql.Identifier(login)))
         self.addCleanup(cleanup)
-        store=SubjectStore(make_conninfo(dsn,user=login,password=password),generate_key(),synthetic_confirmed=True,expected_subject=subject)
+        key=generate_key();provision_key(owner,subject,key,confirmed=True)
+        store=SubjectStore(make_conninfo(dsn,user=login,password=password),key,synthetic_confirmed=True,expected_subject=subject)
         tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup)
         audit=Audit(tmp.name);bootstrap=secrets.token_urlsafe(32)
         app=create_app(store,bootstrap,synthetic_confirmed=True,audit=audit,single_use=True)

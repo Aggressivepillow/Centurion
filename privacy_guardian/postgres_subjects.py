@@ -16,6 +16,35 @@ def payload(value):
 def aad(subject,i,revision):
     return ('PG-POSTGRES-SUBJECT-1:'+str(subject)+':'+str(i)+':'+str(revision)).encode('ascii')
 
+def check_aad(subject):
+    return b'PG-SUBJECT-KEY-CHECK-1:'+uuid.UUID(str(subject)).bytes
+
+def provision_key(owner,subject,key,*,confirmed=False):
+    """Privileged local provisioning. Never replace an existing key check."""
+    from .vault import _seal,_open
+    if confirmed is not True or not isinstance(key,bytes) or len(key)!=32:
+        raise ValueError('Explicit synthetic provisioning and random key required')
+    subject=uuid.UUID(str(subject))
+    with owner.db() as db:
+        role=db.execute('SELECT rolsuper FROM pg_roles WHERE rolname=current_user').fetchone()
+        if not role or not role['rolsuper']:raise ValueError('Lab administrator required')
+        ver=db.execute('SELECT version FROM guardian_lab.schema_version WHERE id=1').fetchone()
+        if not ver or ver['version']!=SCHEMA_VERSION:raise ValueError('Unsupported schema')
+        db.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',('guardian-subject:'+str(subject),))
+        row=db.execute('SELECT active,key_check FROM guardian_lab.subject_logins WHERE subject_id=%s FOR UPDATE',(subject,)).fetchone()
+        if not row or not row['active']:raise ValueError('Active subject required')
+        if row['key_check'] is not None:
+            if _open(key,bytes(row['key_check']),check_aad(subject))!=b'synthetic-key-ready':raise ValueError('Key mismatch')
+            return False
+        rows=db.execute('SELECT id,revision,ciphertext FROM guardian_lab.subject_records WHERE subject_id=%s LIMIT 1001',(subject,)).fetchall()
+        if len(rows)>1000:raise ValueError('Too many records for bounded rehearsal')
+        for r in rows:
+            raw=_open(key,bytes(r['ciphertext']),aad(subject,r['id'],r['revision']))
+            payload(json.loads(raw))
+        blob=_seal(key,b'synthetic-key-ready',check_aad(subject))
+        db.execute('UPDATE guardian_lab.subject_logins SET key_check=%s WHERE subject_id=%s AND key_check IS NULL',(blob,subject))
+        return True
+
 class SubjectStore:
     def __init__(self,dsn,key,*,synthetic_confirmed=False,expected_subject=None):
         self.q=Queue(dsn,synthetic_confirmed=synthetic_confirmed)
@@ -40,9 +69,12 @@ class SubjectStore:
             raise ValueError('Restricted subject login required')
         ver=db.execute('SELECT version FROM guardian_lab.schema_version WHERE id=1').fetchone()
         if not ver or ver['version']!=SCHEMA_VERSION:raise ValueError('Unsupported schema version')
-        row=db.execute('SELECT subject_id FROM guardian_lab.subject_logins WHERE login_name=session_user AND active').fetchone()
+        row=db.execute('SELECT subject_id,key_check FROM guardian_lab.subject_logins WHERE login_name=session_user AND active').fetchone()
         if not row:raise ValueError('No active subject authorization')
         if self.expected_subject is not None and self.expected_subject!=row['subject_id']:raise ValueError('Authenticated subject does not match key envelope')
+        from .vault import _open
+        if row['key_check'] is None:raise ValueError('Subject key check not provisioned')
+        if _open(self._key,bytes(row['key_check']),check_aad(row['subject_id']))!=b'synthetic-key-ready':raise ValueError('Subject key mismatch')
         return row['subject_id']
     def create(self,value):
         from .vault import _seal
@@ -71,7 +103,7 @@ class SubjectStore:
     def update(self,i,expected_revision,value):
         from .vault import _seal
         if type(expected_revision) is not int or not 1<=expected_revision<2147483647:raise ValueError('Invalid expected revision')
-        raw=payload(value)
+        raw=payload(value);i=uuid.UUID(str(i))
         with self.q.db() as db:
             subject=self.subject(db)
             self.lock_subject(db,subject)

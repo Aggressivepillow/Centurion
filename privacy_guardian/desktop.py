@@ -968,7 +968,7 @@ class App:
     def run_service_review(self):
         if not messagebox.askyesno('Local review','Run one local aggregate check using the optional OS protected key? No mailbox or broker contact.'):return
         try:
-            from .service_review import run
+            from .service_runs import scheduled as run
             import json
             self.health_text.set(json.dumps(run(self.core.root),indent=2))
         except Exception:messagebox.showerror('Local review','Review unavailable.')
@@ -1102,7 +1102,7 @@ def main():
         from .service_review import smoke
         smoke();return
     if a.service_review_once:
-        from .service_review import run
+        from .service_runs import scheduled as run
         if run(a.root or Path.home()/'.privacy-guardian')['status']!='ok':raise SystemExit(2)
         return
     if a.review_once:

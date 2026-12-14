@@ -43,7 +43,7 @@ def review(root,key,now):
                     if data['profile_id'] in active and data['next_review'] and data['next_review']<=t:counts[kind]+=1
     return {n:counts[n] for n in ('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review')}
 
-def run(root,*,now=None,backend=None):
+def calculate(root,*,now=None,backend=None):
     root=Path(root)
     if not root.is_dir():raise ValueError('Local data directory required')
     now=now or datetime.now(timezone.utc)
@@ -57,6 +57,10 @@ def run(root,*,now=None,backend=None):
     except Exception:
         # Never expose decryption or database exception text.
         pass
+    return result
+
+def publish(root,result):
+    root=Path(root)
     fd,name=tempfile.mkstemp(prefix='service-review-',suffix='.tmp',dir=root)
     try:
         with os.fdopen(fd,'w',encoding='utf-8') as f:
@@ -64,6 +68,9 @@ def run(root,*,now=None,backend=None):
         os.replace(name,root/'service-review-status.json')
     finally:Path(name).unlink(missing_ok=True)
     return result
+
+def run(root,*,now=None,backend=None):
+    return publish(root,calculate(root,now=now,backend=backend))
 
 def smoke():
     """Real DPAPI round trip, synthetic key, no enrollment or external requests."""

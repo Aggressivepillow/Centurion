@@ -9,7 +9,7 @@ from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from cryptography.exceptions import InvalidTag
 from privacy_guardian.postgres_lab import Queue
-from privacy_guardian.postgres_subjects import SubjectStore
+from privacy_guardian.postgres_subjects import SubjectStore,provision_key
 from privacy_guardian.vault import generate_key
 
 class SubjectIntegration(unittest.TestCase):
@@ -27,6 +27,7 @@ class SubjectIntegration(unittest.TestCase):
                 db.execute('INSERT INTO guardian_lab.subject_logins VALUES (%s,%s,true)',(login,subject))
             self.ids.append(subject);self.logins.append(login)
             key=generate_key();self.keys.append(key)
+            provision_key(self.owner,subject,key,confirmed=True)
             self.stores.append(SubjectStore(make_conninfo(os.environ['PG_LAB_DSN'],user=login,password=password),key,synthetic_confirmed=True))
         self.value={'label':'synthetic-fixture','state':'planned'}
     def cleanup(self):
@@ -59,6 +60,8 @@ class SubjectIntegration(unittest.TestCase):
         wrong=SubjectStore(a.q._dsn,generate_key(),synthetic_confirmed=True)
         with self.assertRaises(InvalidTag):wrong.get(i)
         with self.assertRaises(InvalidTag):wrong.update(i,2,self.value)
+        with self.assertRaises(InvalidTag):wrong.create(self.value)
+        self.assertEqual(len(a.list()),1)
         self.assertEqual(a.get(i)['value']['state'],'reviewed')
     def test_revocation_and_role_permissions(self):
         a=self.stores[0];i=a.create(self.value)
@@ -113,10 +116,11 @@ class SubjectIntegration(unittest.TestCase):
             self.assertEqual(b.get(i)['value'],self.value)
     def test_keyfile_subject_mismatch(self):
         import tempfile
-        from privacy_guardian.postgres_subject_keys import create
+        from privacy_guardian.postgres_subject_keys import wrap,path_for
         a=self.stores[0];subject=self.ids[0];passphrase='synthetic-passphrase-one'
         with tempfile.TemporaryDirectory() as t:
-            root=Path(t);create(root,subject,passphrase,confirmed=True)
+            root=Path(t);p=path_for(root,subject)
+            p.write_bytes(wrap(subject,self.keys[0],passphrase));p.chmod(0o600)
             bound=SubjectStore.from_keyfile(a.q._dsn,root,subject,passphrase,synthetic_confirmed=True)
             i=bound.create(self.value)
             self.assertEqual(bound.get(i)['value'],self.value)
@@ -140,3 +144,19 @@ class SubjectIntegration(unittest.TestCase):
             self.assertEqual(c.post('/records',headers=h,json=self.value).status_code,201)
             self.assertEqual(len(c.get('/records',headers=h).json()['records']),1)
             self.assertEqual(len(a.list()),1)
+
+    def test_key_provisioning_fail_closed_and_idempotent(self):
+        a=self.stores[0];subject=self.ids[0]
+        self.assertFalse(provision_key(self.owner,subject,self.keys[0],confirmed=True))
+        with self.assertRaises(InvalidTag):provision_key(self.owner,subject,generate_key(),confirmed=True)
+        i=a.create(self.value)
+        # Simulate a migrated v3 row, which has no key-check envelope.
+        with self.owner.db() as db:db.execute('UPDATE guardian_lab.subject_logins SET key_check=NULL WHERE subject_id=%s',(subject,))
+        with self.assertRaises(ValueError):a.list()
+        with self.assertRaises(ValueError):a.create(self.value)
+        with self.assertRaises(InvalidTag):provision_key(self.owner,subject,generate_key(),confirmed=True)
+        self.assertTrue(provision_key(self.owner,subject,self.keys[0],confirmed=True))
+        self.assertEqual(a.get(i)['value'],self.value)
+        with self.assertRaises(ValueError):provision_key(a.q,subject,self.keys[0],confirmed=True)
+        with self.assertRaises(psycopg.errors.InsufficientPrivilege):
+            with a.q.db() as db:db.execute('UPDATE guardian_lab.subject_logins SET key_check=NULL')
