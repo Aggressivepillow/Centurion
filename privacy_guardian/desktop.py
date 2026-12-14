@@ -755,6 +755,7 @@ class App:
             dialog=tk.Toplevel(self.w);dialog.title('Unverified broker reply');dialog.geometry('850x560')
             ttk.Label(dialog,text='Untrusted email. Sender is not authenticated; no state change. Verify in the provider mailbox before recording any outcome.',wraplength=810).pack(anchor='w',padx=10,pady=8)
             ttk.Label(dialog,text='Request: '+result['request_id']+' • Hint: '+result['category_hint'],wraplength=810).pack(anchor='w',padx=10)
+            ttk.Label(dialog,text=result['suggested_review'],wraplength=810).pack(anchor='w',padx=10,pady=6)
             content=tk.Text(dialog,wrap='word',height=20)
             content.pack(fill='both',expand=True,padx=10,pady=8)
             content.insert('1.0',result['subject']+'\n\n'+(result['plain_text'] or 'No suitable plain-text body. Use the original mailbox.'))

@@ -67,3 +67,38 @@ class ReplyDetailTests(unittest.TestCase):
         r=review_selected('gmail','me@example.invalid','token',self.ledger,choose=lambda _:0,**kw)
         self.assertEqual(r['request_id'],self.i)
         self.assertEqual(c.fetched,1)
+
+    def test_verification_hint_and_review_guidance(self):
+        r=preview(self.raw(body='Please confirm your email using the verification link.'),self.ledger,self.i)
+        self.assertEqual(r['category_hint'],'confirmation_requested')
+        self.assertIn('trusted mailbox',r['suggested_review'])
+        self.assertFalse(r['state_changed'])
+        self.assertFalse(r['sender_authenticated'])
+        self.assertEqual(self.ledger.list()[0]['state'],'reserved')
+
+    def test_quoted_and_negated_claims_are_not_completion(self):
+        for body,hint in (
+            ('Please verify your email.\n> Your information has been removed.','confirmation_requested'),
+            ('Please verify your email.\nOn Monday Bob wrote:\nYour information has been removed.','confirmation_requested'),
+            ('Your information has not been removed.','unclassified'),
+            ('Your information has been removed? Not yet.','ambiguous'),
+            ('If your information has been removed, please reply.','ambiguous'),
+            ('> Your information has been removed.','unclassified'),
+        ):
+            r=preview(self.raw(body=body),self.ledger,self.i)
+            self.assertEqual(r['category_hint'],hint)
+            self.assertFalse(r['removal_verified'])
+        m=self.message('Please read this notice.')
+        m.replace_header('Subject','Request completed')
+        self.assertEqual(preview(m.as_bytes(policy=policy.SMTP),self.ledger,self.i)['category_hint'],'unclassified')
+
+    def test_pause_during_selected_fetch(self):
+        c=FakeConnection(self.raw(),self.headers)
+        original=c.uid
+        def fetch(*args):
+            result=original(*args)
+            set_paused(self.root,True,confirmed=True)
+            return result
+        c.uid=fetch
+        with self.assertRaises(ValueError):
+            review_selected('gmail','me@example.invalid','token',self.ledger,confirmed=True,choose=lambda _:0,factory=lambda *a,**k:c)

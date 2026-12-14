@@ -24,7 +24,7 @@ class ReportingServicesTests(unittest.TestCase):
         r=report(self.db,self.r,self.s,self.now)
         self.assertEqual(r['mode'],'synthetic-only')
         self.assertEqual(r['real_removals_verified'],0)
-        self.assertEqual(r['broker_coverage']['known'],24)
+        self.assertEqual(r['broker_coverage']['known'],27)
         self.assertEqual(r['broker_coverage']['live_integrations'],0)
         self.assertEqual(r['demo_case_count'],3)
         self.assertEqual(sum(r['demo_states'].values()),3)
