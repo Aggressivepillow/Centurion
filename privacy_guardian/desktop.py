@@ -47,7 +47,29 @@ class App:
         ttk.Button(bar,text='List cases',command=lambda:self.with_vault(self.render_service_cases)).pack(side='left',padx=4)
         ttk.Button(bar,text='Review selected',command=self.review_service_case).pack(side='left',padx=4)
         ttk.Button(bar,text='Open official guide',command=self.open_service_guide).pack(side='left',padx=4)
+        breachbar=ttk.Frame(self.privacy_services);breachbar.pack(fill='x',pady=5)
+        ttk.Button(breachbar,text='Free email breach check',command=lambda:self.open_breach_guide('email_check')).pack(side='left',padx=4)
+        ttk.Button(breachbar,text='Free breach notifications',command=lambda:self.open_breach_guide('notifications')).pack(side='left',padx=4)
+        ttk.Button(breachbar,text='Check one password',command=self.check_password_breach).pack(side='left',padx=4)
         self.st=self.tree(self.privacy_services,[('Service',180),('State',280),('Next review',240),('Due',80)])
+    def open_breach_guide(self,kind):
+        if not messagebox.askyesno('Have I Been Pwned','Open the official provider website? Enter only your own email address there. Notification enrollment requires email verification and the provider stores the address. No profile data is sent by Privacy Guardian.'):return
+        try:
+            from .breach import open_guide
+            open_guide(self.core.root,kind,confirmed=True)
+        except Exception:messagebox.showerror('Breach assistance','Official site handoff rejected or unavailable.')
+    def check_password_breach(self):
+        if not messagebox.askyesno('Optional password exposure check','Check one of your own passwords using Have I Been Pwned? The application sends only the first five SHA-1 hash characters over TLS, not the password or complete hash. No password, hash or result is saved. Use a trusted computer. A negative result does not mean a password is safe.'):return
+        secret=self.ask_secret('Password to check (not your vault passphrase)')
+        if not secret:return
+        try:
+            from .breach import assess
+            r=assess(self.core.root,secret,confirmed=True)
+            if r['status']=='known_exposed_password':
+                messagebox.showwarning('Known exposed password','This password appears in the HIBP corpus. Replace it wherever used with a unique generated password, and enable MFA. This does not identify a breached account.')
+            else:messagebox.showinfo('Password check','No match in the returned range. This does not prove the password is safe or an account is uncompromised.')
+        except Exception:messagebox.showerror('Password check','Check rejected or unavailable. No password details logged.')
+        finally:del secret
     def render_service_cases(self,v):
         from .service_cases import ServiceCases
         self.st.delete(*self.st.get_children())
