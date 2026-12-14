@@ -17,25 +17,51 @@ class App:
         self.w=window;self.core=core;self.due_signature=()
         self.monitor_thread=None;self.monitor_stop=None;self.monitor_events=None
         window.title(f'Privacy Guardian {__version__} — local development pilot')
-        window.geometry('1100x720');window.minsize(800,520)
-        outer=ttk.Frame(window,padding=14);outer.pack(fill='both',expand=True)
-        ttk.Label(outer,text='Privacy Guardian',font=('Segoe UI',22,'bold')).pack(anchor='w')
+        window.geometry('1250x800');window.minsize(1000,620)
+        self.theme_mode='dark'
+        from .desktop_theme import apply
+        apply(window,self.theme_mode)
+        outer=ttk.Frame(window,padding=12);outer.pack(fill='both',expand=True)
+        header=ttk.Frame(outer);header.pack(fill='x')
+        ttk.Label(header,text='Privacy Guardian',font=('Segoe UI',22,'bold')).pack(side='left')
+        self.theme_button=ttk.Button(header,text='Switch to light mode',command=self.toggle_theme)
+        self.theme_button.pack(side='right')
         ttk.Label(outer,text='Assisted requests only • No automatic live removals • Use synthetic profiles until validated').pack(anchor='w',pady=(0,12))
         self.notice=tk.StringVar(value='Loading...')
         ttk.Label(outer,textvariable=self.notice).pack(anchor='w',pady=(0,8))
-        tabs=ttk.Notebook(outer);tabs.pack(fill='both',expand=True)
-        self.brokers=ttk.Frame(tabs,padding=12);tabs.add(self.brokers,text='Broker directory')
-        self.requests=ttk.Frame(tabs,padding=12);tabs.add(self.requests,text='Removal tracker')
-        self.profiles=ttk.Frame(tabs,padding=12);tabs.add(self.profiles,text='Identity vault')
-        self.delivery=ttk.Frame(tabs,padding=12);tabs.add(self.delivery,text='Email requests')
-        self.exposures=ttk.Frame(tabs,padding=12);tabs.add(self.exposures,text='Exposure review')
-        self.mailauth=ttk.Frame(tabs,padding=12);tabs.add(self.mailauth,text='Mailbox authorization')
-        self.maintenance=ttk.Frame(tabs,padding=12);tabs.add(self.maintenance,text='Maintenance')
-        self.planning=ttk.Frame(tabs,padding=12);tabs.add(self.planning,text='Removal plan')
-        self.reports=ttk.Frame(tabs,padding=12);tabs.add(self.reports,text='Reports')
-        self.privacy_services=ttk.Frame(tabs,padding=12);tabs.add(self.privacy_services,text='Privacy services')
+        nav=ttk.Frame(outer);nav.pack(fill='x',pady=(0,8))
+        self.nav_buttons={};self.pages={};self.active_page=None
+        self.page_title=tk.StringVar()
+        content=ttk.Frame(outer);content.pack(fill='both',expand=True)
+        ttk.Label(content,textvariable=self.page_title,font=('Segoe UI',16,'bold')).pack(anchor='w',pady=(2,4))
+        self.page_host=ttk.Frame(content);self.page_host.pack(fill='both',expand=True)
+        entries=[('profiles','Identity vault'),('brokers','Broker directory'),('exposures','Exposure review'),('planning','Removal plan'),('requests','Removal tracker'),('delivery','Email requests'),('mailauth','Mailbox authorization'),('privacy_services','Privacy services'),('reports','Reports'),('maintenance','Maintenance')]
+        for i,(key,label) in enumerate(entries):
+            nav.columnconfigure(i%5,weight=1,uniform='navigation')
+            button=ttk.Button(nav,text=label,style='Nav.TButton',command=lambda k=key:self.navigate(k))
+            button.grid(row=i//5,column=i%5,sticky='ew',padx=2,pady=2)
+            page=ttk.Frame(self.page_host,padding=8)
+            setattr(self,key,page);self.pages[key]=(page,label);self.nav_buttons[key]=button
+        self.navigate('profiles')
         self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth();self.build_maintenance();self.build_planning();self.build_reports();self.build_privacy_services()
         self.refresh_requests();self.poll()
+    def navigate(self,key):
+        if key not in self.pages:return
+        if self.active_page:
+            self.pages[self.active_page][0].pack_forget()
+            self.nav_buttons[self.active_page].configure(style='Nav.TButton')
+        page,label=self.pages[key]
+        page.pack(fill='both',expand=True)
+        self.nav_buttons[key].configure(style='ActiveNav.TButton')
+        self.page_title.set(label)
+        self.active_page=key
+
+    def toggle_theme(self):
+        from .desktop_theme import apply
+        self.theme_mode='light' if self.theme_mode=='dark' else 'dark'
+        apply(self.w,self.theme_mode)
+        self.theme_button.configure(text='Switch to '+('dark' if self.theme_mode=='light' else 'light')+' mode')
+
     def build_privacy_services(self):
         from .services import CATALOG
         ttk.Label(self.privacy_services,text='Additional privacy workflows',font=('Segoe UI',16,'bold')).pack(anchor='w')
@@ -412,7 +438,83 @@ class App:
         ttk.Button(watchbar,text='Assess listing excerpt',command=self.assess_listing_excerpt).pack(side='left',padx=4)
         ttk.Button(watchbar,text='Free discovery workbench',command=self.discovery_workbench).pack(side='left',padx=4)
         ttk.Button(watchbar,text='Due API searches',command=self.due_api_searches).pack(side='left',padx=4)
+        extra=ttk.Frame(self.exposures);extra.pack(fill='x',pady=4)
+        ttk.Button(extra,text='Direct broker discovery',command=self.direct_discovery).pack(side='left',padx=4)
         ttk.Label(self.exposures,text='Search candidates are not proof of exposure or deletion. Optional API results are transient. Record only independently inspected listings.',wraplength=920).pack(anchor='w')
+    def direct_discovery(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Direct discovery','Identify and select your real self profile first.')
+        def show(v):
+            from . import direct_discovery as direct
+            from . import discovery_workbench as work
+            from .exposure import active_self
+            active_self(v,profile)
+            dialog=tk.Toplevel(self.w);dialog.title('Direct broker discovery');dialog.geometry('1050x570')
+            ttk.Label(dialog,text='Open known broker homepages and manually search only for yourself. Homepage availability and search forms are not verified. No automatic field entry, charges, CAPTCHA bypass or record submission. Search outcomes never establish removal.',wraplength=990).pack(anchor='w',padx=10,pady=8)
+            brokers=[b for b in work.routes(self.core.registry,include_research=True) if b.domain in direct.HOMES]
+            tree=self.tree(dialog,[('Broker',240),('Domain',240),('Last search outcome',230),('Next review UTC',250)])
+            def refresh():
+                watch=self.core.discovery_watch(v)
+                states={}
+                for row in watch.list():
+                    data=watch.get(row['id'])
+                    if data['profile_id']==profile:states[data['broker_id']]=row
+                current=self.selected(tree)
+                tree.delete(*tree.get_children())
+                for b in brokers:
+                    state=states.get(b.id,{})
+                    tree.insert('','end',iid=b.id,values=(b.name,b.domain,state.get('last_outcome') or 'Not reviewed',state.get('next_review') or '—'))
+                if current and tree.exists(current):tree.selection_set(current)
+            def chosen():
+                i=self.selected(tree)
+                if not i:messagebox.showinfo('Discovery','Select one broker first.',parent=dialog)
+                return i
+            def visit():
+                i=chosen()
+                if i and messagebox.askyesno('Visit broker','Open the known homepage? No identity data is included in the link. Review the site and its terms before typing your own details.',parent=dialog):
+                    try:direct.open_home(self.core.root,v,self.core.registry,profile,i,confirmed=True)
+                    except Exception:messagebox.showerror('Discovery','Visit rejected or unavailable.',parent=dialog)
+            def contact(kind):
+                i=chosen()
+                if not i:return
+                try:
+                    options=direct.identifiers(active_self(v,profile),kind)
+                    if not options:return messagebox.showinfo('Contact search','No supported contact of this type saved.',parent=dialog)
+                    pick=tk.Toplevel(dialog);pick.title('Approve contact disclosure');pick.geometry('660x420')
+                    ttk.Label(pick,text='Choose one of your own saved identifiers. Search provider and browser may retain it. No name or address is sent in this query. Cancel to send nothing.',wraplength=610).pack(anchor='w',padx=12,pady=10)
+                    selected=tk.StringVar(value='')
+                    for value in options:ttk.Radiobutton(pick,text=value,value=value,variable=selected).pack(anchor='w',padx=16,pady=4)
+                    engine=tk.StringVar(value='google')
+                    ttk.Combobox(pick,textvariable=engine,values=['google','bing'],state='readonly',width=15).pack(pady=8)
+                    def approve():
+                        if not selected.get():return
+                        if not messagebox.askyesno('Disclose contact','Send the selected contact to '+engine.get()+' for a broker-domain search?',parent=pick):return
+                        try:
+                            direct.contact_search(self.core.root,v,self.core.registry,profile,[i],kind,selected.get(),engine.get(),confirmed=True,contact_confirmed=True)
+                            pick.destroy()
+                        except Exception:messagebox.showerror('Contact search','Search rejected or unavailable.',parent=pick)
+                    ttk.Button(pick,text='Open approved contact search',command=approve).pack(pady=6)
+                    ttk.Button(pick,text='Cancel',command=pick.destroy).pack()
+                    pick.transient(dialog);pick.grab_set();dialog.wait_window(pick);dialog.grab_set()
+                except Exception:messagebox.showerror('Contact search','Search unavailable.',parent=dialog)
+            def record():
+                i=chosen()
+                if not i:return
+                if not messagebox.askyesno('Record search outcome','Confirm you performed this review yourself. No results means only this search found none, not absence or deletion. Potential match requires separate listing corroboration.',parent=dialog):return
+                try:
+                    direct.record_outcome(self.core.root,v,self.core.registry,profile,i,outcome.get(),attested=True)
+                    refresh()
+                except Exception:messagebox.showerror('Discovery','Outcome rejected or unavailable.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
+            ttk.Button(bar,text='Open broker homepage',command=visit).pack(side='left',padx=4)
+            ttk.Button(bar,text='Search own phone',command=lambda:contact('phones')).pack(side='left',padx=4)
+            ttk.Button(bar,text='Search own email',command=lambda:contact('emails')).pack(side='left',padx=4)
+            outcome=tk.StringVar(value='no_results')
+            ttk.Combobox(bar,textvariable=outcome,values=direct.OUTCOMES,state='readonly',width=17).pack(side='left',padx=4)
+            ttk.Button(bar,text='Record outcome',command=record).pack(side='left',padx=4)
+            ttk.Label(dialog,text='For a potential match, inspect your own listing, then use Free discovery workbench or Record listing to corroborate it.',wraplength=990).pack(anchor='w',padx=10,pady=6)
+            refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
     def due_api_searches(self):
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Discovery','Select an active self profile in Identity Vault first.')
@@ -1331,7 +1433,12 @@ def main():
             from msal import PublicClientApplication,SerializableTokenCache
             c=DesktopCore(t)
             assert len(c.registry.list())>=1002 and len(c.procedures())>=6
-            w=tk.Tk();w.withdraw();app=App(w,c);w.update_idletasks();w.destroy()
+            w=tk.Tk();w.withdraw();app=App(w,c);w.update_idletasks()
+            assert app.theme_mode=='dark' and app.active_page=='profiles'
+            for page in app.pages:app.navigate(page);w.update_idletasks()
+            app.toggle_theme();assert app.theme_mode=='light'
+            app.toggle_theme();assert app.theme_mode=='dark'
+            w.destroy()
         return
     window=tk.Tk()
     App(window,DesktopCore(a.root))

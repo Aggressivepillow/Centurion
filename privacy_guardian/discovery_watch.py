@@ -8,7 +8,7 @@ from pathlib import Path
 from .exposure import ExposureLedger,active_self,launch_search
 from .removal import stamp
 
-OUTCOMES={'reviewed','blocked','deferred'}
+OUTCOMES={'reviewed','blocked','deferred','no_results','paywalled','potential_match'}
 class DiscoveryWatch:
     def __init__(self,root,vault):
         root=Path(root)
@@ -60,7 +60,7 @@ class DiscoveryWatch:
         # the previous outcome's deterministic scheduling interval.
         if 'last_review' in data:return data['last_review']
         if data['last_outcome'] is None:return None
-        delay=data['interval_days'] if data['last_outcome']=='reviewed' else 7
+        delay=data['interval_days'] if data['last_outcome'] in ('reviewed','no_results') else 7
         return stamp(datetime.fromisoformat(data['next_review'])-timedelta(days=delay))
     def launch(self,i,registry,engine='google',*,confirmed=False,opener=None,approved_names=None,approved_addresses=None,address_confirmed=False):
         if confirmed is not True:raise ValueError('Explicit search disclosure approval required')
@@ -84,7 +84,7 @@ class DiscoveryWatch:
             previous=self.last_review(data)
             if (previous is not None and current<=previous) or (previous is None and current<data['next_review']):
                 raise ValueError('Review timestamp must follow enrollment and any prior review')
-            delay=data['interval_days'] if outcome=='reviewed' else 7
+            delay=data['interval_days'] if outcome in ('reviewed','no_results') else 7
             data.update(last_outcome=outcome,last_review=current,next_review=stamp(now+timedelta(days=delay)))
             db.execute('UPDATE discovery_watch SET payload=? WHERE id=?',(self.ledger.seal(i,data),i))
         return data['next_review']
