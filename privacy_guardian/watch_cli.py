@@ -26,8 +26,9 @@ def main():
             if input('Disclose your name and broker domain to search engine? Type SEARCH: ')!='SEARCH':return
             r={'browser_opened':w.launch(a.id,c.registry,a.engine,confirmed=True)}
         elif a.cmd=='record':
+            expected=w.get(a.id)
             if input('Attest actual search review outcome? Type REVIEW: ')!='REVIEW':return
-            r={'next_review':w.record(a.id,a.outcome,attested=True)}
+            r={'next_review':w.record(a.id,a.outcome,attested=True,expected=expected)}
         else:
             if input('Remove local watch? Type REMOVE: ')!='REMOVE':return
             r={'removed':w.remove(a.id,confirmed=True)}

@@ -50,3 +50,41 @@ class WatchTests(unittest.TestCase):
         check_db(p,self.v.key,True)
         with self.w.ledger.db() as db:db.execute("UPDATE discovery_watch SET payload=zeroblob(length(payload))")
         with self.assertRaises((ValueError,InvalidTag)):check_db(p,self.v.key,True)
+
+    def test_review_time_and_stale_snapshot(self):
+        i=self.add();before=self.w.get(i)
+        with self.assertRaises(ValueError):
+            self.w.record(i,'reviewed',attested=True,now=self.now-timedelta(seconds=1))
+        due=self.w.record(i,'reviewed',attested=True,now=self.now,expected=before)
+        self.assertEqual(self.w.list(self.now)[0]['last_review'],self.now.isoformat(timespec='microseconds'))
+        for time in (self.now,self.now-timedelta(days=1)):
+            with self.assertRaises(ValueError):
+                self.w.record(i,'deferred',attested=True,now=time)
+        with self.assertRaises(ValueError):
+            self.w.record(i,'deferred',attested=True,now=self.now+timedelta(days=1),expected=before)
+        self.assertEqual(self.w.get(i)['next_review'],due)
+        next_time=self.now+timedelta(days=1)
+        self.assertEqual(self.w.record(i,'blocked',attested=True,now=next_time),
+                         (next_time+timedelta(days=7)).isoformat(timespec='microseconds'))
+
+    def test_legacy_review_timestamp(self):
+        i=self.add()
+        self.w.record(i,'reviewed',attested=True,now=self.now)
+        data=self.w.get(i);del data['last_review']
+        with self.w.ledger.db() as db:
+            db.execute('UPDATE discovery_watch SET payload=? WHERE id=?',(self.w.ledger.seal(i,data),i))
+        self.assertEqual(self.w.list(self.now)[0]['last_review'],self.now.isoformat(timespec='microseconds'))
+        with self.assertRaises(ValueError):
+            self.w.record(i,'reviewed',attested=True,now=self.now)
+        self.w.record(i,'deferred',attested=True,now=self.now+timedelta(seconds=1))
+        self.assertIn('last_review',self.w.get(i))
+
+    def test_strict_confirmation_and_directory(self):
+        i=self.add()
+        with self.assertRaises(ValueError):self.w.add(self.i,self.b,confirmed='yes')
+        with self.assertRaises(ValueError):self.w.record(i,'reviewed',attested=1,now=self.now)
+        with self.assertRaises(ValueError):self.w.remove(i,confirmed=1)
+        with self.assertRaises(ValueError):self.w.launch(i,self.c.registry,confirmed=1,opener=lambda _:self.fail())
+        with tempfile.TemporaryDirectory() as other:
+            c=DesktopCore(Path(other))
+            with self.assertRaises(ValueError):self.w.launch(i,c.registry,confirmed=True,opener=lambda _:self.fail())
