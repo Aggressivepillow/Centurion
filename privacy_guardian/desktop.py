@@ -6,6 +6,8 @@ import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 from .desktop_core import DesktopCore,filter_brokers
 from .operations_web import LABELS
+from .outbound import PROCEDURES
+from .monitor import write_status
 
 class App:
     def __init__(self,window,core):
@@ -100,7 +102,9 @@ class App:
         ttk.Button(bar,text='Record reviewed event',command=self.record_delivery).pack(side='left',padx=4)
         ttk.Button(bar,text='Refresh',command=self.refresh_delivery).pack(side='left',padx=4)
         ttk.Button(bar,text='View event history',command=self.delivery_history).pack(side='left',padx=4)
-        ttk.Label(self.delivery,text='To send or review inbox headers, use the outbound_cli or inbox_cli documented in the repository. No tokens stored here.',wraplength=950).pack(anchor='w')
+        ttk.Button(bar,text='Send reviewed email',command=self.send_email).pack(side='left',padx=4)
+        ttk.Button(bar,text='Review inbox',command=self.review_replies).pack(side='left',padx=4)
+        ttk.Label(self.delivery,text='Dedicated mailbox only. Temporary OAuth tokens are never stored. No automatic resends.',wraplength=950).pack(anchor='w')
         self.refresh_delivery()
     def refresh_delivery(self):
         self.dt.delete(*self.dt.get_children())
@@ -118,6 +122,39 @@ class App:
         if i:
             events=self.core.delivery.history(i)
             messagebox.showinfo('Event history','\n'.join(x['occurred']+' — '+x['state'] for x in events[-20:]) or 'No history for older records.')
+    def mailbox_inputs(self):
+        if not messagebox.askyesno('Dedicated mailbox','Confirm that this is a dedicated mailbox you are authorized to access. OAuth permissions may be broader than this operation.'):return None
+        provider=simpledialog.askstring('Provider','Type gmail or outlook',parent=self.w)
+        if provider not in ('gmail','outlook'):return None
+        sender=self.ask_secret('Dedicated mailbox email')
+        if not sender:return None
+        token=self.ask_secret('Current OAuth access token (not password)')
+        if not token:return None
+        return provider,sender,token
+    def send_email(self):
+        profile=self.selected(self.pt)
+        if not profile:
+            return messagebox.showinfo('Select profile','Open Identity Vault, list IDs and select an active self profile first.')
+        proc=simpledialog.askstring('Procedure','Type one of: '+', '.join(PROCEDURES),parent=self.w)
+        if proc not in PROCEDURES:return
+        inputs=self.mailbox_inputs()
+        if not inputs:return
+        provider,sender,token=inputs
+        def execute(v):
+            def approve(msg):
+                return messagebox.askyesno('Review exact email','To: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact request?')
+            result=self.core.send_email(v,profile,proc,provider,sender,token,approved=approve,dedicated_confirmed=True)
+            self.refresh_delivery();self.refresh_due()
+            messagebox.showinfo('Delivery state',result['state']+' — not verified removal. Inspect the ledger before any further attempt.')
+        self.with_vault(execute)
+    def review_replies(self):
+        inputs=self.mailbox_inputs()
+        if not inputs:return
+        try:
+            rows=self.core.review_mail(*inputs,confirmed=True)
+            detail='\n'.join(str(r.get('procedure_id','Ambiguous'))+' • '+str(r.get('request_id','review required'))+' • UID '+r['uid'] for r in rows)
+            messagebox.showinfo('Unverified reply candidates',detail or 'No matching recent headers. This does not prove that there are no replies.')
+        except Exception:messagebox.showerror('Mailbox','Review failed. Check token, scope and provider settings. No case changes made.')
     def build_profiles(self):
         ttk.Label(self.profiles,text='Profiles are encrypted locally. Passphrase required for each operation. No profile data is transmitted.').pack(anchor='w')
         bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)
@@ -179,7 +216,11 @@ def main():
     parser=argparse.ArgumentParser()
     parser.add_argument('--root',type=Path)
     parser.add_argument('--smoke-test',action='store_true')
+    parser.add_argument('--review-once',action='store_true')
     a=parser.parse_args()
+    if a.review_once:
+        write_status(a.root or Path.home()/'.privacy-guardian')
+        return
     if a.smoke_test:
         with TemporaryDirectory() as t:
             c=DesktopCore(t)

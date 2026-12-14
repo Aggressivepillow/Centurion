@@ -6,7 +6,8 @@ from .research import import_research
 from .vault import Vault
 from .local_keys import create,unlock
 from .browser_assist import open_procedure
-from .outbound import DeliveryLedger
+from .outbound import DeliveryLedger,send_approved
+from .mail_review import review_mailbox
 
 def filter_brokers(rows,query='',category='All',priority='All'):
     q=query.strip().casefold()
@@ -60,3 +61,7 @@ class DesktopCore:
         if not self.keyfile.is_file() or not self.vaultfile.is_file():
             raise ValueError('Initialize or restore vault first')
         return Vault(self.vaultfile,unlock(self.keyfile,passphrase))
+    def send_email(self,vault,profile_id,procedure_id,provider,address,token,*,approved,dedicated_confirmed=False,transport=None,today=None):
+        return send_approved(vault,self.delivery,profile_id,procedure_id,provider,address,token,approve=approved,dedicated_confirmed=dedicated_confirmed,transport=transport,today=today)
+    def review_mail(self,provider,address,token,*,confirmed=False,factory=None):
+        return review_mailbox(provider,address,token,self.delivery,dedicated_confirmed=confirmed,factory=factory)
