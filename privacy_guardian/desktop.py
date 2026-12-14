@@ -778,7 +778,11 @@ class App:
             client=simpledialog.askstring('Microsoft public client','Application (client) ID',parent=self.w)
         if not client:return
         def run(v):
-            self.core.oauth_enroll(v,provider,mailbox,client,confirmed=True)
+            from .oauth_sessions import EnrollmentError
+            try:
+                self.core.oauth_enroll(v,provider,mailbox,client,confirmed=True)
+            except EnrollmentError as exc:
+                return messagebox.showerror('Mailbox enrollment',str(exc))
             self.show_oauth_status(v)
             messagebox.showinfo('Mailbox','Encrypted authorization saved. No message sent.')
         self.with_vault(run)

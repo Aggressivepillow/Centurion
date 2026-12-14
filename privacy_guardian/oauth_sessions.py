@@ -9,6 +9,20 @@ from .outbound import address
 
 AUTHORITY='https://login.microsoftonline.com/common'
 
+class EnrollmentError(ValueError):
+    """Fixed diagnostic code only; never include provider exceptions or credentials."""
+    MESSAGES={
+        'PG-MAIL-01':'Google sign-in or token exchange did not finish successfully. Check consent and retry.',
+        'PG-MAIL-02':'Google did not return usable renewable full-mail authorization. Check app consent.',
+        'PG-MAIL-03':'Could not reach the mailbox over TLS. Check network, firewall and system clock.',
+        'PG-MAIL-04':'Mailbox authentication or read-only inbox access was rejected. Check the dedicated address and provider consent.',
+        'PG-MAIL-06':'Encrypted authorization could not be stored. Check pause status, vault and existing enrollment.',
+    }
+    def __init__(self,code):
+        self.code=code
+        super().__init__(code+': '+self.MESSAGES[code])
+
+
 def google_data(creds):
     data=json.loads(creds.to_json())
     # Whitelist only the installed-app fields needed for refresh; reject other endpoints.
@@ -34,13 +48,19 @@ def ms_token(app,mailbox):
     return token
 
 def enroll(store,provider,mailbox,client,*,confirmed=False,google_factory=None,cache_factory=None,app_factory=None,mail_factory=None):
-    if not confirmed:raise ValueError('Explicit permission to retain renewable mailbox credentials required')
+    if confirmed is not True:raise ValueError('Explicit permission to retain renewable mailbox credentials required')
     mailbox=address(mailbox)
     if store.read(provider) is not None:raise ValueError('Disconnect existing cache before enrolling')
     if provider=='gmail':
-        creds=interactive_credentials(client,confirmed=True,factory=google_factory)
-        record={'mailbox':mailbox,'credentials':google_data(creds)}
-        token=creds.token
+        try:
+            creds=interactive_credentials(client,confirmed=True,factory=google_factory)
+        except Exception:
+            raise EnrollmentError('PG-MAIL-01') from None
+        try:
+            record={'mailbox':mailbox,'credentials':google_data(creds)}
+            token=creds.token
+        except Exception:
+            raise EnrollmentError('PG-MAIL-02') from None
     elif provider=='outlook':
         client=str(uuid.UUID(client))
         cache=(cache_factory or ms_cache)()
@@ -51,8 +71,20 @@ def enroll(store,provider,mailbox,client,*,confirmed=False,google_factory=None,c
         record={'mailbox':mailbox,'client_id':client,'cache':cache.serialize()}
     else:raise ValueError('Unsupported provider')
     # Prove usable access to the exact nominated mailbox before retaining credentials.
-    with connect(provider,mailbox,token,mail_factory):pass
-    store.write(provider,record)
+    try:
+        store.guard()
+    except Exception:
+        raise EnrollmentError('PG-MAIL-06') from None
+    try:
+        with connect(provider,mailbox,token,mail_factory):pass
+    except OSError:
+        raise EnrollmentError('PG-MAIL-03') from None
+    except Exception:
+        raise EnrollmentError('PG-MAIL-04') from None
+    try:
+        store.write(provider,record)
+    except Exception:
+        raise EnrollmentError('PG-MAIL-06') from None
     return {'provider':provider,'connected':True,'mode':'read_only_review'}
 
 def google_refresh(data):

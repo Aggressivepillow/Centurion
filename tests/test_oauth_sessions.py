@@ -69,3 +69,28 @@ class OAuthSessionTests(unittest.TestCase):
         enroll(self.s,'outlook','mail@example.invalid','00000000-0000-4000-8000-000000000001',confirmed=True,mail_factory=FakeMail,**kwargs)
         self.assertNotIn(b'synthetic-ms-token',(self.root/'oauth.vault').read_bytes())
         self.assertEqual(token_for_review(self.s,'outlook',confirmed=True,**kwargs),('mail@example.invalid','synthetic-ms-token'))
+
+    def test_enrollment_error_codes_and_secret_redaction(self):
+        from privacy_guardian.oauth_sessions import EnrollmentError
+        import imaplib
+        class Reject(FakeMail):
+            def authenticate(self,*args):raise imaplib.IMAP4.error('sensitive server reply')
+        class MissingRefresh(Creds):
+            def to_json(self):return json.dumps({'token':'sensitive token'})
+        class BadFlow:
+            def run_local_server(self,**kwargs):raise RuntimeError('sensitive token')
+        class NoRefresh:
+            def run_local_server(self,**kwargs):return MissingRefresh()
+        def network(*a,**k):raise OSError('sensitive network details')
+        for flow,mail,code in [(BadFlow,FakeMail,'PG-MAIL-01'),(NoRefresh,FakeMail,'PG-MAIL-02'),(Flow,network,'PG-MAIL-03'),(Flow,Reject,'PG-MAIL-04')]:
+            with self.subTest(code=code):
+                with self.assertRaises(EnrollmentError) as cm:
+                    enroll(self.s,'gmail','mail@example.invalid',self.config,confirmed=True,google_factory=lambda *a,**k:flow(),mail_factory=mail)
+                self.assertEqual(cm.exception.code,code)
+                self.assertNotIn('sensitive',str(cm.exception))
+                self.assertFalse(self.s.status()['gmail'])
+        def fail_write(*a,**k):raise OSError('sensitive disk details')
+        self.s.write=fail_write
+        with self.assertRaises(EnrollmentError) as cm:self.enroll_google()
+        self.assertEqual(cm.exception.code,'PG-MAIL-06')
+        self.assertFalse(self.s.status()['gmail'])
