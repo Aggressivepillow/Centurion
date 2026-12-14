@@ -10,13 +10,13 @@ from .services import service,validate_target,draft
 from .exposure import ExposureLedger,active_self
 from .removal import stamp
 
-STATES=('planned','submitted','provider_claimed','observed_search_absent','observed_listing_absent','account_closure_claimed','preference_confirmed','browser_choice_observed','privacy_signal_enabled','prescreen_opt_out_claimed','breach_reviewed','request_scope_reviewed','review_required','recurrence','authorization_unavailable')
-OUTCOMES={'search_deindexing':'observed_search_absent','public_listing_removal':'observed_listing_absent','account_closure':'account_closure_claimed','sale_opt_out':'preference_confirmed','browser_advertising_choice':'browser_choice_observed','privacy_signal':'privacy_signal_enabled','prescreen_opt_out':'prescreen_opt_out_claimed','breach_review':'breach_reviewed','broker_privacy_request':'request_scope_reviewed'}
+STATES=('credit_freeze_observed','credit_report_reviewed','identity_recovery_reviewed','device_privacy_reviewed','planned','submitted','provider_claimed','observed_search_absent','observed_listing_absent','account_closure_claimed','preference_confirmed','browser_choice_observed','privacy_signal_enabled','prescreen_opt_out_claimed','breach_reviewed','request_scope_reviewed','review_required','recurrence','authorization_unavailable')
+OUTCOMES={'credit_freeze':'credit_freeze_observed','credit_report_review':'credit_report_reviewed','identity_recovery_review':'identity_recovery_reviewed','device_privacy_review':'device_privacy_reviewed','search_deindexing':'observed_search_absent','public_listing_removal':'observed_listing_absent','account_closure':'account_closure_claimed','sale_opt_out':'preference_confirmed','browser_advertising_choice':'browser_choice_observed','privacy_signal':'privacy_signal_enabled','prescreen_opt_out':'prescreen_opt_out_claimed','breach_review':'breach_reviewed','broker_privacy_request':'request_scope_reviewed'}
 GUIDES={'google':'https://support.google.com/websearch/answer/9673730?hl=en','bing':'https://support.microsoft.com/en-gb/bing/how-to-report-a-concern-or-contact-bing'}
-FIXED_TARGETS={'daa-webchoices':'https://optout.aboutads.info/','gpc':'https://thenai.org/gpc_signal_faqs/','prescreen':'https://www.optoutprescreen.com/'}
+FIXED_TARGETS={"freeze-equifax":"https://www.equifax.com/personal/credit-report-services/credit-freeze","freeze-experian":"https://www.experian.com/help/credit-freeze/","freeze-transunion":"https://www.transunion.com/credit-freeze","credit-report":"https://www.annualcreditreport.com/","identity-recovery":"https://www.identitytheft.gov/","ios-tracking":"https://support.apple.com/en-la/102420","android-tracking":"https://privacy.ca.gov/tips/limit-mobile-device-tracking/","google-ad-privacy":"https://safety.google/intl/en_us/settings/ad-settings/","microsoft-ad-privacy":"https://support.microsoft.com/en-us/accounts-billing/security/personalized-ads-and-your-privacy",'daa-webchoices':'https://optout.aboutads.info/','gpc':'https://thenai.org/gpc_signal_faqs/','prescreen':'https://www.optoutprescreen.com/'}
 for _id in FIXED_TARGETS:GUIDES[_id]=service(_id).guide_url
 # Fixed handoffs expire; new reviews require revalidation of the official procedure.
-REVIEWED={'daa-webchoices':'2026-12-13','gpc':'2026-12-13','prescreen':'2026-12-13'}
+REVIEWED={"freeze-equifax":'2026-12-14',"freeze-experian":'2026-12-14',"freeze-transunion":'2026-12-14',"credit-report":'2026-12-14',"identity-recovery":'2026-12-14',"ios-tracking":'2026-12-14',"android-tracking":'2026-12-14',"google-ad-privacy":'2026-12-14',"microsoft-ad-privacy":'2026-12-14','daa-webchoices':'2026-12-13','gpc':'2026-12-13','prescreen':'2026-12-13'}
 
 def target(value):
     p=urlsplit(validate_target(value))
@@ -78,6 +78,7 @@ class ServiceCases:
             if state not in allowed.get(old,set()) or t<data['updated']:raise ValueError('Invalid transition or stale observation')
             # No generic deletion state. Absence, closure claim, and preference are distinct.
             delay=14 if state in ('submitted','provider_claimed') else 7 if state in ('review_required','recurrence') else 30
+            if service(data['service_id']).scope=='credit_freeze' and state in ('review_required','recurrence'):delay=1
             if len(data['history'])>=1000:raise ValueError('History limit reached; review manually')
             data.update(state=state,updated=t,next_review=stamp(now+timedelta(days=delay)))
             data['history'].append({'state':state,'at':t})

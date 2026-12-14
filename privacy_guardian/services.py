@@ -13,6 +13,15 @@ class Service:
     verification: str
 
 CATALOG=(
+    Service("freeze-equifax","Equifax security freeze","credit_freeze","https://www.equifax.com/personal/credit-report-services/credit-freeze","Review the free security freeze, not a paid credit lock. Place or lift it yourself; a freeze can affect your own new credit applications. Record only after checking actual status.","Confirm this bureau shows a freeze in place. If lifted, record review_required and recheck promptly."),
+    Service("freeze-experian","Experian security freeze","credit_freeze","https://www.experian.com/help/credit-freeze/","Use the free security freeze option, not paid credit monitoring or CreditLock. Review consequences before acting.","Confirm this bureau shows a freeze in place; if lifted record review_required."),
+    Service("freeze-transunion","TransUnion security freeze","credit_freeze","https://www.transunion.com/credit-freeze","Review the free security freeze and temporary lift choices. No paid subscription needed.","Confirm this bureau shows a freeze in place; if lifted record review_required."),
+    Service("credit-report","Free credit report review","credit_report_review","https://www.annualcreditreport.com/","Request your own free reports through the federally authorized site. Inspect unfamiliar accounts or errors. Never import reports, SSN, or verification answers into this application.","Record only that you personally reviewed the reports selected; no assertion that all reports are clean."),
+    Service("identity-recovery","FTC identity theft recovery","identity_recovery_review","https://www.identitytheft.gov/","If identity theft is suspected or experienced, review FTC guidance and report truthful information yourself if appropriate. Use your financial institution's trusted contact separately if urgent.","Record that you reviewed the recovery plan or guidance; this is not proof of recovery or a report submission."),
+    Service("ios-tracking","iOS app tracking controls","device_privacy_review","https://support.apple.com/en-la/102420","On your own iPhone or iPad review Settings > Privacy & Security > Tracking. Turn off Allow Apps to Request to Track if desired. Review location and permissions separately.","Record your own settings review; this is not verification of every device or elimination of tracking."),
+    Service("android-tracking","Android advertising ID controls","device_privacy_review","https://privacy.ca.gov/tips/limit-mobile-device-tracking/","Review the advertising ID and privacy settings on your own Android device. Delete the ID where supported if desired; menu paths vary by version.","Record your own settings review, not universal tracking prevention."),
+    Service("google-ad-privacy","Google advertising preferences","device_privacy_review","https://safety.google/intl/en_us/settings/ad-settings/","Follow official guidance to My Ad Center, review personalized ads and partner ad settings. Turning off personalization does not remove all ads or account data.","Record actual settings review only; no claim of all tracking stopped."),
+    Service("microsoft-ad-privacy","Microsoft advertising preferences","device_privacy_review","https://support.microsoft.com/en-us/accounts-billing/security/personalized-ads-and-your-privacy","Review ad preferences on your own Microsoft privacy dashboard; separately review Windows device privacy settings.","Record actual settings review; no claim that activity history or broker data has been deleted."),
     Service('google','Google Search','search_deindexing',
             'https://support.google.com/websearch/answer/9673730?hl=en',
             'Review eligibility and submit through the official personal information removal procedure.',
@@ -63,6 +72,10 @@ def draft(service_id,*,authorized=False,confirmed=False):
     if item.scope=='account_closure' and not confirmed:
         raise ValueError('Explicit review of account closure consequences required')
     messages={
+        'credit_freeze':'Review and manage your own free security freeze directly with the credit bureau.',
+        'credit_report_review':'Inspect your own free credit report directly through the authorized service.',
+        'identity_recovery_review':'Review official identity theft recovery guidance and act personally as appropriate.',
+        'device_privacy_review':'Review your own device or account privacy settings manually.',
         'search_deindexing':'Please review the specified search result under your applicable personal information removal policy.',
         'public_listing_removal':'Please review removal of the identified personal information from your public listing.',
         'broker_privacy_request':'Review the applicable broker privacy request, its exact scope and confirmation requirements before submitting yourself.',
