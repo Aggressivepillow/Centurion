@@ -8,7 +8,8 @@ import time
 import uuid
 from collections import deque
 from fastapi import FastAPI,Request,HTTPException
-from fastapi.responses import JSONResponse
+from fastapi.responses import JSONResponse,HTMLResponse,Response
+from fastapi.exceptions import RequestValidationError
 from pydantic import BaseModel,ConfigDict,StrictInt,StrictStr
 from .postgres_subjects import payload
 
@@ -16,22 +17,25 @@ TOKEN_RE=re.compile(r'[A-Za-z0-9_-]{43}')
 MAX_BODY=8192
 
 class Sessions:
-    def __init__(self,bootstrap,*,clock=time.monotonic):
+    def __init__(self,bootstrap,*,clock=time.monotonic,single_use=False):
         if not isinstance(bootstrap,str) or not TOKEN_RE.fullmatch(bootstrap):raise ValueError('Random 32-byte bootstrap token required')
         self.bootstrap=hashlib.sha256(bootstrap.encode()).digest()
         self.clock=clock;self.lock=threading.Lock();self.sessions={};self.attempts=deque()
+        self.single_use=single_use;self.used=False
     def issue(self,secret):
         with self.lock:
             now=self.clock()
             while self.attempts and self.attempts[0]<=now-60:self.attempts.popleft()
             if len(self.attempts)>=10:raise HTTPException(429,'Session issuance rate limited')
             self.attempts.append(now)
+            if self.single_use and self.used:raise HTTPException(401,'Bootstrap already consumed; restart locally')
             if not isinstance(secret,str) or not TOKEN_RE.fullmatch(secret) or not hmac.compare_digest(hashlib.sha256(secret.encode()).digest(),self.bootstrap):
                 raise HTTPException(401,'Unauthorized')
             self.sessions={k:v for k,v in self.sessions.items() if v>now}
             if len(self.sessions)>=8:raise HTTPException(429,'Session capacity reached')
             token=secrets.token_urlsafe(32)
             self.sessions[hashlib.sha256(token.encode()).digest()]=now+900
+            self.used=True
             return token
     def digest(self,header):
         if not isinstance(header,str) or not header.startswith('Bearer ') or not TOKEN_RE.fullmatch(header[7:]):
@@ -55,10 +59,11 @@ class Fixture(BaseModel):
 class Change(Fixture):
     revision:StrictInt
 
-def create_app(store,bootstrap,*,synthetic_confirmed=False,clock=time.monotonic):
+def create_app(store,bootstrap,*,synthetic_confirmed=False,clock=time.monotonic,audit=None,single_use=False):
     if synthetic_confirmed is not True or store.expected_subject is None:
         raise ValueError('Explicit synthetic confirmation and bound subject required')
-    sessions=Sessions(bootstrap,clock=clock)
+    sessions=Sessions(bootstrap,clock=clock,single_use=single_use)
+    from .lab_dashboard import HTML,CSS,JS
     app=FastAPI(title='Privacy Guardian synthetic subject API',docs_url=None,redoc_url=None,openapi_url=None)
     app.state.sessions=sessions
     @app.middleware('http')
@@ -68,21 +73,46 @@ def create_app(store,bootstrap,*,synthetic_confirmed=False,clock=time.monotonic)
         peer=request.client.host if request.client else ''
         if host not in ('127.0.0.1:8766','localhost:8766') or peer not in ('127.0.0.1','::1'):
             response=JSONResponse({'detail':'Loopback only'},status_code=403)
-        elif request.headers.get('origin') is not None or request.headers.get('cookie') is not None:
-            response=JSONResponse({'detail':'Browser-origin or cookie requests not supported'},status_code=403)
+        elif request.headers.get('origin') not in (None,'http://'+host) or request.headers.get('cookie') is not None or request.headers.get('sec-fetch-site') not in (None,'none','same-origin'):
+            response=JSONResponse({'detail':'Cross-origin or cookie requests not supported'},status_code=403)
         elif request.method in ('POST','PUT'):
             # Require a bounded declared length, reject transfer encoding. ASGI server
             # limits and proxy configuration remain necessary outside this lab.
             length=request.headers.get('content-length','')
             if request.headers.get('transfer-encoding') or not length.isascii() or not length.isdigit() or len(length)>5 or int(length)>MAX_BODY:
                 response=JSONResponse({'detail':'Invalid request size'},status_code=413)
-            else:response=await call_next(request)
-        else:response=await call_next(request)
+            else:response=await dispatch(request,call_next)
+        else:response=await dispatch(request,call_next)
         response.headers['Cache-Control']='no-store'
         response.headers['X-Content-Type-Options']='nosniff'
-        response.headers['Content-Security-Policy']="default-src 'none'; frame-ancestors 'none'"
+        response.headers['Content-Security-Policy']="default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; form-action 'none'; base-uri 'none'; frame-ancestors 'none'"
+        response.headers['Cross-Origin-Resource-Policy']='same-origin'
         response.headers['Referrer-Policy']='no-referrer'
         return response
+    async def dispatch(request,call_next):
+        path=request.url.path
+        if audit is None or path in ('/','/dashboard.js','/dashboard.css'):
+            return await call_next(request)
+        route='session' if path=='/session' else 'records' if path=='/records' else 'record' if path.startswith('/records/') else 'unknown'
+        method=request.method if request.method in ('GET','POST','PUT','DELETE') else 'OTHER'
+        i=uuid.uuid4()
+        from starlette.concurrency import run_in_threadpool
+        try:await run_in_threadpool(audit.event,i,method,route,'attempt')
+        except Exception:return JSONResponse({'detail':'Audit unavailable; operation not started'},status_code=503)
+        try:response=await call_next(request)
+        except Exception:response=JSONResponse({'detail':'Operation unavailable'},status_code=503)
+        try:await run_in_threadpool(audit.event,i,method,route,'outcome',response.status_code)
+        except Exception:return JSONResponse({'detail':'Audit outcome unavailable; reconcile before retry'},status_code=503)
+        return response
+    @app.exception_handler(RequestValidationError)
+    async def invalid(request,exc):
+        return JSONResponse({'detail':'Invalid request'},status_code=422)
+    @app.get('/',response_class=HTMLResponse)
+    def dashboard():return HTMLResponse(HTML)
+    @app.get('/dashboard.js')
+    def javascript():return Response(JS,media_type='text/javascript')
+    @app.get('/dashboard.css')
+    def stylesheet():return Response(CSS,media_type='text/css')
     @app.exception_handler(Exception)
     async def failure(request,exc):
         return JSONResponse({'detail':'Operation unavailable'},status_code=503,headers={'Cache-Control':'no-store'})

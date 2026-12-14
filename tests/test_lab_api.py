@@ -51,3 +51,44 @@ class ApiTests(unittest.TestCase):
         with self.assertRaises(ValueError):create_app(self.store,self.bootstrap)
         self.store.expected_subject=None
         with self.assertRaises(ValueError):create_app(self.store,self.bootstrap,synthetic_confirmed=True)
+
+    def test_dashboard_same_origin_and_no_persistence(self):
+        page=self.c.get('/')
+        self.assertEqual(page.status_code,200)
+        self.assertIn('Encrypted fixtures',page.text)
+        self.assertIn("script-src 'self'",page.headers['content-security-policy'])
+        js=self.c.get('/dashboard.js').text
+        self.assertNotIn('localStorage',js);self.assertNotIn('sessionStorage',js)
+        h=self.login()
+        self.assertEqual(self.c.get('/records',headers=h|{'Origin':'http://127.0.0.1:8766','Sec-Fetch-Site':'same-origin'}).status_code,200)
+        self.assertEqual(self.c.get('/records',headers=h|{'Sec-Fetch-Site':'cross-site'}).status_code,403)
+    def test_validation_does_not_echo_input(self):
+        h=self.login()
+        r=self.c.post('/records',headers=h,json={'label':'synthetic-demo','state':'planned','secret':'do-not-echo'})
+        self.assertEqual(r.status_code,422)
+        self.assertNotIn('do-not-echo',r.text)
+    def test_single_use_bootstrap(self):
+        app=create_app(self.store,self.bootstrap,synthetic_confirmed=True,single_use=True)
+        with TestClient(app,base_url='http://127.0.0.1:8766',client=('127.0.0.1',12345)) as c:
+            h={'Authorization':'Bearer '+self.bootstrap}
+            self.assertEqual(c.post('/session',headers=h).status_code,200)
+            self.assertEqual(c.post('/session',headers=h).status_code,401)
+    def test_audit_metadata_and_unavailability(self):
+        import tempfile
+        from pathlib import Path
+        from privacy_guardian.lab_audit import Audit
+        with tempfile.TemporaryDirectory() as d:
+            audit=Audit(d);app=create_app(self.store,self.bootstrap,synthetic_confirmed=True,audit=audit)
+            with TestClient(app,base_url='http://127.0.0.1:8766',client=('127.0.0.1',12345)) as c:
+                t=c.post('/session',headers={'Authorization':'Bearer '+self.bootstrap}).json()['access_token']
+                h={'Authorization':'Bearer '+t}
+                r=c.post('/records',headers=h,json={'label':'synthetic-sensitive-label','state':'planned'})
+                self.assertEqual(r.status_code,201)
+                self.assertEqual(audit.summary()['events'],4)
+                self.assertEqual(audit.summary()['unmatched_attempts'],0)
+                raw=Path(audit.path).read_bytes()
+                for value in (t,self.bootstrap,r.json()['id'],'synthetic-sensitive-label'):
+                    self.assertNotIn(value.encode(),raw)
+                audit.path.unlink()
+                self.assertEqual(c.post('/records',headers=h,json={'label':'synthetic-next','state':'planned'}).status_code,503)
+                self.assertEqual(len(self.store.rows),1)
