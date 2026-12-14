@@ -57,3 +57,34 @@ class RenewalTests(unittest.TestCase):
     def test_requires_review(self):
         with self.assertRaises(ValueError):self.send(mailbox_reviewed=False)
         self.assertEqual(self.sent,[])
+
+    def test_approval_requires_literal_true(self):
+        self.assertEqual(self.send(approve=lambda m:'yes')['state'],'cancelled')
+        for field in ('dedicated_confirmed','mailbox_reviewed'):
+            with self.assertRaises(ValueError):self.send(**{field:1})
+        self.assertEqual(self.sent,[])
+        self.assertIsNone(self.c.delivery.list()[0]['renewal_digest'])
+
+    def test_recheck_after_credential_guard(self):
+        def guard():
+            self.l.record(self.v,self.e,'uncertain',attested=True,now=self.now)
+        with self.assertRaises(ValueError):self.send(credential_guard=guard)
+        self.assertEqual(self.sent,[])
+        self.assertIsNone(self.c.delivery.list()[0]['renewal_digest'])
+
+    def test_absence_must_strictly_follow_completion_claim(self):
+        # Use a later completion claim at the same instant as the only
+        # absence observation; chronology is not established by equal times.
+        with self.c.delivery.connect() as db:
+            claim=(self.start+timedelta(days=20)).isoformat(timespec='microseconds')
+            db.execute('UPDATE delivery SET updated=? WHERE id=?',(claim,self.r))
+        with self.assertRaises(ValueError):self.send()
+        self.assertEqual(self.sent,[])
+        self.assertIsNone(self.c.delivery.list()[0]['renewal_digest'])
+
+    def test_positive_must_follow_latest_inconclusive_observation(self):
+        self.l.record(self.v,self.e,'uncertain',attested=True,now=self.now)
+        # A fresh attested positive can restore eligibility.
+        self.l.record(self.v,self.e,'present',attested=True,now=self.now+timedelta(seconds=1))
+        later=self.now+timedelta(seconds=1)
+        self.assertEqual(self.send(now=later)['state'],'renewal_smtp_accepted')

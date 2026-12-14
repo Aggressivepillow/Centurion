@@ -22,7 +22,7 @@ def eligible(root,vault,registry,delivery,operations,request_id,*,now=None,today
     if not row or row['state']!='completion_claimed' or row.get('renewal_digest') or not row.get('exposure_id'):
         raise ValueError('Previously completed linked request with unused renewal allowance required')
     route,data=selection(root,vault,registry,delivery,operations,row['exposure_id'],today=today)
-    if route['recommended_action']!='review_existing_email' or route['procedure_id']!=row['procedure_id'] or data['profile_id']!=row['profile_id'] or data['state']!='observed_recurrence':
+    if route['recommended_action']!='review_existing_email' or route['procedure_id']!=row['procedure_id'] or data['profile_id']!=row['profile_id'] or data['state']!='observed_recurrence' or data['confidence']!='high_confidence':
         raise ValueError('Fresh high-confidence recurrence on original listing required')
     active_self(vault,row['profile_id'])
     history=ExposureLedger(root/'exposures.vault',vault.key).history(vault,row['exposure_id'])
@@ -31,10 +31,11 @@ def eligible(root,vault,registry,delivery,operations,request_id,*,now=None,today
     absence=None;positive=None
     for event in history:
         when=event['at']
-        if not row['updated']<=when<=t:continue
+        if not row['updated']<when<=t:continue
         if event['outcome']=='explicit_absence':absence=when;positive=None
         elif absence and when>absence and event['outcome'] in ('present','excerpt_corroborated_presence','identity_corroborated'):
             positive=when
+        else:positive=None
     if not positive or positive!=data['updated'] or positive<stamp(now-timedelta(days=7)):
         raise ValueError('Record fresh recurrence within seven days after a post-claim absence')
     if t<stamp(datetime.fromisoformat(row['created'])+timedelta(days=30)):
@@ -48,23 +49,29 @@ def build(vault,row,sender,*,email_index=0,today=None):
     return msg
 
 def send(root,vault,registry,delivery,operations,request_id,provider,sender,token,*,approve,dedicated_confirmed=False,mailbox_reviewed=False,email_index=0,transport=None,now=None,today=None,credential_guard=None):
-    if not dedicated_confirmed or not mailbox_reviewed or provider not in HOSTS:raise ValueError('Dedicated authorized mailbox and prior-request review required')
+    if dedicated_confirmed is not True or mailbox_reviewed is not True or provider not in HOSTS:raise ValueError('Dedicated authorized mailbox and prior-request review required')
     xoauth2(address(sender),token)
     args=(root,vault,registry,delivery,operations,request_id)
     row,data=eligible(*args,now=now,today=today)
     msg=build(vault,row,sender,email_index=email_index,today=today)
     frozen=msg.as_bytes(policy=policy.SMTP)
-    if not approve(msg):return {'state':'cancelled'}
+    if approve(msg) is not True:return {'state':'cancelled'}
     if msg.as_bytes(policy=policy.SMTP)!=frozen:raise ValueError('Message changed during approval')
     msg=BytesParser(policy=policy.default).parsebytes(frozen)
-    current,exposure=eligible(*args,now=now,today=today)
-    if current!=row or exposure!=data:raise ValueError('Request or exposure changed')
-    check=build(vault,current,sender,email_index=email_index,today=today)
-    if check.get_content().replace('\r\n','\n')!=msg.get_content().replace('\r\n','\n') or any(str(check[h])!=str(msg[h]) for h in ('From','To','Subject')):
-        raise ValueError('Profile changed')
-    vault.require_external_actions()
+    def recheck(at):
+        current,exposure=eligible(*args,now=at,today=today)
+        if current!=row or exposure!=data:raise ValueError('Request or exposure changed')
+        check=build(vault,current,sender,email_index=email_index,today=today)
+        if check.get_content().replace('\r\n','\n')!=msg.get_content().replace('\r\n','\n') or any(str(check[h])!=str(msg[h]) for h in ('From','To','Subject')):
+            raise ValueError('Profile changed')
+    recheck(now)
     if credential_guard is not None:credential_guard()
-    delivery.reserve_renewal(request_id,row,str(msg['Message-ID']),now)
+    # Recheck after the credential callback, which can itself take time or
+    # change authorization. Production uses a fresh UTC clock reading.
+    reserved_at=now or datetime.now(timezone.utc)
+    recheck(reserved_at)
+    vault.require_external_actions()
+    delivery.reserve_renewal(request_id,row,str(msg['Message-ID']),reserved_at)
     try:(transport or smtp_send)(provider,sender,token,msg)
     except Exception:
         delivery.finish(request_id,'delivery_uncertain',now)
