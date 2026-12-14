@@ -936,9 +936,24 @@ class App:
         auditbar=ttk.Frame(self.maintenance);auditbar.pack(fill='x',pady=4)
         ttk.Button(auditbar,text='Authenticate local databases',command=self.authenticate_databases).pack(side='left',padx=4)
         ttk.Button(auditbar,text='Scheduled run history',command=self.show_run_history).pack(side='left',padx=4)
+        ttk.Button(auditbar,text='Compare recovery copy',command=self.compare_recovery_copy).pack(side='left',padx=4)
         self.health_text=tk.StringVar(value='Run diagnostics to inspect local database integrity and procedure freshness.')
         ttk.Label(self.maintenance,textvariable=self.health_text,wraplength=930,justify='left').pack(anchor='w',pady=8)
         ttk.Label(self.maintenance,text='Diagnostics do not verify live broker integrations or provider credentials. Passphrase change keeps the same data encryption key, and old backups retain their previous passphrase. Close other instances and make a verified backup first.',wraplength=930).pack(anchor='w',pady=12)
+    def compare_recovery_copy(self):
+        if not self.core.is_paused():return messagebox.showinfo('Recovery comparison','Pause external actions first. Close other instances and stop scheduled reviews.')
+        if not messagebox.askyesno('Offline recovery comparison','Confirm all other instances and scheduled reviews are stopped. Compare a staged rotated inspection copy to the paused source? Neither directory will be activated or modified.'):return
+        destination=filedialog.askdirectory(parent=self.w,title='Choose existing rotated inspection copy')
+        if not destination:return
+        old=self.ask_secret('Current source vault passphrase')
+        if old is None:return
+        new=self.ask_secret('Rotated inspection copy passphrase')
+        if new is None:return
+        try:
+            import json
+            from .recovery_rehearsal import compare
+            self.health_text.set(json.dumps(compare(self.core.root,Path(destination),old,new,confirmed=True),indent=2))
+        except Exception:messagebox.showerror('Recovery comparison','Comparison rejected or data differs. Do not activate this copy.')
     def authenticate_databases(self):
         def run(v):
             import json

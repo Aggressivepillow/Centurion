@@ -193,7 +193,7 @@ class ExposureLedger:
                 raise ValueError('Identity is ambiguous; do not infer removal or recurrence')
             old=data['state']
             if outcome=='present':
-                state='observed_recurrence' if old=='operator_observed_absent' or data.get('last_conclusive')=='absent' else 'observed_present'
+                state='observed_recurrence' if old in ('operator_observed_absent','observed_recurrence') or data.get('last_conclusive')=='absent' else 'observed_present'
                 data['last_conclusive']='present'
             elif outcome=='explicit_absence':
                 state='operator_observed_absent'
