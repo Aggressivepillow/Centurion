@@ -933,9 +933,26 @@ class App:
         ttk.Button(servicebar,text='Revoke local review key',command=self.revoke_service_key).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Run authorized review',command=self.run_service_review).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Check release version',command=self.check_release_version).pack(side='left',padx=4)
+        auditbar=ttk.Frame(self.maintenance);auditbar.pack(fill='x',pady=4)
+        ttk.Button(auditbar,text='Authenticate local databases',command=self.authenticate_databases).pack(side='left',padx=4)
+        ttk.Button(auditbar,text='Scheduled run history',command=self.show_run_history).pack(side='left',padx=4)
         self.health_text=tk.StringVar(value='Run diagnostics to inspect local database integrity and procedure freshness.')
         ttk.Label(self.maintenance,textvariable=self.health_text,wraplength=930,justify='left').pack(anchor='w',pady=8)
         ttk.Label(self.maintenance,text='Diagnostics do not verify live broker integrations or provider credentials. Passphrase change keeps the same data encryption key, and old backups retain their previous passphrase. Close other instances and make a verified backup first.',wraplength=930).pack(anchor='w',pady=12)
+    def authenticate_databases(self):
+        def run(v):
+            import json
+            from .maintenance import authenticated_diagnostics
+            self.health_text.set(json.dumps(authenticated_diagnostics(self.core.root,v.key),indent=2))
+        self.with_vault(run)
+    def show_run_history(self):
+        try:
+            import json
+            from .service_runs import Runs
+            path=self.core.root/'service-runs.db'
+            if not path.exists():return messagebox.showinfo('Review runs','No scheduled execution history.')
+            self.health_text.set('Local run history (30-day retention):\n'+json.dumps(Runs(self.core.root).summary(),indent=2)+'\nNo indication of successful external removal.')
+        except Exception:messagebox.showerror('Review runs','Run history unavailable.')
     def check_release_version(self):
         if not messagebox.askyesno('Release check','Check the public GitHub release version? GitHub will receive your network metadata, but no vault data. Nothing will be downloaded or installed.'):return
         try:

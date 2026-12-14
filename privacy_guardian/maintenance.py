@@ -2,9 +2,11 @@
 import os
 import stat
 import sqlite3
+import json
+import uuid
 from pathlib import Path
 from contextlib import closing
-from .backup_set import check_db,read_db
+from .backup_set import check_db,read_db,regular
 from .local_keys import change_passphrase,unlock
 from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES as EMAILS
@@ -13,7 +15,7 @@ from .oauth_store import OAuthStore
 from .vault import Vault
 from .controls import migration_blocked,present,RETIRED,PENDING,RECOVERY
 
-DATABASES=('identity.vault','exposures.vault','oauth.vault','registry.db','operations.db','delivery.db')
+DATABASES=('identity.vault','exposures.vault','oauth.vault','registry.db','operations.db','delivery.db','search-budget.db','service-runs.db')
 def health(root,today=None):
     root=Path(root);today=today or date.today()
     checks={}
@@ -44,12 +46,38 @@ def health(root,today=None):
 def validate_encrypted(root,key):
     root=Path(root)
     check_db(root/'identity.vault',key)
-    if (root/'exposures.vault').exists():check_db(root/'exposures.vault',key,True)
-    if (root/'oauth.vault').exists():
-        # Verify all credential envelopes without exposing their values.
-        v=Vault(root/'identity.vault',key)
-        cache=OAuthStore(root,v)
-        for provider in ('gmail','outlook'):cache.read(provider)
+    if present(root,'exposures.vault'):check_db(root/'exposures.vault',key,True)
+    if present(root,'oauth.vault'):
+        # Read-only authentication, including while external operations are paused.
+        from .rotation import derive
+        from .vault import _open
+        from .oauth_store import PROVIDERS,MAX_CACHE
+        k=derive(key,b'pg-oauth-cache-v1')
+        with closing(read_db(root/'oauth.vault')) as db:
+            if db.execute('PRAGMA quick_check').fetchall()!=[('ok',)]:raise ValueError('Cache integrity failed')
+            tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+            if tables!={'oauth_meta','oauth_cache'}:raise ValueError('Unexpected cache schema')
+            rows=db.execute('SELECT id,payload FROM oauth_meta').fetchall()
+            if len(rows)!=1 or rows[0][0]!=1 or _open(k,rows[0][1],b'pg-oauth-check-v1')!=b'ready':raise ValueError('Cache key mismatch')
+            for provider,revision,blob in db.execute('SELECT provider,revision,payload FROM oauth_cache'):
+                if provider not in PROVIDERS or str(uuid.UUID(revision))!=revision or len(blob)>MAX_CACHE+64:raise ValueError('Invalid cache row')
+                raw=_open(k,blob,('pg-oauth-v1:'+provider+':'+revision).encode('ascii'))
+                if len(raw)>MAX_CACHE or not isinstance(json.loads(raw),dict):raise ValueError('Invalid cache payload')
+
+def authenticated_diagnostics(root,key):
+    """Check existing encrypted payloads and ledger structure without changing stores."""
+    root=Path(root)
+    validate_encrypted(root,key)
+    from .migration_inventory import TABLES,validate_ledger
+    verified=[]
+    for name in sorted(TABLES):
+        if present(root,name):
+            validate_ledger(root/name);verified.append(name)
+    return {'mode':'authenticated_local_diagnostics','encrypted_payloads_authenticated':True,
+            'operational_ledgers_checked':verified,'external_actions':0,
+            'provider_credentials_verified':False,'live_integrations_verified':False,
+            'backup_restore_rehearsed':False}
+
 
 def change_local_passphrase(root,old,new,*,confirmed=False):
     root=Path(root)

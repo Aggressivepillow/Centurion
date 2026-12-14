@@ -6,29 +6,44 @@ from collections import Counter
 from contextlib import closing
 from pathlib import Path
 from datetime import datetime,timezone
-from .backup_set import read_db
+from .backup_set import read_db,digest
 from .vault import _open,_aad,CHECK_AAD
 from .exposure import aad
 from .rotation import derive
 from .removal import stamp
 from .controls import require_running
-from .service_credentials import load,available
+from .service_credentials import load,available,NAME,MAX_BYTES
 from . import dpapi
 
-def review(root,key,now):
+DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review')
+REVIEW_KINDS=('legacy_request_review','authorization_review','uncertain_delivery_review','confirmation_or_followup_review','post_claim_review','listing_verification','recurrence_review','identity_review','discovery_review','privacy_service_review')
+
+def credential_stamp(root):
+    root=Path(root);require_running(root)
+    from .backup_set import regular
+    if regular(root/NAME).stat().st_size>MAX_BYTES:raise ValueError('Invalid credential')
+    return (digest(root/NAME),digest(root/'identity.key'))
+
+def review(root,key,now,*,detailed=False):
     root=Path(root);t=stamp(now);active=set()
     with closing(read_db(root/'identity.vault')) as db:
         row=db.execute("SELECT value FROM metadata WHERE name='key_check'").fetchone()
         if not row or _open(key,row[0],CHECK_AAD)!=b'vault-ready':raise ValueError('Invalid key')
         for i,blob in db.execute('SELECT id,ciphertext FROM profiles'):
             if json.loads(_open(key,blob,_aad(i)))['authorization']=='self':active.add(i)
-    counts=Counter()
+    counts=Counter();actions=Counter()
     with closing(read_db(root/'operations.db')) as db:
         counts['manual_request']=db.execute('SELECT count(*) FROM tracked WHERE due<=?',(t,)).fetchone()[0]
+        actions['legacy_request_review']=counts['manual_request']
     with closing(read_db(root/'delivery.db')) as db:
         for profile,state,due in db.execute('SELECT profile_id,state,next_review FROM delivery'):
             if state in ('reserved','followup_reserved','delivery_uncertain','manual_review','recurrence') or (due and due<=t):
                 counts['email_review' if profile in active else 'authorization_review']+=1
+                if profile not in active:actions['authorization_review']+=1
+                elif state in ('reserved','followup_reserved','delivery_uncertain','manual_review'):actions['uncertain_delivery_review']+=1
+                elif state=='completion_claimed':actions['post_claim_review']+=1
+                elif state=='recurrence':actions['recurrence_review']+=1
+                else:actions['confirmation_or_followup_review']+=1
     p=root/'exposures.vault'
     if p.exists() or p.is_symlink():
         k=derive(key,b'pg-exposure-data-v1')
@@ -40,20 +55,27 @@ def review(root,key,now):
                 if table not in tables:continue
                 for i,blob in db.execute('SELECT id,payload FROM '+table):
                     data=json.loads(_open(k,blob,aad(i)))
-                    if data['profile_id'] in active and data['next_review'] and data['next_review']<=t:counts[kind]+=1
-    return {n:counts[n] for n in ('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review')}
+                    if data['profile_id'] in active and data['next_review'] and data['next_review']<=t:
+                        counts[kind]+=1
+                        if kind=='listing_review':
+                            if data['confidence']!='high_confidence':actions['identity_review']+=1
+                            elif data['state'] in ('operator_observed_absent','observed_recurrence'):actions['recurrence_review']+=1
+                            else:actions['listing_verification']+=1
+                        else:actions[kind]+=1
+    due={n:counts[n] for n in DUE_KINDS}
+    return (due,{n:actions[n] for n in REVIEW_KINDS}) if detailed else due
 
 def calculate(root,*,now=None,backend=None):
     root=Path(root)
     if not root.is_dir():raise ValueError('Local data directory required')
     now=now or datetime.now(timezone.utc)
-    result={'format':'PG-SERVICE-REVIEW-1','checked_at':stamp(now),'status':'unavailable','due_counts':None}
+    result={'format':'PG-SERVICE-REVIEW-1','checked_at':stamp(now),'status':'unavailable','due_counts':None,'review_counts':None}
     try:
+        generation=credential_stamp(root)
         key=load(root,now=now,backend=backend)
-        counts=review(root,key,now)
-        require_running(root)
-        if not available(root):raise ValueError('Credential revoked')
-        result.update(status='ok',due_counts=counts)
+        counts,actions=review(root,key,now,detailed=True)
+        if credential_stamp(root)!=generation:raise ValueError('Credential changed')
+        result.update(status='ok',due_counts=counts,review_counts=actions)
     except Exception:
         # Never expose decryption or database exception text.
         pass

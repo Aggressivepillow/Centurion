@@ -48,3 +48,23 @@ class MaintenanceTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.v.rotate(generate_key())
         (self.root/'RECOVERY_REVIEW_REQUIRED').touch()
         with self.assertRaises(ValueError):change_local_passphrase(self.root,self.old,self.new,confirmed=True)
+
+    def test_authenticated_diagnostics_read_only_paused(self):
+        from privacy_guardian.maintenance import authenticated_diagnostics
+        from privacy_guardian.backup_set import digest
+        from privacy_guardian.controls import set_paused
+        s=OAuthStore(self.root,self.v)
+        s.write('gmail',{'mailbox':'synthetic@example.invalid','credentials':{'token':'synthetic-token'}})
+        set_paused(self.root,True,confirmed=True)
+        before={n:digest(self.root/n) for n in ('oauth.vault','identity.vault','identity.key')}
+        result=authenticated_diagnostics(self.root,self.key)
+        self.assertTrue(result['encrypted_payloads_authenticated'])
+        self.assertFalse(result['provider_credentials_verified'])
+        self.assertEqual(before,{n:digest(self.root/n) for n in before})
+        with self.assertRaises(InvalidTag):authenticated_diagnostics(self.root,generate_key())
+    def test_dangling_optional_member_rejected(self):
+        from privacy_guardian.backup_set import create_backup
+        p=self.root/'exposures.vault'
+        try:p.symlink_to(self.root/'missing')
+        except OSError:self.skipTest('Symlink unavailable')
+        with self.assertRaises((ValueError,OSError)):create_backup(self.root,self.root.parent/'unused-backup',self.old)

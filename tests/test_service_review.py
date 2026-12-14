@@ -73,3 +73,23 @@ class ServiceReviewTests(unittest.TestCase):
         self.enroll()
         with self.assertRaises(FileExistsError):self.enroll()
         self.assertEqual(load(self.root,now=self.now,backend=Fake),self.v.key)
+
+    def test_action_breakdown_and_changed_credential(self):
+        from unittest.mock import patch
+        from privacy_guardian.service_review import review,calculate
+        self.c.delivery.reserve(self.i,'apollo-privacy',self.now)
+        self.c.discovery_watch(self.v).add(self.i,self.c.broker('apollo'),confirmed=True,now=self.now)
+        self.enroll()
+        r=self.run_review()
+        self.assertEqual(r['review_counts']['uncertain_delivery_review'],1)
+        self.assertEqual(r['review_counts']['discovery_review'],1)
+        self.assertEqual(sum(r['review_counts'].values()),sum(r['due_counts'].values()))
+        def changed(*args,**kwargs):
+            result=review(*args,**kwargs)
+            revoke(self.root,confirmed=True)
+            self.enroll()
+            return result
+        with patch('privacy_guardian.service_review.review',side_effect=changed):
+            r=calculate(self.root,now=self.now,backend=Fake)
+        self.assertEqual(r['status'],'unavailable')
+        self.assertIsNone(r['review_counts'])

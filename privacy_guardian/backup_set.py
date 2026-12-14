@@ -4,6 +4,7 @@ import json
 import os
 import shutil
 import sqlite3
+import stat
 from contextlib import closing
 from datetime import datetime,timezone
 from pathlib import Path
@@ -18,7 +19,8 @@ REQUIRED={'identity.key','identity.vault'}
 MAX_FILE=256*1024*1024
 
 def regular(path):
-    if path.is_symlink() or not path.is_file() or path.stat().st_size>MAX_FILE:
+    path=Path(path);info=path.lstat()
+    if not stat.S_ISREG(info.st_mode) or getattr(info,'st_file_attributes',0)&getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',0) or info.st_size>MAX_FILE:
         raise ValueError('Invalid backup member')
     return path
 def digest(path):
@@ -76,7 +78,7 @@ def create_backup(root,destination,passphrase):
     key=unlock(regular(root/'identity.key'),passphrase)
     check_db(root/'identity.vault',key)
     names=set(REQUIRED)
-    if (root/'exposures.vault').exists():
+    if (root/'exposures.vault').exists() or (root/'exposures.vault').is_symlink():
         check_db(root/'exposures.vault',key,True);names.add('exposures.vault')
     dest.mkdir(mode=0o700,exist_ok=False)
     try:
