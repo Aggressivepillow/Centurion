@@ -11,6 +11,7 @@ from .oauth_store import OAuthStore,PROVIDERS
 from .oauth_sessions import review_saved
 from .outbound import DeliveryLedger
 from .controls import require_running
+from .review_lock import exclusive,ReviewBusy
 
 def run(root,vault,*,confirmed=False,provider=None,polls=16,interval=900,
         stop=None,emit=print,reviewer=review_saved,clock=monotonic):
@@ -20,6 +21,16 @@ def run(root,vault,*,confirmed=False,provider=None,polls=16,interval=900,
     if provider is not None and provider not in PROVIDERS:raise ValueError('Unknown provider')
     if type(polls) is not int or not 1<=polls<=32 or type(interval) is not int or not 900<=interval<=3600 or (polls-1)*interval>=8*3600:
         raise ValueError('Session must be bounded to at most eight hours; interval 15–60 minutes')
+    try:
+        with exclusive(root,'interactive'):
+            return _run(root,vault,provider,polls,interval,stop,emit,reviewer,clock)
+    except ReviewBusy:
+        emit({'mode':'bounded_monitor_session','status':'review_stopped','reason':'another_session_running',
+              'completed_polls':0,'checked_at':datetime.now(timezone.utc).isoformat(),
+              'state_changed':False,'sender_authenticated':False,'removal_verified':False})
+        return 0
+
+def _run(root,vault,provider,polls,interval,stop,emit,reviewer,clock):
     stop=stop if stop is not None else Event()
     deadline=clock()+8*3600
     completed=0
@@ -49,11 +60,8 @@ def run(root,vault,*,confirmed=False,provider=None,polls=16,interval=900,
                 if stop.is_set() or clock()>=deadline:break
                 # The read-only transport returns correlation hints, never verified senders.
                 replies=reviewer(store,ledger,provider,confirmed=True,limit=20)
-                active=set()
-                for row in ledger.list():
-                    try:
-                        if vault.get(row['profile_id'])['authorization']=='self':active.add(row['id'])
-                    except KeyError:pass
+                active_profiles=vault.active_self_ids()
+                active={row['id'] for row in ledger.list() if row['profile_id'] in active_profiles}
                 candidate_ids={r['request_id'] for r in replies if r.get('request_id') in active and r.get('classification')=='possible_reply'}
                 # Do not publish results after pause or mailbox disconnection.
                 saved=store.read(provider)
@@ -68,7 +76,11 @@ def run(root,vault,*,confirmed=False,provider=None,polls=16,interval=900,
             resolved_due=None if previous_due is None else len(previous_due.keys()-current_due.keys())
             changed_due=None if previous_due is None else sum(current_due[k]!=previous_due[k] for k in current_due.keys()&previous_due.keys())
             new_candidates=None if candidate_ids is None or previous_candidates is None else len(candidate_ids-previous_candidates)
-            if stop.is_set():break
+            if stop.is_set() or clock()>=deadline:break
+            require_running(root)
+            if store:
+                saved=store.read(provider)
+                if not saved or saved[1].get('mailbox')!=account:raise ValueError('Mailbox authorization changed')
             completed+=1
             publish('reviewed',due_counts=counts,possible_reply_requests=None if candidate_ids is None else len(candidate_ids),
                     newly_due_reviews=new_due,no_longer_due_reviews=resolved_due,changed_due_reviews=changed_due,

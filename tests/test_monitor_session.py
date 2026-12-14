@@ -96,3 +96,30 @@ class MonitorSessionTests(unittest.TestCase):
             return []
         self.assertEqual(self.monitor(provider='gmail',reviewer=disconnect),0)
         self.assertEqual(self.events[-1]['status'],'review_stopped')
+
+    def test_overlapping_session_refused_and_release_on_failure(self):
+        from privacy_guardian.review_lock import exclusive
+        with exclusive(self.root,'interactive'):
+            self.assertEqual(self.monitor(),0)
+            self.assertEqual(self.events[-1]['reason'],'another_session_running')
+        self.events.clear()
+        self.assertEqual(self.monitor(),2)
+        self.events.clear()
+        self.assertEqual(self.monitor(),2)
+
+    def test_pause_during_local_queue_prevents_publication(self):
+        from unittest.mock import patch
+        from privacy_guardian.review_queue import queue
+        def paused(root,vault):
+            result=queue(root,vault)
+            self.c.set_paused(True,confirmed=True)
+            return result
+        with patch('privacy_guardian.monitor_session.queue',side_effect=paused):
+            self.assertEqual(self.monitor(),0)
+        self.assertEqual(self.events[-1]['status'],'review_stopped')
+
+    def test_maximum_simulated_session(self):
+        self.assertEqual(self.monitor(polls=32),32)
+        self.assertEqual(len(self.stop.waits),31)
+        self.assertEqual(sum(self.stop.waits),27900)
+        self.assertEqual(self.events[-1]['status'],'finished')

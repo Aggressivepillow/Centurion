@@ -10,6 +10,7 @@ from pathlib import Path
 from .removal import stamp
 from .controls import paused
 from .local_storage import connect_local
+from .review_lock import exclusive,ReviewBusy
 
 MAX_STATUS_BYTES=8192
 STALE_AFTER=timedelta(minutes=90)
@@ -38,6 +39,11 @@ def status(root,now=None):
 
 def write_status(root,now=None):
     root=Path(root);root.mkdir(mode=0o700,parents=True,exist_ok=True)
+    try:
+        with exclusive(root,'locked'):return _write_status(root,now)
+    except ReviewBusy:return {'mode':'local_review_only','status':'busy','total':None}
+
+def _write_status(root,now):
     now=now or datetime.now(timezone.utc)
     try:
         data=status(root,now)

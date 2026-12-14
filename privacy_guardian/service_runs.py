@@ -8,6 +8,7 @@ from .removal import stamp
 from .service_review import calculate,publish,credential_stamp
 from .service_credentials import load
 from .backup_set import regular,read_db
+from .local_storage import connect_local
 
 class Runs:
     def __init__(self,root):
@@ -22,7 +23,7 @@ class Runs:
                 CREATE UNIQUE INDEX IF NOT EXISTS single_run ON runs(state) WHERE state='running';""")
     @contextmanager
     def db(self):
-        db=sqlite3.connect(self.path,timeout=10);db.row_factory=sqlite3.Row
+        db=connect_local(self.path);db.row_factory=sqlite3.Row
         try:
             with db:yield db
         finally:db.close()

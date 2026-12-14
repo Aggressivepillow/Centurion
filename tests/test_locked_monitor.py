@@ -21,7 +21,7 @@ class LockedMonitorTests(unittest.TestCase):
         r=write_status(self.root,self.now)
         self.assertEqual(r['status'],'not_initialized')
         self.assertIsNone(r['total'])
-        self.assertEqual({p.name for p in self.root.iterdir()},{'review-status.json'})
+        self.assertEqual({p.name for p in self.root.iterdir()},{'review-status.json','.review-locked.lock'})
         self.assertEqual(read_status(self.root,self.now)['status'],'not_initialized')
     def test_due_counts_and_read_only(self):
         self.init()
@@ -89,3 +89,12 @@ class LockedMonitorTests(unittest.TestCase):
         (self.root/'review-status.json').write_text(json.dumps(r))
         self.assertEqual(read_status(self.root,next_time)['freshness'],'invalid')
         self.assertIsNone(write_status(self.root,next_time+timedelta(minutes=1))['change'])
+
+    def test_busy_run_preserves_snapshot_and_releases(self):
+        from privacy_guardian.review_lock import exclusive
+        self.init();write_status(self.root,self.now)
+        p=self.root/'review-status.json';before=p.read_bytes()
+        with exclusive(self.root,'locked'):
+            self.assertEqual(write_status(self.root,self.now+timedelta(minutes=1))['status'],'busy')
+            self.assertEqual(p.read_bytes(),before)
+        self.assertEqual(write_status(self.root,self.now+timedelta(minutes=2))['status'],'ok')
