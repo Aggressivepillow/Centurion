@@ -91,6 +91,21 @@ class Vault:
             if row is None: raise KeyError(profile_id)
             return json.loads(_open(self.key,row[0],_aad(profile_id)))
 
+    def _update_local_profile(self,profile_id,mutator):
+        """Authenticated atomic local metadata change. Never enables external actions."""
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            row=db.execute('SELECT ciphertext FROM profiles WHERE id=?',(profile_id,)).fetchone()
+            if row is None:raise KeyError(profile_id)
+            data=json.loads(_open(self.key,row[0],_aad(profile_id)))
+            original=json.dumps({k:data[k] for k in ('attributes','authorization')},sort_keys=True)
+            result=mutator(data)
+            if json.dumps({k:data[k] for k in ('attributes','authorization')},sort_keys=True)!=original:
+                raise ValueError('Local metadata cannot change identity or authorization')
+            db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(self.key,json.dumps(data,ensure_ascii=False).encode(),_aad(profile_id)),profile_id))
+            return result
+
     def require_external_actions(self):
         from .controls import require_running
         require_running(self.path.parent)

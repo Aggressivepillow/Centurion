@@ -1238,8 +1238,63 @@ class App:
         bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)
         for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Identify profiles',self.identify_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Edit addresses',self.edit_addresses),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
             ttk.Button(bar,text=name,command=cmd).pack(side='left',padx=3)
+        extra=ttk.Frame(self.profiles);extra.pack(fill='x',pady=4)
+        ttk.Button(extra,text='Adult consent / status',command=self.local_consent).pack(side='left',padx=4)
+        ttk.Button(extra,text='Previous removal history',command=self.provider_history).pack(side='left',padx=4)
         self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)])
         ttk.Label(self.profiles,text='Use fictional data during the pilot. Preserve the wrapped key and encrypted backup separately.').pack(anchor='w',pady=8)
+    def local_consent(self):
+        i=self.selected(self.pt)
+        if not i:return messagebox.showinfo('Consent','Identify and select the correct profile first.')
+        def run(v):
+            from . import provider_history as history
+            data=v.get(i);state=history.consent_state(data)
+            if data['authorization']!='explicit_subject_consent':
+                return messagebox.showinfo('Consent','Selected profile status: '+state+'. Only adult representative profiles use this record.')
+            if not messagebox.askyesno('Adult local-only consent','Current status: '+state+'.\n\nConfirm the adult subject has explicitly authorized you to store and review their prior removal history locally for 90 days. They can withdraw permission at any time. No external searches, disclosures, or requests are authorized. Do not proceed for a minor or without permission. Record or renew this attestation?'):return
+            c=history.record_consent(v,i,adult_confirmed=True,subject_confirmed=True,local_only_confirmed=True)
+            messagebox.showinfo('Consent','Local-only attestation expires '+c['expires']+'. External representative actions remain disabled.')
+        self.with_vault(run)
+
+    def provider_history(self):
+        i=self.selected(self.pt)
+        if not i:return messagebox.showinfo('History','Identify and select the correct profile first.')
+        def show(v):
+            from . import provider_history as history
+            dialog=tk.Toplevel(self.w);dialog.title('Previous removal history — selected profile');dialog.geometry('1000x650')
+            ttk.Label(dialog,text='Local provider-reported history only. No account access, automatic import from provider, or verified deletion. Paste a normalized CSV or type a row manually below. Never include names, addresses, passwords or raw reports.',wraplength=940).pack(anchor='w',padx=10,pady=8)
+            status=tk.StringVar()
+            ttk.Label(dialog,textvariable=status).pack(anchor='w',padx=10)
+            tree=self.tree(dialog,[('Provider',160),('Broker domain',300),('Reported date',160),('Reported status',220)])
+            ttk.Label(dialog,text='Header: provider,broker_domain,reported_date,status | Providers: incogni, pentester, other',wraplength=940).pack(anchor='w',padx=10,pady=4)
+            ttk.Label(dialog,text='Statuses: reported_removed, reported_pending, reported_failed, reported_unknown. Date: YYYY-MM-DD.',wraplength=940).pack(anchor='w',padx=10)
+            entry=tk.Text(dialog,height=5,wrap='none');entry.pack(fill='x',padx=10,pady=6)
+            entry.insert('1.0',','.join(history.HEADER)+'\n')
+            def refresh():
+                tree.delete(*tree.get_children())
+                state=history.consent_state(v.get(i))
+                status.set('Authorization: '+state+' • provider reports are not independently verified')
+                if state in ('self','local_only'):
+                    for row in history.history(v,i):tree.insert('','end',values=tuple(row[k] for k in history.HEADER))
+            def save():
+                if not messagebox.askyesno('Import history','Confirm all rows refer only to this selected profile and accurately represent prior provider reports. Import locally?',parent=dialog):return
+                try:
+                    result=history.import_history(v,i,entry.get('1.0','end-1c'),confirmed=True)
+                    entry.delete('1.0','end');entry.insert('1.0',','.join(history.HEADER)+'\n')
+                    refresh()
+                    messagebox.showinfo('History',str(result['added'])+' added; '+str(result['duplicates'])+' duplicates skipped. No verified removals added.',parent=dialog)
+                except Exception:messagebox.showerror('History','Import rejected: check consent, header, dates, domains, statuses and row limits.',parent=dialog)
+            def clear():
+                if not messagebox.askyesno('Delete local history','Delete this profile’s imported history from the active vault? Existing backups may retain it; this does not change provider records.',parent=dialog):return
+                try:history.clear_history(v,i,confirmed=True);refresh()
+                except Exception:messagebox.showerror('History','Deletion rejected.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=6)
+            ttk.Button(bar,text='Import normalized CSV',command=save).pack(side='left',padx=6)
+            ttk.Button(bar,text='Clear imported history',command=clear).pack(side='left',padx=6)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=6)
+            refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
+
     def ask_secret(self,prompt):
         return simpledialog.askstring('Vault',prompt,show='*',parent=self.w)
     def with_vault(self,fn):
