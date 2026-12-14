@@ -15,6 +15,7 @@ from .oauth_sessions import enroll,review_saved
 from .maintenance import health,change_local_passphrase
 from .controls import paused,set_paused,require_running
 from .planning import plan
+from .execution import inspect,send_exposure,open_exposure_form
 
 def filter_brokers(rows,query='',category='All',priority='All'):
     q=query.strip().casefold()
@@ -87,6 +88,12 @@ class DesktopCore:
         return set_paused(self.root,value,confirmed=confirmed)
     def removal_plan(self,vault):
         return plan(self.root,vault,self.registry,self.delivery,self.operations)
+    def inspect_plan_item(self,vault,exposure_id,**kwargs):
+        return inspect(self.root,vault,self.registry,self.delivery,self.operations,exposure_id,**kwargs)
+    def send_plan_item(self,vault,exposure_id,provider,sender,token,**kwargs):
+        return send_exposure(self.root,vault,self.registry,self.delivery,self.operations,exposure_id,provider,sender,token,**kwargs)
+    def open_plan_form(self,vault,exposure_id,**kwargs):
+        return open_exposure_form(self.root,vault,self.registry,self.delivery,self.operations,exposure_id,**kwargs)
     def health(self):
         return health(self.root)
     def change_passphrase(self,old,new,*,confirmed=False):

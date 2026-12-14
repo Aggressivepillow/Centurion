@@ -281,7 +281,7 @@ class App:
             self.show_oauth_status(v)
         self.with_vault(run)
     def build_planning(self):
-        ttk.Label(self.planning,text='Local exposure-to-procedure recommendations. No automatic sending or verification.',wraplength=900).pack(anchor='w')
+        ttk.Label(self.planning,text='Select a planned exposure to review a linked email request or open an official form. No unattended submissions.',wraplength=900).pack(anchor='w')
         bar=ttk.Frame(self.planning);bar.pack(fill='x',pady=8)
         ttk.Button(bar,text='Refresh plan',command=self.refresh_plan).pack(side='left',padx=4)
         ttk.Button(bar,text='Pause new external actions',command=lambda:self.change_pause(True)).pack(side='left',padx=4)
@@ -289,7 +289,36 @@ class App:
         self.pause_status=tk.StringVar()
         ttk.Label(self.planning,textvariable=self.pause_status).pack(anchor='w',pady=4)
         self.plan_tree=self.tree(self.planning,[('Broker ID',230),('Procedure',220),('Recommended review',260),('Exposure state',210)])
+        actions=ttk.Frame(self.planning);actions.pack(fill='x',pady=8)
+        ttk.Button(actions,text='Review selected email',command=self.send_selected_plan).pack(side='left',padx=4)
+        ttk.Button(actions,text='Open selected form',command=self.open_selected_plan).pack(side='left',padx=4)
+        ttk.Button(actions,text='Request details',command=self.inspect_selected_plan).pack(side='left',padx=4)
         self.refresh_pause_status()
+    def inspect_selected_plan(self):
+        i=self.selected(self.plan_tree)
+        if not i:return
+        def show(v):
+            import json
+            messagebox.showinfo('Exposure request review',json.dumps(self.core.inspect_plan_item(v,i),indent=2))
+        self.with_vault(show)
+    def open_selected_plan(self):
+        i=self.selected(self.plan_tree)
+        if not i:return
+        if not messagebox.askyesno('Official form','Open the reviewed form for this selected exposure? No form data will be submitted.'):return
+        self.with_vault(lambda v:self.core.open_plan_form(v,i,confirmed=True))
+    def send_selected_plan(self):
+        i=self.selected(self.plan_tree)
+        if not i:return
+        inputs=self.mailbox_inputs()
+        if not inputs:return
+        def run(v):
+            def approve(msg):
+                return messagebox.askyesno('Review exact request','To: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact email for the selected exposure?')
+            result=self.core.send_plan_item(v,i,*inputs,approve=approve,dedicated_confirmed=True)
+            self.refresh_delivery();self.refresh_due()
+            self.render_plan(v)
+            messagebox.showinfo('Delivery state',result['state']+' — not verified removal.')
+        self.with_vault(run)
     def refresh_pause_status(self):
         self.pause_status.set('Paused' if self.core.is_paused() else 'New external actions allowed; individual consent still required')
     def change_pause(self,value):
@@ -299,14 +328,14 @@ class App:
             self.refresh_pause_status()
             self.plan_tree.delete(*self.plan_tree.get_children())
         except Exception:messagebox.showerror('Control','Operation rejected.')
+    def render_plan(self,v):
+        rows=self.core.removal_plan(v)
+        self.plan_tree.delete(*self.plan_tree.get_children())
+        for r in rows:
+            self.plan_tree.insert('','end',iid=r['exposure_id'],values=(r['broker_id'],r['procedure_id'] or '—',r['recommended_action'],r['state']))
+        self.refresh_pause_status()
     def refresh_plan(self):
-        def show(v):
-            rows=self.core.removal_plan(v)
-            self.plan_tree.delete(*self.plan_tree.get_children())
-            for r in rows:
-                self.plan_tree.insert('','end',iid=r['exposure_id'],values=(r['broker_id'],r['procedure_id'] or '—',r['recommended_action'],r['state']))
-            self.refresh_pause_status()
-        self.with_vault(show)
+        self.with_vault(self.render_plan)
     def build_maintenance(self):
         ttk.Label(self.maintenance,text='Local application health and key maintenance',font=('Segoe UI',16,'bold')).pack(anchor='w')
         bar=ttk.Frame(self.maintenance);bar.pack(fill='x',pady=10)

@@ -90,6 +90,8 @@ class DeliveryLedger:
             columns={r['name'] for r in db.execute('PRAGMA table_info(delivery)')}
             if 'message_digest' not in columns:
                 db.execute('ALTER TABLE delivery ADD COLUMN message_digest TEXT')
+            if 'exposure_id' not in columns:
+                db.execute('ALTER TABLE delivery ADD COLUMN exposure_id TEXT')
             db.execute('CREATE INDEX IF NOT EXISTS delivery_message ON delivery(message_digest)')
             db.execute('CREATE TABLE IF NOT EXISTS delivery_events(id INTEGER PRIMARY KEY,request_id TEXT NOT NULL,state TEXT NOT NULL,occurred TEXT NOT NULL)')
     def history(self,request_id):
@@ -102,14 +104,15 @@ class DeliveryLedger:
         try:
             with db: yield db
         finally: db.close()
-    def reserve(self,profile_id,procedure_id,now=None,*,message_id=None):
+    def reserve(self,profile_id,procedure_id,now=None,*,message_id=None,exposure_id=None):
         profile_id=str(uuid.UUID(profile_id))
+        if exposure_id is not None:exposure_id=str(uuid.UUID(exposure_id))
         if procedure_id not in PROCEDURES:raise ValueError('Unknown procedure')
         now=stamp(now or datetime.now(timezone.utc))
         request_id=str(uuid.uuid4())
         try:
             with self.connect() as db:
-                db.execute('INSERT INTO delivery(id,profile_id,procedure_id,state,created,updated,next_review,message_digest) VALUES (?,?,?,?,?,?,NULL,?)',(request_id,profile_id,procedure_id,'reserved',now,now,message_digest(message_id) if message_id else None))
+                db.execute('INSERT INTO delivery(id,profile_id,procedure_id,state,created,updated,next_review,message_digest,exposure_id) VALUES (?,?,?,?,?,?,NULL,?,?)',(request_id,profile_id,procedure_id,'reserved',now,now,message_digest(message_id) if message_id else None,exposure_id))
                 db.execute('INSERT INTO delivery_events(request_id,state,occurred) VALUES (?,?,?)',(request_id,'reserved',now))
         except sqlite3.IntegrityError:
             raise ValueError('Existing request: review ledger; no automatic duplicate sends') from None
@@ -170,7 +173,7 @@ def smtp_send(provider,sender,token,message,factory=None):
         refused=conn.send_message(message,from_addr=sender,to_addrs=[str(message['To'])])
         if refused:raise ValueError('Recipient not accepted')
 
-def send_approved(vault,ledger,profile_id,procedure_id,provider,sender,token,*,approve,dedicated_confirmed=False,email_index=0,transport=None,today=None):
+def send_approved(vault,ledger,profile_id,procedure_id,provider,sender,token,*,approve,dedicated_confirmed=False,email_index=0,transport=None,today=None,exposure_id=None,preflight=None):
     if not dedicated_confirmed:raise ValueError('Dedicated authorized mailbox required')
     if provider not in HOSTS:raise ValueError('Unsupported provider')
     xoauth2(address(sender),token)
@@ -187,7 +190,9 @@ def send_approved(vault,ledger,profile_id,procedure_id,provider,sender,token,*,a
     if current.get_content().replace('\r\n','\n')!=msg.get_content().replace('\r\n','\n') or any(str(current[h])!=str(msg[h]) for h in ('From','To','Subject')):
         raise ValueError('Profile changed; review again')
     vault.require_external_actions()
-    request_id=ledger.reserve(profile_id,procedure_id,message_id=str(msg['Message-ID']))
+    if preflight is not None:preflight()
+    vault.require_external_actions()
+    request_id=ledger.reserve(profile_id,procedure_id,message_id=str(msg['Message-ID']),exposure_id=exposure_id)
     try:
         (transport or smtp_send)(provider,sender,token,msg)
     except Exception:
