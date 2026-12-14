@@ -47,7 +47,7 @@ def build(vault,row,sender,*,email_index=0,today=None):
     msg.set_content(msg.get_content()+'\nI previously submitted a request on '+row['created'][:10]+'. I have since observed the associated listing again. Please review this renewed request and the scope of the earlier outcome.\n')
     return msg
 
-def send(root,vault,registry,delivery,operations,request_id,provider,sender,token,*,approve,dedicated_confirmed=False,mailbox_reviewed=False,email_index=0,transport=None,now=None,today=None):
+def send(root,vault,registry,delivery,operations,request_id,provider,sender,token,*,approve,dedicated_confirmed=False,mailbox_reviewed=False,email_index=0,transport=None,now=None,today=None,credential_guard=None):
     if not dedicated_confirmed or not mailbox_reviewed or provider not in HOSTS:raise ValueError('Dedicated authorized mailbox and prior-request review required')
     xoauth2(address(sender),token)
     args=(root,vault,registry,delivery,operations,request_id)
@@ -63,6 +63,7 @@ def send(root,vault,registry,delivery,operations,request_id,provider,sender,toke
     if check.get_content().replace('\r\n','\n')!=msg.get_content().replace('\r\n','\n') or any(str(check[h])!=str(msg[h]) for h in ('From','To','Subject')):
         raise ValueError('Profile changed')
     vault.require_external_actions()
+    if credential_guard is not None:credential_guard()
     delivery.reserve_renewal(request_id,row,str(msg['Message-ID']),now)
     try:(transport or smtp_send)(provider,sender,token,msg)
     except Exception:

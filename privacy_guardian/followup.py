@@ -33,7 +33,7 @@ def build(vault,row,sender,*,email_index=0,today=None):
     msg.set_content('Hello,\n\nI am following up on my personal information privacy request dated '+row['created'][:10]+'. Please confirm its current status and let me know if any further steps are needed.\n\nName: '+identifiers+'\n\nThank you.\n')
     return msg
 
-def send(root,vault,registry,delivery,operations,request_id,provider,sender,token,*,approve,dedicated_confirmed=False,email_index=0,transport=None,now=None,today=None):
+def send(root,vault,registry,delivery,operations,request_id,provider,sender,token,*,approve,dedicated_confirmed=False,email_index=0,transport=None,now=None,today=None,credential_guard=None):
     if not dedicated_confirmed or provider not in HOSTS:raise ValueError('Dedicated authorized mailbox required')
     xoauth2(address(sender),token)
     args=(root,vault,registry,delivery,operations,request_id)
@@ -49,6 +49,7 @@ def send(root,vault,registry,delivery,operations,request_id,provider,sender,toke
     if check.get_content().replace('\r\n','\n')!=msg.get_content().replace('\r\n','\n') or any(str(check[h])!=str(msg[h]) for h in ('To','From','Subject')):
         raise ValueError('Profile changed')
     vault.require_external_actions()
+    if credential_guard is not None:credential_guard()
     delivery.reserve_followup(request_id,row,str(msg['Message-ID']),now)
     try:
         (transport or smtp_send)(provider,sender,token,msg)

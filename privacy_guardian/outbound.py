@@ -222,7 +222,8 @@ def smtp_send(provider,sender,token,message,factory=None):
         refused=conn.send_message(message,from_addr=sender,to_addrs=[str(message['To'])])
         if refused:raise ValueError('Recipient not accepted')
 
-def send_approved(vault,ledger,profile_id,procedure_id,provider,sender,token,*,approve,dedicated_confirmed=False,email_index=0,transport=None,today=None,exposure_id=None,preflight=None):
+def send_approved(vault,ledger,profile_id,procedure_id,provider,sender,token,*,approve,dedicated_confirmed=False,email_index=0,transport=None,today=None,exposure_id=None,preflight=None,credential_guard=None):
+    if vault.path.parent.resolve()!=ledger.path.parent.resolve():raise ValueError('Data directory mismatch')
     if not dedicated_confirmed:raise ValueError('Dedicated authorized mailbox required')
     if provider not in HOSTS:raise ValueError('Unsupported provider')
     xoauth2(address(sender),token)
@@ -241,6 +242,7 @@ def send_approved(vault,ledger,profile_id,procedure_id,provider,sender,token,*,a
     vault.require_external_actions()
     if preflight is not None:preflight()
     vault.require_external_actions()
+    if credential_guard is not None:credential_guard()
     request_id=ledger.reserve(profile_id,procedure_id,message_id=str(msg['Message-ID']),exposure_id=exposure_id)
     try:
         (transport or smtp_send)(provider,sender,token,msg)

@@ -135,6 +135,9 @@ class DesktopCore:
         return review_saved(OAuthStore(self.root,vault),self.delivery,provider,confirmed=confirmed,**kwargs)
     def oauth_reply_detail(self,vault,provider,**kwargs):
         return review_saved_detail(OAuthStore(self.root,vault),self.delivery,provider,**kwargs)
+    def send_saved_gmail(self,vault,action,identifier,**kwargs):
+        from .saved_send import send
+        return send(self.root,vault,self.registry,self.delivery,self.operations,OAuthStore(self.root,vault),action,identifier,**kwargs)
     def oauth_disconnect(self,vault,provider,*,confirmed=False):
         if not confirmed:raise ValueError('Explicit local disconnect approval required')
         OAuthStore(self.root,vault).disconnect(provider)

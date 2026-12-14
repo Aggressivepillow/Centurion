@@ -37,7 +37,7 @@ def eligible(root,vault,registry,delivery,operations,exposure_id,action,today):
     return row,data
 
 def send_exposure(root,vault,registry,delivery,operations,exposure_id,provider,sender,token,
-                  *,approve,dedicated_confirmed=False,email_index=0,transport=None,today=None):
+                  *,approve,dedicated_confirmed=False,email_index=0,transport=None,today=None,credential_guard=None):
     args=(root,vault,registry,delivery,operations,exposure_id,'review_email_request',today)
     row,data=eligible(*args)
     def preflight():
@@ -46,7 +46,7 @@ def send_exposure(root,vault,registry,delivery,operations,exposure_id,provider,s
             raise ValueError('Exposure or route changed; review again')
     return send_approved(vault,delivery,data['profile_id'],row['procedure_id'],provider,sender,token,
                          approve=approve,dedicated_confirmed=dedicated_confirmed,email_index=email_index,
-                         transport=transport,today=today,exposure_id=exposure_id,preflight=preflight)
+                         transport=transport,today=today,exposure_id=exposure_id,preflight=preflight,credential_guard=credential_guard)
 
 def open_exposure_form(root,vault,registry,delivery,operations,exposure_id,*,confirmed=False,opener=None,today=None):
     if not confirmed:raise ValueError('Explicit browser handoff approval required')

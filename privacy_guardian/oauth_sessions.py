@@ -63,7 +63,7 @@ def google_refresh(data):
     if not creds.valid:creds.refresh(Request())
     return creds.token,google_data(creds)
 
-def token_for_review(store,provider,*,confirmed=False,refresh_google=None,cache_factory=None,app_factory=None):
+def token_for_review(store,provider,*,confirmed=False,refresh_google=None,cache_factory=None,app_factory=None,include_revision=False):
     if not confirmed:raise ValueError('Explicit mailbox review approval required')
     saved=store.read(provider)
     if saved is None:raise ValueError('No enrolled mailbox')
@@ -81,8 +81,8 @@ def token_for_review(store,provider,*,confirmed=False,refresh_google=None,cache_
     else:raise ValueError('Unsupported provider')
     xoauth2(mailbox,token)
     # Fail closed on concurrent disconnection/replacement rather than reviving an old session.
-    store.write(provider,record,expected=revision)
-    return mailbox,token
+    revision=store.write(provider,record,expected=revision)
+    return (mailbox,token,revision) if include_revision else (mailbox,token)
 
 def review_saved(store,ledger,provider,*,confirmed=False,limit=20,mail_factory=None,**kwargs):
     mailbox,token=token_for_review(store,provider,confirmed=confirmed,**kwargs)

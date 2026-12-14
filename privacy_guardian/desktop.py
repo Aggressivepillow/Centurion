@@ -239,8 +239,30 @@ class App:
         followbar=ttk.Frame(self.delivery);followbar.pack(fill='x',pady=4)
         ttk.Button(followbar,text='Review due follow-up',command=self.send_followup_email).pack(side='left',padx=4)
         ttk.Button(followbar,text='Review recurrence request',command=self.send_renewal_email).pack(side='left',padx=4)
+        ttk.Button(followbar,text='Saved Gmail follow-up',command=lambda:self.saved_gmail_action('followup')).pack(side='left',padx=4)
+        ttk.Button(followbar,text='Saved Gmail renewal',command=lambda:self.saved_gmail_action('renewal')).pack(side='left',padx=4)
         ttk.Label(self.delivery,text='Dedicated mailbox only. One approved status follow-up per due linked request. No automatic resends.',wraplength=950).pack(anchor='w')
+        ttk.Button(self.delivery,text='Send new request with saved Gmail',command=lambda:self.saved_gmail_action('initial')).pack(anchor='w',pady=4)
         self.refresh_delivery()
+    def saved_gmail_action(self,action):
+        proc=None
+        if action=='initial':
+            i=self.selected(self.pt)
+            if not i:return messagebox.showinfo('Saved Gmail','Select a self profile first.')
+            proc=simpledialog.askstring('Procedure','Type one of: '+', '.join(PROCEDURES),parent=self.w)
+            if proc not in PROCEDURES:return
+        elif action=='exposure':i=self.selected(self.plan_tree)
+        else:i=self.selected(self.dt)
+        if not i:return
+        if not messagebox.askyesno('Authorize saved Gmail','Use the encrypted saved dedicated Gmail mailbox for this one request? '+('Confirm you reviewed the prior request and mailbox; no unresolved request remains. ' if action in ('followup','renewal') else '')+'You must separately approve the exact message. No unattended sends.'):return
+        def run(v):
+            def approve(msg):
+                return messagebox.askyesno('Approve exact message','From: '+str(msg['From'])+'\nTo: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact message?')
+            result=self.core.send_saved_gmail(v,action,i,procedure_id=proc,approve=approve,confirmed=True,mailbox_reviewed=action in ('followup','renewal'))
+            self.refresh_delivery();self.refresh_due()
+            if action=='exposure':self.render_plan(v)
+            messagebox.showinfo('Saved Gmail',result['state']+' — not verified removal.')
+        self.with_vault(run)
     def refresh_delivery(self):
         self.dt.delete(*self.dt.get_children())
         for r in self.core.outbound_rows():
@@ -631,6 +653,7 @@ class App:
         self.plan_tree=self.tree(self.planning,[('Broker ID',230),('Procedure',220),('Recommended review',260),('Exposure state',210)])
         actions=ttk.Frame(self.planning);actions.pack(fill='x',pady=8)
         ttk.Button(actions,text='Review selected email',command=self.send_selected_plan).pack(side='left',padx=4)
+        ttk.Button(actions,text='Use saved Gmail',command=lambda:self.saved_gmail_action('exposure')).pack(side='left',padx=4)
         ttk.Button(actions,text='Open selected form',command=self.open_selected_plan).pack(side='left',padx=4)
         ttk.Button(actions,text='Request details',command=self.inspect_selected_plan).pack(side='left',padx=4)
         self.refresh_pause_status()
