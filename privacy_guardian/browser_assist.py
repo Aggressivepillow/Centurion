@@ -4,6 +4,28 @@ from urllib.parse import urlsplit
 import webbrowser
 from .operations import PROCEDURES
 
+# Separate exact-host allowlist for outbound browser handoffs. Third-party
+# portals are deliberately permitted only for their reviewed procedure.
+FORM_HOSTS={
+    'equifax-consumer-privacy':'www.equifax.com',
+    'comscore-data-rights':'www.comscore.com',
+    'experian-consumer-privacy':'consumerprivacy.experian.com',
+    'lusha-contact-optout':'www.lushaprivacy.com',
+    'seamless-privacy':'preferences.seamless.ai',
+    'lexisnexis-marketing':'consumer.risk.lexisnexis.com',
+    'lexisnexis-state':'consumer.risk.lexisnexis.com',
+    'data-axle-privacy':'www.data-axle.com',
+    'epsilon-privacy':'legal.epsilon.com',
+    'epsilon-dms':'www.epsilon.com',
+    'peopleconnect-suppression':'suppression.peopleconnect.us',
+    'pdl-sale-optout':'www.peopledatalabs.com',
+    'pdl-privacy':'privacy.peopledatalabs.com',
+    'acxiom-us-privacy':'enterpriseot-privacy.my.onetrust.com',
+    'liveramp-us-optout':'liveramp.com',
+    'atdata-optout':'instantdata.atdata.com',
+    'transunion-privacy':'www.transunion.com',
+}
+
 def reviewed_url(procedure_id,today=None):
     p=PROCEDURES.get(procedure_id)
     if not p: raise ValueError('Unknown reviewed procedure')
@@ -11,12 +33,17 @@ def reviewed_url(procedure_id,today=None):
     age=(today-date.fromisoformat(p['reviewed'])).days
     if not 0<=age<=90: raise ValueError('Procedure requires revalidation before browser handoff')
     url=p['form']
-    parsed=urlsplit(url)
-    if parsed.scheme!='https' or not parsed.hostname or parsed.username or parsed.password or parsed.port not in (None,443):
+    if not isinstance(url,str) or len(url)>2048 or not url.isascii() or any(ord(c)<33 or ord(c)==127 for c in url) or '\\' in url:
         raise ValueError('Invalid reviewed destination')
+    parsed=urlsplit(url)
+    host=FORM_HOSTS.get(procedure_id)
+    if (not host or parsed.scheme!='https' or parsed.hostname!=host
+        or parsed.netloc not in (host,host+':443') or parsed.query or parsed.fragment):
+        raise ValueError('Invalid reviewed destination')
+
     return url
 
 def open_procedure(procedure_id,*,confirmed=False,opener=None,today=None):
-    if not confirmed: raise ValueError('Explicit user approval to open official form required')
+    if confirmed is not True: raise ValueError('Explicit user approval to open official form required')
     url=reviewed_url(procedure_id,today)
     return bool((opener or webbrowser.open)(url))

@@ -1,0 +1,55 @@
+"""Cross-catalog invariants and fail-closed browser handoffs; no network."""
+import unittest
+from datetime import date,timedelta
+from unittest.mock import patch
+from urllib.parse import urlsplit
+from privacy_guardian import browser_assist as browser
+from privacy_guardian.operations import PROCEDURES as FORMS
+from privacy_guardian.outbound import PROCEDURES as EMAILS,address,procedure
+from privacy_guardian.planning import ROUTES
+from privacy_guardian.playwright_assist import SUPPORTED
+from privacy_guardian.research_handoff import LEADS
+
+class CatalogSecurityTests(unittest.TestCase):
+    def test_catalog_routes_and_host_allowlist(self):
+        self.assertEqual(set(browser.FORM_HOSTS),set(FORMS))
+        self.assertTrue(set(FORMS).isdisjoint(EMAILS))
+        self.assertTrue(set(LEADS).isdisjoint(ROUTES))
+        self.assertTrue(set(SUPPORTED)<=set(FORMS))
+        for domain,(kind,pid) in ROUTES.items():
+            self.assertIn(kind,('email','form'))
+            self.assertIn(pid,EMAILS if kind=='email' else FORMS)
+        for pid,p in FORMS.items():
+            day=date.fromisoformat(p['reviewed'])
+            self.assertEqual(browser.reviewed_url(pid,day),p['form'])
+            self.assertEqual(browser.reviewed_url(pid,day+timedelta(days=90)),p['form'])
+            with self.assertRaises(ValueError):browser.reviewed_url(pid,day-timedelta(days=1))
+            with self.assertRaises(ValueError):browser.reviewed_url(pid,day+timedelta(days=91))
+            self.assertEqual(urlsplit(p['guide']).scheme,'https')
+        for pid,p in EMAILS.items():
+            self.assertEqual(address(p['recipient']).split('@')[1],p['sender_domain'])
+            day=date.fromisoformat(p['reviewed'])
+            self.assertEqual(procedure(pid,day),p)
+            self.assertEqual(procedure(pid,day+timedelta(days=90)),p)
+            with self.assertRaises(ValueError):procedure(pid,day-timedelta(days=1))
+            with self.assertRaises(ValueError):procedure(pid,day+timedelta(days=91))
+
+    def test_mutated_destination_never_opens(self):
+        pid='epsilon-dms';p=FORMS[pid]
+        day=date.fromisoformat(p['reviewed'])
+        for url in ('https://evil.invalid/optout','https://www.epsilon.com.evil.invalid/form',
+                    'https://www.epsilon.com@evil.invalid/form','https://@www.epsilon.com/form',
+                    'https://www.epsilon.com:444/form','http://www.epsilon.com/form',
+                    'https://www.epsilon.com/form?email=synthetic@example.invalid',
+                    'https://www.epsilon.com/form#fragment','https://www.epsilon.com/form\n',
+                    'https://www.lushaprivacy.com/removal-form/'):
+            with self.subTest(url=url),patch.dict(FORMS,{pid:dict(p,form=url)}):
+                with self.assertRaises(ValueError):
+                    browser.open_procedure(pid,confirmed=True,today=day,opener=lambda _:self.fail('Unexpected external action'))
+        with self.assertRaises(ValueError):
+            browser.open_procedure(pid,confirmed=1,today=day,opener=lambda _:self.fail('Nonliteral consent'))
+    def test_new_procedure_without_allowlist_fails_closed(self):
+        pid='synthetic-new'
+        with patch.dict(FORMS,{pid:dict(FORMS['epsilon-dms'])}):
+            with self.assertRaises(ValueError):
+                browser.reviewed_url(pid,date(2026,12,14))
