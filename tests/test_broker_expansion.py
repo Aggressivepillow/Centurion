@@ -94,3 +94,28 @@ class BrokerExpansionTests(unittest.TestCase):
         self.assertTrue({domain for _,domain,_,_ in pairs}<={b.domain for b in routes(self.c.registry,today=today)})
         self.assertEqual(self.c.delivery.list(),[])
         self.assertEqual(self.c.operations.status()['cases'],[])
+
+    def test_equifax_and_comscore_official_centers(self):
+        from privacy_guardian.playwright_assist import SUPPORTED
+        from privacy_guardian.discovery_workbench import routes
+        today=date(2026,12,14)
+        pairs=[
+            ('equifax','equifax.com','equifax-consumer-privacy','https://www.equifax.com/personal/my-privacy/'),
+            ('comscore','comscore.com','comscore-data-rights','https://www.comscore.com/data-subject-rights'),
+        ]
+        for bid,domain,pid,url in pairs:
+            self.assertEqual(self.c.broker(bid).domain,domain)
+            i=self.c.add_listing(self.v,self.profile,bid,'https://'+domain+'/fictional',self.attrs,confirmed=True)
+            self.assertEqual(self.c.inspect_plan_item(self.v,i,today=today)['recommended_action'],'review_official_form')
+            self.assertEqual(self.c.inspect_plan_item(self.v,i,today=self.today)['recommended_action'],'revalidate_procedure')
+            self.assertNotIn(pid,SUPPORTED)
+            seen=[]
+            self.assertTrue(self.c.open_plan_form(self.v,i,confirmed=True,today=today,opener=lambda u:seen.append(u) or True))
+            self.assertEqual(seen,[url])
+            with self.assertRaises(ValueError):self.c.open_plan_form(self.v,i,today=today,opener=lambda u:self.fail())
+            with self.assertRaises(ValueError):reviewed_url(pid,date(2027,4,1))
+        self.assertTrue({domain for _,domain,_,_ in pairs}<={b.domain for b in routes(self.c.registry,today=today)})
+        self.assertIn('not a credit report deletion',PROCEDURES['equifax-consumer-privacy']['note'])
+        self.assertIn('web tagging or panel',PROCEDURES['comscore-data-rights']['note'])
+        self.assertEqual(self.c.delivery.list(),[])
+        self.assertEqual(self.c.operations.status()['cases'],[])

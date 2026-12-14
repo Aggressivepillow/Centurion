@@ -63,6 +63,8 @@ class Broker:
 
 # These are names/domains to investigate, not verified integrations or current opt-out URLs.
 CANDIDATES=[
+    ('equifax','Equifax','equifax.com','risk_data'),
+    ('comscore','Comscore','comscore.com','marketing'),
     ("experian","Experian","experian.com","marketing"),
     ("lusha","Lusha","lusha.com","professional"),
     ("seamless-ai","Seamless.AI","seamless.ai","professional"),
