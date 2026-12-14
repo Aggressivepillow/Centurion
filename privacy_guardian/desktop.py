@@ -27,7 +27,8 @@ class App:
         self.delivery=ttk.Frame(tabs,padding=12);tabs.add(self.delivery,text='Email requests')
         self.exposures=ttk.Frame(tabs,padding=12);tabs.add(self.exposures,text='Exposure review')
         self.mailauth=ttk.Frame(tabs,padding=12);tabs.add(self.mailauth,text='Mailbox authorization')
-        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth()
+        self.maintenance=ttk.Frame(tabs,padding=12);tabs.add(self.maintenance,text='Maintenance')
+        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth();self.build_maintenance()
         self.refresh_requests();self.poll()
     def tree(self,parent,columns):
         frame=ttk.Frame(parent);frame.pack(fill='both',expand=True)
@@ -277,6 +278,31 @@ class App:
             self.core.oauth_disconnect(v,provider,confirmed=True)
             self.show_oauth_status(v)
         self.with_vault(run)
+    def build_maintenance(self):
+        ttk.Label(self.maintenance,text='Local application health and key maintenance',font=('Segoe UI',16,'bold')).pack(anchor='w')
+        bar=ttk.Frame(self.maintenance);bar.pack(fill='x',pady=10)
+        ttk.Button(bar,text='Run local diagnostics',command=self.refresh_health).pack(side='left',padx=4)
+        ttk.Button(bar,text='Change vault passphrase',command=self.change_passphrase).pack(side='left',padx=4)
+        self.health_text=tk.StringVar(value='Run diagnostics to inspect local database integrity and procedure freshness.')
+        ttk.Label(self.maintenance,textvariable=self.health_text,wraplength=930,justify='left').pack(anchor='w',pady=8)
+        ttk.Label(self.maintenance,text='Diagnostics do not verify live broker integrations or provider credentials. Passphrase change keeps the same data encryption key, and old backups retain their previous passphrase. Close other instances and make a verified backup first.',wraplength=930).pack(anchor='w',pady=12)
+    def refresh_health(self):
+        try:
+            import json
+            self.health_text.set(json.dumps(self.core.health(),indent=2))
+        except Exception:messagebox.showerror('Diagnostics','Local health check failed.')
+    def change_passphrase(self):
+        if not messagebox.askyesno('Passphrase maintenance','Confirm other instances are closed and you have a verified backup. Change the wrapping passphrase, not the underlying data key?'):return
+        old=self.ask_secret('Current passphrase')
+        if old is None:return
+        new=self.ask_secret('New passphrase')
+        if new is None:return
+        if new!=self.ask_secret('Repeat new passphrase'):return messagebox.showerror('Passphrase','Passphrases differ.')
+        try:
+            self.core.change_passphrase(old,new,confirmed=True)
+            messagebox.showinfo('Passphrase','Passphrase changed. Older backups still require their original passphrase.')
+            self.refresh_health()
+        except Exception:messagebox.showerror('Passphrase','Change rejected or failed. Check the current passphrase and backup. Do not remove a stale lock until all instances are closed.')
     def build_profiles(self):
         ttk.Label(self.profiles,text='Profiles are encrypted locally. Passphrase required for each operation. No profile data is transmitted.').pack(anchor='w')
         bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)

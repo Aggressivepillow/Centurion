@@ -12,6 +12,7 @@ from .exposure import ExposureLedger,launch_search
 from .backup_set import create_backup
 from .oauth_store import OAuthStore
 from .oauth_sessions import enroll,review_saved
+from .maintenance import health,change_local_passphrase
 
 def filter_brokers(rows,query='',category='All',priority='All'):
     q=query.strip().casefold()
@@ -77,6 +78,10 @@ class DesktopCore:
         return self.exposure_ledger(vault).add(vault,profile_id,self.broker(broker_id),url,attrs,attested=confirmed)
     def backup_identity(self,destination,passphrase):
         return create_backup(self.root,destination,passphrase)
+    def health(self):
+        return health(self.root)
+    def change_passphrase(self,old,new,*,confirmed=False):
+        return change_local_passphrase(self.root,old,new,confirmed=confirmed)
     def oauth_status(self,vault):
         return OAuthStore(self.root,vault).status()
     def oauth_enroll(self,vault,provider,mailbox,client,*,confirmed=False,**kwargs):

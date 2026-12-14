@@ -120,6 +120,8 @@ class Vault:
     def rotate(self,new_key):
         """Caller must securely persist the new key before rotation; retain old key for old backups."""
         _cipher(new_key)
+        if any((self.path.parent/name).exists() for name in ('exposures.vault','oauth.vault')):
+            raise ValueError('Integrated multi-store data-key rotation not implemented; use passphrase rewrap')
         with self._db() as db:
             db.execute('BEGIN IMMEDIATE')
             self._check(db)
