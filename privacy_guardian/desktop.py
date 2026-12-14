@@ -191,6 +191,7 @@ class App:
         watchbar=ttk.Frame(self.exposures);watchbar.pack(fill='x',pady=4)
         ttk.Button(watchbar,text='Watch selected broker',command=self.add_watch).pack(side='left',padx=4)
         ttk.Button(watchbar,text='Recurring discovery watchlist',command=self.show_watchlist).pack(side='left',padx=4)
+        ttk.Button(watchbar,text='Assess listing excerpt',command=self.assess_listing_excerpt).pack(side='left',padx=4)
         ttk.Label(self.exposures,text='Search candidates are not proof of exposure or deletion. Optional API results are transient. Record only independently inspected listings.',wraplength=920).pack(anchor='w')
     def show_watchlist(self):
         def show(v):
@@ -294,6 +295,27 @@ class App:
             self.core.exposure_ledger(v).record(v,i,outcome,attested=True)
             self.render_exposures(v)
         self.with_vault(record)
+    def assess_listing_excerpt(self):
+        i=self.selected(self.xt)
+        if not i:return
+        if not messagebox.askyesno('Local evidence review','Confirm you just inspected the exact saved broker listing and will enter only text from your own single record, not a search snippet, cached page or other people’s details. No text is sent or saved.'):return
+        url=self.ask_secret('Exact HTTPS listing URL (no query or fragment)')
+        if not url:return
+        dialog=tk.Toplevel(self.w);dialog.title('Local listing evidence');dialog.geometry('780x440')
+        ttk.Label(dialog,text='Paste the relevant plain text from your own single listing. Name, email and phone must corroborate. Missing details are inconclusive, never evidence of deletion.',wraplength=740).pack(anchor='w',padx=10,pady=8)
+        entry=tk.Text(dialog,wrap='word',height=12);entry.pack(fill='both',expand=True,padx=10,pady=8)
+        def submit():
+            text=entry.get('1.0','end-1c')
+            if len(text.encode('utf-8'))>65536:
+                return messagebox.showerror('Evidence','Excerpt exceeds 64 KiB.',parent=dialog)
+            entry.delete('1.0','end');dialog.destroy()
+            def run(v):
+                r=self.core.record_listing_excerpt(v,i,url,text,confirmed=True)
+                self.render_exposures(v)
+                messagebox.showinfo('Local evidence assessment',r['classification']+' — '+r['state']+'; source not authenticated. Not verified deletion.')
+            self.with_vault(run)
+        ttk.Button(dialog,text='Assess and record',command=submit).pack(pady=8)
+        dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
     def exposure_history(self):
         i=self.selected(self.xt)
         if i:

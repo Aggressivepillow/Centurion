@@ -89,6 +89,10 @@ class DesktopCore:
         return api_search(self.root,vault,profile_id,self.broker(broker_id),key,**kwargs)
     def add_listing(self,vault,profile_id,broker_id,url,attrs,*,confirmed=False):
         return self.exposure_ledger(vault).add(vault,profile_id,self.broker(broker_id),url,attrs,attested=confirmed)
+    def record_listing_excerpt(self,vault,exposure_id,url,text,*,confirmed=False):
+        ledger=self.exposure_ledger(vault)
+        data=ledger.get(exposure_id)
+        return ledger.record_excerpt(vault,exposure_id,self.broker(data['broker_id']),url,text,attested=confirmed)
     def backup_identity(self,destination,passphrase):
         return create_backup(self.root,destination,passphrase)
     def is_paused(self):

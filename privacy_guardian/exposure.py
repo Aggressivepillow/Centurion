@@ -81,9 +81,11 @@ class ExposureLedger:
         return _seal(self.key,json.dumps(data,ensure_ascii=False).encode(),aad(i))
     def decode(self,i,data):
         return json.loads(_open(self.key,data,aad(i)))
-    def event(self,db,i,outcome,now):
+    def event(self,db,i,outcome,now,*,evidence=None):
         eid=str(uuid.uuid4())
-        db.execute('INSERT INTO observations VALUES (?,?,?)',(eid,i,self.seal(eid,{'outcome':outcome,'at':stamp(now)})))
+        data={'outcome':outcome,'at':stamp(now)}
+        if evidence is not None:data['evidence']=evidence
+        db.execute('INSERT INTO observations VALUES (?,?,?)',(eid,i,self.seal(eid,data)))
     def add(self,vault,profile_id,broker,url,attributes,*,attested=False,now=None):
         if not attested:raise ValueError('Attest that the public listing was actually inspected')
         profile=active_self(vault,profile_id)
@@ -105,10 +107,11 @@ class ExposureLedger:
             if row:
                 existing=db.execute('SELECT payload FROM exposures WHERE id=?',(row['id'],)).fetchone()
                 prior=self.decode(row['id'],existing['payload'])
-                if prior['confidence']!=confidence.value:
-                    prior.update(confidence=confidence.value,
-                                 state='observed_present' if confidence==Match.HIGH else 'identity_review_required',
-                                 updated=stamp(now),next_review=stamp(now+timedelta(days=30)))
+                if prior['confidence']!=confidence.value or prior['state'] in ('operator_observed_absent','review_required'):
+                    recurrence=prior['state']=='operator_observed_absent' or prior.get('last_conclusive')=='absent'
+                    state=('observed_recurrence' if recurrence else 'observed_present') if confidence==Match.HIGH else 'identity_review_required'
+                    prior.update(confidence=confidence.value,state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=30)))
+                    if confidence==Match.HIGH:prior['last_conclusive']='present'
                     db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(row['id'],prior),row['id']))
                     self.event(db,row['id'],'identity_corroborated' if confidence==Match.HIGH else 'identity_review_required',now)
                 return row['id']
@@ -161,6 +164,37 @@ class ExposureLedger:
             db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(i,data),i))
             self.event(db,i,outcome,now)
             return state
+    def record_excerpt(self,vault,i,broker,url,text,*,attested=False,now=None):
+        """Attested fresh single-listing text; only presence can be corroborated."""
+        if not attested:raise ValueError('Attest actual fresh single-record inspection')
+        from .evidence import assess
+        broker.validate()
+        url=listing_url(url,broker)
+        now=now or now_utc()
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT payload FROM exposures WHERE id=?',(i,)).fetchone()
+            if not row:raise KeyError(i)
+            data=self.decode(i,row['payload'])
+            if data['broker_id']!=broker.id or data['url']!=url:raise ValueError('Exact original listing required')
+            if stamp(now)<data['updated']:raise ValueError('Observation predates current record')
+            profile=active_self(vault,data['profile_id'])
+            result=assess(profile,text)
+            digest=hmac.new(self.index,b'pg-excerpt-v1:'+i.encode('ascii')+b'\x00'+text.encode('utf-8'),hashlib.sha256).hexdigest()
+            if result['classification']=='corroborated_presence':
+                recurrence=data['state']=='operator_observed_absent' or data.get('last_conclusive')=='absent'
+                state='observed_recurrence' if recurrence else 'observed_present'
+                data.update(confidence=Match.HIGH.value,last_conclusive='present')
+                outcome='excerpt_corroborated_presence'
+                delay=30
+            else:
+                state='review_required'
+                outcome='excerpt_inconclusive'
+                delay=7
+            data.update(state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=delay)))
+            db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(i,data),i))
+            self.event(db,i,outcome,now,evidence=dict(result,method='operator_supplied_plain_text',keyed_digest=digest))
+        return dict(result,state=state,removal_verified=False)
     def history(self,vault,i):
         data=self.get(i);active_self(vault,data['profile_id'])
         with self.db() as db:
