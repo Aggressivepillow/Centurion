@@ -81,7 +81,8 @@ class App:
         if not profile:return messagebox.showinfo('Privacy service','Select an active self profile first.')
         item=service(self.service_choice.get())
         if not messagebox.askyesno('Privacy service',item.instruction+'\n\nConfirm this concerns your own information/account and you reviewed the consequences?'):return
-        url=self.ask_secret('Provider or source HTTPS URL (no query, fragment, credentials or secret links)')
+        from .service_cases import FIXED_TARGETS
+        url=FIXED_TARGETS.get(item.id) or self.ask_secret('Provider or source HTTPS URL (no query, fragment, credentials or secret links)')
         if not url:return
         def add(v):
             from .service_cases import ServiceCases
@@ -102,7 +103,7 @@ class App:
     def open_service_guide(self):
         i=self.selected(self.st)
         if not i:return
-        if not messagebox.askyesno('Official guide','Open the fixed Google or Bing guidance page? No saved target or profile data is sent by the app.'):return
+        if not messagebox.askyesno('Official guide','Open the reviewed fixed official guidance page? No saved target or profile data is sent by the app.'):return
         def run(v):
             from .service_cases import ServiceCases
             ServiceCases(self.core.root,v).guide(i,confirmed=True)

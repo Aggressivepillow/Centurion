@@ -10,9 +10,14 @@ from .services import service,validate_target,draft
 from .exposure import ExposureLedger,active_self
 from .removal import stamp
 
-STATES=('planned','submitted','provider_claimed','observed_search_absent','observed_listing_absent','account_closure_claimed','preference_confirmed','breach_reviewed','review_required','recurrence','authorization_unavailable')
-OUTCOMES={'search_deindexing':'observed_search_absent','public_listing_removal':'observed_listing_absent','account_closure':'account_closure_claimed','sale_opt_out':'preference_confirmed','breach_review':'breach_reviewed'}
+STATES=('planned','submitted','provider_claimed','observed_search_absent','observed_listing_absent','account_closure_claimed','preference_confirmed','browser_choice_observed','privacy_signal_enabled','prescreen_opt_out_claimed','breach_reviewed','review_required','recurrence','authorization_unavailable')
+OUTCOMES={'search_deindexing':'observed_search_absent','public_listing_removal':'observed_listing_absent','account_closure':'account_closure_claimed','sale_opt_out':'preference_confirmed','browser_advertising_choice':'browser_choice_observed','privacy_signal':'privacy_signal_enabled','prescreen_opt_out':'prescreen_opt_out_claimed','breach_review':'breach_reviewed'}
 GUIDES={'google':'https://support.google.com/websearch/answer/9673730?hl=en','bing':'https://support.microsoft.com/en-gb/bing/how-to-report-a-concern-or-contact-bing'}
+FIXED_TARGETS={'daa-webchoices':'https://optout.aboutads.info/','gpc':'https://thenai.org/gpc_signal_faqs/','prescreen':'https://www.optoutprescreen.com/'}
+for _id in FIXED_TARGETS:GUIDES[_id]=service(_id).guide_url
+# Fixed handoffs expire; new reviews require revalidation of the official procedure.
+REVIEWED={'daa-webchoices':'2026-12-13','gpc':'2026-12-13','prescreen':'2026-12-13'}
+
 def target(value):
     p=urlsplit(validate_target(value))
     if p.query or p.fragment:raise ValueError('Remove query parameters and fragments')
@@ -30,6 +35,7 @@ class ServiceCases:
         if confirmed is not True:raise ValueError('Explicit self-service enrollment required')
         active_self(self.vault,profile_id)
         item=service(service_id);url=target(url)
+        if service_id in FIXED_TARGETS and url!=FIXED_TARGETS[service_id]:raise ValueError('Use the fixed service target')
         draft(service_id,authorized=True,confirmed=consequences_reviewed)
         now=now or datetime.now(timezone.utc);t=stamp(now)
         fp=hmac.new(self.ledger.index,json.dumps(['service-case',profile_id,service_id,url],separators=(',',':')).encode(),hashlib.sha256).hexdigest()
@@ -76,10 +82,13 @@ class ServiceCases:
             data['history'].append({'state':state,'at':t})
             db.execute('UPDATE service_cases SET payload=? WHERE id=?',(self.ledger.seal(i,data),i))
         return state
-    def guide(self,i,*,confirmed=False,opener=None):
+    def guide(self,i,*,confirmed=False,opener=None,today=None):
         if confirmed is not True:raise ValueError('Explicit browser handoff required')
         self.vault.require_external_actions()
         data=self.get(i);url=GUIDES.get(data['service_id'])
         if not url:raise ValueError('No reviewed fixed guide for this service')
+        if data['service_id'] in REVIEWED:
+            from datetime import date
+            if not 0<=((today or date.today())-date.fromisoformat(REVIEWED[data['service_id']])).days<=90:raise ValueError('Guide requires revalidation')
         import webbrowser
         return bool((opener or webbrowser.open)(url))
