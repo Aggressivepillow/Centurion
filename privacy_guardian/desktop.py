@@ -186,11 +186,28 @@ class App:
         bar=ttk.Frame(self.reports);bar.pack(fill='x',pady=6)
         ttk.Button(bar,text='Refresh report',command=self.refresh_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Selected profile report',command=self.selected_profile_report).pack(side='left',padx=4)
+        ttk.Button(bar,text='Privacy priorities',command=self.show_privacy_priorities).pack(side='left',padx=4)
         ttk.Button(bar,text='Export aggregate JSON',command=self.export_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Clear report',command=self.clear_report).pack(side='left',padx=4)
         self.report_summary=tk.StringVar(value='Locked — report not loaded.')
         ttk.Label(self.reports,textvariable=self.report_summary,wraplength=930).pack(anchor='w',pady=8)
         self.report_tree=self.tree(self.reports,[('Category',220),('Metric',510),('Count',100)])
+    def show_privacy_priorities(self):
+        i=self.selected(self.pt)
+        if not i:return messagebox.showinfo('Privacy priorities','Select your profile in Identity vault first.')
+        def show(v):
+            from .profile_report import report
+            from .risk_triage import prioritize
+            data=prioritize(report(self.core.root,v,i,self.core.delivery))
+            dialog=tk.Toplevel(self.w);dialog.title('Privacy priorities');dialog.geometry('1000x550')
+            ttk.Label(dialog,text=data['headline'],font=('Segoe UI',14,'bold'),wraplength=940).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Local triage only. Priority points rank tracked work, not probability of identity theft or percentage of data removed. Unknown coverage remains unknown. Counts may overlap.',wraplength=940).pack(anchor='w',padx=10,pady=5)
+            tree=self.tree(dialog,[('Priority',100),('Issue',260),('Count',75),('Points',80),('Suggested next action',450)])
+            for row in data['items']:
+                tree.insert('','end',values=(row['priority'],row['label'],row['count'],row['points'],row['action']))
+            ttk.Button(dialog,text='Close',command=dialog.destroy).pack(pady=6)
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
     def selected_profile_report(self):
         i=self.selected(self.pt)
         if not i:return messagebox.showinfo('Profile report','Select a profile in Identity vault first.')

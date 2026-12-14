@@ -1,0 +1,33 @@
+"""Transparent local work prioritization; never a calibrated privacy risk score."""
+
+RULES=(
+    ('observed_recurrence','exposures',('observed_recurrence',),'High',5,'Reappeared listing','Inspect listing; review prior request and eligible follow-up.'),
+    ('observed_present','exposures',('observed_present',),'High',4,'Observed listing present','Review evidence and official removal route.'),
+    ('delivery_uncertain','email_request_states',('delivery_uncertain','manual_review','recurrence'),'High',4,'Unresolved request delivery or response','Reconcile existing request before sending another.'),
+    ('identity_review','exposures',('identity_review_required','review_required'),'Medium',3,'Listing needs review','Corroborate identity and current listing before disclosure.'),
+    ('pending_requests','email_request_states',('reserved','followup_reserved','smtp_accepted','acknowledged'),'Medium',2,'Request awaiting resolution','Check due reviews and provider response.'),
+    ('listing_reviews','exposures',('due',),'Medium',2,'Due listing reviews','Open the existing exposure review queue.'),
+    ('discovery_reviews','discovery',('due',),'Medium',2,'Due discovery watches','Run an approved guided review.'),
+    ('phone_reviews','phone_privacy',('due',),'Medium',2,'Due phone privacy checks','Review registration or confirmation status.'),
+    ('service_reviews','privacy_services',('due',),'Medium',2,'Due privacy service checks','Review existing service cases.'),
+    ('prior_failed','provider_reported_history',('reported_failed','reported_pending'),'Medium',1,'Historical provider issues','Check the latest provider report; historical records may overlap.'),
+)
+def prioritize(report):
+    if not isinstance(report,dict):raise ValueError('Local profile report required')
+    limited='exposures' not in report
+    result=[]
+    for code,section,keys,priority,weight,label,action in RULES:
+        if limited and section!='provider_reported_history':continue
+        counts=report.get(section,{})
+        if not isinstance(counts,dict):raise ValueError('Invalid report section')
+        values=[counts.get(k,0) for k in keys]
+        if any(type(n) is not int or n<0 for n in values):raise ValueError('Invalid report count')
+        count=sum(values)
+        if count:
+            result.append({'code':code,'priority':priority,'count':count,'points':weight*min(count,5),'label':label,'action':action})
+    result.sort(key=lambda row:(row['priority']!='High',-row['points'],row['code']))
+    if limited:headline='Limited local history only — current exposure risk unknown'
+    elif any(row['priority']=='High' for row in result):headline='High-priority tracked work — actual overall risk unknown'
+    elif result:headline='Tracked reviews need attention — actual overall risk unknown'
+    else:headline='No prioritized tracked issues — unassessed exposure remains unknown'
+    return {'headline':headline,'items':result,'coverage':'unknown','verified_deletion_inferred':False}
