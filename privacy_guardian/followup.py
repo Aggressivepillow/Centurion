@@ -1,0 +1,59 @@
+"""One explicitly approved status follow-up per original linked request."""
+from datetime import datetime,timezone
+from pathlib import Path
+from email import policy
+from email.parser import BytesParser
+from .outbound import build_request,HOSTS,smtp_send,address
+from .mail_transport import xoauth2
+from .execution import selection
+from .exposure import active_self
+from .removal import stamp
+
+def eligible(root,vault,registry,delivery,operations,request_id,*,now=None,today=None):
+    root=Path(root)
+    if root.resolve()!=vault.path.parent.resolve() or root.resolve()!=delivery.path.parent.resolve():
+        raise ValueError('Data directory mismatch')
+    vault.require_external_actions()
+    now=now or datetime.now(timezone.utc)
+    row=next((r for r in delivery.list() if r['id']==request_id),None)
+    if not row or not row.get('exposure_id') or row['state'] not in ('smtp_accepted','acknowledged') or not row['next_review'] or row['next_review']>stamp(now) or delivery.followup_used(request_id):
+        raise ValueError('Only a due linked request with unused follow-up allowance is eligible')
+    route,data=selection(root,vault,registry,delivery,operations,row['exposure_id'],today=today)
+    if route['recommended_action']!='review_existing_email' or route['procedure_id']!=row['procedure_id'] or data['profile_id']!=row['profile_id'] or data['state'] not in ('observed_present','observed_recurrence'):
+        raise ValueError('Current exposure or route not eligible')
+    active_self(vault,row['profile_id'])
+    return row,data
+
+def build(vault,row,sender,*,email_index=0,today=None):
+    msg=build_request(vault,row['profile_id'],row['procedure_id'],sender,email_index=email_index,today=today)
+    # Original Message-ID is intentionally stored only as a digest, not a threading header.
+    original=msg.get_content()
+    identifiers=original.split('Name: ',1)[1].split('\n\nPlease confirm',1)[0]
+    msg.replace_header('Subject','Follow-up on personal information privacy request')
+    msg.set_content('Hello,\n\nI am following up on my personal information privacy request dated '+row['created'][:10]+'. Please confirm its current status and let me know if any further steps are needed.\n\nName: '+identifiers+'\n\nThank you.\n')
+    return msg
+
+def send(root,vault,registry,delivery,operations,request_id,provider,sender,token,*,approve,dedicated_confirmed=False,email_index=0,transport=None,now=None,today=None):
+    if not dedicated_confirmed or provider not in HOSTS:raise ValueError('Dedicated authorized mailbox required')
+    xoauth2(address(sender),token)
+    args=(root,vault,registry,delivery,operations,request_id)
+    row,data=eligible(*args,now=now,today=today)
+    msg=build(vault,row,sender,email_index=email_index,today=today)
+    frozen=msg.as_bytes(policy=policy.SMTP)
+    if not approve(msg):return {'state':'cancelled'}
+    if msg.as_bytes(policy=policy.SMTP)!=frozen:raise ValueError('Request changed during approval')
+    msg=BytesParser(policy=policy.default).parsebytes(frozen)
+    latest,exposure=eligible(*args,now=now,today=today)
+    if latest!=row or exposure!=data:raise ValueError('Request or exposure changed')
+    check=build(vault,latest,sender,email_index=email_index,today=today)
+    if check.get_content().replace('\r\n','\n')!=msg.get_content().replace('\r\n','\n') or any(str(check[h])!=str(msg[h]) for h in ('To','From','Subject')):
+        raise ValueError('Profile changed')
+    vault.require_external_actions()
+    delivery.reserve_followup(request_id,row,str(msg['Message-ID']),now)
+    try:
+        (transport or smtp_send)(provider,sender,token,msg)
+    except Exception:
+        delivery.finish_followup(request_id,False,now)
+        return {'state':'followup_delivery_uncertain','id':request_id}
+    delivery.finish_followup(request_id,True,now)
+    return {'state':'followup_smtp_accepted','id':request_id}

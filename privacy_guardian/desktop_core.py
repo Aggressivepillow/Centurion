@@ -18,6 +18,7 @@ from .planning import plan
 from .execution import inspect,send_exposure,open_exposure_form
 from .search_api import search as api_search
 from .discovery_watch import DiscoveryWatch
+from .followup import send as send_followup
 
 def filter_brokers(rows,query='',category='All',priority='All'):
     q=query.strip().casefold()
@@ -59,6 +60,8 @@ class DesktopCore:
         return [{k:r[k] for k in ('id','procedure_id','state','updated','next_review')} for r in self.delivery.list()]
     def outbound_review(self,request_id,event,*,confirmed=False):
         self.delivery.review(request_id,event,attested=confirmed)
+    def followup_email(self,vault,request_id,provider,sender,token,**kwargs):
+        return send_followup(self.root,vault,self.registry,self.delivery,self.operations,request_id,provider,sender,token,**kwargs)
     def outbound_due(self):
         return self.delivery.due()
     def launch(self,procedure_id,*,confirmed=False):

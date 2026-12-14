@@ -110,7 +110,9 @@ class App:
         ttk.Button(bar,text='View event history',command=self.delivery_history).pack(side='left',padx=4)
         ttk.Button(bar,text='Send reviewed email',command=self.send_email).pack(side='left',padx=4)
         ttk.Button(bar,text='Review inbox',command=self.review_replies).pack(side='left',padx=4)
-        ttk.Label(self.delivery,text='Dedicated mailbox only. Temporary OAuth tokens are never stored. No automatic resends.',wraplength=950).pack(anchor='w')
+        followbar=ttk.Frame(self.delivery);followbar.pack(fill='x',pady=4)
+        ttk.Button(followbar,text='Review due follow-up',command=self.send_followup_email).pack(side='left',padx=4)
+        ttk.Label(self.delivery,text='Dedicated mailbox only. One approved status follow-up per due linked request. No automatic resends.',wraplength=950).pack(anchor='w')
         self.refresh_delivery()
     def refresh_delivery(self):
         self.dt.delete(*self.dt.get_children())
@@ -152,6 +154,19 @@ class App:
             result=self.core.send_email(v,profile,proc,provider,sender,token,approved=approve,dedicated_confirmed=True)
             self.refresh_delivery();self.refresh_due()
             messagebox.showinfo('Delivery state',result['state']+' — not verified removal. Inspect the ledger before any further attempt.')
+        self.with_vault(execute)
+    def send_followup_email(self):
+        i=self.selected(self.dt)
+        if not i:return
+        if not messagebox.askyesno('Follow-up','Confirm that you reviewed the original mailbox and a status follow-up is appropriate. Only a due, linked request with unused follow-up allowance can proceed.'):return
+        inputs=self.mailbox_inputs()
+        if not inputs:return
+        def execute(v):
+            def approve(msg):
+                return messagebox.askyesno('Review exact follow-up','To: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this one follow-up?')
+            r=self.core.followup_email(v,i,*inputs,approve=approve,dedicated_confirmed=True)
+            self.refresh_delivery();self.refresh_due()
+            messagebox.showinfo('Follow-up delivery',r['state']+' — not verified removal.')
         self.with_vault(execute)
     def review_replies(self):
         inputs=self.mailbox_inputs()
