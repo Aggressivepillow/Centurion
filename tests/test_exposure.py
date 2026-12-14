@@ -1,0 +1,64 @@
+import tempfile
+import unittest
+from pathlib import Path
+from datetime import datetime,timezone,timedelta
+from urllib.parse import urlsplit,parse_qs
+from cryptography.exceptions import InvalidTag
+from privacy_guardian.vault import Vault,generate_key
+from privacy_guardian.registry import Broker
+from privacy_guardian.exposure import ExposureLedger,search_url,launch_search,listing_url
+
+class ExposureTests(unittest.TestCase):
+    def setUp(self):
+        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup);self.root=Path(t.name)
+        self.key=generate_key();self.v=Vault(self.root/'identity.vault',self.key)
+        self.attrs={'legal_name':'Synthetic Person','emails':'test@example.invalid','phones':'5555550100'}
+        self.i=self.v.put(self.attrs,'self')
+        self.b=Broker('test','Test','example.invalid','people_search')
+        self.l=ExposureLedger(self.root/'exposures.vault',self.key)
+        self.url='https://example.invalid/listing/fictional'
+        self.now=datetime(2026,12,13,tzinfo=timezone.utc)
+    def add(self,attrs=None):
+        return self.l.add(self.v,self.i,self.b,self.url,attrs or self.attrs,attested=True,now=self.now)
+    def test_search_minimum_disclosure(self):
+        q=parse_qs(urlsplit(search_url(self.v,self.i,self.b)).query)['q'][0]
+        self.assertEqual(q,'site:example.invalid "Synthetic Person"')
+        self.assertNotIn('test@',q)
+        seen=[]
+        with self.assertRaises(ValueError):launch_search(self.v,self.i,self.b,opener=lambda u:seen.append(u))
+        self.assertTrue(launch_search(self.v,self.i,self.b,confirmed=True,opener=lambda u:seen.append(u) or True))
+        self.assertEqual(len(seen),1)
+    def test_encryption_and_dedup(self):
+        i=self.add()
+        self.assertEqual(i,self.add())
+        raw=(self.root/'exposures.vault').read_bytes()
+        self.assertNotIn(b'fictional',raw);self.assertNotIn(b'Synthetic Person',raw);self.assertNotIn(b'test@example.invalid',raw)
+        self.assertEqual(len(self.l.history(self.v,i)),1)
+        with self.assertRaises(InvalidTag):ExposureLedger(self.root/'exposures.vault',generate_key())
+    def test_recurrence_and_blocked(self):
+        i=self.add()
+        self.assertEqual(self.l.record(self.v,i,'explicit_absence',attested=True,now=self.now),'operator_observed_absent')
+        self.assertEqual(self.l.record(self.v,i,'blocked',attested=True,now=self.now),'review_required')
+        self.assertEqual(self.l.record(self.v,i,'present',attested=True,now=self.now),'observed_recurrence')
+        self.assertEqual(len(self.l.history(self.v,i)),4)
+        self.assertFalse(self.l.list(self.v,self.now)[0]['due'])
+        self.assertTrue(self.l.list(self.v,self.now+timedelta(days=30))[0]['due'])
+    def test_ambiguous_and_no_match(self):
+        i=self.add({'legal_name':'Synthetic Person'})
+        self.assertEqual(self.l.get(i)['state'],'identity_review_required')
+        with self.assertRaises(ValueError):self.l.record(self.v,i,'explicit_absence',attested=True)
+        with self.assertRaises(ValueError):self.add({'legal_name':'Other'})
+    def test_authorization(self):
+        i=self.add()
+        self.v.revoke(self.i)
+        self.assertEqual(self.l.list(self.v)[0]['state'],'authorization_unavailable')
+        self.assertFalse(self.l.list(self.v)[0]['due'])
+        with self.assertRaises(ValueError):self.l.target(self.v,i)
+        with self.assertRaises(ValueError):self.l.record(self.v,i,'present',attested=True)
+        with self.assertRaises(ValueError):search_url(self.v,self.i,self.b)
+    def test_url_and_attestation(self):
+        for u in ('http://example.invalid/listing','https://example.invalid.evil.invalid/listing','https://example.invalid/','https://example.invalid/listing?secret=x','https://example.invalid/listing#x'):
+            with self.assertRaises(ValueError):listing_url(u,self.b)
+        with self.assertRaises(ValueError):self.l.add(self.v,self.i,self.b,self.url,self.attrs)
+        i=self.add()
+        with self.assertRaises(ValueError):self.l.record(self.v,i,'explicit_absence')

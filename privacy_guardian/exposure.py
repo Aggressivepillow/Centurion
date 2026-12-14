@@ -1,0 +1,157 @@
+"""Local encrypted observation ledger for user-reviewed public listings.
+No unattended requests, scraping, or inferred removal from search failures.
+"""
+import hashlib
+import hmac
+import json
+import sqlite3
+import uuid
+from contextlib import contextmanager
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
+from urllib.parse import urlsplit,urlunsplit,urlencode
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+from .vault import _seal,_open
+from .discovery import Listing,Match,match
+from .removal import stamp
+
+def now_utc():return datetime.now(timezone.utc)
+
+def active_self(vault,profile_id):
+    profile=vault.get(profile_id)
+    if profile.get('authorization')!='self':raise ValueError('Active self profile required')
+    return profile
+
+def listing_url(value,broker):
+    if not isinstance(value,str) or len(value)>2048 or any(ord(c)<33 or ord(c)==127 for c in value) or '\\' in value:
+        raise ValueError('Invalid listing URL')
+    p=urlsplit(value)
+    if p.scheme!='https' or not p.hostname or p.username or p.password or p.port not in (None,443) or p.query or p.fragment:
+        raise ValueError('Use the HTTPS listing URL without query parameters or fragments')
+    if p.hostname!=broker.domain and not p.hostname.endswith('.'+broker.domain):
+        raise ValueError('Listing is outside selected broker domain')
+    if not p.path or p.path=='/':raise ValueError('Use a specific listing, not a homepage')
+    return urlunsplit(('https',p.hostname,p.path,'',''))
+
+def search_url(vault,profile_id,broker,engine='google'):
+    profile=active_self(vault,profile_id)
+    name=profile['attributes'].get('legal_name')
+    if isinstance(name,list):name=name[0] if name else ''
+    if not isinstance(name,str) or not name.strip() or len(name)>200 or any(not c.isprintable() or c in '"\\' for c in name):
+        raise ValueError('A valid profile name is required')
+    broker.validate()
+    hosts={'google':'https://www.google.com/search','bing':'https://www.bing.com/search'}
+    if engine not in hosts:raise ValueError('Unsupported search engine')
+    # Name and public broker domain only. No email, address, phone or DOB.
+    return hosts[engine]+'?'+urlencode({'q':f'site:{broker.domain} "{name}"'})
+
+def launch_search(vault,profile_id,broker,engine='google',*,confirmed=False,opener=None):
+    if not confirmed:raise ValueError('Explicit approval to disclose name to search provider required')
+    import webbrowser
+    return bool((opener or webbrowser.open)(search_url(vault,profile_id,broker,engine)))
+
+def aad(i):return b'pg-exposure-v1:'+i.encode('ascii')
+
+class ExposureLedger:
+    def __init__(self,path,key):
+        if not isinstance(key,bytes) or len(key)!=32:raise ValueError('Vault key required')
+        self.key=HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=b'pg-exposure-data-v1').derive(key)
+        self.index=HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=b'pg-exposure-index-v1').derive(key)
+        self.path=Path(path);self.path.parent.mkdir(parents=True,exist_ok=True)
+        with self.db() as db:
+            db.executescript("""CREATE TABLE IF NOT EXISTS exposures(id TEXT PRIMARY KEY, fingerprint TEXT UNIQUE NOT NULL, payload BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS exposure_meta(name TEXT PRIMARY KEY,value BLOB NOT NULL);
+            CREATE TABLE IF NOT EXISTS observations(id TEXT PRIMARY KEY, exposure_id TEXT NOT NULL REFERENCES exposures(id),payload BLOB NOT NULL);""")
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute("SELECT value FROM exposure_meta WHERE name='keycheck'").fetchone()
+            if row is None:
+                if db.execute('SELECT count(*) FROM exposures').fetchone()[0]:raise ValueError('Missing key metadata')
+                db.execute("INSERT INTO exposure_meta VALUES ('keycheck',?)",(_seal(self.key,b'ready',b'pg-exposure-keycheck-v1'),))
+            elif _open(self.key,row[0],b'pg-exposure-keycheck-v1')!=b'ready':raise ValueError('Invalid key')
+    @contextmanager
+    def db(self):
+        db=sqlite3.connect(self.path,timeout=10);db.row_factory=sqlite3.Row
+        db.execute('PRAGMA foreign_keys=ON')
+        try:
+            with db:yield db
+        finally:db.close()
+    def seal(self,i,data):
+        return _seal(self.key,json.dumps(data,ensure_ascii=False).encode(),aad(i))
+    def decode(self,i,data):
+        return json.loads(_open(self.key,data,aad(i)))
+    def event(self,db,i,outcome,now):
+        eid=str(uuid.uuid4())
+        db.execute('INSERT INTO observations VALUES (?,?,?)',(eid,i,self.seal(eid,{'outcome':outcome,'at':stamp(now)})))
+    def add(self,vault,profile_id,broker,url,attributes,*,attested=False,now=None):
+        if not attested:raise ValueError('Attest that the public listing was actually inspected')
+        profile=active_self(vault,profile_id)
+        broker.validate()
+        url=listing_url(url,broker)
+        listing=Listing(broker.id,'observed',url,attributes).validate(broker)
+        confidence=match(profile,listing)
+        if confidence==Match.NONE:raise ValueError('No matching identity; do not create an exposure')
+        now=now or now_utc()
+        fingerprint=hmac.new(self.index,json.dumps([profile_id,broker.id,url],separators=(',',':')).encode(),hashlib.sha256).hexdigest()
+        i=str(uuid.uuid4())
+        data={'profile_id':profile_id,'broker_id':broker.id,'url':url,'confidence':confidence.value,
+              'state':'observed_present' if confidence==Match.HIGH else 'identity_review_required',
+              'next_review':stamp(now+timedelta(days=30)),'updated':stamp(now)}
+        # Persist no observed raw personal attributes.
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT id FROM exposures WHERE fingerprint=?',(fingerprint,)).fetchone()
+            if row:return row['id']
+            db.execute('INSERT INTO exposures VALUES (?,?,?)',(i,fingerprint,self.seal(i,data)))
+            self.event(db,i,data['state'],now)
+        return i
+    def get(self,i):
+        with self.db() as db:
+            row=db.execute('SELECT payload FROM exposures WHERE id=?',(i,)).fetchone()
+            if not row:raise KeyError(i)
+            return self.decode(i,row['payload'])
+    def list(self,vault,now=None):
+        t=stamp(now or now_utc())
+        results=[]
+        with self.db() as db:
+            rows=db.execute('SELECT id,payload FROM exposures ORDER BY id').fetchall()
+        for row in rows:
+            data=self.decode(row['id'],row['payload'])
+            try:active_self(vault,data['profile_id']);active=True
+            except (KeyError,ValueError):active=False
+            results.append({'id':row['id'],'broker_id':data['broker_id'],'state':data['state'] if active else 'authorization_unavailable',
+                            'confidence':data['confidence'],'next_review':data['next_review'] if active else None,
+                            'due':bool(active and data['next_review'] and data['next_review']<=t)})
+        return results
+    def target(self,vault,i):
+        data=self.get(i);active_self(vault,data['profile_id']);return data['url']
+    def record(self,vault,i,outcome,*,attested=False,now=None):
+        if not attested:raise ValueError('Actual observation must be attested')
+        if outcome not in ('present','explicit_absence','blocked','uncertain'):
+            raise ValueError('Unsupported observation')
+        now=now or now_utc()
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT payload FROM exposures WHERE id=?',(i,)).fetchone()
+            if not row:raise KeyError(i)
+            data=self.decode(i,row['payload'])
+            active_self(vault,data['profile_id'])
+            if data['confidence']!=Match.HIGH.value and outcome in ('present','explicit_absence'):
+                raise ValueError('Identity is ambiguous; do not infer removal or recurrence')
+            old=data['state']
+            if outcome=='present':
+                state='observed_recurrence' if old=='operator_observed_absent' or data.get('last_conclusive')=='absent' else 'observed_present'
+                data['last_conclusive']='present'
+            elif outcome=='explicit_absence':
+                state='operator_observed_absent'
+                data['last_conclusive']='absent'
+            else:state='review_required'
+            data.update(state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=7 if outcome in ('blocked','uncertain') else 30)))
+            db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(i,data),i))
+            self.event(db,i,outcome,now)
+            return state
+    def history(self,vault,i):
+        self.target(vault,i)
+        with self.db() as db:
+            rows=db.execute('SELECT id,payload FROM observations WHERE exposure_id=? ORDER BY rowid',(i,)).fetchall()
+            return [self.decode(r['id'],r['payload']) for r in rows]
