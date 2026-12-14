@@ -51,3 +51,16 @@ class SearchTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.query(lambda *a:self.fail())
         self.c.set_paused(False,confirmed=True)
         with self.assertRaises(ValueError):self.query(lambda *a:b'x'*(512*1024+1))
+
+    def test_literal_consent_and_revocation_after_budget(self):
+        from unittest.mock import patch
+        for key in ('confirmed','billing_confirmed'):
+            with self.assertRaises(ValueError):self.query(lambda *a:self.fail(),**{key:1})
+        self.assertFalse((self.root/'search-budget.db').exists())
+        original=SearchBudget.reserve
+        def revoke(budget,now):
+            used=original(budget,now)
+            self.v.revoke(self.i)
+            return used
+        with patch.object(SearchBudget,'reserve',revoke):
+            with self.assertRaises(ValueError):self.query(lambda *a:self.fail('Unexpected disclosure'))

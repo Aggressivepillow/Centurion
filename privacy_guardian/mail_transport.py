@@ -70,6 +70,6 @@ def recent_headers(connection,limit=20,*,correlator=None):
     return result
 
 def mailbox_review(provider,address,token,*,dedicated_confirmed=False,limit=20,factory=None,correlator=None):
-    if not dedicated_confirmed: raise ValueError('Confirm this is a dedicated authorized mailbox')
+    if dedicated_confirmed is not True: raise ValueError('Confirm this is a dedicated authorized mailbox')
     with connect(provider,address,token,factory) as connection:
         return recent_headers(connection,limit,correlator=correlator)

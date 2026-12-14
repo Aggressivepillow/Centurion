@@ -96,7 +96,7 @@ def google_refresh(data):
     return creds.token,google_data(creds)
 
 def token_for_review(store,provider,*,confirmed=False,refresh_google=None,cache_factory=None,app_factory=None,include_revision=False):
-    if not confirmed:raise ValueError('Explicit mailbox review approval required')
+    if confirmed is not True:raise ValueError('Explicit mailbox review approval required')
     saved=store.read(provider)
     if saved is None:raise ValueError('No enrolled mailbox')
     revision,record=saved

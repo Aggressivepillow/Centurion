@@ -57,6 +57,6 @@ def send_exposure(root,vault,registry,delivery,operations,exposure_id,provider,s
                          transport=transport,today=today,exposure_id=exposure_id,preflight=preflight,credential_guard=credential_guard)
 
 def open_exposure_form(root,vault,registry,delivery,operations,exposure_id,*,confirmed=False,opener=None,today=None):
-    if not confirmed:raise ValueError('Explicit browser handoff approval required')
+    if confirmed is not True:raise ValueError('Explicit browser handoff approval required')
     row,_=eligible(root,vault,registry,delivery,operations,exposure_id,'review_official_form',today)
     return open_procedure(row['procedure_id'],confirmed=True,opener=opener,today=today)

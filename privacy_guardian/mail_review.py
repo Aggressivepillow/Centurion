@@ -30,7 +30,7 @@ def review_connection(connection,ledger,limit=20):
     return results
 
 def review_mailbox(provider,address,token,ledger,*,dedicated_confirmed=False,limit=20,factory=None):
-    if not dedicated_confirmed:raise ValueError('Dedicated mailbox authorization required')
+    if dedicated_confirmed is not True:raise ValueError('Dedicated mailbox authorization required')
     from .controls import require_running
     require_running(ledger.path.parent)
     with connect(provider,address,token,factory) as connection:

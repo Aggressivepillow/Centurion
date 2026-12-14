@@ -60,3 +60,18 @@ class OutboundTests(unittest.TestCase):
             def send_message(self,message,from_addr,to_addrs):assert to_addrs==['datarequest@traackr.com'];seen.append('send');return {}
         smtp_send('gmail','sender@example.invalid','test-token',msg,factory=Fake)
         self.assertEqual(seen,[('smtp.gmail.com',587),'ehlo','tls','ehlo','auth','send'])
+
+    def test_literal_approval_and_credential_callback_revocation(self):
+        self.assertEqual(self.send(lambda _:1)['state'],'cancelled')
+        self.assertEqual(self.l.list(),[])
+        def send(**kw):
+            return send_approved(self.v,self.l,self.i,'traackr-influencer','gmail','sender@example.invalid','test-token',approve=lambda _:True,transport=lambda *a:self.fail('Unexpected disclosure'),today=self.d,**kw)
+        with self.assertRaises(ValueError):send(dedicated_confirmed=1)
+        with self.assertRaises(ValueError):send(dedicated_confirmed=True,credential_guard=lambda:self.v.revoke(self.i))
+        self.assertEqual(self.l.list(),[])
+
+    def test_credential_callback_pause(self):
+        from privacy_guardian.controls import set_paused
+        with self.assertRaises(ValueError):
+            send_approved(self.v,self.l,self.i,'traackr-influencer','gmail','sender@example.invalid','test-token',approve=lambda _:True,dedicated_confirmed=True,credential_guard=lambda:set_paused(self.root,True,confirmed=True),transport=lambda *a:self.fail('Unexpected disclosure'),today=self.d)
+        self.assertEqual(self.l.list(),[])

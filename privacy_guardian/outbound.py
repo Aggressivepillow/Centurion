@@ -231,25 +231,27 @@ def smtp_send(provider,sender,token,message,factory=None):
 
 def send_approved(vault,ledger,profile_id,procedure_id,provider,sender,token,*,approve,dedicated_confirmed=False,email_index=0,transport=None,today=None,exposure_id=None,preflight=None,credential_guard=None):
     if vault.path.parent.resolve()!=ledger.path.parent.resolve():raise ValueError('Data directory mismatch')
-    if not dedicated_confirmed:raise ValueError('Dedicated authorized mailbox required')
+    if dedicated_confirmed is not True:raise ValueError('Dedicated authorized mailbox required')
     if provider not in HOSTS:raise ValueError('Unsupported provider')
     xoauth2(address(sender),token)
     msg=build_request(vault,profile_id,procedure_id,sender,email_index=email_index,today=today)
     # Freeze the exact candidate before calling the UI review callback.
     # Reject modifications to any header or content rather than sending a mutated object.
     frozen=msg.as_bytes(policy=policy.SMTP)
-    if not approve(msg):return {'state':'cancelled'}
+    if approve(msg) is not True:return {'state':'cancelled'}
     if msg.as_bytes(policy=policy.SMTP)!=frozen:
         raise ValueError('Request changed during approval')
     msg=BytesParser(policy=policy.default).parsebytes(frozen)
     # Re-read profile immediately before disclosure; reject changes/revocation.
-    current=build_request(vault,profile_id,procedure_id,sender,email_index=email_index,today=today)
-    if current.get_content().replace('\r\n','\n')!=msg.get_content().replace('\r\n','\n') or any(str(current[h])!=str(msg[h]) for h in ('From','To','Subject')):
-        raise ValueError('Profile changed; review again')
-    vault.require_external_actions()
-    if preflight is not None:preflight()
-    vault.require_external_actions()
+    def recheck():
+        if preflight is not None:preflight()
+        current=build_request(vault,profile_id,procedure_id,sender,email_index=email_index,today=today)
+        if current.get_content().replace('\r\n','\n')!=msg.get_content().replace('\r\n','\n') or any(str(current[h])!=str(msg[h]) for h in ('From','To','Subject')):
+            raise ValueError('Profile changed; review again')
+        vault.require_external_actions()
+    recheck()
     if credential_guard is not None:credential_guard()
+    recheck()
     request_id=ledger.reserve(profile_id,procedure_id,message_id=str(msg['Message-ID']),exposure_id=exposure_id)
     try:
         (transport or smtp_send)(provider,sender,token,msg)

@@ -4,7 +4,7 @@ from .mail_transport import mailbox_review
 
 SCOPES=['https://outlook.office.com/IMAP.AccessAsUser.All']
 def sign_in(client_id,*,confirmed=False,factory=None):
-    if not confirmed:raise ValueError('Confirm interactive dedicated mailbox sign-in')
+    if confirmed is not True:raise ValueError('Confirm interactive dedicated mailbox sign-in')
     try:client_id=str(uuid.UUID(client_id))
     except (ValueError,TypeError,AttributeError):raise ValueError('Valid public client application ID required')
     if factory is None:

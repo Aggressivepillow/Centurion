@@ -21,7 +21,7 @@ def load_config(path):
     return {'installed':{'client_id':cid,'client_secret':secret,'auth_uri':installed['auth_uri'],'token_uri':TOKEN,'redirect_uris':['http://localhost']}}
 
 def interactive_credentials(path,*,confirmed=False,factory=None):
-    if not confirmed:raise ValueError('Explicit dedicated mailbox consent required')
+    if confirmed is not True:raise ValueError('Explicit dedicated mailbox consent required')
     config=load_config(path)
     if factory is None:
         from google_auth_oauthlib.flow import InstalledAppFlow

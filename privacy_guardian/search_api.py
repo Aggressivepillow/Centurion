@@ -62,7 +62,7 @@ class SearchBudget:
         return count+1
 
 def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=False,transport=None,now=None):
-    if not confirmed or not billing_confirmed:
+    if confirmed is not True or billing_confirmed is not True:
         raise ValueError('Explicit self-search consent and provider billing limit confirmation required')
     root=Path(root)
     if root.resolve()!=vault.path.parent.resolve():raise ValueError('Vault directory mismatch')
@@ -83,6 +83,7 @@ def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=
     if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed')
     used=SearchBudget(root).reserve(now)
     vault.require_external_actions()
+    if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed before search')
     raw=(transport or request_api)(payload,key)
     if not isinstance(raw,bytes) or len(raw)>MAX_RESPONSE:raise ValueError('Invalid provider response')
     vault.require_external_actions()
