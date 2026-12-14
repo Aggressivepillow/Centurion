@@ -171,8 +171,9 @@ class App:
         self.observation=tk.StringVar(value='uncertain')
         ttk.Combobox(row,textvariable=self.observation,values=['present','explicit_absence','blocked','uncertain'],state='readonly').pack(side='left',padx=4)
         ttk.Button(row,text='Record actual observation',command=self.record_exposure).pack(side='left')
+        ttk.Button(row,text='Optional Brave API search',command=self.api_search_exposure).pack(side='left',padx=4)
         ttk.Button(row,text='Clear display',command=lambda:self.xt.delete(*self.xt.get_children())).pack(side='left',padx=4)
-        ttk.Label(self.exposures,text='A missing search result is not deletion. Record explicit absence only after checking the exact listing. No automatic scans.',wraplength=920).pack(anchor='w')
+        ttk.Label(self.exposures,text='Search candidates are not proof of exposure or deletion. Optional API results are transient. Record only independently inspected listings.',wraplength=920).pack(anchor='w')
     def show_review_queue(self):
         def show(v):
             items=review_queue(self.core.root,v)
@@ -192,6 +193,17 @@ class App:
         if not selected:return
         if not messagebox.askyesno('Search disclosure','Open a normal browser search disclosing your name and the selected broker domain to '+engine+'?'):return
         self.with_vault(lambda v:self.core.search_listing(v,*selected,engine,confirmed=True))
+    def api_search_exposure(self):
+        selected=self.exposure_selection()
+        if not selected:return
+        if not messagebox.askyesno('Optional Brave Search API','Use your own Brave Search API key? This discloses your name and the selected broker domain to Brave. Confirm that you reviewed the provider terms and set a provider-side billing limit that prevents charges. The local limit is 100 attempts per UTC month, not a billing guarantee. No search results are saved.'):return
+        key=self.ask_secret('Brave Search API key (not saved)')
+        if not key:return
+        def run(v):
+            result=self.core.search_candidates(v,*selected,key,confirmed=True,billing_confirmed=True)
+            messagebox.showinfo('Unverified candidates — Brave Search API',
+                '\n'.join(result['urls']) or 'No matching-domain candidates returned. This does not establish absence.')
+        self.with_vault(run)
     def add_exposure(self):
         selected=self.exposure_selection()
         if not selected:return

@@ -1,0 +1,101 @@
+"""Optional self-search using the documented Brave Web Search API.
+No stored search results, automatic page fetches, or automatic removal requests.
+"""
+import json
+import sqlite3
+import ssl
+from contextlib import closing
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
+from urllib.request import Request,build_opener,HTTPSHandler,HTTPRedirectHandler,ProxyHandler
+from urllib.error import HTTPError,URLError
+from .exposure import active_self,listing_url
+
+ENDPOINT='https://api.search.brave.com/res/v1/web/search'
+MAX_RESPONSE=512*1024
+MAX_MONTHLY=100
+MIN_GAP=60
+
+class NoRedirect(HTTPRedirectHandler):
+    def redirect_request(self,req,fp,code,msg,headers,newurl):
+        return None
+
+def request_api(payload,key):
+    # Fixed provider endpoint, POST body, TLS verification, no environment proxy or redirects.
+    req=Request(ENDPOINT,data=json.dumps(payload).encode(),method='POST',headers={
+        'X-Subscription-Token':key,'Content-Type':'application/json','Accept':'application/json',
+        'User-Agent':'PrivacyGuardian/0.22 (optional self-search)'})
+    opener=build_opener(ProxyHandler({}),NoRedirect(),HTTPSHandler(context=ssl.create_default_context()))
+    try:
+        with opener.open(req,timeout=15) as response:
+            if response.status!=200 or response.headers.get_content_type()!='application/json':
+                raise ValueError('Unexpected provider response')
+            raw=response.read(MAX_RESPONSE+1)
+    except (HTTPError,URLError,OSError) as exc:
+        # Never propagate a URL, API key, request, or response body to UI/logs.
+        raise ValueError('Search provider unavailable; no automatic retry') from None
+    return raw
+
+class SearchBudget:
+    def __init__(self,root):
+        self.path=Path(root)/'search-budget.db'
+    def reserve(self,now=None):
+        now=now or datetime.now(timezone.utc)
+        if now.tzinfo is None:raise ValueError('UTC-aware time required')
+        now=now.astimezone(timezone.utc)
+        month=now.strftime('%Y-%m')
+        with closing(sqlite3.connect(self.path,timeout=10)) as db:
+            with db:
+                db.execute('CREATE TABLE IF NOT EXISTS budget(id INTEGER PRIMARY KEY CHECK(id=1), month TEXT NOT NULL, attempts INTEGER NOT NULL, last_at TEXT NOT NULL)')
+                db.execute('BEGIN IMMEDIATE')
+                row=db.execute('SELECT month,attempts,last_at FROM budget WHERE id=1').fetchone()
+                count=0
+                if row:
+                    last=datetime.fromisoformat(row[2])
+                    if now-last<timedelta(seconds=MIN_GAP):
+                        raise ValueError('Search cooldown or clock rollback')
+                    if month<row[0]:raise ValueError('Clock rollback')
+                    if month==row[0]:count=row[1]
+                if count>=MAX_MONTHLY:raise ValueError('Local monthly search budget exhausted')
+                db.execute('INSERT INTO budget VALUES (1,?,?,?) ON CONFLICT(id) DO UPDATE SET month=excluded.month,attempts=excluded.attempts,last_at=excluded.last_at',(month,count+1,now.isoformat()))
+        return count+1
+
+def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=False,transport=None,now=None):
+    if not confirmed or not billing_confirmed:
+        raise ValueError('Explicit self-search consent and provider billing limit confirmation required')
+    root=Path(root)
+    if root.resolve()!=vault.path.parent.resolve():raise ValueError('Vault directory mismatch')
+    vault.require_external_actions()
+    profile=active_self(vault,profile_id)
+    broker.validate()
+    name=profile['attributes'].get('legal_name')
+    if isinstance(name,list):name=name[0] if name else ''
+    if not isinstance(name,str) or not name.strip() or len(name)>200 or any(not c.isprintable() or c in '"\\' for c in name):
+        raise ValueError('Valid self-profile name required')
+    if not isinstance(key,str) or not 1<=len(key)<=512 or any(not 33<=ord(c)<=126 for c in key):
+        raise ValueError('Valid API key required')
+    payload={'q':f'site:{broker.domain} "{name}"','count':10,'country':'US',
+             'search_lang':'en','text_decorations':False,'safesearch':'strict','result_filter':'web'}
+    # Reserve even failed attempts; never retry automatically or persist the query or results.
+    vault.require_external_actions()
+    if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed')
+    used=SearchBudget(root).reserve(now)
+    vault.require_external_actions()
+    raw=(transport or request_api)(payload,key)
+    if not isinstance(raw,bytes) or len(raw)>MAX_RESPONSE:raise ValueError('Invalid provider response')
+    data=json.loads(raw)
+    if not isinstance(data,dict):raise ValueError('Invalid provider response')
+    web=data.get('web',{})
+    if not isinstance(web,dict) or not isinstance(web.get('results',[]),list):
+        raise ValueError('Invalid search results')
+    urls=[]
+    for item in web.get('results',[])[:20]:
+        if not isinstance(item,dict):continue
+        try:url=listing_url(item.get('url'),broker)
+        except (ValueError,TypeError):continue
+        if url not in urls:urls.append(url)
+    # Only transient URLs, no snippets, names of other individuals or identity confidence.
+    # No claim that the returned pages contain the profile's data.
+    return {'mode':'unverified_search_candidates','provider':'Brave Search API',
+            'urls':urls[:10],'monthly_attempts':used,'monthly_limit':MAX_MONTHLY,
+            'exposure_verified':False,'removal_verified':False}

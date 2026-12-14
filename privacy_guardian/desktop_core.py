@@ -16,6 +16,7 @@ from .maintenance import health,change_local_passphrase
 from .controls import paused,set_paused,require_running
 from .planning import plan
 from .execution import inspect,send_exposure,open_exposure_form
+from .search_api import search as api_search
 
 def filter_brokers(rows,query='',category='All',priority='All'):
     q=query.strip().casefold()
@@ -78,6 +79,8 @@ class DesktopCore:
         return item
     def search_listing(self,vault,profile_id,broker_id,engine='google',*,confirmed=False,opener=None):
         return launch_search(vault,profile_id,self.broker(broker_id),engine,confirmed=confirmed,opener=opener)
+    def search_candidates(self,vault,profile_id,broker_id,key,**kwargs):
+        return api_search(self.root,vault,profile_id,self.broker(broker_id),key,**kwargs)
     def add_listing(self,vault,profile_id,broker_id,url,attrs,*,confirmed=False):
         return self.exposure_ledger(vault).add(vault,profile_id,self.broker(broker_id),url,attrs,attested=confirmed)
     def backup_identity(self,destination,passphrase):
