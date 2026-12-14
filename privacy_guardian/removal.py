@@ -19,7 +19,7 @@ TRANSITIONS={
     'approved':{'simulate_submit':'submitted','manual':'manual_required'},
     'submitted':{'confirm':'confirmed','absent':'verified_absent','inaccessible':'manual_required','followup':'submitted'},
     'confirmed':{'absent':'verified_absent','inaccessible':'manual_required','followup':'confirmed'},
-    'verified_absent':{'present':'recurrence','inaccessible':'manual_required'},
+    'verified_absent':{'present':'recurrence','inaccessible':'manual_required','still_absent':'verified_absent'},
     'recurrence':{'approve':'approved','reject':'rejected'},
     'manual_required':{'reopen':'review'},
     'rejected':{},
