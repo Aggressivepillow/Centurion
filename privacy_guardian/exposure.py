@@ -100,6 +100,7 @@ class ExposureLedger:
                 if db.execute('SELECT count(*) FROM exposures').fetchone()[0]:raise ValueError('Missing key metadata')
                 db.execute("INSERT INTO exposure_meta VALUES ('keycheck',?)",(_seal(self.key,b'ready',b'pg-exposure-keycheck-v1'),))
             elif _open(self.key,row[0],b'pg-exposure-keycheck-v1')!=b'ready':raise ValueError('Invalid key')
+            db.execute('CREATE INDEX IF NOT EXISTS observations_exposure ON observations(exposure_id)')
     @contextmanager
     def db(self):
         db=connect_local(self.path);db.row_factory=sqlite3.Row

@@ -148,3 +148,48 @@ class VerificationTests(unittest.TestCase):
         self.record(2)
         self.assertEqual(self.status(2)['guided_absence_checks'],1)
         self.assertEqual(self.status(2)['status'],'single_operator_observed_absence')
+
+    def test_large_synthetic_directory_and_sparse_claim_history(self):
+        from unittest.mock import patch
+        from privacy_guardian.exposure import ExposureLedger
+        from privacy_guardian.profile_report import report
+        from privacy_guardian.service_review import review
+        from privacy_guardian.backup_set import digest
+        from privacy_guardian import service_review
+        attrs=self.v.get(self.profile)['attributes']
+        broker=self.c.broker('spokeo')
+        # More than 1,000 directory entries already seeded by DesktopCore.
+        self.assertGreater(len(self.c.registry.list()),1000)
+        for n in range(100):
+            self.ledger.add(self.v,self.profile,broker,'https://spokeo.com/synthetic-'+str(n),attrs,attested=True,now=self.now)
+        original=ExposureLedger.history
+        visits=[]
+        def counted(ledger,vault,i):
+            visits.append(i)
+            return original(ledger,vault,i)
+        def read():
+            return report(self.root,self.v,self.profile,self.c.delivery,now=self.now)
+        with patch.object(ExposureLedger,'history',counted):
+            self.assertEqual(read()['listing_verification'],{'no_current_direct_completion_claim':101})
+            self.assertEqual(visits,[])
+            self.claim()
+            result=read()
+            self.assertEqual(result['listing_verification'],{'no_current_direct_completion_claim':100,'post_claim_listing_review_required':1})
+            self.assertEqual(visits,[self.i])
+            visits.clear()
+            rows=v.all_followup_rows(self.root,self.v,self.c.registry,self.c.delivery,now=self.now)
+            self.assertEqual([r['id'] for r in rows],[self.i])
+            self.assertEqual(visits,[self.i])
+        before=digest(self.root/'exposures.vault')
+        original_decode=service_review.observation_data
+        decoded=[]
+        def observation(key,eid,parent,blob):
+            decoded.append(parent)
+            return original_decode(key,eid,parent,blob)
+        with patch.object(service_review,'observation_data',side_effect=observation):
+            self.assertEqual(review(self.root,self.v.key,self.now)['post_claim_followup'],1)
+        self.assertEqual(decoded,[self.i])
+        self.assertEqual(digest(self.root/'exposures.vault'),before)
+        with self.ledger.db() as db:
+            plan=db.execute('EXPLAIN QUERY PLAN SELECT id,payload FROM observations WHERE exposure_id=? ORDER BY rowid',(self.i,)).fetchall()
+            self.assertTrue(any('observations_exposure' in row[3] for row in plan))

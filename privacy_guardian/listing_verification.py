@@ -1,5 +1,6 @@
 """Operator-guided post-claim listing checks. Never fetches pages or proves deletion."""
 from datetime import datetime,timezone,timedelta
+from collections import defaultdict
 from pathlib import Path
 from .exposure import ExposureLedger,active_self,listing_url
 from .request_reconciliation import listing_cases
@@ -25,6 +26,23 @@ def review(root,vault,registry,delivery,i,*,now=None):
     ledger,data,broker=context(root,vault,registry,delivery,i)
     return classify(ledger,vault,i,data,broker,delivery.list(),listing_cases(ledger),now=now)
 
+class ClaimIndex:
+    """Ephemeral exact-target lookup, never a persisted index or authorization."""
+    def __init__(self,requests,cases,*,now):
+        t=stamp(now)
+        self.email=defaultdict(list);self.forms=defaultdict(list)
+        for row in requests:
+            if row.get('exposure_id') and row['state']=='completion_claimed' and row['updated']<=t:
+                self.email[(row['exposure_id'],row['profile_id'])].append(row)
+        for i,case in cases:
+            if case['state']=='provider_claimed' and case['updated']<=t:
+                self.forms[(case['profile_id'],case['target'])].append((i,case))
+    def candidates(self,i,data):
+        return (self.email.get((i,data['profile_id']),()),
+                self.forms.get((data['profile_id'],data['url']),()))
+    def __bool__(self):
+        return bool(self.email or self.forms)
+
 def classify(ledger,vault,i,data,broker,requests,cases,*,now):
     """Read-only correlation of current claims and attested exact-listing observations."""
     t=stamp(now)
@@ -33,7 +51,9 @@ def classify(ledger,vault,i,data,broker,requests,cases,*,now):
     if broker.id!=data['broker_id'] or listing_url(data['url'],broker)!=data['url']:
         raise ValueError('Listing or registry changed')
     if ledger.get(i)!=data or data['updated']>t:raise ValueError('Listing changed or observation is later than review time')
-    result=classify_snapshot(i,data,broker,requests,cases,ledger.history(vault,i),now=now)
+    requests,cases=ClaimIndex(requests,cases,now=now).candidates(i,data)
+    observations=ledger.history(vault,i) if requests or cases else ()
+    result=classify_snapshot(i,data,broker,requests,cases,observations,now=now)
     active_self(vault,data['profile_id'])
     if ledger.get(i)!=data:raise ValueError('Listing changed during correlation')
     return result
@@ -128,13 +148,18 @@ def all_followup_rows(root,vault,registry,delivery,*,profile_id=None,now=None):
     now=now or datetime.now(timezone.utc);stamp(now)
     if not (root/'exposures.vault').is_file():return []
     ledger=ExposureLedger(root/'exposures.vault',vault.key)
+    claims=ClaimIndex(delivery.list(),listing_cases(ledger),now=now)
+    if not claims:
+        if profile_id is not None:active_self(vault,profile_id)
+        return []
     brokers={b.id:b for b in registry.list()}
-    requests=delivery.list();cases=listing_cases(ledger)
     rows=[]
     for item in ledger.list(vault,now):
         if item['state']=='authorization_unavailable':continue
         data=ledger.get(item['id'])
         if profile_id is not None and data['profile_id']!=profile_id:continue
+        requests,cases=claims.candidates(item['id'],data)
+        if not requests and not cases:continue
         broker=brokers.get(data['broker_id'])
         if broker is None:continue
         try:r=classify(ledger,vault,item['id'],data,broker,requests,cases,now=now)
