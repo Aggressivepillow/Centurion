@@ -10,7 +10,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from .vault import _open,_seal,_aad,CHECK_AAD
-from .exposure import aad
+from .exposure import aad,observation_data
 from .local_keys import create,unlock
 from .backup_set import regular,snapshot,check_db,digest
 
@@ -46,7 +46,7 @@ def exposures(path,old,new):
         for table in ('exposures','observations','discovery_watch','service_cases'):
             if table not in tables:continue
             indexed=table!='observations'
-            rows=db.execute('SELECT id,payload'+(',fingerprint' if indexed else '')+' FROM '+table).fetchall()
+            rows=db.execute('SELECT id,payload'+(',fingerprint' if indexed else ',exposure_id')+' FROM '+table).fetchall()
             counts[table]=len(rows)
             for row in rows:
                 i,blob=row[:2];raw=_open(ok,blob,aad(i));data=json.loads(raw)
@@ -55,6 +55,7 @@ def exposures(path,old,new):
                     if not hmac.compare_digest(row[2],fingerprint(oi,values)):raise ValueError('Source index mismatch')
                     db.execute('UPDATE '+table+' SET payload=?,fingerprint=? WHERE id=?',(_seal(nk,raw,aad(i)),fingerprint(ni,values),i))
                 else:
+                    observation_data(ok,i,row[2],blob)
                     # Excerpt digests cannot be recomputed without the intentionally discarded text.
                     # Retain historical evidence but label its old-key provenance.
                     evidence=data.get('evidence')

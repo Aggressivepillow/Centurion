@@ -24,7 +24,7 @@ def require_running(root):
     if p.exists() or p.is_symlink():raise ValueError('Inspection recovery: external actions disabled')
 
 def set_paused(root,value,*,confirmed=False):
-    if type(value) is not bool or not confirmed:raise ValueError('Explicit control confirmation required')
+    if type(value) is not bool or confirmed is not True:raise ValueError('Explicit control confirmation required')
     root=Path(root)
     if not root.is_dir():raise ValueError('Local data directory required')
     p=root/MARKER

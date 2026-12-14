@@ -130,3 +130,28 @@ class ExposureTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.l.target(other,i)
         with self.assertRaises(ValueError):self.l.add(other,self.i,self.b,self.url,self.attrs,attested=True)
         self.assertEqual(len(self.l.history(self.v,i)),1)
+
+    def test_observation_parent_binding_and_backup_integrity(self):
+        from privacy_guardian.backup_set import check_db
+        i=self.add()
+        j=self.l.add(self.v,self.i,self.b,'https://example.invalid/listing/other',self.attrs,attested=True,now=self.now)
+        self.assertEqual(self.l.history(self.v,i)[0]['exposure_id'],i)
+        with self.l.db() as db:
+            db.execute('UPDATE observations SET exposure_id=? WHERE exposure_id=?',(j,i))
+        with self.assertRaises(ValueError):self.l.history(self.v,j)
+        with self.assertRaises(ValueError):check_db(self.l.path,self.key,True)
+
+    def test_legacy_event_preserved_without_parent_binding(self):
+        i=self.add()
+        with self.l.db() as db:
+            row=db.execute('SELECT id,payload FROM observations WHERE exposure_id=?',(i,)).fetchone()
+            data=self.l.decode(row['id'],row['payload']);data.pop('exposure_id')
+            db.execute('UPDATE observations SET payload=? WHERE id=?',(self.l.seal(row['id'],data),row['id']))
+        self.assertNotIn('exposure_id',self.l.history(self.v,i)[0])
+        self.l.record(self.v,i,'explicit_absence',attested=True,now=self.now)
+        self.assertEqual(self.l.history(self.v,i)[-1]['exposure_id'],i)
+
+    def test_pause_requires_literal_confirmation(self):
+        from privacy_guardian.controls import set_paused,paused
+        with self.assertRaises(ValueError):set_paused(self.root,True,confirmed=1)
+        self.assertFalse(paused(self.root))

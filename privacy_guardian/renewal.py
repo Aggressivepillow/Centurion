@@ -35,6 +35,8 @@ def eligible(root,vault,registry,delivery,operations,request_id,*,now=None,today
     for event in history:
         when=event['at']
         if not row['updated']<when<=t:continue
+        if event.get('exposure_id')!=row['exposure_id']:
+            absence=positive=None;continue
         if event['outcome']=='explicit_absence':absence=when;positive=None
         elif absence and when>absence and event['outcome'] in ('present','excerpt_corroborated_presence','identity_corroborated'):
             positive=when

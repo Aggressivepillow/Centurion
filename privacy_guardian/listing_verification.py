@@ -64,6 +64,8 @@ def classify_snapshot(i,data,broker,requests,cases,observations,*,now):
     for event in observations:
         at=event['at']
         if claim is None or at<=claim or at>t:continue
+        if event.get('exposure_id')!=i:
+            first=last=None;n=0;continue
         evidence=event.get('evidence') or {}
         guided=(event['outcome']=='explicit_absence'
                 and evidence.get('method')=='operator_guided_exact_listing_review'

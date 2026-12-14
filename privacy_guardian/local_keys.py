@@ -47,7 +47,7 @@ def unlock(path,passphrase):
 
 def change_passphrase(path,old,new,*,confirmed=False,validate=None):
     """Rewrap the SAME data key atomically. Does not rotate database encryption keys."""
-    if not confirmed:raise ValueError('Explicit passphrase change authorization required')
+    if confirmed is not True:raise ValueError('Explicit passphrase change authorization required')
     if old==new:raise ValueError('Choose a different passphrase')
     p=Path(path)
     if not p.is_file() or p.is_symlink():raise ValueError('Invalid key file')

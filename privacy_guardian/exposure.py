@@ -76,6 +76,13 @@ def review_delay(state):
 
 def aad(i):return b'pg-exposure-v1:'+i.encode('ascii')
 
+def observation_data(key,event_id,exposure_id,blob):
+    """Validate authenticated parent binding; legacy events remain unbound."""
+    data=json.loads(_open(key,blob,aad(event_id)))
+    if 'exposure_id' in data and data['exposure_id']!=exposure_id:
+        raise ValueError('Observation parent binding mismatch')
+    return data
+
 class ExposureLedger:
     def __init__(self,path,key):
         if not isinstance(key,bytes) or len(key)!=32:raise ValueError('Vault key required')
@@ -105,7 +112,7 @@ class ExposureLedger:
         return json.loads(_open(self.key,data,aad(i)))
     def event(self,db,i,outcome,now,*,evidence=None):
         eid=str(uuid.uuid4())
-        data={'outcome':outcome,'at':stamp(now)}
+        data={'outcome':outcome,'at':stamp(now),'exposure_id':i}
         if evidence is not None:data['evidence']=evidence
         db.execute('INSERT INTO observations VALUES (?,?,?)',(eid,i,self.seal(eid,data)))
     def check_vault(self,vault):
@@ -278,4 +285,4 @@ class ExposureLedger:
         data=self.get(i);active_self(vault,data['profile_id'])
         with self.db() as db:
             rows=db.execute('SELECT id,payload FROM observations WHERE exposure_id=? ORDER BY rowid',(i,)).fetchall()
-            return [self.decode(r['id'],r['payload']) for r in rows]
+            return [observation_data(self.key,r['id'],i,r['payload']) for r in rows]

@@ -136,3 +136,15 @@ class VerificationTests(unittest.TestCase):
         self.record(1);check(1,0);check(2,1)
         self.record(2);check(2,0);check(32,1)
         self.v.revoke(self.profile);check(32,0)
+
+    def test_legacy_absence_not_used_as_bound_verification(self):
+        self.claim();self.record(1)
+        with self.ledger.db() as db:
+            for row in db.execute('SELECT id,payload FROM observations WHERE exposure_id=?',(self.i,)).fetchall():
+                data=self.ledger.decode(row['id'],row['payload']);data.pop('exposure_id',None)
+                db.execute('UPDATE observations SET payload=? WHERE id=?',(self.ledger.seal(row['id'],data),row['id']))
+        self.assertEqual(self.status(1)['guided_absence_checks'],0)
+        self.assertEqual(self.status(1)['status'],'post_claim_listing_review_required')
+        self.record(2)
+        self.assertEqual(self.status(2)['guided_absence_checks'],1)
+        self.assertEqual(self.status(2)['status'],'single_operator_observed_absence')

@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from .local_keys import unlock
 from .vault import _open,_aad,CHECK_AAD
-from .exposure import aad
+from .exposure import aad,observation_data
 
 NAMES={'identity.key','identity.vault','exposures.vault'}
 REQUIRED={'identity.key','identity.vault'}
@@ -49,9 +49,14 @@ def check_db(path,key,exposure=False):
             tables=['exposures','observations']
             for optional in ('discovery_watch','service_cases'):
                 if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",(optional,)).fetchone():tables.append(optional)
+            if db.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('Broken observation references')
             for table in tables:
-                for i,blob in db.execute('SELECT id,payload FROM '+table):
-                    json.loads(_open(k,blob,aad(i)))
+                if table=='observations':
+                    for i,parent,blob in db.execute('SELECT id,exposure_id,payload FROM observations'):
+                        observation_data(k,i,parent,blob)
+                else:
+                    for i,blob in db.execute('SELECT id,payload FROM '+table):
+                        json.loads(_open(k,blob,aad(i)))
         else:
             row=db.execute("SELECT value FROM metadata WHERE name='key_check'").fetchone()
             if not row or _open(key,row[0],CHECK_AAD)!=b'vault-ready':raise ValueError('Identity key mismatch')

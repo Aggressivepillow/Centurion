@@ -8,7 +8,7 @@ from pathlib import Path
 from datetime import datetime,timezone
 from .backup_set import read_db,digest
 from .vault import _open,_aad,CHECK_AAD
-from .exposure import aad
+from .exposure import aad,observation_data
 from .rotation import derive
 from .removal import stamp
 from .controls import require_running
@@ -74,7 +74,7 @@ def review(root,key,now,*,detailed=False):
                 for i,blob in db.execute('SELECT id,payload FROM exposures'):
                     data=json.loads(_open(k,blob,aad(i)))
                     if data['profile_id'] not in active or data['broker_id'] not in brokers:continue
-                    observations=[json.loads(_open(k,payload,aad(eid))) for eid,payload in db.execute('SELECT id,payload FROM observations WHERE exposure_id=? ORDER BY rowid',(i,))]
+                    observations=[observation_data(k,eid,i,payload) for eid,payload in db.execute('SELECT id,payload FROM observations WHERE exposure_id=? ORDER BY rowid',(i,))]
                     try:r=classify_snapshot(i,data,brokers[data['broker_id']],claims,cases,observations,now=now)
                     except (ValueError,KeyError):continue
                     if r['followup_is_due']:
