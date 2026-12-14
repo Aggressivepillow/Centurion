@@ -1,6 +1,10 @@
 """Transparent local work prioritization; never a calibrated privacy risk score."""
 
 RULES=(
+    ('possible_reappearance','discovery_patterns',('potential_match_after_no_results',),'Medium',4,'Possible exposure after no-results search','Corroborate the actual listing; do not assume recurrence.'),
+    ('repeated_possible_match','discovery_patterns',('repeated_potential_match',),'Medium',3,'Repeated possible matches','Inspect the specific listing and corroborate identity.'),
+    ('due_possible_match','discovery_patterns',('due_potential_match',),'Medium',3,'Due potential-match reviews','Review the due watch and inspect actual evidence.'),
+    ('repeated_access_limits','discovery_patterns',('repeated_access_limit',),'Medium',2,'Repeated discovery access limits','Try another approved search method; do not bypass access controls.'),
     ('adult_case_reviews','adult_subject_cases',('due',),'Medium',2,'Due adult subject case reviews','Ask the adult subject for an update if permission is current; record locally.'),
     ('observed_recurrence','exposures',('observed_recurrence',),'High',5,'Reappeared listing','Inspect listing; review prior request and eligible follow-up.'),
     ('observed_present','exposures',('observed_present',),'High',4,'Observed listing present','Review evidence and official removal route.'),

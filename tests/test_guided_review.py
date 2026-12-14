@@ -41,3 +41,29 @@ class GuidedTests(unittest.TestCase):
         w=watch.add(self.i,self.c.broker('apollo'),confirmed=True,now=self.now-timedelta(days=1))
         s=self.session();watch.record(w,'deferred',attested=True,now=self.now)
         with self.assertRaises(ValueError):s.launch('apollo','google',confirmed=True,now=self.now,opener=lambda u:self.fail())
+
+    def test_due_pattern_priority_and_profile_report(self):
+        from privacy_guardian.discovery_workbench import due_group
+        from privacy_guardian.profile_report import report
+        from privacy_guardian.risk_triage import prioritize
+        from privacy_guardian.review_queue import queue
+        watch=self.c.discovery_watch(self.v)
+        older=self.now-timedelta(days=40)
+        a=watch.add(self.i,self.c.broker('apollo'),confirmed=True,now=older)
+        watch.record(a,'no_results',attested=True,now=older)
+        b=watch.add(self.i,self.c.broker('zoominfo'),confirmed=True,now=self.now-timedelta(days=10))
+        watch.record(b,'no_results',attested=True,now=self.now-timedelta(days=10))
+        watch.record(b,'potential_match',attested=True,now=self.now-timedelta(days=8))
+        before=watch.get(b)
+        s=self.session()
+        self.assertEqual(s.items()[0]['id'],'zoominfo')
+        self.assertEqual(due_group(self.root,self.v,self.c.registry,self.i,now=self.now,include_research=True)[0],'zoominfo')
+        self.assertEqual(queue(self.root,self.v,self.now)[0]['id'],b)
+        data=report(self.root,self.v,self.i,self.c.delivery,now=self.now)
+        self.assertEqual(data['discovery_patterns']['potential_match_after_no_results'],1)
+        self.assertEqual(data['discovery_patterns']['due_potential_match'],1)
+        row=next(x for x in prioritize(data)['items'] if x['code']=='possible_reappearance')
+        self.assertEqual(row['priority'],'Medium')
+        self.assertEqual(watch.get(b),before)
+        other=self.v.put({'legal_name':'Other Synthetic Person'},'self')
+        self.assertEqual(report(self.root,self.v,other,self.c.delivery,now=self.now)['discovery_patterns'],{})

@@ -90,6 +90,16 @@ class DiscoveryWatch:
         if len(outcomes)>=2 and all(o in ('blocked','paywalled') for o in outcomes[-2:]):return 'repeated_access_limit'
         return 'no_specific_pattern'
 
+    @classmethod
+    def review_priority(cls,data):
+        """Rank already-due work only; never infer a confirmed exposure."""
+        pattern=cls.pattern(data)
+        if pattern=='potential_match_after_no_results':return 0
+        if pattern=='repeated_potential_match':return 1
+        if data['last_outcome']=='potential_match':return 2
+        if pattern=='repeated_access_limit':return 3
+        return 4
+
     def launch(self,i,registry,engine='google',*,confirmed=False,opener=None,approved_names=None,approved_addresses=None,address_confirmed=False):
         if confirmed is not True:raise ValueError('Explicit search disclosure approval required')
         if registry.path.parent.resolve()!=self.vault.path.parent.resolve():raise ValueError('Registry directory mismatch')

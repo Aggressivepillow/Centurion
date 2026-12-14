@@ -134,5 +134,5 @@ def due_group(root,vault,registry,profile_id,*,now=None,include_research=False):
         if not row['due']:continue
         data=watch.get(row['id']);b=allowed.get(data['broker_id'])
         if b and data['profile_id']==profile_id and data['domain']==b.domain:
-            eligible.append((data['next_review'],b.priority!='high',b.id))
-    return [bid for _,_,bid in sorted(set(eligible))[:MAX_GROUP]]
+            eligible.append((watch.review_priority(data),data['next_review'],b.priority!='high',b.id))
+    return [bid for _,_,_,bid in sorted(set(eligible))[:MAX_GROUP]]

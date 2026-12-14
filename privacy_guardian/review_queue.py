@@ -11,7 +11,8 @@ def priority(row):
     if kind in ('authorization_review','adult_consent_review'):return 0
     if kind=='email_review' and state in ('reserved','followup_reserved','delivery_uncertain'):return 1
     if state in ('observed_recurrence','recurrence'):return 2
-    return 3
+    if kind=='discovery_review' and state=='potential_match':return 3
+    return 4
 
 def order_key(row):
     return (priority(row),row['due'] is not None,row['due'] or '',row['kind'],row['id'])

@@ -23,10 +23,10 @@ class Session:
         candidates=[]
         for b in work.routes(registry,today=self.started.date(),include_research=True):
             prior=existing.get(b.domain,[])
-            if not prior:candidates.append(((1,'',b.priority!='high',b.name.casefold(),b.id),b,None,None))
+            if not prior:candidates.append(((1,4,'',b.priority!='high',b.name.casefold(),b.id),b,None,None))
             elif len(prior)==1:
                 row,data=prior[0]
-                if row['due'] and data['broker_id']==b.id:candidates.append(((0,row['next_review'],b.priority!='high',b.name.casefold(),b.id),b,row['id'],data))
+                if row['due'] and data['broker_id']==b.id:candidates.append(((0,DiscoveryWatch.review_priority(data),row['next_review'],b.priority!='high',b.name.casefold(),b.id),b,row['id'],data))
         self.entries={b.id:{'broker':b,'watch_id':wid,'prior':prior,'result':None,'launched':False} for _,b,wid,prior in sorted(candidates,key=lambda x:x[0])[:work.MAX_GROUP]}
 
     def guard(self,bid,now):

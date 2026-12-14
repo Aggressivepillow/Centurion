@@ -26,12 +26,18 @@ def report(root,vault,profile_id,delivery,*,now=None):
         if data is not None:result['adult_subject_cases']=data
         return result
     active_self(vault,profile_id)
-    exposures=[];watches=[];services=[]
+    exposures=[];watches=[];services=[];patterns=Counter()
     if (root/'exposures.vault').exists():
         l=ExposureLedger(root/'exposures.vault',vault.key)
         exposures=[x for x in l.list(vault,now) if x['state']!='authorization_unavailable' and l.get(x['id'])['profile_id']==profile_id]
         w=DiscoveryWatch(root,vault)
-        watches=[x for x in w.list(now) if x['state']=='active' and w.get(x['id'])['profile_id']==profile_id]
+        for x in w.list(now):
+            if x['state']!='active':continue
+            data=w.get(x['id'])
+            if data['profile_id']!=profile_id:continue
+            watches.append(x)
+            patterns[w.pattern(data)]+=1
+            if x['due'] and data['last_outcome']=='potential_match':patterns['due_potential_match']+=1
         s=ServiceCases(root,vault)
         services=[x for x in s.list(now) if x['state']!='authorization_unavailable' and s.get(x['id'])['profile_id']==profile_id]
     e=Counter(x['state'] for x in exposures)
@@ -39,6 +45,7 @@ def report(root,vault,profile_id,delivery,*,now=None):
     phone=rows(vault,profile_id,now=now)
     result.update(exposures=dict(e,total=len(exposures),due=sum(x['due'] for x in exposures)),
                   email_request_states=dict(req),discovery={'tracked':len(watches),'due':sum(x['due'] for x in watches)},
+                  discovery_patterns=dict(patterns),
                   privacy_services={'tracked':len(services),'due':sum(x['due'] for x in services)},
                   phone_privacy={'registry_entries':len(phone),'registration_confirmed':sum(x['state']=='registration_confirmed' for x in phone),'due':sum(x['due'] for x in phone)})
     active_self(vault,profile_id)
