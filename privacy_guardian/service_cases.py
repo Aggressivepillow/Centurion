@@ -63,7 +63,7 @@ class ServiceCases:
                 except (ValueError,KeyError):active=False
                 result.append({'id':i,'service_id':data['service_id'] if active else None,'state':data['state'] if active else 'authorization_unavailable','next_review':data['next_review'] if active else None,'due':bool(active and data['next_review'] and data['next_review']<=t)})
         return result
-    def record(self,i,state,*,attested=False,now=None):
+    def record(self,i,state,*,attested=False,now=None,expected=None):
         if attested is not True:raise ValueError('Explicit actual-event attestation required')
         now=now or datetime.now(timezone.utc);t=stamp(now)
         with self.ledger.db() as db:
@@ -71,6 +71,7 @@ class ServiceCases:
             row=db.execute('SELECT payload FROM service_cases WHERE id=?',(i,)).fetchone()
             if not row:raise KeyError(i)
             data=self.ledger.decode(i,row['payload']);active_self(self.vault,data['profile_id'])
+            if expected is not None and data!=expected:raise ValueError('Privacy service changed during review')
             outcome=OUTCOMES[service(data['service_id']).scope]
             old=data['state']
             allowed={'planned':{'submitted','review_required',outcome},'submitted':{'provider_claimed','review_required',outcome},'provider_claimed':{'review_required',outcome},'review_required':{'submitted','provider_claimed',outcome},'recurrence':{'submitted','review_required',outcome},outcome:{'review_required','recurrence',outcome}}

@@ -470,11 +470,54 @@ class App:
         self.with_vault(run)
     def show_review_queue(self):
         def show(v):
-            items=review_queue(self.core.root,v)
-            counts={}
-            for item in items:counts[item['kind']]=counts.get(item['kind'],0)+1
-            detail='\n'.join(k+': '+str(n) for k,n in sorted(counts.items()))
-            messagebox.showinfo('All due reviews',detail or 'No currently due reviews. This does not prove no exposure.')
+            from .review_desk import Desk
+            desk=Desk(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations)
+            dialog=tk.Toplevel(self.w);dialog.title('Due review workbench');dialog.geometry('960x560')
+            ttk.Label(dialog,text='Review due items from all local trackers. Opening a page does not complete a task. No automatic sends, submissions or removal claims.',wraplength=900).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('Review type',200),('State',240),('Due UTC',250),('Record ID',220)])
+            rows={};selected=[None]
+            info=tk.StringVar(value='Select a due task.')
+            ttk.Label(dialog,textvariable=info,wraplength=900).pack(anchor='w',padx=10,pady=6)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',padx=10,pady=4)
+            action=tk.StringVar();actionbox=ttk.Combobox(bar,textvariable=action,state='readonly',width=30);actionbox.pack(side='left',padx=4)
+            visit=tk.StringVar();visitbox=ttk.Combobox(bar,textvariable=visit,state='readonly',width=15);visitbox.pack(side='left',padx=4)
+            def choose(event=None):
+                selected[0]=None;actionbox['values']=();visitbox['values']=();action.set('');visit.set('')
+                key=self.selected(tree)
+                if not key or key not in rows:return
+                try:
+                    item=rows[key];r=desk.snapshot(item['kind'],item['id'])
+                    if r['item']!=item:raise ValueError('Refresh')
+                    selected[0]=r;info.set(r['label']+' — '+item['state'].replace('_',' ')+'; no removal verified.')
+                    actionbox['values']=r['actions'];visitbox['values']=r['visit']
+                    if r['actions']:action.set(r['actions'][0])
+                    if r['visit']:visit.set(r['visit'][0])
+                except Exception:info.set('Task changed or unavailable. Refresh.')
+            def refresh():
+                rows.clear();tree.delete(*tree.get_children());selected[0]=None
+                for n,item in enumerate(desk.items()):
+                    k=str(n);rows[k]=item;tree.insert('','end',iid=k,values=(item['kind'],item['state'],item['due'] or 'Needs review',item['id']))
+                info.set(str(len(rows))+' due reviews; select a task.');choose()
+            def record():
+                r=selected[0]
+                if not r or not action.get():return
+                if not messagebox.askyesno('Actual event','Confirm this exact outcome actually occurred: '+action.get()+'. This is not verified deletion.',parent=dialog):return
+                try:
+                    desk.record(r,action.get(),attested=True);refresh()
+                    self.refresh_due();self.refresh_delivery();self.render_exposures(v)
+                except Exception:messagebox.showerror('Due review','Operation rejected or task changed. Refresh before retry.',parent=dialog)
+            def launch():
+                r=selected[0]
+                if not r or not visit.get():return
+                if not messagebox.askyesno('Browser handoff','Open the selected listing or guide, or disclose your name and broker domain to the selected search engine? No request submitted or task completed.',parent=dialog):return
+                try:desk.visit(r,visit.get(),confirmed=True)
+                except Exception:messagebox.showerror('Due review','Visit rejected or unavailable.',parent=dialog)
+            ttk.Button(bar,text='Record actual outcome',command=record).pack(side='left',padx=4)
+            ttk.Button(bar,text='Open selected',command=launch).pack(side='left',padx=4)
+            ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
+            ttk.Label(dialog,text='For presence/absence evidence, uncertain deliveries, and other specialized outcomes, use the original tracker. Legacy manual requests are not attributed to a profile.',wraplength=900).pack(anchor='w',padx=10,pady=6)
+            tree.bind('<<TreeviewSelect>>',choose);refresh()
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
     def exposure_selection(self):
         broker=self.selected(self.bt);profile=self.selected(self.pt)

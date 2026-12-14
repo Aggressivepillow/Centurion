@@ -59,7 +59,7 @@ class DiscoveryWatch:
         broker=next((b for b in registry.list() if b.id==data['broker_id']),None)
         if not broker or broker.domain!=data['domain']:raise ValueError('Broker changed; review watch')
         return launch_search(self.vault,data['profile_id'],broker,engine,confirmed=True,opener=opener)
-    def record(self,i,outcome,*,attested=False,now=None):
+    def record(self,i,outcome,*,attested=False,now=None,expected=None):
         if not attested or outcome not in OUTCOMES:raise ValueError('Actual review outcome must be attested')
         now=now or datetime.now(timezone.utc)
         with self.ledger.db() as db:
@@ -68,6 +68,7 @@ class DiscoveryWatch:
             if not row:raise KeyError(i)
             data=self.ledger.decode(i,row['payload'])
             active_self(self.vault,data['profile_id'])
+            if expected is not None and data!=expected:raise ValueError('Watch changed during review')
             delay=data['interval_days'] if outcome=='reviewed' else 7
             data.update(last_outcome=outcome,next_review=stamp(now+timedelta(days=delay)))
             db.execute('UPDATE discovery_watch SET payload=? WHERE id=?',(self.ledger.seal(i,data),i))

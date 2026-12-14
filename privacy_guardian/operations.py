@@ -53,7 +53,7 @@ class Operations:
             db.execute('BEGIN IMMEDIATE')
             if db.execute('INSERT OR IGNORE INTO tracked VALUES (?,?,?,?)',(procedure_id,'not_started',None,t)).rowcount:
                 db.execute('INSERT INTO history(procedure_id,action,at) VALUES (?,?,?)',(procedure_id,'start',t))
-    def record(self,procedure_id,action,*,attested=False,now=None):
+    def record(self,procedure_id,action,*,attested=False,now=None,expected=None):
         if not attested: raise ValueError('Operator must attest that this event actually occurred')
         now=now or now_utc()
         t=stamp(now)
@@ -61,6 +61,8 @@ class Operations:
             db.execute('BEGIN IMMEDIATE')
             row=db.execute('SELECT * FROM tracked WHERE procedure_id=?',(procedure_id,)).fetchone()
             if not row: raise ValueError('Start tracking first')
+            if expected is not None and dict(row)!=expected:raise ValueError('Manual request changed during review')
+            if t<row['updated']:raise ValueError('Stale review timestamp')
             state=ACTIONS.get(row['state'],{}).get(action)
             if not state: raise ValueError('Invalid transition')
             if action in ('record_followup','record_recheck') and (not row['due'] or t<row['due']):

@@ -1,0 +1,96 @@
+"""Actionable local due queue. No outbound action without a distinct visit approval."""
+from datetime import datetime,timezone
+from pathlib import Path
+from .review_queue import queue
+from .exposure import ExposureLedger,active_self,listing_url
+from .discovery_watch import DiscoveryWatch
+from .service_cases import ServiceCases,OUTCOMES,GUIDES
+from .services import service
+from .operations import Operations,PROCEDURES,ACTIONS
+from .outbound import DeliveryLedger
+from .listing_verification import open_original
+
+# Deliberately omit reserved/in-flight resolution, resubmission, and repeat
+# completion claims. The specialized tracker remains available for reconciliation.
+EMAIL_ACTIONS={'smtp_accepted':('acknowledged','completion_claimed','manual_review'),
+               'acknowledged':('completion_claimed','manual_review'),
+               'completion_claimed':('manual_review',),
+               'recurrence':('manual_review',),
+               'manual_review':('acknowledged','completion_claimed')}
+
+class Desk:
+    def __init__(self,root,vault,registry,delivery,operations):
+        self.root=Path(root).resolve();self.vault=vault;self.registry=registry
+        self.delivery=delivery;self.operations=operations
+        if any(p.resolve()!=self.root for p in (vault.path.parent,registry.path.parent,delivery.path.parent,operations.path.parent)):
+            raise ValueError('Data directory mismatch')
+    def items(self,now=None):
+        return queue(self.root,self.vault,now)
+    def due(self,kind,i,now):
+        item=next((r for r in self.items(now) if r['kind']==kind and r['id']==i),None)
+        if item is None:raise ValueError('Task no longer due; refresh')
+        return item
+    def snapshot(self,kind,i,*,now=None):
+        now=now or datetime.now(timezone.utc)
+        item=self.due(kind,i,now)
+        actions=();visit=();label=kind;data=None
+        if kind=='manual_request':
+            data=next(r for r in self.operations.status(now)['due'] if r['procedure_id']==i)
+            label=PROCEDURES[i]['broker']+' (legacy, unattributed)'
+            # No new submissions or generic recheck that could be mistaken for verification.
+            actions=tuple(a for a in ACTIONS.get(data['state'],{}) if a in ('record_acknowledged','record_completion_claim','record_denied','record_uncertain'))
+        elif kind=='email_review':
+            data=next(r for r in self.delivery.due(now) if r['id']==i)
+            active_self(self.vault,data['profile_id'])
+            label=data['procedure_id']
+            actions=EMAIL_ACTIONS.get(data['state'],())
+        elif kind=='listing_review':
+            ledger=ExposureLedger(self.root/'exposures.vault',self.vault.key);data=ledger.get(i)
+            active_self(self.vault,data['profile_id'])
+            broker=next(b for b in self.registry.list() if b.id==data['broker_id'])
+            listing_url(data['url'],broker);label=broker.name
+            actions=('blocked','uncertain');visit=('listing',)
+        elif kind=='discovery_review':
+            watch=DiscoveryWatch(self.root,self.vault);data=watch.get(i)
+            active_self(self.vault,data['profile_id'])
+            broker=next(b for b in self.registry.list() if b.id==data['broker_id'] and b.domain==data['domain'])
+            label=broker.name;actions=('reviewed','blocked','deferred');visit=('google','bing')
+        elif kind=='privacy_service_review':
+            data=ServiceCases(self.root,self.vault).get(i);s=service(data['service_id'])
+            label=s.name;outcome=OUTCOMES[s.scope]
+            old=data['state']
+            # Do not fabricate submission, recurrence or listing absence from a queue action.
+            actions=('review_required',) if old!='review_required' else ()
+            if old in ('submitted','review_required'):actions+=('provider_claimed',)
+            if data['service_id'] in GUIDES:visit=('guide',)
+        elif kind=='authorization_review':
+            label='Authorization unavailable — no action'
+        else:raise ValueError('Unknown queue kind')
+        return {'item':item,'label':label,'actions':actions,'visit':visit,'snapshot':data}
+    def current(self,selected,now):
+        current=self.snapshot(selected['item']['kind'],selected['item']['id'],now=now)
+        if current!=selected:raise ValueError('Task changed; refresh and review')
+        return current
+    def record(self,selected,action,*,attested=False,now=None):
+        if attested is not True:raise ValueError('Explicit actual-event attestation required')
+        now=now or datetime.now(timezone.utc)
+        current=self.current(selected,now)
+        if action not in current['actions']:raise ValueError('Action unavailable in due queue')
+        kind=current['item']['kind'];i=current['item']['id'];data=current['snapshot']
+        if kind=='manual_request':return self.operations.record(i,action,attested=True,now=now,expected=data)
+        if kind=='email_review':return self.delivery.review(i,action,attested=True,now=now,expected=data,vault=self.vault)
+        if kind=='listing_review':return ExposureLedger(self.root/'exposures.vault',self.vault.key).record(self.vault,i,action,attested=True,now=now,expected=data)
+        if kind=='discovery_review':return DiscoveryWatch(self.root,self.vault).record(i,action,attested=True,now=now,expected=data)
+        if kind=='privacy_service_review':return ServiceCases(self.root,self.vault).record(i,action,attested=True,now=now,expected=data)
+        raise ValueError('Review unavailable')
+    def visit(self,selected,action,*,confirmed=False,now=None,opener=None):
+        if confirmed is not True:raise ValueError('Explicit browser handoff required')
+        self.vault.require_external_actions()
+        now=now or datetime.now(timezone.utc)
+        current=self.current(selected,now)
+        if action not in current['visit']:raise ValueError('Visit unavailable')
+        i=current['item']['id']
+        if action=='listing':return open_original(self.root,self.vault,self.registry,self.delivery,i,confirmed=True,opener=opener)
+        if action in ('google','bing'):return DiscoveryWatch(self.root,self.vault).launch(i,self.registry,action,confirmed=True,opener=opener)
+        if action=='guide':return ServiceCases(self.root,self.vault).guide(i,confirmed=True,opener=opener,today=now.date())
+        raise ValueError('Unknown visit')

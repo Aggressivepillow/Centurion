@@ -176,7 +176,7 @@ class DeliveryLedger:
             digest=message_digest(message_id)
             rows=db.execute('SELECT id,procedure_id,state FROM delivery WHERE message_digest=? OR renewal_digest=? UNION SELECT d.id,d.procedure_id,d.state FROM delivery d JOIN followup f ON f.request_id=d.id WHERE f.message_digest=?',(digest,digest,digest)).fetchall()
             return dict(rows[0]) if len(rows)==1 else None
-    def review(self,request_id,event,*,attested=False,now=None):
+    def review(self,request_id,event,*,attested=False,now=None,expected=None,vault=None):
         if not attested: raise ValueError('Explicit operator attestation required')
         transitions={
             'smtp_accepted':{'acknowledged','completion_claimed','manual_review'},
@@ -191,9 +191,15 @@ class DeliveryLedger:
         now=now or datetime.now(timezone.utc)
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
-            row=db.execute('SELECT state FROM delivery WHERE id=?',(request_id,)).fetchone()
+            row=db.execute('SELECT * FROM delivery WHERE id=?',(request_id,)).fetchone()
+            if row and expected is not None and dict(row)!=expected:raise ValueError('Email request changed during review')
+            if row and vault is not None:
+                from .exposure import active_self
+                if vault.path.parent.resolve()!=self.path.parent.resolve():raise ValueError('Data directory mismatch')
+                active_self(vault,row['profile_id'])
             if not row or event not in transitions.get(row['state'],set()):
                 raise ValueError('Invalid review transition')
+            if stamp(now)<row['updated']:raise ValueError('Stale review timestamp')
             delay=30 if event=='completion_claimed' else 14 if event in ('smtp_accepted','acknowledged') else None
             due=stamp(now+timedelta(days=delay)) if delay else None
             db.execute('UPDATE delivery SET state=?,updated=?,next_review=? WHERE id=?',(event,stamp(now),due,request_id))
