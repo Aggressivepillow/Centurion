@@ -541,11 +541,30 @@ class App:
         bar=ttk.Frame(self.maintenance);bar.pack(fill='x',pady=10)
         ttk.Button(bar,text='Run local diagnostics',command=self.refresh_health).pack(side='left',padx=4)
         ttk.Button(bar,text='Change vault passphrase',command=self.change_passphrase).pack(side='left',padx=4)
+        ttk.Button(bar,text='Stage rotated copy',command=self.stage_rotation).pack(side='left',padx=4)
         ttk.Button(bar,text='Scheduled monitor status',command=self.show_scheduled_status).pack(side='left',padx=4)
         ttk.Button(bar,text='Run locked check now',command=self.run_locked_check).pack(side='left',padx=4)
         self.health_text=tk.StringVar(value='Run diagnostics to inspect local database integrity and procedure freshness.')
         ttk.Label(self.maintenance,textvariable=self.health_text,wraplength=930,justify='left').pack(anchor='w',pady=8)
         ttk.Label(self.maintenance,text='Diagnostics do not verify live broker integrations or provider credentials. Passphrase change keeps the same data encryption key, and old backups retain their previous passphrase. Close other instances and make a verified backup first.',wraplength=930).pack(anchor='w',pady=12)
+    def stage_rotation(self):
+        if self.monitor_thread is not None and self.monitor_thread.is_alive():
+            return messagebox.showinfo('Rotation','Stop the monitoring session first.')
+        if not messagebox.askyesno('Stage rotation','Close all other instances and make a verified backup first. Create a separate inspection-only copy under a new data key? The active source is not replaced. Mailbox credentials and operational ledgers are not copied.'):return
+        parent=filedialog.askdirectory(parent=self.w,title='Choose parent for a new rotated inspection directory')
+        if not parent:return
+        name=simpledialog.askstring('Directory','New folder name (must not already exist)',parent=self.w)
+        if not name or name in ('.','..') or Path(name).name!=name or '/' in name or chr(92) in name or ':' in name:return
+        old=self.ask_secret('Current vault passphrase')
+        if old is None:return
+        new=self.ask_secret('New unique passphrase')
+        if new is None:return
+        if new!=self.ask_secret('Repeat new passphrase'):
+            return messagebox.showerror('Rotation','Passphrases differ.')
+        try:
+            result=self.core.stage_rotation(Path(parent)/name,old,new,confirmed=True)
+            messagebox.showinfo('Rotation','Verified rotated inspection copy created. Original vault unchanged. Do not activate this copy; reconcile current authorization and request ledgers first.')
+        except Exception:messagebox.showerror('Rotation','Staging rejected or unavailable. Original vault not replaced.')
     def show_scheduled_status(self):
         r=read_status(self.core.root)
         self.health_text.set('Locked monitor: '+r['freshness']+(' • '+r['status']+' • '+r['checked_at']+' • due count: '+str(r['total']) if 'status' in r else '')+'\nEncrypted discovery and exposure schedules and current subject authorization are not checked. A recent snapshot does not prove a timer is installed or running.')
