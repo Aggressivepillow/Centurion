@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'privacy_guardian/__init__.py'
       - '.github/workflows/windows-browser-build.yml'
       - 'privacy_guardian/browser_evidence.py'
       - 'privacy_guardian/playwright_assist.py'

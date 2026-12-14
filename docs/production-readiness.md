@@ -15,3 +15,6 @@ Validation gates:
 This is an explicit readiness checklist, not a claim that production security validation has been completed.
 
 v0.47: synthetic PostgreSQL queue, schema migrations, restricted runtime role, outbox and isolated subject-record RLS pilot are implemented. This does not establish production end-to-end tenant isolation, real vault migration or live delivery. See docs/postgres-subjects.md.
+## v0.68 release-candidate pilot
+
+See docs/release-candidate-0.68.md for the consolidated evidence checklist. Optional PDL full-name prefill requires a unique semantic name input and separate consent, with manual fallback. Inmar's official privacy portal is documented; dynamic fields are not verified. Browser and source tests remain synthetic. The release candidate is not approved for real data by version number alone. No production release, signing or public deployment is authorized by this update.

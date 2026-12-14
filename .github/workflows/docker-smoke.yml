@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'privacy_guardian/__init__.py'
       - 'Dockerfile'
       - 'compose.yaml'
       - '.dockerignore'
