@@ -34,7 +34,7 @@ def listing_url(value,broker):
     if not p.path or p.path=='/':raise ValueError('Use a specific listing, not a homepage')
     return urlunsplit(('https',p.hostname,p.path,'',''))
 
-def search_url(vault,profile_id,broker,engine='google'):
+def search_url(vault,profile_id,broker,engine='google',*,approved_names=None):
     vault.require_external_actions()
     profile=active_self(vault,profile_id)
     name=profile['attributes'].get('legal_name')
@@ -45,12 +45,16 @@ def search_url(vault,profile_id,broker,engine='google'):
     hosts={'google':'https://www.google.com/search','bing':'https://www.bing.com/search'}
     if engine not in hosts:raise ValueError('Unsupported search engine')
     # Name and public broker domain only. No email, address, phone or DOB.
-    return hosts[engine]+'?'+urlencode({'q':f'site:{broker.domain} "{name}"'})
+    if approved_names is not None:
+        from .name_variants import clause
+        names=clause(profile,approved_names)
+    else:names='"'+name+'"'
+    return hosts[engine]+'?'+urlencode({'q':f'site:{broker.domain} {names}'})
 
-def launch_search(vault,profile_id,broker,engine='google',*,confirmed=False,opener=None):
+def launch_search(vault,profile_id,broker,engine='google',*,confirmed=False,opener=None,approved_names=None):
     if confirmed is not True:raise ValueError('Explicit approval to disclose name to search provider required')
     import webbrowser
-    return bool((opener or webbrowser.open)(search_url(vault,profile_id,broker,engine)))
+    return bool((opener or webbrowser.open)(search_url(vault,profile_id,broker,engine,approved_names=approved_names)))
 
 def recurrence_context(data):
     # An inconclusive check must not erase a previously observed recurrence.

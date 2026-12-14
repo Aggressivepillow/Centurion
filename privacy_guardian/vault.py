@@ -100,6 +100,25 @@ class Vault:
             self._check(db)
             return [r[0] for r in db.execute('SELECT id FROM profiles ORDER BY id')]
 
+    def set_aliases(self,profile_id,aliases,*,confirmed=False):
+        """Edit only self-profile search aliases, retaining its stable ID and legal name."""
+        from .name_variants import clean,suggestions
+        if confirmed is not True or not isinstance(aliases,list) or len(aliases)>7:
+            raise ValueError('Explicit bounded alias edit required')
+        aliases=[clean(a) for a in aliases]
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            row=db.execute('SELECT ciphertext FROM profiles WHERE id=?',(profile_id,)).fetchone()
+            if row is None:raise KeyError(profile_id)
+            data=json.loads(_open(self.key,row[0],_aad(profile_id)))
+            if data['authorization']!='self':raise ValueError('Active self profile required')
+            if aliases:data['attributes']['aliases']=aliases
+            else:data['attributes'].pop('aliases',None)
+            _validate(data['attributes'],data['authorization'])
+            suggestions(data)
+            db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(self.key,json.dumps(data,ensure_ascii=False).encode(),_aad(profile_id)),profile_id))
+
     def revoke(self,profile_id):
         """Retain encrypted data for local review, but prevent future authorized use."""
         with self._db() as db:

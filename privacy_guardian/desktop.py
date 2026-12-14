@@ -467,8 +467,9 @@ class App:
                         if messagebox.askyesno('Enroll watches','Create recurring local reminders for these selected brokers? No search is sent.',parent=dialog):
                             r=work.enroll_watches(self.core.root,v,self.core.registry,profile,selected,confirmed=True,include_research=True)
                             messagebox.showinfo('Discovery',str(len(r['watch_ids']))+' watches enrolled or already present.',parent=dialog)
-                    elif messagebox.askyesno('Grouped search','Send your name and the selected broker domains to '+kind+' in your normal browser?',parent=dialog):
-                        work.group_search(self.core.root,v,self.core.registry,profile,selected,kind,confirmed=True,include_research=True)
+                    else:
+                        names=self.choose_search_names(v,profile,kind,dialog)
+                        if names:work.group_search(self.core.root,v,self.core.registry,profile,selected,kind,confirmed=True,include_research=True,approved_names=names)
                 except Exception:messagebox.showerror('Discovery','Select one to five current mapped or research-only brokers; operation rejected or unavailable.',parent=dialog)
             bar=ttk.Frame(dialog);bar.pack(fill='x',pady=4)
             for label,kind in [('Search Google','google'),('Search Bing','bing'),('Enroll watches','watch')]:
@@ -544,8 +545,8 @@ class App:
                 if not i:return
                 try:
                     if kind in ('google','bing'):
-                        if messagebox.askyesno('Search disclosure','Disclose your name and this broker domain to '+kind+'?',parent=dialog):
-                            watch.launch(i,self.core.registry,kind,confirmed=True)
+                        names=self.choose_search_names(v,watch.get(i)['profile_id'],kind,dialog)
+                        if names:watch.launch(i,self.core.registry,kind,confirmed=True,approved_names=names)
                     elif kind=='remove':
                         if messagebox.askyesno('Remove watch','Remove only this recurring review schedule?',parent=dialog):watch.remove(i,confirmed=True)
                     elif messagebox.askyesno('Record review','Confirm this is the actual search review outcome. This does not establish presence or absence.',parent=dialog):
@@ -627,8 +628,10 @@ class App:
     def search_exposure(self,engine):
         selected=self.exposure_selection()
         if not selected:return
-        if not messagebox.askyesno('Search disclosure','Open a normal browser search disclosing your name and the selected broker domain to '+engine+'?'):return
-        self.with_vault(lambda v:self.core.search_listing(v,*selected,engine,confirmed=True))
+        def run(v):
+            names=self.choose_search_names(v,selected[0],engine,self.w)
+            if names:self.core.search_listing(v,*selected,engine,confirmed=True,approved_names=names)
+        self.with_vault(run)
     def api_search_exposure(self):
         selected=self.exposure_selection()
         if not selected:return
@@ -1125,7 +1128,7 @@ class App:
     def build_profiles(self):
         ttk.Label(self.profiles,text='Profiles are encrypted locally. Passphrase required for each operation. No profile data is transmitted.').pack(anchor='w')
         bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)
-        for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Add profile',self.add_profile),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
+        for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
             ttk.Button(bar,text=name,command=cmd).pack(side='left',padx=3)
         self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)])
         ttk.Label(self.profiles,text='Use fictional data during the pilot. Preserve the wrapped key and encrypted backup separately.').pack(anchor='w',pady=8)
@@ -1159,6 +1162,41 @@ class App:
         if 'legal_name' not in attrs:return messagebox.showerror('Profile','Name required.')
         def add(v):v.put(attrs,'self' if answer else 'explicit_subject_consent');self.render_profiles(v)
         self.with_vault(add)
+    def choose_search_names(self,v,profile_id,engine,parent):
+        from .name_variants import suggestions
+        names=suggestions(v.get(profile_id))
+        dialog=tk.Toplevel(parent);dialog.title('Approve search names');dialog.geometry('620x390')
+        ttk.Label(dialog,text='Select only names that belong to you. Selected names and broker domains will be disclosed to '+engine+' in one browser query. Three-part name suggestions may be wrong for compound names. Nothing is sent until you approve.',wraplength=570).pack(anchor='w',padx=12,pady=10)
+        flags=[]
+        for i,name in enumerate(names):
+            flag=tk.BooleanVar(value=(i==0));flags.append(flag)
+            ttk.Checkbutton(dialog,text=name,variable=flag).pack(anchor='w',padx=16,pady=2)
+        result=[]
+        def approve():
+            selected=[name for name,flag in zip(names,flags) if flag.get()]
+            if selected:result.extend(selected);dialog.destroy()
+        bar=ttk.Frame(dialog);bar.pack(pady=12)
+        ttk.Button(bar,text='Open approved search',command=approve).pack(side='left',padx=4)
+        ttk.Button(bar,text='Cancel',command=dialog.destroy).pack(side='left',padx=4)
+        dialog.transient(parent);dialog.grab_set();parent.wait_window(dialog)
+        if parent is not self.w and parent.winfo_exists():parent.grab_set()
+        return tuple(result)
+
+    def edit_aliases(self):
+        profile_id=self.selected(self.pt)
+        if not profile_id:return messagebox.showinfo('Aliases','Select an active self profile first.')
+        def run(v):
+            from .exposure import active_self
+            profile=active_self(v,profile_id)
+            old=profile['attributes'].get('aliases',[])
+            if isinstance(old,str):old=[old]
+            value=simpledialog.askstring('Search aliases','Enter your own alternate names, separated by semicolons. Replaces saved aliases; blank clears. Search suggestions are reviewed before disclosure.',initialvalue='; '.join(old),show='*',parent=self.w)
+            if value is None:return
+            aliases=[a.strip() for a in value.split(';') if a.strip()]
+            v.set_aliases(profile_id,aliases,confirmed=True)
+            messagebox.showinfo('Aliases','Encrypted aliases updated. Legal name and profile ID unchanged.')
+        self.with_vault(run)
+
     def change_profile(self,action):
         i=self.selected(self.pt)
         if not i:return

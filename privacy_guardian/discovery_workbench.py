@@ -51,14 +51,18 @@ def validate(root,vault,registry,profile_id,broker_ids,*,today=None,include_rese
     if any(i not in allowed for i in broker_ids):raise ValueError('Select currently mapped or explicitly permitted research domains')
     return profile,[allowed[i] for i in broker_ids]
 
-def group_search(root,vault,registry,profile_id,broker_ids,engine='google',*,confirmed=False,opener=None,today=None,include_research=False):
+def group_search(root,vault,registry,profile_id,broker_ids,engine='google',*,confirmed=False,opener=None,today=None,include_research=False,approved_names=None):
     if confirmed is not True or engine not in ENGINES:raise ValueError('Explicit grouped search approval required')
     profile,brokers=validate(root,vault,registry,profile_id,broker_ids,today=today,include_research=include_research)
     name=profile['attributes'].get('legal_name')
     if isinstance(name,list):name=name[0] if name else ''
     if not isinstance(name,str) or not name.strip() or len(name)>200 or any(not c.isprintable() or c in '"\\' for c in name):
         raise ValueError('Valid self-profile name required')
-    q='"'+name+'" ('+' OR '.join('site:'+b.domain for b in brokers)+')'
+    if approved_names is not None:
+        from .name_variants import clause
+        names=clause(profile,approved_names)
+    else:names='"'+name+'"'
+    q=names+' ('+' OR '.join('site:'+b.domain for b in brokers)+')'
     import webbrowser
     return bool((opener or webbrowser.open)(ENGINES[engine]+'?'+urlencode({'q':q})))
 
