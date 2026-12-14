@@ -700,7 +700,7 @@ class App:
             from . import listing_verification as verify
             args=(self.core.root,v,self.core.registry,self.core.delivery,i)
             _,expected,_=verify.context(*args)
-            dialog=tk.Toplevel(self.w);dialog.title('Original listing verification');dialog.geometry('760x460')
+            dialog=tk.Toplevel(self.w);dialog.title('Original listing verification');dialog.geometry('760x500')
             ttk.Label(dialog,text='Review the original URL, not the search results or provider email. Explicit absence means only that the listing was not found at the inspected URL. Login walls, CAPTCHA, redirects and network errors are inconclusive.',wraplength=710).pack(anchor='w',padx=10,pady=8)
             info=tk.StringVar()
             def refresh():
@@ -720,6 +720,23 @@ class App:
                     messagebox.showinfo('HTTP status hint',str(result['http_status'] or 'Unavailable')+' — '+result['classification'].replace('_',' ')+'. Inspect the actual listing manually. No observation recorded.',parent=dialog)
                 except Exception:messagebox.showerror('HTTP status hint','Check rejected or unavailable. Use normal browser inspection.',parent=dialog)
             ttk.Button(dialog,text='Check HTTP status once',command=probe_status).pack(anchor='w',padx=10,pady=4)
+            def capture_selection():
+                from .playwright_assist import available
+                if not available():return messagebox.showinfo('Optional browser','Install the optional browser build or use the manual excerpt review.',parent=dialog)
+                if not messagebox.askyesno('Selected-text review','Open the exact saved listing in an isolated browser with site JavaScript disabled? Confirm the site permits this visit. Redirects may still issue requests; no login, CAPTCHA interaction or form submission. Select only your own single listing text.',parent=dialog):return
+                try:
+                    from .browser_evidence import session
+                    def choose():
+                        return messagebox.askokcancel('Select listing text','In the separate browser highlight only your own listing text. Then return here and press OK. If the page is blocked or incomplete, cancel.',parent=dialog)
+                    def approve(result):
+                        return messagebox.askyesno('Save corroboration','Name, email and phone matched without conflicting contacts. Confirm the selection is your own single listing, not a cached result. Save encrypted flags and digest only?',parent=dialog)
+                    r=session(*args,confirmed=True,select=choose,approve=approve,channel='msedge' if sys.platform=='win32' else None)
+                    if r.get('state_changed'):
+                        dialog.destroy();self.render_plan(v)
+                        messagebox.showinfo('Listing evidence',r['state'].replace('_',' ')+' — not verified deletion.')
+                    else:messagebox.showinfo('Listing evidence',r['state'].replace('_',' ')+' — no observation saved.',parent=dialog)
+                except Exception:messagebox.showerror('Listing evidence','Browser selection unavailable or rejected. Use manual inspection.',parent=dialog if dialog.winfo_exists() else self.w)
+            ttk.Button(dialog,text='Capture selected browser text',command=capture_selection).pack(anchor='w',padx=10,pady=4)
             choice=tk.StringVar(value='inconclusive')
             ttk.Combobox(dialog,textvariable=choice,values=list(verify.MARKERS),state='readonly',width=35).pack(anchor='w',padx=10,pady=5)
             ttk.Label(dialog,text='Exact inspected HTTPS URL (no query or fragment; use the saved URL for a blocked or inconclusive attempt):',wraplength=710).pack(anchor='w',padx=10)

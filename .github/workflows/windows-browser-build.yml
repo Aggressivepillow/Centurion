@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/windows-browser-build.yml'
+      - 'privacy_guardian/browser_evidence.py'
+      - 'privacy_guardian/browser_smoke.py'
 permissions:
   contents: read
 jobs:

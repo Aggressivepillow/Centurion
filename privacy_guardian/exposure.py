@@ -204,7 +204,7 @@ class ExposureLedger:
             evidence={'method':'operator_guided_exact_listing_review','marker':verification_marker,'source_authenticated':False} if verification_marker is not None else None
             self.event(db,i,outcome,now,evidence=evidence)
             return state
-    def record_excerpt(self,vault,i,broker,url,text,*,attested=False,now=None):
+    def record_excerpt(self,vault,i,broker,url,text,*,attested=False,now=None,expected=None,expected_profile=None,selected_browser=False):
         """Attested fresh single-listing text; only presence can be corroborated."""
         if not attested:raise ValueError('Attest actual fresh single-record inspection')
         from .evidence import assess
@@ -217,12 +217,17 @@ class ExposureLedger:
             if not row:raise KeyError(i)
             data=self.decode(i,row['payload'])
             if data['broker_id']!=broker.id or data['url']!=url:raise ValueError('Exact original listing required')
+            if expected is not None and data!=expected:raise ValueError('Listing changed during review')
             if stamp(now)<data['updated']:raise ValueError('Observation predates current record')
             profile=active_self(vault,data['profile_id'])
+            if expected_profile is not None and profile!=expected_profile:raise ValueError('Profile changed during review')
+            if selected_browser:
+                vault.require_external_actions()
+                if expected is None or expected_profile is None:raise ValueError('Review snapshot required')
             result=assess(profile,text)
             digest=hmac.new(self.index,b'pg-excerpt-v1:'+i.encode('ascii')+b'\x00'+text.encode('utf-8'),hashlib.sha256).hexdigest()
             if result['classification']=='corroborated_presence':
-                recurrence=data['state']=='operator_observed_absent' or data.get('last_conclusive')=='absent'
+                recurrence=data['state'] in ('operator_observed_absent','observed_recurrence') or data.get('last_conclusive')=='absent'
                 state='observed_recurrence' if recurrence else 'observed_present'
                 data.update(confidence=Match.HIGH.value,last_conclusive='present')
                 outcome='excerpt_corroborated_presence'
@@ -233,7 +238,7 @@ class ExposureLedger:
                 delay=7
             data.update(state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=delay)))
             db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(i,data),i))
-            self.event(db,i,outcome,now,evidence=dict(result,method='operator_supplied_plain_text',keyed_digest=digest))
+            self.event(db,i,outcome,now,evidence=dict(result,method='operator_selected_browser_text' if selected_browser else 'operator_supplied_plain_text',keyed_digest=digest))
         return dict(result,state=state,removal_verified=False)
     def history(self,vault,i):
         data=self.get(i);active_self(vault,data['profile_id'])
