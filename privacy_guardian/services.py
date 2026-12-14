@@ -45,6 +45,9 @@ CATALOG=(
             'https://consumer.ftc.gov/articles/what-know-about-prescreened-offers-credit-and-insurance',
             'Follow FTC guidance to the official OptOutPrescreen service. Review the five-year or permanent choice; enter any required information only on the official site.',
             'Review the actual opt-out confirmation. This affects eligible prescreened offers, not credit report deletion, freezes, or all advertising.'),
+    Service('broker-form','Broker privacy request','broker_privacy_request','',
+            'Track a specific listing or privacy request only after personally reviewing its actual scope and the official route.',
+            'Review provider response and original listing separately. A submitted request or completion claim does not establish deletion.'),
     Service('professional','Professional information','public_listing_removal','',
             'Review the public business listing and the provider’s official privacy contact.',
             'Verify the targeted listing separately from other copies.'),
@@ -62,6 +65,7 @@ def draft(service_id,*,authorized=False,confirmed=False):
     messages={
         'search_deindexing':'Please review the specified search result under your applicable personal information removal policy.',
         'public_listing_removal':'Please review removal of the identified personal information from your public listing.',
+        'broker_privacy_request':'Review the applicable broker privacy request, its exact scope and confirmation requirements before submitting yourself.',
         'account_closure':'Please explain the steps to close my account and the associated data retention policy.',
         'sale_opt_out':'Please process my applicable opt-out preference and confirm its scope.',
         'browser_advertising_choice':'Review and apply the desired participating-company advertising preferences in this browser.',

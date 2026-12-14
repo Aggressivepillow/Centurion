@@ -678,7 +678,35 @@ class App:
         ttk.Button(actions,text='Use saved Gmail',command=lambda:self.saved_gmail_action('exposure')).pack(side='left',padx=4)
         ttk.Button(actions,text='Open selected form',command=self.open_selected_plan).pack(side='left',padx=4)
         ttk.Button(actions,text='Request details',command=self.inspect_selected_plan).pack(side='left',padx=4)
+        ttk.Button(actions,text='Track listing request',command=self.track_listing_request).pack(side='left',padx=4)
+        ttk.Button(actions,text='Research lead',command=self.show_research_lead).pack(side='left',padx=4)
         self.refresh_pause_status()
+    def track_listing_request(self):
+        i=self.selected(self.plan_tree)
+        if not i:return
+        if not messagebox.askyesno('Track selected listing','Create an encrypted reminder for this specific listing? This does not submit a request. Review previous procedure-wide and email records before sending anything.'):return
+        def run(v):
+            from .listing_requests import start
+            ident=start(self.core.root,v,self.core.registry,i,confirmed=True)
+            messagebox.showinfo('Listing request','Reminder created or already present. Review the Broker privacy request in Privacy services. No request submitted.\nCase: '+ident)
+        self.with_vault(run)
+    def show_research_lead(self):
+        i=self.selected(self.plan_tree)
+        if not i:return
+        def run(v):
+            from .research_handoff import selected,open_lead
+            r=selected(self.core.root,v,self.core.registry,i)
+            dialog=tk.Toplevel(self.w);dialog.title('Unverified research lead');dialog.geometry('760x300')
+            ttk.Label(dialog,text=r['domain']+' — research only; not a verified adapter',font=('Segoe UI',14,'bold')).pack(anchor='w',padx=10,pady=10)
+            ttk.Label(dialog,text=r['note']+' No profile or listing data is sent by this app. Verify the official instructions and check previous requests before any manual submission.',wraplength=700).pack(anchor='w',padx=10,pady=8)
+            def visit(kind):
+                if messagebox.askyesno('Research handoff','Open this fixed research link in your normal browser? No automatic submission.\n'+r[kind],parent=dialog):
+                    try:open_lead(self.core.root,v,self.core.registry,i,kind,confirmed=True)
+                    except Exception:messagebox.showerror('Research','Visit rejected or unavailable.',parent=dialog)
+            for label,kind in [('Primary research source','source'),('Supporting research','secondary'),('Investigate possible form','form')]:
+                ttk.Button(dialog,text=label,command=lambda k=kind:visit(k)).pack(anchor='w',padx=10,pady=4)
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(run)
     def inspect_selected_plan(self):
         i=self.selected(self.plan_tree)
         if not i:return

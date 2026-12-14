@@ -1,0 +1,49 @@
+"""Source-backed research leads; never executable adapters or verified procedures."""
+from datetime import date
+from pathlib import Path
+from .exposure import ExposureLedger,active_self,listing_url
+
+LEADS={
+ 'spokeo.com':{
+    'form':'https://www.spokeo.com/optout',
+    'source':'https://oag.ca.gov/node/186310',
+    'secondary':'https://www.hidemeguide.com/brokers/spokeo',
+    'note':'Older California registration and newer independent guidance identify the public listing opt-out. Direct form retrieval unavailable; verify the current scope and instructions yourself.'},
+ 'nuwber.com':{
+    'form':'https://nuwber.com/removal/link',
+    'source':'https://support.norton.com/sp/en/us/home/current/solutions/v2023040613553951',
+    'secondary':'https://erase-yourself.com/guides/how-to-remove-yourself-from-nuwber/',
+    'note':'Independent guidance identifies a listing removal workflow. Direct policy/form not confirmed; verify the actual route on the provider site.'},
+ 'beenverified.com':{
+    'form':'https://www.beenverified.com/svc/optout/search/comprehensive_optouts',
+    'source':'https://databrokertracker.com/brokers/beenverified/',
+    'secondary':'https://erase-yourself.com/guides/how-to-remove-yourself-from-beenverified/',
+    'note':'Registry reporting and independent guidance identify this rights request URL. Direct retrieval unavailable; scope, eligibility and verification require manual review.'},
+}
+RESEARCH_DATE=date(2026,12,13)
+
+def lead(domain):
+    r=LEADS.get(domain)
+    return dict(r,domain=domain,classification='unverified_research_lead',research_date=RESEARCH_DATE.isoformat(),submission_enabled=False) if r else None
+
+def selected(root,vault,registry,exposure_id,*,today=None):
+    root=Path(root).resolve()
+    if any(p.resolve()!=root for p in (vault.path.parent,registry.path.parent)):raise ValueError('Data directory mismatch')
+    if not (root/'exposures.vault').is_file():raise ValueError('Recorded exposure required')
+    vault.require_external_actions()
+    data=ExposureLedger(root/'exposures.vault',vault.key).get(exposure_id)
+    active_self(vault,data['profile_id'])
+    broker=next((b for b in registry.list() if b.id==data['broker_id']),None)
+    if not broker:raise ValueError('Unknown broker')
+    broker.validate();listing_url(data['url'],broker)
+    r=lead(broker.domain)
+    if r is None:raise ValueError('No curated research lead')
+    if not 0<=((today or date.today())-RESEARCH_DATE).days<=90:raise ValueError('Research lead requires revalidation')
+    return r
+
+def open_lead(root,vault,registry,exposure_id,kind,*,confirmed=False,opener=None,today=None):
+    if confirmed is not True or kind not in ('source','secondary','form'):raise ValueError('Explicit research visit approval required')
+    r=selected(root,vault,registry,exposure_id,today=today)
+    # Fixed URL only; never send the saved listing, name, or profile.
+    import webbrowser
+    return bool((opener or webbrowser.open)(r[kind]))

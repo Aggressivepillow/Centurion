@@ -30,7 +30,7 @@ class DashboardTests(unittest.TestCase):
     def test_routes(self):
         self.assertEqual(self.client.get('/api/report').json()['real_removals_verified'],0)
         self.assertEqual(len(self.client.get('/api/brokers').json()),24)
-        self.assertEqual(len(self.client.get('/api/services').json()),10)
+        self.assertEqual(len(self.client.get('/api/services').json()),11)
         self.assertEqual(self.client.get('/api/status').status_code,200)
         self.assertEqual(self.client.post('/api/services').status_code,405)
     def test_download(self):

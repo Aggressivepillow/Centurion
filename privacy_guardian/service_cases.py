@@ -10,8 +10,8 @@ from .services import service,validate_target,draft
 from .exposure import ExposureLedger,active_self
 from .removal import stamp
 
-STATES=('planned','submitted','provider_claimed','observed_search_absent','observed_listing_absent','account_closure_claimed','preference_confirmed','browser_choice_observed','privacy_signal_enabled','prescreen_opt_out_claimed','breach_reviewed','review_required','recurrence','authorization_unavailable')
-OUTCOMES={'search_deindexing':'observed_search_absent','public_listing_removal':'observed_listing_absent','account_closure':'account_closure_claimed','sale_opt_out':'preference_confirmed','browser_advertising_choice':'browser_choice_observed','privacy_signal':'privacy_signal_enabled','prescreen_opt_out':'prescreen_opt_out_claimed','breach_review':'breach_reviewed'}
+STATES=('planned','submitted','provider_claimed','observed_search_absent','observed_listing_absent','account_closure_claimed','preference_confirmed','browser_choice_observed','privacy_signal_enabled','prescreen_opt_out_claimed','breach_reviewed','request_scope_reviewed','review_required','recurrence','authorization_unavailable')
+OUTCOMES={'search_deindexing':'observed_search_absent','public_listing_removal':'observed_listing_absent','account_closure':'account_closure_claimed','sale_opt_out':'preference_confirmed','browser_advertising_choice':'browser_choice_observed','privacy_signal':'privacy_signal_enabled','prescreen_opt_out':'prescreen_opt_out_claimed','breach_review':'breach_reviewed','broker_privacy_request':'request_scope_reviewed'}
 GUIDES={'google':'https://support.google.com/websearch/answer/9673730?hl=en','bing':'https://support.microsoft.com/en-gb/bing/how-to-report-a-concern-or-contact-bing'}
 FIXED_TARGETS={'daa-webchoices':'https://optout.aboutads.info/','gpc':'https://thenai.org/gpc_signal_faqs/','prescreen':'https://www.optoutprescreen.com/'}
 for _id in FIXED_TARGETS:GUIDES[_id]=service(_id).guide_url
