@@ -28,7 +28,8 @@ class App:
         self.exposures=ttk.Frame(tabs,padding=12);tabs.add(self.exposures,text='Exposure review')
         self.mailauth=ttk.Frame(tabs,padding=12);tabs.add(self.mailauth,text='Mailbox authorization')
         self.maintenance=ttk.Frame(tabs,padding=12);tabs.add(self.maintenance,text='Maintenance')
-        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth();self.build_maintenance()
+        self.planning=ttk.Frame(tabs,padding=12);tabs.add(self.planning,text='Removal plan')
+        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth();self.build_maintenance();self.build_planning()
         self.refresh_requests();self.poll()
     def tree(self,parent,columns):
         frame=ttk.Frame(parent);frame.pack(fill='both',expand=True)
@@ -278,6 +279,33 @@ class App:
             self.core.oauth_disconnect(v,provider,confirmed=True)
             self.show_oauth_status(v)
         self.with_vault(run)
+    def build_planning(self):
+        ttk.Label(self.planning,text='Local exposure-to-procedure recommendations. No automatic sending or verification.',wraplength=900).pack(anchor='w')
+        bar=ttk.Frame(self.planning);bar.pack(fill='x',pady=8)
+        ttk.Button(bar,text='Refresh plan',command=self.refresh_plan).pack(side='left',padx=4)
+        ttk.Button(bar,text='Pause new external actions',command=lambda:self.change_pause(True)).pack(side='left',padx=4)
+        ttk.Button(bar,text='Resume external actions',command=lambda:self.change_pause(False)).pack(side='left',padx=4)
+        self.pause_status=tk.StringVar()
+        ttk.Label(self.planning,textvariable=self.pause_status).pack(anchor='w',pady=4)
+        self.plan_tree=self.tree(self.planning,[('Broker ID',230),('Procedure',220),('Recommended review',260),('Exposure state',210)])
+        self.refresh_pause_status()
+    def refresh_pause_status(self):
+        self.pause_status.set('Paused' if self.core.is_paused() else 'New external actions allowed; individual consent still required')
+    def change_pause(self,value):
+        if not messagebox.askyesno('External actions','Pause new managed operations?' if value else 'Resume new managed operations? Individual approval remains required.'):return
+        try:
+            self.core.set_paused(value,confirmed=True)
+            self.refresh_pause_status()
+            self.plan_tree.delete(*self.plan_tree.get_children())
+        except Exception:messagebox.showerror('Control','Operation rejected.')
+    def refresh_plan(self):
+        def show(v):
+            rows=self.core.removal_plan(v)
+            self.plan_tree.delete(*self.plan_tree.get_children())
+            for r in rows:
+                self.plan_tree.insert('','end',iid=r['exposure_id'],values=(r['broker_id'],r['procedure_id'] or '—',r['recommended_action'],r['state']))
+            self.refresh_pause_status()
+        self.with_vault(show)
     def build_maintenance(self):
         ttk.Label(self.maintenance,text='Local application health and key maintenance',font=('Segoe UI',16,'bold')).pack(anchor='w')
         bar=ttk.Frame(self.maintenance);bar.pack(fill='x',pady=10)
@@ -364,7 +392,7 @@ class App:
     def refresh_due(self):
         due=self.core.due()
         outbound=self.core.outbound_due()
-        self.notice.set(f'{len(due)} manual follow-up(s) • {len(outbound)} email review(s) due • {len(self.records)} research candidates')
+        self.notice.set(('EXTERNAL ACTIONS PAUSED • ' if self.core.is_paused() else '')+f'{len(due)} manual follow-up(s) • {len(outbound)} email review(s) due • {len(self.records)} research candidates')
         signature=tuple((x['procedure_id'],x['due']) for x in due)+tuple((x['id'],x['state'],x['next_review']) for x in outbound)
         if signature and signature!=self.due_signature:self.w.bell()
         self.due_signature=signature

@@ -92,8 +92,8 @@ class Vault:
             return json.loads(_open(self.key,row[0],_aad(profile_id)))
 
     def require_external_actions(self):
-        if (self.path.parent/'RECOVERY_REVIEW_REQUIRED').exists():
-            raise ValueError('Inspection recovery: external actions disabled')
+        from .controls import require_running
+        require_running(self.path.parent)
 
     def list_profiles(self):
         with self._db() as db:

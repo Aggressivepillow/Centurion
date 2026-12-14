@@ -186,6 +186,7 @@ def send_approved(vault,ledger,profile_id,procedure_id,provider,sender,token,*,a
     current=build_request(vault,profile_id,procedure_id,sender,email_index=email_index,today=today)
     if current.get_content().replace('\r\n','\n')!=msg.get_content().replace('\r\n','\n') or any(str(current[h])!=str(msg[h]) for h in ('From','To','Subject')):
         raise ValueError('Profile changed; review again')
+    vault.require_external_actions()
     request_id=ledger.reserve(profile_id,procedure_id,message_id=str(msg['Message-ID']))
     try:
         (transport or smtp_send)(provider,sender,token,msg)

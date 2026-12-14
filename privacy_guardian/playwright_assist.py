@@ -56,6 +56,7 @@ def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,today=N
                 # Recheck consent after operator confirmation.
                 current=select_email(vault.get(profile_id),email_index)
                 if current!=email: raise ValueError('Profile changed; restart session')
+                vault.require_external_actions()
                 result=prefill(page,url,email,confirmed=True)
                 print('Email entered into the reviewed form. Review, submit and verify yourself. No submission has been recorded.')
                 input('Press Enter here after finishing the browser session: ')

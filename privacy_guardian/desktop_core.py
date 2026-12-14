@@ -13,6 +13,8 @@ from .backup_set import create_backup
 from .oauth_store import OAuthStore
 from .oauth_sessions import enroll,review_saved
 from .maintenance import health,change_local_passphrase
+from .controls import paused,set_paused,require_running
+from .planning import plan
 
 def filter_brokers(rows,query='',category='All',priority='All'):
     q=query.strip().casefold()
@@ -57,6 +59,7 @@ class DesktopCore:
     def outbound_due(self):
         return self.delivery.due()
     def launch(self,procedure_id,*,confirmed=False):
+        require_running(self.root)
         return open_procedure(procedure_id,confirmed=confirmed)
     def initialize_vault(self,passphrase):
         if self.keyfile.exists() or self.vaultfile.exists():
@@ -78,6 +81,12 @@ class DesktopCore:
         return self.exposure_ledger(vault).add(vault,profile_id,self.broker(broker_id),url,attrs,attested=confirmed)
     def backup_identity(self,destination,passphrase):
         return create_backup(self.root,destination,passphrase)
+    def is_paused(self):
+        return paused(self.root)
+    def set_paused(self,value,*,confirmed=False):
+        return set_paused(self.root,value,confirmed=confirmed)
+    def removal_plan(self,vault):
+        return plan(self.root,vault,self.registry,self.delivery,self.operations)
     def health(self):
         return health(self.root)
     def change_passphrase(self,old,new,*,confirmed=False):
@@ -94,4 +103,5 @@ class DesktopCore:
     def send_email(self,vault,profile_id,procedure_id,provider,address,token,*,approved,dedicated_confirmed=False,transport=None,today=None):
         return send_approved(vault,self.delivery,profile_id,procedure_id,provider,address,token,approve=approved,dedicated_confirmed=dedicated_confirmed,transport=transport,today=today)
     def review_mail(self,provider,address,token,*,confirmed=False,factory=None):
+        require_running(self.root)
         return review_mailbox(provider,address,token,self.delivery,dedicated_confirmed=confirmed,factory=factory)
