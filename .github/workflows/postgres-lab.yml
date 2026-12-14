@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'privacy_guardian/postgres_lab.py'
+      - 'privacy_guardian/postgres_outbox.py'
+      - 'deploy/postgres/**'
       - 'requirements-postgres.txt'
       - 'tests_postgres/**'
       - '.github/workflows/postgres-lab.yml'
