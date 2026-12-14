@@ -8,7 +8,7 @@ from .oauth_sessions import token_for_review
 from .outbound import send_approved,smtp_send
 from .execution import send_exposure
 from .followup import send as followup
-from .renewal import send as renewal
+from .renewal import send as renewal,eligible as renewal_eligible
 
 def send(root,vault,registry,delivery,operations,store,action,identifier,*,procedure_id=None,
          approve,confirmed=False,mailbox_reviewed=False,refresh_google=None,transport=None,today=None):
@@ -18,6 +18,10 @@ def send(root,vault,registry,delivery,operations,store,action,identifier,*,proce
         raise ValueError('Data directory mismatch')
     if action not in ('initial','exposure','followup','renewal'):raise ValueError('Unsupported send action')
     if action in ('followup','renewal') and mailbox_reviewed is not True:raise ValueError('Review earlier request and mailbox first')
+    # Do not refresh renewable credentials for an ineligible renewal.
+    # The send function still rechecks after token retrieval and approval.
+    if action=='renewal':
+        renewal_eligible(root,vault,registry,delivery,operations,identifier,today=today)
     mailbox,token,revision=token_for_review(store,'gmail',confirmed=True,refresh_google=refresh_google,include_revision=True)
     def guard():
         current=store.read('gmail')

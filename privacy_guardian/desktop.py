@@ -296,6 +296,7 @@ class App:
         if not i:return
         if not messagebox.askyesno('Authorize saved Gmail','Use the encrypted saved dedicated Gmail mailbox for this one request? '+('Confirm you reviewed the prior request and mailbox; no unresolved request remains. ' if action in ('followup','renewal') else '')+'You must separately approve the exact message. No unattended sends.'):return
         def run(v):
+            if action=='renewal' and not self.check_renewal_ready(v,i):return
             def approve(msg):
                 return messagebox.askyesno('Approve exact message','From: '+str(msg['From'])+'\nTo: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact message?')
             result=self.core.send_saved_gmail(v,action,i,procedure_id=proc,approve=approve,confirmed=True,mailbox_reviewed=action in ('followup','renewal'))
@@ -357,24 +358,26 @@ class App:
             self.refresh_delivery();self.refresh_due()
             messagebox.showinfo('Follow-up delivery',r['state']+' — not verified removal.')
         self.with_vault(execute)
+    def check_renewal_ready(self,v,i,*,show_success=False):
+        from .renewal import readiness
+        result=readiness(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations,i)
+        if result['status']=='ready_for_review':
+            if show_success:
+                messagebox.showinfo('Renewal readiness','Eligible for supervised review now. Evidence freshness ends '+result['evidence_expires']+' UTC (procedure or authorization may expire sooner). No send authorized; exact message and mailbox review still required.')
+            return True
+        messagebox.showinfo('Renewal readiness','Not ready. Check the directly linked completed request, unused renewal allowance, active authorization, current procedure, unresolved follow-ups, 30-day minimum age and fresh high-confidence recurrence after a post-claim absence. Nothing sent.')
+        return False
     def show_renewal_readiness(self):
         i=self.selected(self.dt)
-        if not i:return
-        def run(v):
-            from .renewal import readiness
-            result=readiness(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations,i)
-            if result['status']=='ready_for_review':
-                messagebox.showinfo('Renewal readiness','Eligible for supervised review now. Evidence freshness ends '+result['evidence_expires']+' UTC (procedure or authorization may expire sooner). No send authorized; exact message and mailbox review still required.')
-            else:
-                messagebox.showinfo('Renewal readiness','Not ready. Check the directly linked completed request, unused renewal allowance, active authorization, current procedure, unresolved follow-ups, 30-day minimum age and fresh high-confidence recurrence after a post-claim absence. Nothing sent.')
-        self.with_vault(run)
+        if i:self.with_vault(lambda v:self.check_renewal_ready(v,i,show_success=True))
     def send_renewal_email(self):
         i=self.selected(self.dt)
         if not i:return
-        if not messagebox.askyesno('Repeat request','Confirm the original mailbox and completion claim were reviewed, no unresolved request is pending, and a fresh independent recurrence was recorded after a later absence. One repeat request per original request; no automatic retry.'):return
-        inputs=self.mailbox_inputs()
-        if not inputs:return
         def execute(v):
+            if not self.check_renewal_ready(v,i):return
+            if not messagebox.askyesno('Repeat request','Confirm the original mailbox and completion claim were reviewed, no unresolved request is pending, and a fresh independent recurrence was recorded after a later absence. One repeat request per original request; no automatic retry.'):return
+            inputs=self.mailbox_inputs()
+            if not inputs:return
             def approve(msg):
                 return messagebox.askyesno('Review exact repeat request','To: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this one renewed request?')
             r=self.core.renew_email(v,i,*inputs,approve=approve,dedicated_confirmed=True,mailbox_reviewed=True)

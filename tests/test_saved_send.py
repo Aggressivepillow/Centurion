@@ -53,3 +53,17 @@ class SavedSendTests(unittest.TestCase):
         def fail(*a):raise OSError('synthetic')
         self.assertEqual(self.send(transport=fail)['state'],'delivery_uncertain')
         with self.assertRaises(ValueError):self.send()
+
+    def test_ineligible_renewal_does_not_refresh_credentials(self):
+        i=self.c.delivery.reserve(self.i,'apollo-privacy')
+        self.c.delivery.finish(i,'smtp_accepted')
+        before=self.store.read('gmail')
+        with self.assertRaises(ValueError):
+            self.c.send_saved_gmail(self.v,'renewal',i,confirmed=True,mailbox_reviewed=True,
+                                  approve=lambda _:self.fail('ineligible approval'),
+                                  refresh_google=lambda _:self.fail('ineligible token refresh'),
+                                  transport=lambda *a:self.fail('ineligible delivery'),
+                                  today=date(2026,12,14))
+        self.assertEqual(self.store.read('gmail'),before)
+        self.assertEqual(self.c.delivery.list()[0]['state'],'smtp_accepted')
+        self.assertEqual(self.sent,[])
