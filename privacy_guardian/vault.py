@@ -91,6 +91,22 @@ class Vault:
             if row is None: raise KeyError(profile_id)
             return json.loads(_open(self.key,row[0],_aad(profile_id)))
 
+    def list_profiles(self):
+        with self._db() as db:
+            self._check(db)
+            return [r[0] for r in db.execute('SELECT id FROM profiles ORDER BY id')]
+
+    def revoke(self,profile_id):
+        """Retain encrypted data for local review, but prevent future authorized use."""
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            row=db.execute('SELECT ciphertext FROM profiles WHERE id=?',(profile_id,)).fetchone()
+            if row is None: raise KeyError(profile_id)
+            data=json.loads(_open(self.key,row[0],_aad(profile_id)))
+            data['authorization']='revoked'
+            db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(self.key,json.dumps(data).encode(),_aad(profile_id)),profile_id))
+
     def delete(self,profile_id):
         with self._db() as db:
             db.execute('BEGIN IMMEDIATE')
