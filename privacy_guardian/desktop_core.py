@@ -11,7 +11,7 @@ from .mail_review import review_mailbox
 from .exposure import ExposureLedger,launch_search
 from .backup_set import create_backup
 from .oauth_store import OAuthStore
-from .oauth_sessions import enroll,review_saved
+from .oauth_sessions import enroll,review_saved,review_saved_detail
 from .maintenance import health,change_local_passphrase
 from .controls import paused,set_paused,require_running
 from .planning import plan
@@ -110,6 +110,8 @@ class DesktopCore:
         return enroll(OAuthStore(self.root,vault),provider,mailbox,client,confirmed=confirmed,**kwargs)
     def oauth_review(self,vault,provider,*,confirmed=False,**kwargs):
         return review_saved(OAuthStore(self.root,vault),self.delivery,provider,confirmed=confirmed,**kwargs)
+    def oauth_reply_detail(self,vault,provider,**kwargs):
+        return review_saved_detail(OAuthStore(self.root,vault),self.delivery,provider,**kwargs)
     def oauth_disconnect(self,vault,provider,*,confirmed=False):
         if not confirmed:raise ValueError('Explicit local disconnect approval required')
         OAuthStore(self.root,vault).disconnect(provider)

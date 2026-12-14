@@ -88,3 +88,15 @@ def review_saved(store,ledger,provider,*,confirmed=False,limit=20,mail_factory=N
     mailbox,token=token_for_review(store,provider,confirmed=confirmed,**kwargs)
     store.guard()
     return review_mailbox(provider,mailbox,token,ledger,dedicated_confirmed=True,limit=limit,factory=mail_factory)
+
+def review_saved_detail(store,ledger,provider,*,confirmed=False,choose,limit=20,mail_factory=None,**kwargs):
+    from .reply_detail import review_selected
+    mailbox,token=token_for_review(store,provider,confirmed=confirmed,**kwargs)
+    store.guard()
+    def guarded_choose(rows):
+        selected=choose(rows)
+        if selected is not None:
+            store.guard()
+            if store.read(provider) is None:raise ValueError('Mailbox disconnected')
+        return selected
+    return review_selected(provider,mailbox,token,ledger,confirmed=True,choose=guarded_choose,limit=limit,factory=mail_factory)

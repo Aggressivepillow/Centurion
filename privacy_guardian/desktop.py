@@ -292,7 +292,7 @@ class App:
         self.oauth_provider=tk.StringVar(value='gmail')
         bar=ttk.Frame(self.mailauth);bar.pack(fill='x')
         ttk.Combobox(bar,textvariable=self.oauth_provider,values=['gmail','outlook'],state='readonly',width=18).pack(side='left',padx=4)
-        for label,fn in [('Enroll mailbox',self.enroll_mailbox),('Review saved inbox',self.review_saved_inbox),('Show status',self.refresh_mailauth),('Disconnect locally',self.disconnect_mailbox)]:
+        for label,fn in [('Enroll mailbox',self.enroll_mailbox),('Review saved inbox',self.review_saved_inbox),('Inspect reply',self.inspect_saved_reply),('Show status',self.refresh_mailauth),('Disconnect locally',self.disconnect_mailbox)]:
             ttk.Button(bar,text=label,command=fn).pack(side='left',padx=4)
         self.auth_status=tk.StringVar(value='Locked — unlock vault to view connection status.')
         ttk.Label(self.mailauth,textvariable=self.auth_status,wraplength=900).pack(anchor='w',pady=16)
@@ -325,6 +325,27 @@ class App:
             detail='\n'.join(str(r.get('procedure_id','Ambiguous'))+' • '+str(r.get('request_id','review required'))+' • UID '+r['uid'] for r in rows)
             messagebox.showinfo('Unverified reply candidates',detail or 'No matching recent headers. This does not prove there are no replies.')
             self.show_oauth_status(v)
+        self.with_vault(run)
+    def inspect_saved_reply(self):
+        provider=self.oauth_provider.get()
+        if not messagebox.askyesno('Read-only review','Review correlated reply headers and optionally retrieve one selected message for local plain-text inspection? No content is saved.'):return
+        def run(v):
+            def choose(rows):
+                summary='\n'.join(str(n+1)+'. '+r['procedure_id']+' / '+r['request_id'] for n,r in enumerate(rows))
+                value=simpledialog.askinteger('Select reply','Unverified candidates:\n'+summary+'\n\nSelect a number to retrieve its plain-text preview.',minvalue=1,maxvalue=len(rows),parent=self.w)
+                return None if value is None else value-1
+            result=self.core.oauth_reply_detail(v,provider,confirmed=True,choose=choose)
+            if result is None:
+                return messagebox.showinfo('Reply review','No correlated message selected or available.')
+            dialog=tk.Toplevel(self.w);dialog.title('Unverified broker reply');dialog.geometry('850x560')
+            ttk.Label(dialog,text='Untrusted email. Sender is not authenticated; no state change. Verify in the provider mailbox before recording any outcome.',wraplength=810).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Request: '+result['request_id']+' • Hint: '+result['category_hint'],wraplength=810).pack(anchor='w',padx=10)
+            content=tk.Text(dialog,wrap='word',height=20)
+            content.pack(fill='both',expand=True,padx=10,pady=8)
+            content.insert('1.0',result['subject']+'\n\n'+(result['plain_text'] or 'No suitable plain-text body. Use the original mailbox.'))
+            content.configure(state='disabled')
+            ttk.Button(dialog,text='Close preview',command=dialog.destroy).pack(pady=8)
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(run)
     def disconnect_mailbox(self):
         provider=self.oauth_provider.get()
