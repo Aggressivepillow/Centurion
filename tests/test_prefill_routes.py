@@ -1,0 +1,40 @@
+import unittest
+from datetime import date
+from privacy_guardian.playwright_assist import target,prefill,SUPPORTED,session
+
+class Field:
+    def __init__(self):self.value=''
+    def is_editable(self):return True
+    def input_value(self):return self.value
+    def fill(self,value,timeout):self.value=value
+class Inputs:
+    def __init__(self,n):self.n=n;self.first=Field()
+    def count(self):return self.n
+class Page:
+    def __init__(self,url,n=1):self.url=url;self.inputs=Inputs(n)
+    def locator(self,selector):
+        assert selector=='input[type="email"]:visible'
+        return self.inputs
+class PrefillTests(unittest.TestCase):
+    def setUp(self):self.today=date(2026,12,13)
+    def test_reviewed_targets(self):
+        self.assertEqual(target('pdl-sale-optout',self.today),'https://www.peopledatalabs.com/do-not-sell-or-share')
+        self.assertEqual(target('peopleconnect-suppression',self.today),'https://suppression.peopleconnect.us/login')
+        self.assertEqual(len(SUPPORTED),3)
+        with self.assertRaises(ValueError):target('pdl-privacy',self.today)
+        for pid in SUPPORTED:
+            with self.assertRaises(ValueError):target(pid,date(2027,4,1))
+    def test_exact_page_and_approval(self):
+        for pid in SUPPORTED:
+            url=target(pid,self.today);p=Page(url)
+            with self.assertRaises(ValueError):prefill(p,url,'self@example.invalid')
+            self.assertEqual(p.inputs.first.value,'')
+            self.assertEqual(prefill(p,url,'self@example.invalid',confirmed=True),'prefilled_not_submitted')
+            self.assertEqual(p.inputs.first.value,'self@example.invalid')
+    def test_reject_changed_or_ambiguous(self):
+        url=target('pdl-sale-optout',self.today)
+        for page in (Page(url,2),Page(url,0),Page(url+'?changed=1'),Page('https://evil.invalid/form')):
+            with self.assertRaises(ValueError):prefill(page,url,'self@example.invalid',confirmed=True)
+            self.assertEqual(page.inputs.first.value,'')
+    def test_session_refuses_unapproved(self):
+        with self.assertRaises(ValueError):session(None,'fictional',procedure_id='pdl-sale-optout')

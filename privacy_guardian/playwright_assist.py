@@ -1,9 +1,14 @@
-"""Supervised Epsilon DMS form prefill. No automated submission or CAPTCHA interaction."""
+"""Supervised email-only opt-out form prefill. No automated submission or CAPTCHA interaction."""
 from urllib.parse import urlsplit
 from .browser_assist import reviewed_url
 from .vault import Vault
 
 PROCEDURE='epsilon-dms'
+SUPPORTED={'epsilon-dms':'Epsilon DMS','pdl-sale-optout':'People Data Labs sale/sharing opt-out','peopleconnect-suppression':'PeopleConnect suppression'}
+
+def target(procedure_id,today=None):
+    if procedure_id not in SUPPORTED:raise ValueError('No supported prefill adapter; complete manually')
+    return reviewed_url(procedure_id,today)
 def same_page(actual,expected):
     try:
         a,b=urlsplit(actual),urlsplit(expected)
@@ -36,10 +41,10 @@ def prefill(page,expected,email,*,confirmed=False):
     field.fill(email,timeout=5000)
     return 'prefilled_not_submitted'
 
-def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,today=None):
+def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,today=None,procedure_id=PROCEDURE):
     if not approved: raise ValueError('Explicit browser session approval required')
     vault.require_external_actions()
-    url=reviewed_url(PROCEDURE,today)
+    url=target(procedure_id,today)
     select_email(vault.get(profile_id),email_index)  # validate before opening browser
     from playwright.sync_api import sync_playwright
     with sync_playwright() as p:
@@ -57,6 +62,7 @@ def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,today=N
                 current=select_email(vault.get(profile_id),email_index)
                 if current!=email: raise ValueError('Profile changed; restart session')
                 vault.require_external_actions()
+                if target(procedure_id,today)!=url:raise ValueError('Procedure changed')
                 result=prefill(page,url,email,confirmed=True)
                 print('Email entered into the reviewed form. Review, submit and verify yourself. No submission has been recorded.')
                 input('Press Enter here after finishing the browser session: ')

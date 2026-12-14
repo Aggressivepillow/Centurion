@@ -1,0 +1,10 @@
+# v0.28 — supervised email-only prefill expansion
+
+The optional Playwright browser CLI now supports three reviewed form destinations:
+- epsilon-dms: https://www.epsilon.com/us/privacy/dms/opt-out/email
+- pdl-sale-optout: https://www.peopledatalabs.com/do-not-sell-or-share
+- peopleconnect-suppression: https://suppression.peopleconnect.us/login
+
+PDL and PeopleConnect official pages reviewed 2026-12-13 show an email field. PDL additionally requires a name, state/territory and acknowledgments. PeopleConnect requires consent and an email verification step. These are supervised email-only prefill adapters, not complete removal integrations. Verify applicable provider terms and permissions before using; if assistance is disallowed, use normal manual form completion. No field is populated unless the actual form has exactly one visible empty editable input of type email and the exact reviewed URL remains unchanged. Site DOM was not exercised live. Any mismatch requires manual completion. Browser scripts may receive an entered email even without submission. No name, state, DOB, identity document, checkbox, CAPTCHA, submit button or verification link is handled automatically.
+
+Install optional dependencies with python -m pip install -r requirements-browser.txt and python -m playwright install chromium. Run python -m privacy_guardian.browser_cli PROFILE_ID --procedure pdl-sale-optout (or peopleconnect-suppression or epsilon-dms). Select your own profile email index with --email-index. Confirm OPEN and PREFILL separately. The browser is headed and ephemeral; no downloads, service workers or automated submission. Browser assistance remains source/CLI-only; the default Windows package does not include Playwright or Chromium. The standard desktop official-form handoff is unchanged. Tests use mock pages and fictional data; actual provider terms, form compatibility and live submissions must be checked during authorized pilot. No additional mandatory subscription.
