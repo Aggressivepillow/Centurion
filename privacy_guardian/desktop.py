@@ -77,7 +77,53 @@ class App:
         ttk.Button(breachbar,text='Free email breach check',command=lambda:self.open_breach_guide('email_check')).pack(side='left',padx=4)
         ttk.Button(breachbar,text='Free breach notifications',command=lambda:self.open_breach_guide('notifications')).pack(side='left',padx=4)
         ttk.Button(breachbar,text='Check one password',command=self.check_password_breach).pack(side='left',padx=4)
+        phonebar=ttk.Frame(self.privacy_services);phonebar.pack(fill='x',pady=5)
+        ttk.Button(phonebar,text='Phone privacy / Do Not Call',command=self.phone_privacy).pack(side='left',padx=4)
         self.st=self.tree(self.privacy_services,[('Service',180),('State',280),('Next review',240),('Due',80)])
+    def phone_privacy(self):
+        from . import phone_privacy as phone
+        profile=self.selected(self.pt)
+        def show(v):
+            dialog=tk.Toplevel(self.w);dialog.title('Phone privacy — Do Not Call');dialog.geometry('1050x660')
+            ttk.Label(dialog,text='Free federal registration: use DoNotCall.gov or call 1-888-382-1222 from the number to enroll. Confirm the online email link within 72 hours. Federal enrollment does not normally expire. Allow up to 31 days for sales-call lists to update. Pennsylvania has a separate quarterly list; call 1-888-777-3406 from the number or use the state website. Registries do not block illegal calls.',wraplength=990).pack(anchor='w',padx=10,pady=8)
+            def visit(kind):
+                if messagebox.askyesno('Official site','Open the fixed public page? No phone number or other profile data is included in the URL. Enter your own details only if needed.',parent=dialog):
+                    try:phone.open_guide(self.core.root,kind,confirmed=True)
+                    except Exception:messagebox.showerror('Phone privacy','Visit rejected or unavailable.',parent=dialog)
+            for buttons in ((('Federal register / verify / report','federal'),('PA register','pennsylvania'),('PA verify','pa_verify'),('PA complaint','pa_complaint')),(('FCC unwanted calls / texts','fcc'),('FTC fraud report','fraud'),('FTC blocking guide','filter')),(('Spam texts / 7726','texts'),('iPhone call screening','iphone'),('Verizon Call Filter','verizon'))):
+                bar=ttk.Frame(dialog);bar.pack(fill='x',pady=3)
+                for label,kind in buttons:ttk.Button(bar,text=label,command=lambda k=kind:visit(k)).pack(side='left',padx=4)
+            ttk.Label(dialog,text='Optional encrypted checklist for the selected self profile. Only the last four digits are displayed. Recheck dates are local reminders, not official expiration dates. No registration, report, call or text is sent by this app.',wraplength=990).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('Phone ending',130),('Registry',160),('Reported status',240),('Next check UTC',250),('Due',70)])
+            displayed={}
+            def refresh():
+                tree.delete(*tree.get_children());displayed.clear()
+                if not profile:return
+                try:
+                    for n,row in enumerate(phone.rows(v,profile)):
+                        key=str(n);displayed[key]=row
+                        tree.insert('','end',iid=key,values=('•••'+row['phone'][-4:],row['registry'],row['state'],row['next_check'] or '—','Yes' if row['due'] else 'No'))
+                except (ValueError,KeyError):messagebox.showinfo('Phone privacy','Local tracking needs an active self profile. Guides remain available.',parent=dialog)
+            state=tk.StringVar(value='review_required')
+            def record():
+                key=self.selected(tree)
+                if key not in displayed:return
+                row=displayed[key]
+                if not messagebox.askyesno('Record actual status','Confirm the selected number and registry status accurately reflect your own completed check or action. Confirmation is not independently verified.',parent=dialog):return
+                try:phone.record(v,profile,row['phone'],row['registry'],state.get(),attested=True);refresh()
+                except Exception:messagebox.showerror('Phone privacy','Status rejected.',parent=dialog)
+            def clear():
+                if profile and messagebox.askyesno('Clear local checklist','Delete the selected profile’s local phone privacy records? Existing backups may retain them. This does not unregister any number.',parent=dialog):
+                    try:phone.clear(v,profile,confirmed=True);refresh()
+                    except Exception:messagebox.showerror('Phone privacy','Clear rejected.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=6)
+            ttk.Combobox(bar,textvariable=state,values=phone.STATES,state='readonly',width=24).pack(side='left',padx=4)
+            ttk.Button(bar,text='Record actual status',command=record).pack(side='left',padx=4)
+            ttk.Button(bar,text='Clear local checklist',command=clear).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
+            refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        if profile:self.with_vault(show)
+        else:show(None)
     def open_breach_guide(self,kind):
         if not messagebox.askyesno('Have I Been Pwned','Open the official provider website? Enter only your own email address there. Notification enrollment requires email verification and the provider stores the address. No profile data is sent by Privacy Guardian.'):return
         try:
