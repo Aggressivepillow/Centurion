@@ -1,0 +1,11 @@
+# v0.20 — development build integrity and dependency audit
+
+Every new successful Windows build records its resolved Python build environment in build-dependencies.txt and creates package-manifest.json, containing the application version, full source commit and SHA-256 digests and byte sizes for all package files other than the manifest itself. CI validates the manifest before uploading the complete onedir artifact. Use the official repository's successful run for the intended commit, extract the whole package to a clean directory, and run the trusted verifier from the matching source checkout BEFORE launching the executable:
+
+    python -m privacy_guardian.package_integrity verify PATH_TO_EXTRACTED_PACKAGE --expected-commit FULL_COMMIT_SHA
+
+A missing, modified or extra package file is rejected. The verifier does not follow directory symlinks or Windows reparse points. SHA-256 detects mismatches against a trusted manifest, but the manifest is not signed. An attacker who can replace both the manifest and executable can forge the inventory. Comparing the commit field alone does not authenticate a publisher. Check GitHub's artifact digest through the official workflow as well. Do not use a verifier bundled with an untrusted download as your only trust check. There is no automatic update or signed release channel. Builds remain unsigned development artifacts, not production installers.
+
+The separate Dependency vulnerability audit workflow is manually dispatched, to avoid a new dependency resolution and audit on every push. It installs all Python requirement sets in a clean Linux environment, records exact resolved versions, runs pip check and uses PyPA pip-audit in strict mode with JSON findings. Known vulnerabilities or audit failures fail the workflow; reports are retained when produced. No automatic fixes or suppressions. The Linux audit is not an exact audit of the Windows artifact, OS libraries, Chromium, bundled binary dependencies or unknown vulnerabilities. Dependency ranges remain mutable; resolved build inventory is not a hash-pinned lockfile or reproducible build. Additional platform-specific audit, signing and release qualification remain necessary.
+
+References: https://github.com/pypa/pip-audit and https://docs.github.com/en/actions/tutorials/store-and-share-data . No personal data or credentials involved.

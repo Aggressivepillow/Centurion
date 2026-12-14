@@ -1,0 +1,33 @@
+name: Dependency vulnerability audit
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Resolve project dependency sets in clean environment
+        run: |
+          python -m venv .audit-env
+          .audit-env/bin/python -m pip install -r requirements-dev.txt -r requirements-build.txt -r requirements-browser.txt
+          .audit-env/bin/python -m pip check
+          mkdir -p audit-results
+          .audit-env/bin/python -m pip freeze > audit-results/resolved.txt
+      - name: Audit resolved environment
+        run: |
+          python -m pip install 'pip-audit>=2.7,<3'
+          python -m pip_audit --strict --path .audit-env/lib/python3.12/site-packages --format json --output audit-results/vulnerabilities.json
+      - name: Preserve audit evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: PrivacyGuardian-dependency-audit
+          path: audit-results/
+          retention-days: 14
+          if-no-files-found: warn

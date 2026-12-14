@@ -1,5 +1,6 @@
 """Native local desktop development pilot. All actual requests remain user-assisted."""
 import argparse
+from . import __version__
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import tkinter as tk
@@ -13,7 +14,7 @@ from .review_queue import queue as review_queue
 class App:
     def __init__(self,window,core):
         self.w=window;self.core=core;self.due_signature=()
-        window.title('Privacy Guardian — local development pilot')
+        window.title(f'Privacy Guardian {__version__} — local development pilot')
         window.geometry('1100x720');window.minsize(800,520)
         outer=ttk.Frame(window,padding=14);outer.pack(fill='both',expand=True)
         ttk.Label(outer,text='Privacy Guardian',font=('Segoe UI',22,'bold')).pack(anchor='w')
@@ -405,6 +406,7 @@ def main():
     parser.add_argument('--root',type=Path)
     parser.add_argument('--smoke-test',action='store_true')
     parser.add_argument('--review-once',action='store_true')
+    parser.add_argument('--version',action='version',version=__version__)
     a=parser.parse_args()
     if a.review_once:
         write_status(a.root or Path.home()/'.privacy-guardian')

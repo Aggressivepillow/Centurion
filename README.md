@@ -1,12 +1,12 @@
-# Privacy Guardian — v0.16 development pilot
+# Privacy Guardian — v0.20 development pilot
 
-Self-hosted, local-first personal privacy management application. Includes an attributed 1,002-record research directory, six reviewed assisted procedures, encrypted local profiles, manual request tracking and reminder scheduling, supervised Epsilon browser prefill, two reviewed email procedures, encrypted exposure review, backup sets and optional renewable Google/Microsoft mailbox credentials. **Zero fully automated live broker integrations.** Synthetic lifecycle tests are not proof of real removals.
+Self-hosted, local-first personal privacy management application. Includes an attributed 1,002-record research directory, eight reviewed assisted procedures, encrypted local profiles, manual request tracking and reminder scheduling, supervised Epsilon browser prefill, three reviewed email procedures, encrypted exposure review, backup sets and optional renewable Google/Microsoft mailbox credentials, removal planning, pause controls and local maintenance. **Zero fully automated live broker integrations.** Synthetic lifecycle tests are not proof of real removals.
 
 ## Windows desktop
-Use the successful **Windows desktop build** GitHub Actions artifact (unsigned onedir build; extract all files). Or run from source:
+Use the successful **Windows desktop build** GitHub Actions artifact (unsigned onedir build; extract all files). Verify the package manifest before running. See docs/release-integrity.md. Or run from source:
 ```powershell
 py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install -r requirements.txt
+.venv\Scripts\python.exe -m pip install -r requirements-oauth.txt
 .venv\Scripts\python.exe -m privacy_guardian.desktop
 ```
 The desktop defaults to ~/.privacy-guardian. Use fictional identities for development testing. Do not upload profile data, keys, tokens or databases to the repository.
