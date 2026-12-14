@@ -1,4 +1,4 @@
-# Privacy Guardian — v0.44 development pilot
+# Privacy Guardian — v0.45 development pilot
 
 Self-hosted, local-first personal privacy management pilot. Includes a 1,002-record research source directory, 12 reviewed assisted form procedures, three email procedures, three supervised email prefill routes, encrypted profiles and exposure review, recurring discovery watches, approved follow-ups, optional renewable mailbox authorization, local monitoring sessions, aggregate reporting, locked scheduled reminders, and backup and maintenance tools. **Zero fully automated live broker integrations.** Synthetic tests are not proof of real removals.
 
@@ -20,6 +20,9 @@ See docs/locked-monitor.md for Ubuntu user timer and Windows signed-in task conf
 
 ## Release and validation
 Maintenance includes an opt-in published-release version check; it does not download or install updates. See docs/release-check.md. Docker deployment smoke testing validates the synthetic dashboard only. See docs/production-readiness.md for remaining real-world gates.
+
+## PostgreSQL laboratory
+Optional synthetic transactional queue and dedicated PostgreSQL integration workflow; see docs/postgres-lab.md. No live records are migrated.
 
 ## Tests
 Install requirements-dev.txt, then run python -m unittest discover -s tests -v. Dependencies are development ranges; lock and audit before production. See docs/desktop.md, docs/oauth-cache.md, docs/backup-and-exposure-desktop.md, docs/local-integrations.md and docs/architecture.md for remaining gates and limitations.

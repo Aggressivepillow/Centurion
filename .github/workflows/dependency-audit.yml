@@ -21,7 +21,7 @@ jobs:
         run: |
           python -m venv .audit-env
           .audit-env/bin/python -m pip install --upgrade 'pip>=26.2,<27'
-          .audit-env/bin/python -m pip install -r requirements-dev.txt -r requirements-build.txt -r requirements-browser.txt
+          .audit-env/bin/python -m pip install -r requirements-dev.txt -r requirements-build.txt -r requirements-browser.txt -r requirements-postgres.txt
           .audit-env/bin/python -m pip check
           mkdir -p audit-results
           .audit-env/bin/python -m pip freeze --all > audit-results/resolved.txt
