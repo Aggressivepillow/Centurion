@@ -173,17 +173,21 @@ class ExposureLedger:
     def target(self,vault,i):
         vault.require_external_actions()
         data=self.get(i);active_self(vault,data['profile_id']);return data['url']
-    def record(self,vault,i,outcome,*,attested=False,now=None):
+    def record(self,vault,i,outcome,*,attested=False,now=None,expected=None,verification_marker=None):
         if not attested:raise ValueError('Actual observation must be attested')
         if outcome not in ('present','explicit_absence','blocked','uncertain'):
             raise ValueError('Unsupported observation')
         now=now or now_utc()
+        if verification_marker is not None:
+            if expected is None or (outcome,verification_marker) not in (('explicit_absence','explicit_listing_not_found'),('explicit_absence','http_404_or_410'),('blocked','access_blocked'),('uncertain','inconclusive')):
+                raise ValueError('Invalid guided observation')
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
             row=db.execute('SELECT payload FROM exposures WHERE id=?',(i,)).fetchone()
             if not row:raise KeyError(i)
             data=self.decode(i,row['payload'])
             active_self(vault,data['profile_id'])
+            if expected is not None and data!=expected:raise ValueError('Listing changed during review')
             if stamp(now)<data['updated']:raise ValueError('Observation predates current record')
             if data['confidence']!=Match.HIGH.value and outcome in ('present','explicit_absence'):
                 raise ValueError('Identity is ambiguous; do not infer removal or recurrence')
@@ -197,7 +201,8 @@ class ExposureLedger:
             else:state='review_required'
             data.update(state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=7 if outcome in ('blocked','uncertain') else 30)))
             db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(i,data),i))
-            self.event(db,i,outcome,now)
+            evidence={'method':'operator_guided_exact_listing_review','marker':verification_marker,'source_authenticated':False} if verification_marker is not None else None
+            self.event(db,i,outcome,now,evidence=evidence)
             return state
     def record_excerpt(self,vault,i,broker,url,text,*,attested=False,now=None):
         """Attested fresh single-listing text; only presence can be corroborated."""

@@ -32,7 +32,9 @@ def inspect(root,vault,registry,delivery,operations,exposure_id,*,today=None):
     cases=related_cases(listing_cases(ExposureLedger(Path(root)/'exposures.vault',vault.key)),data,broker,ROUTES)
     legacy=[{'procedure_id':r['procedure_id'],'state':r['state'],'next_review':r['due'],'subject_attributed':False}
             for r in operations.status()['cases'] if row['method']=='form' and r['procedure_id']==row['procedure_id']]
-    return dict(row,requests=requests,listing_requests=cases,legacy_manual_requests=legacy,removal_verified=False)
+    from .listing_verification import review
+    return dict(row,requests=requests,listing_requests=cases,legacy_manual_requests=legacy,
+                listing_verification=review(root,vault,registry,delivery,exposure_id),removal_verified=False)
 
 def eligible(root,vault,registry,delivery,operations,exposure_id,action,today):
     vault.require_external_actions()

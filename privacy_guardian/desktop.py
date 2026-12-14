@@ -690,7 +690,43 @@ class App:
         ttk.Button(actions,text='Request details',command=self.inspect_selected_plan).pack(side='left',padx=4)
         ttk.Button(actions,text='Track listing request',command=self.track_listing_request).pack(side='left',padx=4)
         ttk.Button(actions,text='Research lead',command=self.show_research_lead).pack(side='left',padx=4)
+        checks=ttk.Frame(self.planning);checks.pack(fill='x',pady=4)
+        ttk.Button(checks,text='Verify original listing',command=self.verify_original_listing).pack(side='left',padx=4)
         self.refresh_pause_status()
+    def verify_original_listing(self):
+        i=self.selected(self.plan_tree)
+        if not i:return
+        def run(v):
+            from . import listing_verification as verify
+            args=(self.core.root,v,self.core.registry,self.core.delivery,i)
+            _,expected,_=verify.context(*args)
+            dialog=tk.Toplevel(self.w);dialog.title('Original listing verification');dialog.geometry('760x390')
+            ttk.Label(dialog,text='Review the original URL, not the search results or provider email. Explicit absence means only that the listing was not found at the inspected URL. Login walls, CAPTCHA, redirects and network errors are inconclusive.',wraplength=710).pack(anchor='w',padx=10,pady=8)
+            info=tk.StringVar()
+            def refresh():
+                r=verify.review(*args)
+                info.set(r['status'].replace('_',' ')+' • '+str(r['guided_absence_checks'])+' guided checks after current claim')
+            ttk.Label(dialog,textvariable=info,wraplength=710).pack(anchor='w',padx=10,pady=8)
+            def visit():
+                if messagebox.askyesno('Visit listing','Open the exact saved listing in your browser? The site may log the visit.',parent=dialog):
+                    try:verify.open_original(*args,confirmed=True)
+                    except Exception:messagebox.showerror('Verification','Visit unavailable or rejected.',parent=dialog)
+            ttk.Button(dialog,text='Open original listing',command=visit).pack(anchor='w',padx=10,pady=4)
+            choice=tk.StringVar(value='inconclusive')
+            ttk.Combobox(dialog,textvariable=choice,values=list(verify.MARKERS),state='readonly',width=35).pack(anchor='w',padx=10,pady=5)
+            ttk.Label(dialog,text='Exact inspected HTTPS URL (no query or fragment; use the saved URL for a blocked or inconclusive attempt):',wraplength=710).pack(anchor='w',padx=10)
+            url=ttk.Entry(dialog,width=85,show='*');url.pack(fill='x',padx=10,pady=5)
+            def save():
+                if not messagebox.askyesno('Attest observation','Confirm this was an actual fresh inspection of the saved listing. An HTTP error or explicit not-found notice is not proof of backend deletion.',parent=dialog):return
+                try:
+                    verify.record(*args,url.get(),choice.get(),expected=expected,attested=True)
+                    url.delete(0,'end');dialog.destroy()
+                    self.render_plan(v)
+                    messagebox.showinfo('Verification',verify.review(*args)['status'].replace('_',' ')+' — not verified backend deletion.')
+                except Exception:messagebox.showerror('Verification','Review rejected or unavailable. Reopen if the listing changed.',parent=dialog if dialog.winfo_exists() else self.w)
+            ttk.Button(dialog,text='Record observation',command=save).pack(anchor='w',padx=10,pady=8)
+            refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(run)
     def track_listing_request(self):
         i=self.selected(self.plan_tree)
         if not i:return
