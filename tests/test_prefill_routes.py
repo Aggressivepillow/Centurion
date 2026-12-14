@@ -20,7 +20,7 @@ class PrefillTests(unittest.TestCase):
     def test_reviewed_targets(self):
         self.assertEqual(target('pdl-sale-optout',self.today),'https://www.peopledatalabs.com/do-not-sell-or-share')
         self.assertEqual(target('peopleconnect-suppression',self.today),'https://suppression.peopleconnect.us/login')
-        self.assertEqual(len(SUPPORTED),3)
+        self.assertEqual(set(SUPPORTED),{'epsilon-dms','pdl-sale-optout','peopleconnect-suppression','atdata-optout'})
         with self.assertRaises(ValueError):target('pdl-privacy',self.today)
         for pid in SUPPORTED:
             with self.assertRaises(ValueError):target(pid,date(2027,4,1))

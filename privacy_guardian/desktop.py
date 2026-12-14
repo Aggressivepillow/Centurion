@@ -364,7 +364,40 @@ class App:
         ttk.Button(watchbar,text='Recurring discovery watchlist',command=self.show_watchlist).pack(side='left',padx=4)
         ttk.Button(watchbar,text='Assess listing excerpt',command=self.assess_listing_excerpt).pack(side='left',padx=4)
         ttk.Button(watchbar,text='Free discovery workbench',command=self.discovery_workbench).pack(side='left',padx=4)
+        ttk.Button(watchbar,text='Due API searches',command=self.due_api_searches).pack(side='left',padx=4)
         ttk.Label(self.exposures,text='Search candidates are not proof of exposure or deletion. Optional API results are transient. Record only independently inspected listings.',wraplength=920).pack(anchor='w')
+    def due_api_searches(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Discovery','Select an active self profile in Identity Vault first.')
+        def show(v):
+            from .discovery_session import Session
+            if not messagebox.askyesno('Bounded discovery','Start a local session for up to five due broker searches? Each requires separate approval. Brave API key and provider billing limit required. Free browser search remains available.'):return
+            session=Session(self.core.root,v,self.core.registry,profile,confirmed=True)
+            dialog=tk.Toplevel(self.w);dialog.title('Due API discovery');dialog.geometry('880x500')
+            ttk.Label(dialog,text='Choose a due watch. One API query per approval; minimum 60 seconds between attempts. No result establishes absence. No watch is automatically completed.',wraplength=830).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('Broker',230),('Domain',220),('Due UTC',230),('Attempted',90)])
+            results=tk.Listbox(dialog,height=8,exportselection=False);results.pack(fill='both',expand=True,padx=10,pady=8)
+            def refresh():
+                tree.delete(*tree.get_children())
+                for row in session.items():tree.insert('','end',iid=row['id'],values=(row['broker'],row['domain'],row['due'],str(row['attempted'])))
+            def run_one():
+                i=self.selected(tree)
+                if not i:return
+                if not messagebox.askyesno('Search disclosure','Send your name and selected broker domain to Brave? Confirm current provider terms and a provider-side billing limit that prevents charges. Local cap is not a billing guarantee.',parent=dialog):return
+                key=simpledialog.askstring('API key','Brave Search API key (not saved)',show='*',parent=dialog)
+                if not key:return
+                results.delete(0,'end')
+                try:
+                    r=session.run_one(i,key,confirmed=True,billing_confirmed=True)
+                    for c in r['candidates']:results.insert('end',c['classification']+' | '+c['url'])
+                    messagebox.showinfo('Discovery','Candidates: '+str(len(r['candidates']))+'. Remaining session attempts: '+str(r['remaining_session_attempts'])+'. Review actual listings in your normal workflow. Watch remains due.',parent=dialog)
+                except Exception:messagebox.showerror('Discovery','Search rejected or unavailable. No retry; session attempt may be consumed.',parent=dialog)
+                finally:refresh()
+            ttk.Button(dialog,text='Search selected once',command=run_one).pack(pady=5)
+            refresh();dialog.transient(self.w);dialog.grab_set()
+            try:self.w.wait_window(dialog)
+            finally:session.close()
+        self.with_vault(show)
     def discovery_workbench(self):
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Discovery','List profiles and select an active self profile first.')
@@ -716,7 +749,20 @@ class App:
             content.pack(fill='both',expand=True,padx=10,pady=8)
             content.insert('1.0',result['subject']+'\n\n'+(result['plain_text'] or 'No suitable plain-text body. Use the original mailbox.'))
             content.configure(state='disabled')
-            ttk.Button(dialog,text='Close preview',command=dialog.destroy).pack(pady=8)
+            from .reply_review import prepare,record
+            prepared=prepare(v,self.core.delivery,result)
+            bar=ttk.Frame(dialog);bar.pack(pady=8)
+            event=tk.StringVar(value='')
+            ttk.Combobox(bar,textvariable=event,values=prepared['actions'],state='readonly',width=25).pack(side='left',padx=4)
+            def save():
+                if not event.get():return
+                if not messagebox.askyesno('Independent review','Confirm you independently verified the actual reply and its request association in your trusted mailbox/provider account. Record '+event.get()+' as an operator-attested outcome, not verified deletion?',parent=dialog):return
+                try:
+                    record(v,self.core.delivery,prepared,event.get(),attested=True,independently_reviewed=True)
+                    dialog.destroy();self.refresh_delivery();self.refresh_due()
+                except Exception:messagebox.showerror('Reply review','Request changed or outcome unavailable. Reopen and review.',parent=dialog)
+            ttk.Button(bar,text='Record independently reviewed outcome',command=save,state='normal' if prepared['actions'] else 'disabled').pack(side='left',padx=4)
+            ttk.Button(bar,text='Close preview',command=dialog.destroy).pack(side='left',padx=4)
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(run)
     def disconnect_mailbox(self):

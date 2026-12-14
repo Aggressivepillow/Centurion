@@ -91,12 +91,30 @@ def review_saved(store,ledger,provider,*,confirmed=False,limit=20,mail_factory=N
 
 def review_saved_detail(store,ledger,provider,*,confirmed=False,choose,limit=20,mail_factory=None,**kwargs):
     from .reply_detail import review_selected
-    mailbox,token=token_for_review(store,provider,confirmed=confirmed,**kwargs)
-    store.guard()
+    mailbox,token,revision=token_for_review(store,provider,confirmed=confirmed,include_revision=True,**kwargs)
+    def guard():
+        current=store.read(provider)
+        if current is None or current[0]!=revision or current[1]['mailbox']!=mailbox:raise ValueError('Mailbox authorization changed')
+    guard()
     def guarded_choose(rows):
-        selected=choose(rows)
-        if selected is not None:
-            store.guard()
-            if store.read(provider) is None:raise ValueError('Mailbox disconnected')
-        return selected
-    return review_selected(provider,mailbox,token,ledger,confirmed=True,choose=guarded_choose,limit=limit,factory=mail_factory)
+        guard()
+        active=[]
+        for index,row in enumerate(rows):
+            request=next((r for r in ledger.list() if r['id']==row['request_id']),None)
+            if request:
+                try:
+                    from .exposure import active_self
+                    active_self(store.vault,request['profile_id']);active.append((index,row))
+                except (KeyError,ValueError):pass
+        if not active:return None
+        selected=choose([dict(r) for _,r in active])
+        if selected is None:return None
+        if type(selected) is not int or not 0<=selected<len(active):raise ValueError('Invalid reply selection')
+        guard()
+        return active[selected][0]
+    result=review_selected(provider,mailbox,token,ledger,confirmed=True,choose=guarded_choose,limit=limit,factory=mail_factory)
+    guard()
+    if result is not None:
+        from .reply_review import prepare
+        prepare(store.vault,ledger,result)
+    return result
