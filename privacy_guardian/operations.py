@@ -7,7 +7,10 @@ from .removal import stamp
 
 PROCEDURES={
  'lexisnexis-marketing':{'broker':'LexisNexis Risk Solutions','scope':'marketing_opt_out','guide':'https://consumer.risk.lexisnexis.com/opt','form':'https://consumer.risk.lexisnexis.com/optrequest','reviewed':'2026-12-13','note':'Review scope and eligibility on official portal. Marketing opt-out is not full deletion. Submit manually; do not store identity documents.'},
- 'lexisnexis-state':{'broker':'LexisNexis Risk Solutions','scope':'state_privacy_request','guide':'https://consumer.risk.lexisnexis.com/privacy','form':'https://consumer.risk.lexisnexis.com/request','reviewed':'2026-12-13','note':'Review applicable state rights and exemptions. Select the actual request on the official portal; do not assume eligibility or claim deletion.'}
+ 'lexisnexis-state':{'broker':'LexisNexis Risk Solutions','scope':'state_privacy_request','guide':'https://consumer.risk.lexisnexis.com/privacy','form':'https://consumer.risk.lexisnexis.com/request','reviewed':'2026-12-13','note':'Review applicable state rights and exemptions. Select the actual request on the official portal; do not assume eligibility or claim deletion.'},
+ 'data-axle-privacy':{'broker':'Data Axle','scope':'consumer_privacy_request','guide':'https://www.data-axle.com/privacy-policy/','form':'https://www.data-axle.com/privacy-rights-request/','reviewed':'2026-12-13','note':'Review the privacy choice and required identity verification in the official form. Record the actual scope separately; this tracker never treats opt-out as deletion.'},
+ 'epsilon-privacy':{'broker':'Epsilon','scope':'consumer_privacy_request','guide':'https://legal.epsilon.com/us/consumer-information','form':'https://legal.epsilon.com/dsr','reviewed':'2026-12-13','note':'Choose the applicable country and privacy request. Review eligibility and agent requirements; submit personally.'},
+ 'epsilon-dms':{'broker':'Epsilon','scope':'hashed_email_advertising_opt_out','guide':'https://www.epsilon.com/us/privacy/dms/opt-out/email','form':'https://www.epsilon.com/us/privacy/dms/opt-out/email','reviewed':'2026-12-13','note':'Limited to DMS audience-matched advertising using hashed email. Verify the email link within 30 days as directed by the official provider. Does not delete all data.'}
 }
 ACTIONS={
  'not_started':{'record_submitted':'submitted'},
