@@ -1,0 +1,13 @@
+.git
+.github
+.venv
+.env
+.env.*
+data
+backups
+*.db*
+*.sqlite*
+*.vault*
+*.key
+*.pem
+__pycache__

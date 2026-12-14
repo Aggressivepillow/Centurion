@@ -1,0 +1,19 @@
+services:
+  dashboard:
+    build: .
+    ports:
+      - "127.0.0.1:8765:8765"
+    environment:
+      PG_DASHBOARD_TOKEN: "${PG_DASHBOARD_TOKEN:?Set a random dashboard token in .env}"
+    volumes:
+      - guardian-data:/data
+    read_only: true
+    tmpfs:
+      - /tmp
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    restart: unless-stopped
+volumes:
+  guardian-data:

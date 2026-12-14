@@ -1,0 +1,70 @@
+"""Local assisted opt-out tracking. Records operator attestations, never sends requests."""
+import sqlite3
+from pathlib import Path
+from datetime import datetime,timedelta,timezone,date
+from contextlib import contextmanager
+from .removal import stamp
+
+PROCEDURES={
+ 'lexisnexis-marketing':{'broker':'LexisNexis Risk Solutions','scope':'marketing_opt_out','guide':'https://consumer.risk.lexisnexis.com/opt','form':'https://consumer.risk.lexisnexis.com/optrequest','reviewed':'2026-12-13','note':'Review scope and eligibility on official portal. Marketing opt-out is not full deletion. Submit manually; do not store identity documents.'},
+ 'lexisnexis-state':{'broker':'LexisNexis Risk Solutions','scope':'state_privacy_request','guide':'https://consumer.risk.lexisnexis.com/privacy','form':'https://consumer.risk.lexisnexis.com/request','reviewed':'2026-12-13','note':'Review applicable state rights and exemptions. Select the actual request on the official portal; do not assume eligibility or claim deletion.'}
+}
+ACTIONS={
+ 'not_started':{'record_submitted':'submitted'},
+ 'submitted':{'record_acknowledged':'acknowledged','record_completion_claim':'completion_claimed','record_denied':'manual_review','record_followup':'submitted'},
+ 'acknowledged':{'record_completion_claim':'completion_claimed','record_denied':'manual_review','record_followup':'acknowledged'},
+ 'completion_claimed':{'record_recheck':'completion_claimed','record_recurrence':'recurrence','record_uncertain':'manual_review'},
+ 'recurrence':{'record_submitted':'submitted','record_uncertain':'manual_review'},
+ 'manual_review':{'reopen':'not_started'},
+}
+def now_utc(): return datetime.now(timezone.utc)
+
+class Operations:
+    def __init__(self,path):
+        self.path=Path(path)
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        with self.db() as db:
+            db.executescript("""CREATE TABLE IF NOT EXISTS tracked(procedure_id TEXT PRIMARY KEY,state TEXT NOT NULL,due TEXT,updated TEXT NOT NULL);
+            CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,procedure_id TEXT NOT NULL,action TEXT NOT NULL,at TEXT NOT NULL);""")
+    @contextmanager
+    def db(self):
+        db=sqlite3.connect(self.path,timeout=10)
+        db.row_factory=sqlite3.Row
+        try:
+            with db: yield db
+        finally: db.close()
+    def catalog(self,today=None):
+        today=today or date.today()
+        return [dict(p,id=k,review_status='current' if 0<=(today-date.fromisoformat(p['reviewed'])).days<=90 else 'revalidation_required') for k,p in PROCEDURES.items()]
+    def start(self,procedure_id,now=None):
+        if procedure_id not in PROCEDURES: raise ValueError('Unknown reviewed procedure')
+        t=stamp(now or now_utc())
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if db.execute('INSERT OR IGNORE INTO tracked VALUES (?,?,?,?)',(procedure_id,'not_started',None,t)).rowcount:
+                db.execute('INSERT INTO history(procedure_id,action,at) VALUES (?,?,?)',(procedure_id,'start',t))
+    def record(self,procedure_id,action,*,attested=False,now=None):
+        if not attested: raise ValueError('Operator must attest that this event actually occurred')
+        now=now or now_utc()
+        t=stamp(now)
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT * FROM tracked WHERE procedure_id=?',(procedure_id,)).fetchone()
+            if not row: raise ValueError('Start tracking first')
+            state=ACTIONS.get(row['state'],{}).get(action)
+            if not state: raise ValueError('Invalid transition')
+            if action in ('record_followup','record_recheck') and (not row['due'] or t<row['due']):
+                raise ValueError('Scheduled follow-up not due')
+            delay=30 if state=='completion_claimed' else 14 if state in ('submitted','acknowledged') else None
+            due=stamp(now+timedelta(days=delay)) if delay is not None else None
+            db.execute('UPDATE tracked SET state=?,due=?,updated=? WHERE procedure_id=?',(state,due,t,procedure_id))
+            db.execute('INSERT INTO history(procedure_id,action,at) VALUES (?,?,?)',(procedure_id,action,t))
+            return state
+    def status(self,now=None):
+        t=stamp(now or now_utc())
+        with self.db() as db:
+            return {'mode':'operator_attested_manual','cases':[dict(r) for r in db.execute('SELECT * FROM tracked ORDER BY procedure_id')],
+                    'due':[dict(r) for r in db.execute('SELECT * FROM tracked WHERE due<=? ORDER BY due',(t,))],
+                    'independently_verified_removals':0}
+    def history(self):
+        with self.db() as db: return [dict(r) for r in db.execute('SELECT procedure_id,action,at FROM history ORDER BY id')]
