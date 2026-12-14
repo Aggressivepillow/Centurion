@@ -7,6 +7,10 @@ from .operations import PROCEDURES
 # Separate exact-host allowlist for outbound browser handoffs. Third-party
 # portals are deliberately permitted only for their reviewed procedure.
 FORM_HOSTS={
+    "stirista-privacy":"unsubscribe.stirista.com",
+    "versium-optout":"versium.com",
+    "leadpost-privacy":"app.leadpost.com",
+
     'fastbackgroundcheck-optout':'www.fastbackgroundcheck.com',
     'inmar-consumer-privacy':'inmar.bigidprivacy.cloud',
     'equifax-consumer-privacy':'www.equifax.com',

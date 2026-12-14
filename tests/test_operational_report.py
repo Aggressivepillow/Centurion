@@ -23,8 +23,8 @@ class OperationalReportTests(unittest.TestCase):
         self.assertEqual(r['coverage']['current_documented_form_procedures'],12)
         self.assertEqual(r['coverage']['current_documented_email_procedures'],3)
         self.assertFalse((self.root/'exposures.vault').exists())
-        self.assertEqual(self.report(now=self.now+timedelta(days=1))['coverage']['current_documented_form_procedures'],19)
-        self.assertEqual(self.report(now=self.now+timedelta(days=91))['coverage']['current_documented_form_procedures'],7)
+        self.assertEqual(self.report(now=self.now+timedelta(days=1))['coverage']['current_documented_form_procedures'],22)
+        self.assertEqual(self.report(now=self.now+timedelta(days=91))['coverage']['current_documented_form_procedures'],10)
         self.assertEqual(self.report(now=self.now+timedelta(days=92))['coverage']['current_documented_form_procedures'],0)
     def test_claim_and_absence_separate(self):
         l=self.c.exposure_ledger(self.v)
