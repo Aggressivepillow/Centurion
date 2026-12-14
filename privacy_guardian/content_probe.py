@@ -1,9 +1,10 @@
 """One permitted public listing GET, transient conservative text hint; no evidence write."""
 import ssl
+from http.client import HTTPException
 from html.parser import HTMLParser
 from urllib.request import Request,build_opener,ProxyHandler,HTTPSHandler
 from urllib.error import HTTPError,URLError
-from .listing_probe import NoRedirect,checked_target
+from .listing_probe import NoRedirect,checked_target,classify
 from .evidence import assess,MAX_BYTES
 
 MAX_HTML=256*1024
@@ -48,16 +49,23 @@ def get_html(url):
             status=response.status
             if status!=200 or response.geturl()!=url:return status,None
             h=response.headers
+            # Reject ambiguous framing and representation metadata rather than
+            # letting the header parser silently select the first value.
+            for name in ('Content-Type','Content-Encoding','Content-Length','Transfer-Encoding'):
+                if len(h.get_all(name,[]))>1:return status,None
             if h.get_content_type()!='text/html' or h.get_content_charset() not in (None,'utf-8') or h.get('Content-Encoding','identity').lower()!='identity':return status,None
+            if not h.get('Content-Type'):return status,None
             size=h.get('Content-Length')
-            if size is not None and (not size.isdecimal() or int(size)>MAX_HTML):return status,None
+            transfer=h.get('Transfer-Encoding')
+            if transfer is not None and (size is not None or transfer.strip().lower()!='chunked'):return status,None
+            if size is not None and (not size.isascii() or not size.isdecimal() or len(size)>10 or int(size)>MAX_HTML):return status,None
             raw=response.read(MAX_HTML+1)
-            if len(raw)>MAX_HTML or (size is not None and len(raw)!=int(size)):return status,None
+            if not isinstance(raw,bytes) or len(raw)>MAX_HTML or (size is not None and len(raw)!=int(size)):return status,None
             return status,raw
     except HTTPError as exc:
         try:return exc.code,None
         finally:exc.close()
-    except (URLError,OSError,ValueError):return None,None
+    except (URLError,OSError,ValueError,HTTPException):return None,None
 
 def inspect(root,vault,registry,delivery,i,*,confirmed=False,terms_permit=False,single_record=False,transport=None,today=None):
     if confirmed is not True or terms_permit is not True or single_record is not True:
@@ -65,6 +73,7 @@ def inspect(root,vault,registry,delivery,i,*,confirmed=False,terms_permit=False,
     url,profile,guard=checked_target(root,vault,registry,delivery,i,today=today)
     status,raw=(transport or get_html)(url)
     guard()
+    classify(status)  # Reject invalid transport status values.
     result={'http_status':status,'classification':'inconclusive','absence_established':False,
             'source_authenticated':False,'state_changed':False,'backend_deletion_verified':False,
             'manual_inspection_required':True}

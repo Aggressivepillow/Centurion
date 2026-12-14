@@ -4,7 +4,10 @@ from pathlib import Path
 from datetime import date
 from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.vault import Vault,generate_key
-from privacy_guardian.content_probe import inspect,extract,MAX_HTML
+from privacy_guardian.content_probe import inspect,extract,get_html,MAX_HTML
+from email.message import Message
+from http.client import IncompleteRead
+from unittest.mock import MagicMock,patch
 class ContentTests(unittest.TestCase):
     def setUp(self):
         t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
@@ -32,3 +35,58 @@ class ContentTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.check(revoke)
     def test_hidden_text_not_used(self):
         self.assertEqual(extract(b'<html><body><div hidden>private</div><p>visible</p><div style="display:none">secret</div></body></html>'),'visible')
+
+    def test_invalid_transport_status(self):
+        for status in (True, '200', 99, 600):
+            with self.assertRaises(ValueError):
+                self.check(lambda u:(status,self.html))
+
+    def test_get_transport_and_framing(self):
+        url='https://apollo.io/fictional'
+        opener=MagicMock()
+        response=opener.open.return_value.__enter__.return_value
+        response.status=200
+        response.geturl.return_value=url
+        response.read.return_value=self.html
+        def headers(*pairs):
+            h=Message()
+            for name,value in pairs:h[name]=value
+            return h
+        media=('Content-Type','text/html; charset=utf-8')
+        with patch('privacy_guardian.content_probe.build_opener',return_value=opener):
+            response.headers=headers(media,('Content-Length',str(len(self.html))))
+            self.assertEqual(get_html(url),(200,self.html))
+            self.assertEqual(opener.open.call_args.args[0].get_method(),'GET')
+            self.assertEqual(opener.open.call_args.args[0].get_header('Accept-encoding'),'identity')
+            response.read.assert_called_once_with(MAX_HTML+1)
+            for pairs in (
+                (),
+                (media,media),
+                (media,('Content-Encoding','gzip')),
+                (media,('Content-Length','1'),('Content-Length','1')),
+                (media,('Content-Length','9'*100)),
+                (media,('Content-Length','１２')),
+                (media,('Content-Length','1'),('Transfer-Encoding','chunked')),
+                (media,('Transfer-Encoding','gzip')),
+                (media,('Transfer-Encoding','chunked'),('Transfer-Encoding','chunked')),
+            ):
+                response.read.reset_mock()
+                response.headers=headers(*pairs)
+                self.assertEqual(get_html(url),(200,None))
+                response.read.assert_not_called()
+            response.headers=headers(media,('Content-Length',str(len(self.html)+1)))
+            self.assertEqual(get_html(url),(200,None))
+            response.headers=headers(media)
+            response.read.return_value=b'x'*(MAX_HTML+1)
+            self.assertEqual(get_html(url),(200,None))
+            response.read.side_effect=IncompleteRead(b'partial',10)
+            self.assertEqual(get_html(url),(None,None))
+
+    def test_unexpected_response_url_not_read(self):
+        opener=MagicMock()
+        response=opener.open.return_value.__enter__.return_value
+        response.status=200
+        response.geturl.return_value='https://other.invalid/'
+        with patch('privacy_guardian.content_probe.build_opener',return_value=opener):
+            self.assertEqual(get_html('https://apollo.io/fictional'),(200,None))
+        response.read.assert_not_called()
