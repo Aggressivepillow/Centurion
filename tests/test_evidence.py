@@ -52,3 +52,12 @@ class EvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.l.record_excerpt(self.v,self.i,self.b,'https://apollo.io/other',self.text,attested=True,now=self.now)
         self.v.revoke(self.profile)
         with self.assertRaises(ValueError):self.record()
+
+    def test_recurrence_survives_inconclusive_excerpt(self):
+        self.l.record(self.v,self.i,'explicit_absence',attested=True,now=self.now)
+        self.assertEqual(self.record()['state'],'observed_recurrence')
+        self.assertEqual(self.record('No record found')['state'],'review_required')
+        self.assertEqual(self.record()['state'],'observed_recurrence')
+        self.record('No record found')
+        r=self.l.add_excerpt(self.v,self.profile,self.b,self.url,self.text,attested=True,now=self.now+timedelta(days=2))
+        self.assertEqual(r['state'],'observed_recurrence')

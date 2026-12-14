@@ -52,6 +52,13 @@ def launch_search(vault,profile_id,broker,engine='google',*,confirmed=False,open
     import webbrowser
     return bool((opener or webbrowser.open)(search_url(vault,profile_id,broker,engine)))
 
+def recurrence_context(data):
+    # An inconclusive check must not erase a previously observed recurrence.
+    # Retain the context separately from current presence/absence confidence.
+    return (data.get('state') in ('operator_observed_absent','observed_recurrence')
+            or data.get('last_conclusive')=='absent'
+            or data.get('recurrence_context') is True)
+
 def aad(i):return b'pg-exposure-v1:'+i.encode('ascii')
 
 class ExposureLedger:
@@ -109,10 +116,11 @@ class ExposureLedger:
                 prior=self.decode(row['id'],existing['payload'])
                 if stamp(now)<prior['updated']:raise ValueError('Observation predates current record')
                 if prior['confidence']!=confidence.value or prior['state'] in ('operator_observed_absent','review_required'):
-                    recurrence=prior['state']=='operator_observed_absent' or prior.get('last_conclusive')=='absent'
+                    recurrence=recurrence_context(prior)
                     state=('observed_recurrence' if recurrence else 'observed_present') if confidence==Match.HIGH else 'identity_review_required'
                     prior.update(confidence=confidence.value,state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=30)))
                     if confidence==Match.HIGH:prior['last_conclusive']='present'
+                    prior['recurrence_context']=recurrence
                     db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(row['id'],prior),row['id']))
                     self.event(db,row['id'],'identity_corroborated' if confidence==Match.HIGH else 'identity_review_required',now)
                 return row['id']
@@ -140,13 +148,13 @@ class ExposureLedger:
             if row:
                 i=row['id'];data=self.decode(i,row['payload'])
                 if t<data['updated']:raise ValueError('Observation predates current record')
-                recurrence=data['state']=='operator_observed_absent' or data.get('last_conclusive')=='absent' or data['state']=='observed_recurrence'
+                recurrence=recurrence_context(data)
             else:
                 i=str(uuid.uuid4())
                 data={'profile_id':profile_id,'broker_id':broker.id,'url':url}
                 recurrence=False
             state='observed_recurrence' if recurrence else 'observed_present'
-            data.update(confidence=Match.HIGH.value,state=state,last_conclusive='present',updated=t,next_review=stamp(now+timedelta(days=30)))
+            data.update(confidence=Match.HIGH.value,state=state,last_conclusive='present',recurrence_context=recurrence,updated=t,next_review=stamp(now+timedelta(days=30)))
             if row:db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(i,data),i))
             else:db.execute('INSERT INTO exposures VALUES (?,?,?)',(i,fingerprint,self.seal(i,data)))
             digest=hmac.new(self.index,b'pg-excerpt-v1:'+i.encode('ascii')+b'\x00'+text.encode('utf-8'),hashlib.sha256).hexdigest()
@@ -191,14 +199,16 @@ class ExposureLedger:
             if stamp(now)<data['updated']:raise ValueError('Observation predates current record')
             if data['confidence']!=Match.HIGH.value and outcome in ('present','explicit_absence'):
                 raise ValueError('Identity is ambiguous; do not infer removal or recurrence')
-            old=data['state']
             if outcome=='present':
-                state='observed_recurrence' if old in ('operator_observed_absent','observed_recurrence') or data.get('last_conclusive')=='absent' else 'observed_present'
-                data['last_conclusive']='present'
+                recurrence=recurrence_context(data)
+                state='observed_recurrence' if recurrence else 'observed_present'
+                data.update(last_conclusive='present',recurrence_context=recurrence)
             elif outcome=='explicit_absence':
                 state='operator_observed_absent'
-                data['last_conclusive']='absent'
-            else:state='review_required'
+                data.update(last_conclusive='absent',recurrence_context=False)
+            else:
+                data['recurrence_context']=recurrence_context(data)
+                state='review_required'
             data.update(state=state,updated=stamp(now),next_review=stamp(now+timedelta(days=7 if outcome in ('blocked','uncertain') else 30)))
             db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(i,data),i))
             evidence={'method':'operator_guided_exact_listing_review','marker':verification_marker,'source_authenticated':False} if verification_marker is not None else None
@@ -227,12 +237,13 @@ class ExposureLedger:
             result=assess(profile,text)
             digest=hmac.new(self.index,b'pg-excerpt-v1:'+i.encode('ascii')+b'\x00'+text.encode('utf-8'),hashlib.sha256).hexdigest()
             if result['classification']=='corroborated_presence':
-                recurrence=data['state'] in ('operator_observed_absent','observed_recurrence') or data.get('last_conclusive')=='absent'
+                recurrence=recurrence_context(data)
                 state='observed_recurrence' if recurrence else 'observed_present'
-                data.update(confidence=Match.HIGH.value,last_conclusive='present')
+                data.update(confidence=Match.HIGH.value,last_conclusive='present',recurrence_context=recurrence)
                 outcome='excerpt_corroborated_presence'
                 delay=30
             else:
+                data['recurrence_context']=recurrence_context(data)
                 state='review_required'
                 outcome='excerpt_inconclusive'
                 delay=7

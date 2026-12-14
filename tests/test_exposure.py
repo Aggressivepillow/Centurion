@@ -74,3 +74,30 @@ class ExposureTests(unittest.TestCase):
         attrs=dict(self.attrs,emails=['test@example.invalid','other@example.invalid'])
         i=self.add(attrs)
         self.assertEqual(self.l.get(i)['state'],'identity_review_required')
+
+    def test_recurrence_survives_uncertain_review(self):
+        i=self.add()
+        self.l.record(self.v,i,'explicit_absence',attested=True,now=self.now)
+        self.l.record(self.v,i,'present',attested=True,now=self.now)
+        later=self.now+timedelta(days=1)
+        self.l.record(self.v,i,'blocked',attested=True,now=later)
+        self.assertEqual(self.l.get(i)['state'],'review_required')
+        self.assertTrue(self.l.get(i)['recurrence_context'])
+        self.assertEqual(self.l.record(self.v,i,'present',attested=True,now=later),'observed_recurrence')
+        self.l.record(self.v,i,'explicit_absence',attested=True,now=later)
+        self.assertFalse(self.l.get(i)['recurrence_context'])
+
+    def test_ordinary_exposure_not_promoted_to_recurrence(self):
+        i=self.add()
+        self.l.record(self.v,i,'uncertain',attested=True,now=self.now)
+        self.assertEqual(self.l.record(self.v,i,'present',attested=True,now=self.now),'observed_present')
+        self.assertFalse(self.l.get(i)['recurrence_context'])
+
+    def test_recurrence_survives_ambiguous_identity_then_readd(self):
+        i=self.add()
+        self.l.record(self.v,i,'explicit_absence',attested=True,now=self.now)
+        self.l.record(self.v,i,'present',attested=True,now=self.now)
+        self.add({'legal_name':'Synthetic Person'})
+        self.assertEqual(self.l.get(i)['state'],'identity_review_required')
+        self.add()
+        self.assertEqual(self.l.get(i)['state'],'observed_recurrence')
