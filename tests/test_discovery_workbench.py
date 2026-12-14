@@ -1,0 +1,47 @@
+import tempfile
+import unittest
+from pathlib import Path
+from datetime import date
+from urllib.parse import urlsplit,parse_qs
+from privacy_guardian.desktop_core import DesktopCore
+from privacy_guardian.vault import Vault,generate_key
+from privacy_guardian import discovery_workbench as w
+
+class WorkbenchTests(unittest.TestCase):
+    def setUp(self):
+        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
+        self.root=Path(t.name);self.c=DesktopCore(self.root)
+        self.v=Vault(self.root/'identity.vault',generate_key())
+        self.i=self.v.put({'legal_name':'Synthetic Subject','emails':'private@example.invalid','phones':'5555550100'},'self')
+        self.today=date(2026,12,13)
+        self.args=(self.root,self.v,self.c.registry,self.i)
+        self.ids=[b.id for b in w.routes(self.c.registry,today=self.today) if b.domain in ('apollo.io','zoominfo.com')]
+    def test_group_search_minimizes_disclosure(self):
+        urls=[]
+        self.assertTrue(w.group_search(*self.args,self.ids,confirmed=True,today=self.today,opener=lambda u:urls.append(u) or True))
+        q=parse_qs(urlsplit(urls[0]).query)['q'][0]
+        self.assertIn('"Synthetic Subject"',q);self.assertIn('site:apollo.io',q);self.assertIn('site:zoominfo.com',q)
+        self.assertNotIn('private@example.invalid',q)
+        self.assertNotIn('5555550100',q)
+        self.assertFalse((self.root/'exposures.vault').exists())
+    def test_candidate_validation_and_no_persistence(self):
+        r=w.candidates(*self.args,self.ids,'https://apollo.io/fictional\nhttps://apollo.io/fictional\nhttps://evil.invalid/record\nhttps://apollo.io/record?q=private\nhttps://apollo.io/',today=self.today)
+        self.assertEqual(len(r['candidates']),1);self.assertEqual(r['rejected_count'],3)
+        self.assertFalse(r['exposure_verified'])
+        self.assertFalse((self.root/'exposures.vault').exists())
+        self.assertTrue(w.open_candidate(*self.args,r['candidates'][0]['broker_id'],r['candidates'][0]['url'],confirmed=True,today=self.today,opener=lambda u:True))
+    def test_explicit_consent_and_revocation(self):
+        with self.assertRaises(ValueError):w.group_search(*self.args,self.ids,today=self.today,opener=lambda u:self.fail())
+        self.v.revoke(self.i)
+        with self.assertRaises(ValueError):w.group_search(*self.args,self.ids,confirmed=True,today=self.today,opener=lambda u:self.fail())
+    def test_watch_enrollment_dedup(self):
+        a=w.enroll_watches(*self.args,self.ids,confirmed=True,today=self.today)
+        b=w.enroll_watches(*self.args,self.ids,confirmed=True,today=self.today)
+        self.assertEqual(a,b)
+        self.assertEqual(len(self.c.discovery_watch(self.v).list()),2)
+        self.assertEqual(a['external_requests'],0)
+    def test_bounds_stale_and_pause(self):
+        self.assertEqual(w.routes(self.c.registry,today=date(2027,4,1)),[])
+        with self.assertRaises(ValueError):w.candidates(*self.args,self.ids,'https://apollo.io/fictional\n'*31,today=self.today)
+        self.c.set_paused(True,confirmed=True)
+        with self.assertRaises(ValueError):w.enroll_watches(*self.args,self.ids,confirmed=True,today=self.today)

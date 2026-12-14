@@ -75,7 +75,8 @@ def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=
     if not isinstance(key,str) or not 1<=len(key)<=512 or any(not 33<=ord(c)<=126 for c in key):
         raise ValueError('Valid API key required')
     payload={'q':f'site:{broker.domain} "{name}"','count':10,'country':'US',
-             'search_lang':'en','text_decorations':False,'safesearch':'strict','result_filter':'web'}
+             'search_lang':'en','text_decorations':False,'safesearch':'strict','result_filter':['web'],
+             'spellcheck':False,'operators':True,'operators_fallback':False}
     # Reserve even failed attempts; never retry automatically or persist the query or results.
     vault.require_external_actions()
     if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed')
@@ -83,6 +84,8 @@ def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=
     vault.require_external_actions()
     raw=(transport or request_api)(payload,key)
     if not isinstance(raw,bytes) or len(raw)>MAX_RESPONSE:raise ValueError('Invalid provider response')
+    vault.require_external_actions()
+    if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed during search')
     data=json.loads(raw)
     if not isinstance(data,dict):raise ValueError('Invalid provider response')
     web=data.get('web',{})

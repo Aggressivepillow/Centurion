@@ -1,0 +1,91 @@
+"""Free, supervised discovery across the current explicitly mapped broker domains.
+
+Search handoff and candidate triage only. No crawling, automatic requests, or
+persisted search results. The search engine may omit relevant listings.
+"""
+from pathlib import Path
+from datetime import date
+from urllib.parse import urlencode
+from .exposure import active_self,listing_url
+from .planning import ROUTES
+from .operations import PROCEDURES as FORMS
+from .outbound import PROCEDURES as EMAILS
+from .discovery_watch import DiscoveryWatch
+
+MAX_GROUP=5
+MAX_CANDIDATES=30
+ENGINES={'google':'https://www.google.com/search','bing':'https://www.bing.com/search'}
+
+def routes(registry,*,today=None):
+    today=today or date.today()
+    chosen={}
+    for broker in registry.list():
+        route=ROUTES.get(broker.domain)
+        if not route:continue
+        kind,pid=route
+        proc=(EMAILS if kind=='email' else FORMS).get(pid)
+        if not proc or not 0<=(today-date.fromisoformat(proc['reviewed'])).days<=90:continue
+        broker.validate()
+        # Prefer curated seed IDs, then deterministic ordering for aliases.
+        prior=chosen.get(broker.domain)
+        if prior is None or (broker.id.startswith('research-'),broker.id)<(prior.id.startswith('research-'),prior.id):
+            chosen[broker.domain]=broker
+    return sorted(chosen.values(),key=lambda b:(b.priority!='high',b.name.casefold(),b.id))
+
+def validate(root,vault,registry,profile_id,broker_ids,*,today=None):
+    root=Path(root).resolve()
+    if root!=vault.path.parent.resolve() or root!=registry.path.parent.resolve():raise ValueError('Data directory mismatch')
+    vault.require_external_actions()
+    profile=active_self(vault,profile_id)
+    if not isinstance(broker_ids,(list,tuple)) or not 1<=len(broker_ids)<=MAX_GROUP or len(set(broker_ids))!=len(broker_ids):
+        raise ValueError('Select one to five distinct brokers')
+    allowed={b.id:b for b in routes(registry,today=today)}
+    if any(i not in allowed for i in broker_ids):raise ValueError('Select currently mapped broker domains')
+    return profile,[allowed[i] for i in broker_ids]
+
+def group_search(root,vault,registry,profile_id,broker_ids,engine='google',*,confirmed=False,opener=None,today=None):
+    if confirmed is not True or engine not in ENGINES:raise ValueError('Explicit grouped search approval required')
+    profile,brokers=validate(root,vault,registry,profile_id,broker_ids,today=today)
+    name=profile['attributes'].get('legal_name')
+    if isinstance(name,list):name=name[0] if name else ''
+    if not isinstance(name,str) or not name.strip() or len(name)>200 or any(not c.isprintable() or c in '"\\' for c in name):
+        raise ValueError('Valid self-profile name required')
+    q='"'+name+'" ('+' OR '.join('site:'+b.domain for b in brokers)+')'
+    import webbrowser
+    return bool((opener or webbrowser.open)(ENGINES[engine]+'?'+urlencode({'q':q})))
+
+def candidates(root,vault,registry,profile_id,broker_ids,text,*,today=None):
+    """Accept one manually copied HTTPS URL per line, no snippets or HTML."""
+    _,brokers=validate(root,vault,registry,profile_id,broker_ids,today=today)
+    if not isinstance(text,str) or len(text.encode('utf-8'))>65536:raise ValueError('Candidate input too large')
+    lines=[x.strip() for x in text.splitlines() if x.strip()]
+    if len(lines)>MAX_CANDIDATES:raise ValueError('At most 30 URLs per session')
+    result=[];seen=set();rejected=0
+    for line in lines:
+        matches=[]
+        for b in brokers:
+            try:matches.append((b.id,listing_url(line,b)))
+            except (ValueError,TypeError):pass
+        # Reject ambiguous domain overlap as well as external and malformed URLs.
+        if len(matches)!=1:rejected+=1;continue
+        bid,url=matches[0]
+        if (bid,url) in seen:continue
+        seen.add((bid,url));result.append({'broker_id':bid,'url':url,'classification':'unverified_candidate'})
+    return {'candidates':result,'rejected_count':rejected,'exposure_verified':False,'removal_verified':False}
+
+def open_candidate(root,vault,registry,profile_id,broker_id,url,*,confirmed=False,opener=None,today=None):
+    if confirmed is not True:raise ValueError('Explicit website visit approval required')
+    result=candidates(root,vault,registry,profile_id,[broker_id],url,today=today)
+    if len(result['candidates'])!=1 or result['rejected_count']:raise ValueError('Invalid candidate')
+    import webbrowser
+    return bool((opener or webbrowser.open)(result['candidates'][0]['url']))
+
+def enroll_watches(root,vault,registry,profile_id,broker_ids,*,confirmed=False,today=None):
+    if confirmed is not True:raise ValueError('Explicit local watch enrollment required')
+    _,brokers=validate(root,vault,registry,profile_id,broker_ids,today=today)
+    watch=DiscoveryWatch(root,vault)
+    ids=[]
+    for broker in brokers:
+        vault.require_external_actions()
+        ids.append(watch.add(profile_id,broker,confirmed=True))
+    return {'watch_ids':ids,'external_requests':0}

@@ -259,7 +259,60 @@ class App:
         ttk.Button(watchbar,text='Watch selected broker',command=self.add_watch).pack(side='left',padx=4)
         ttk.Button(watchbar,text='Recurring discovery watchlist',command=self.show_watchlist).pack(side='left',padx=4)
         ttk.Button(watchbar,text='Assess listing excerpt',command=self.assess_listing_excerpt).pack(side='left',padx=4)
+        ttk.Button(watchbar,text='Free discovery workbench',command=self.discovery_workbench).pack(side='left',padx=4)
         ttk.Label(self.exposures,text='Search candidates are not proof of exposure or deletion. Optional API results are transient. Record only independently inspected listings.',wraplength=920).pack(anchor='w')
+    def discovery_workbench(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Discovery','List profiles and select an active self profile first.')
+        def show(v):
+            from . import discovery_workbench as work
+            from .exposure import active_self
+            active_self(v,profile)
+            dialog=tk.Toplevel(self.w);dialog.title('Free discovery workbench');dialog.geometry('950x620')
+            ttk.Label(dialog,text='Select up to five mapped broker domains. Search opens your normal browser and discloses your name. Paste only specific HTTPS listing URLs, one per line. No search result is saved or considered a verified exposure.',wraplength=900).pack(anchor='w',padx=8,pady=6)
+            brokers=work.routes(self.core.registry)
+            choices=tk.Listbox(dialog,selectmode='extended',exportselection=False,height=7)
+            choices.pack(fill='x',padx=8)
+            for b in brokers:choices.insert('end',b.name+' — '+b.domain)
+            def ids():return [brokers[i].id for i in choices.curselection()]
+            def act(kind):
+                try:
+                    selected=ids()
+                    if kind=='watch':
+                        if messagebox.askyesno('Enroll watches','Create recurring local reminders for these selected brokers? No search is sent.',parent=dialog):
+                            r=work.enroll_watches(self.core.root,v,self.core.registry,profile,selected,confirmed=True)
+                            messagebox.showinfo('Discovery',str(len(r['watch_ids']))+' watches enrolled or already present.',parent=dialog)
+                    elif messagebox.askyesno('Grouped search','Send your name and the selected broker domains to '+kind+' in your normal browser?',parent=dialog):
+                        work.group_search(self.core.root,v,self.core.registry,profile,selected,kind,confirmed=True)
+                except Exception:messagebox.showerror('Discovery','Select one to five current mapped brokers; operation rejected or unavailable.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=4)
+            for label,kind in [('Search Google','google'),('Search Bing','bing'),('Enroll watches','watch')]:
+                ttk.Button(bar,text=label,command=lambda k=kind:act(k)).pack(side='left',padx=4)
+            entry=tk.Text(dialog,height=5,wrap='none');entry.pack(fill='x',padx=8)
+            found=[]
+            results=tk.Listbox(dialog,exportselection=False,height=6);results.pack(fill='both',expand=True,padx=8,pady=5)
+            def triage():
+                try:
+                    data=work.candidates(self.core.root,v,self.core.registry,profile,ids(),entry.get('1.0','end-1c'))
+                    found[:]=data['candidates'];results.delete(0,'end')
+                    for r in found:results.insert('end',r['broker_id']+' — '+r['url'])
+                    entry.delete('1.0','end')
+                    messagebox.showinfo('Candidates',str(len(found))+' unverified candidates; '+str(data['rejected_count'])+' invalid/out-of-scope lines rejected.',parent=dialog)
+                except Exception:messagebox.showerror('Candidates','Invalid or oversized input; select up to five mapped brokers.',parent=dialog)
+            def open_one():
+                selection=results.curselection()
+                if not selection:return
+                r=found[selection[0]]
+                if r['broker_id'] not in ids():return messagebox.showinfo('Candidate','Select the original broker again.',parent=dialog)
+                if messagebox.askyesno('Open candidate','Visit this unverified broker URL in your normal browser? The site may log the visit. Inspect your own listing before recording it separately.',parent=dialog):
+                    try:work.open_candidate(self.core.root,v,self.core.registry,profile,r['broker_id'],r['url'],confirmed=True)
+                    except Exception:messagebox.showerror('Candidate','Visit rejected or unavailable.',parent=dialog)
+            bar2=ttk.Frame(dialog);bar2.pack(fill='x',pady=4)
+            ttk.Button(bar2,text='Triage pasted URLs',command=triage).pack(side='left',padx=4)
+            ttk.Button(bar2,text='Open selected candidate',command=open_one).pack(side='left',padx=4)
+            ttk.Button(bar2,text='Close and discard',command=dialog.destroy).pack(side='right',padx=4)
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
     def show_watchlist(self):
         def show(v):
             watch=self.core.discovery_watch(v)
