@@ -8,6 +8,7 @@ on:
       - '.github/workflows/windows-browser-build.yml'
       - 'desktop_entry.py'
       - 'deploy/windows/manage-install.ps1'
+      - 'scripts/benchmark-windows-executable.ps1'
       - 'requirements-browser.txt'
       - 'requirements-build.txt'
       - 'requirements-oauth.txt'
@@ -38,6 +39,16 @@ jobs:
             $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList $arg -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw "Smoke test failed: $arg / $($p.ExitCode)" }
           }
+      - name: Measure packaged executable performance
+        shell: pwsh
+        run: |
+          ./scripts/benchmark-windows-executable.ps1 -Executable ./dist/PrivacyGuardian/PrivacyGuardian.exe -Edition browser -SourceCommit $env:GITHUB_SHA -OutputPath executable-performance.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: PrivacyGuardian-executable-performance-browser
+          path: executable-performance.json
+          retention-days: 14
+          if-no-files-found: error
       - name: Verify package inventory
         shell: pwsh
         run: |
