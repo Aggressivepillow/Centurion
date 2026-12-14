@@ -1076,7 +1076,9 @@ class App:
         except Exception:messagebox.showerror('Rotation','Staging rejected or unavailable. Original vault not replaced.')
     def show_scheduled_status(self):
         r=read_status(self.core.root)
-        self.health_text.set('Locked monitor: '+r['freshness']+(' • '+r['status']+' • '+r['checked_at']+' • due count: '+str(r['total']) if 'status' in r else '')+'\nEncrypted discovery and exposure schedules and current subject authorization are not checked. A recent snapshot does not prove a timer is installed or running.')
+        change=r.get('change')
+        delta='' if change is None else f" • net change since previous check: {change['total']:+d}"
+        self.health_text.set('Locked monitor: '+r['freshness']+(' • '+r['status']+' • '+r['checked_at']+' • due count: '+str(r['total'])+delta if 'status' in r else '')+'\nEncrypted discovery and exposure schedules and current subject authorization are not checked. A recent snapshot does not prove a timer is installed or running.')
     def run_locked_check(self):
         try:
             write_status(self.core.root)

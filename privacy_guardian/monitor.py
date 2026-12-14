@@ -48,6 +48,13 @@ def write_status(root,now=None):
               'encrypted_reviews':'locked_not_checked','authorization_checked':False}
     data['format']='PG-LOCKED-MONITOR-1'
     data['checked_at']=stamp(now)
+    prior=read_status(root,now)
+    # Compare only two successful recent snapshots, with strict chronology.
+    # Net aggregate change is not a count of newly created or resolved tasks.
+    data['change']=None
+    if data['status']=='ok' and prior.get('freshness')=='recent' and prior.get('status')=='ok' and prior['checked_at']<data['checked_at']:
+        data['change']={'previous_checked_at':prior['checked_at'],
+                        **{k:data[k]-prior[k] for k in ('manual_due','delivery_review','total')}}
     fd,name=tempfile.mkstemp(prefix='review-',suffix='.tmp',dir=root)
     try:
         with os.fdopen(fd,'w',encoding='utf-8') as f:
@@ -80,10 +87,21 @@ def read_status(root,now=None):
         if data['status']!='ok' and data['total'] is not None:raise ValueError('Invalid unavailable total')
         checked=datetime.fromisoformat(data['checked_at'])
         if checked.tzinfo is None or checked>now+timedelta(minutes=2):raise ValueError('Invalid timestamp')
+        change=None
+        if data.get('change') is not None:
+            raw_change=data['change']
+            if data['status']!='ok' or not isinstance(raw_change,dict):raise ValueError('Invalid change')
+            previous=datetime.fromisoformat(raw_change['previous_checked_at'])
+            if previous.tzinfo is None or not timedelta(0)<checked-previous<=STALE_AFTER:raise ValueError('Invalid baseline timestamp')
+            keys=('manual_due','delivery_review','total')
+            if any(type(raw_change[k]) is not int or data[k]-raw_change[k]<0 for k in keys):
+                raise ValueError('Invalid count change')
+            if raw_change['total']!=raw_change['manual_due']+raw_change['delivery_review']:raise ValueError('Invalid total change')
+            change={'previous_checked_at':stamp(previous),**{k:raw_change[k] for k in keys}}
         # Whitelist returned fields; never propagate arbitrary text from a local status file.
         return {'freshness':'stale' if now-checked>STALE_AFTER else 'recent',
                 'status':data['status'],'checked_at':stamp(checked),
-                'manual_due':data['manual_due'],'delivery_review':data['delivery_review'],'total':data['total'],
+                'manual_due':data['manual_due'],'delivery_review':data['delivery_review'],'total':data['total'],'change':change,
                 'encrypted_reviews':'locked_not_checked','authorization_checked':False}
     except (OSError,ValueError,TypeError,KeyError,OverflowError):
         return {'freshness':'invalid'}
