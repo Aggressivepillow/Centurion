@@ -576,8 +576,18 @@ class App:
         ttk.Button(watchbar,text='Start local monitor',command=lambda:self.start_monitor(False)).pack(side='left',padx=4)
         ttk.Button(watchbar,text='Start with mailbox',command=lambda:self.start_monitor(True)).pack(side='left',padx=4)
         ttk.Button(watchbar,text='Stop monitor',command=self.stop_monitor).pack(side='left',padx=4)
+        ttk.Button(watchbar,text='Review possible breach notices',command=self.review_breach_notices).pack(side='left',padx=4)
         self.monitor_status=tk.StringVar(value='Monitor stopped.')
         ttk.Label(self.mailauth,textvariable=self.monitor_status,wraplength=900).pack(anchor='w',pady=4)
+    def review_breach_notices(self):
+        provider=self.oauth_provider.get()
+        if not messagebox.askyesno('Breach notice review','Read up to 30 recent headers in your authorized dedicated inbox? Possible notices are untrusted hints only. No links, message bodies, or state changes.'):return
+        def run(v):
+            from .oauth_store import OAuthStore
+            from .breach_mail import review_saved
+            rows=review_saved(OAuthStore(self.core.root,v),provider,confirmed=True)
+            messagebox.showinfo('Possible breach notices',str(len(rows))+' potential notices in recent headers. Sender not authenticated. Open your normal mailbox and independently verify the notice through the official provider website. No account breach established or records changed.')
+        self.with_vault(run)
     def start_monitor(self,with_mail):
         if self.monitor_thread is not None and self.monitor_thread.is_alive():
             return messagebox.showinfo('Monitoring','A session is already running.')

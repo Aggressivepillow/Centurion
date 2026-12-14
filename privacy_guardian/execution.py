@@ -26,7 +26,13 @@ def inspect(root,vault,registry,delivery,operations,exposure_id,*,today=None):
     requests=[{'id':r['id'],'state':r['state'],'next_review':r['next_review'],
                'directly_linked':r.get('exposure_id')==exposure_id}
               for r in delivery.list() if r['profile_id']==data['profile_id'] and r['procedure_id']==row['procedure_id'] and row['method']=='email']
-    return dict(row,requests=requests,removal_verified=False)
+    from .planning import ROUTES
+    from .request_reconciliation import listing_cases,related_cases
+    broker=next((b for b in registry.list() if b.id==data['broker_id']),None)
+    cases=related_cases(listing_cases(ExposureLedger(Path(root)/'exposures.vault',vault.key)),data,broker,ROUTES)
+    legacy=[{'procedure_id':r['procedure_id'],'state':r['state'],'next_review':r['due'],'subject_attributed':False}
+            for r in operations.status()['cases'] if row['method']=='form' and r['procedure_id']==row['procedure_id']]
+    return dict(row,requests=requests,listing_requests=cases,legacy_manual_requests=legacy,removal_verified=False)
 
 def eligible(root,vault,registry,delivery,operations,exposure_id,action,today):
     vault.require_external_actions()

@@ -5,6 +5,7 @@ from .controls import paused
 from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES as EMAILS
 from .exposure import ExposureLedger
+from .request_reconciliation import listing_cases,related_cases
 
 # Exact explicitly mapped domains only; no fuzzy brand matching or imported URLs.
 ROUTES={
@@ -27,7 +28,7 @@ ROUTES={
 
 def plan(root,vault,registry,delivery,operations,*,today=None):
     root=Path(root);today=today or date.today()
-    if root.resolve()!=vault.path.parent.resolve():raise ValueError('Vault directory mismatch')
+    if any(p.resolve()!=root.resolve() for p in (vault.path.parent,registry.path.parent,delivery.path.parent,operations.path.parent)):raise ValueError('Data directory mismatch')
     vault.list_profiles()
     if not (root/'exposures.vault').exists():return []
     locked=paused(root) or (root/'RECOVERY_REVIEW_REQUIRED').exists()
@@ -35,6 +36,7 @@ def plan(root,vault,registry,delivery,operations,*,today=None):
     sent={(r['profile_id'],r['procedure_id']):r['state'] for r in delivery.list()}
     manual={r['procedure_id']:r['state'] for r in operations.status()['cases']}
     ledger=ExposureLedger(root/'exposures.vault',vault.key)
+    cases=listing_cases(ledger)
     rows=[]
     for item in ledger.list(vault):
         data=ledger.get(item['id'])
@@ -46,6 +48,7 @@ def plan(root,vault,registry,delivery,operations,*,today=None):
         elif item['state']=='authorization_unavailable':action='authorization_review'
         elif item['confidence']!='high_confidence' or item['state'] in ('review_required','identity_review_required'):action='identity_or_listing_review'
         elif item['state']=='operator_observed_absent':action='scheduled_listing_recheck'
+        elif any(r['needs_reconciliation'] for r in related_cases(cases,data,broker,ROUTES)):action='reconcile_listing_requests'
         elif not proc:action='research_procedure'
         elif not 0<=(today-date.fromisoformat(proc['reviewed'])).days<=90:action='revalidate_procedure'
         elif method=='email' and (data['profile_id'],pid) in sent:action='review_existing_email'
