@@ -19,6 +19,10 @@ ROUTES={
  'epsilon.com':('form','epsilon-privacy'),
  'peopledatalabs.com':('form','pdl-privacy'),
  'risk.lexisnexis.com':('form','lexisnexis-state'),
+ 'acxiom.com':('form','acxiom-us-privacy'),
+ 'liveramp.com':('form','liveramp-us-optout'),
+ 'atdata.com':('form','atdata-optout'),
+ 'transunion.com':('form','transunion-privacy'),
 }
 
 def plan(root,vault,registry,delivery,operations,*,today=None):
