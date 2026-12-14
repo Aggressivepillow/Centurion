@@ -18,7 +18,13 @@ def report(root,vault,profile_id,delivery,*,now=None):
     if auth not in ('self','local_only'):raise ValueError('Current local authorization required')
     prior=Counter(x['status'] for x in history(vault,profile_id,today=now.date()))
     result={'provider_reported_history':{k:prior[k] for k in STATUSES},'verification':{'independently_verified_backend_deletions':0}}
-    if auth=='local_only':return result
+    if auth=='local_only':
+        from .representative_cases import summary
+        # Re-read consent before adding local-only case counts.
+        p=vault.get(profile_id)
+        data=summary(p,today=now.date())
+        if data is not None:result['adult_subject_cases']=data
+        return result
     active_self(vault,profile_id)
     exposures=[];watches=[];services=[]
     if (root/'exposures.vault').exists():

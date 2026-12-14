@@ -1,6 +1,7 @@
 """Transparent local work prioritization; never a calibrated privacy risk score."""
 
 RULES=(
+    ('adult_case_reviews','adult_subject_cases',('due',),'Medium',2,'Due adult subject case reviews','Ask the adult subject for an update if permission is current; record locally.'),
     ('observed_recurrence','exposures',('observed_recurrence',),'High',5,'Reappeared listing','Inspect listing; review prior request and eligible follow-up.'),
     ('observed_present','exposures',('observed_present',),'High',4,'Observed listing present','Review evidence and official removal route.'),
     ('delivery_uncertain','email_request_states',('delivery_uncertain','manual_review','recurrence'),'High',4,'Unresolved request delivery or response','Reconcile existing request before sending another.'),
@@ -17,7 +18,7 @@ def prioritize(report):
     limited='exposures' not in report
     result=[]
     for code,section,keys,priority,weight,label,action in RULES:
-        if limited and section!='provider_reported_history':continue
+        if limited and section not in ('provider_reported_history','adult_subject_cases'):continue
         counts=report.get(section,{})
         if not isinstance(counts,dict):raise ValueError('Invalid report section')
         values=[counts.get(k,0) for k in keys]
@@ -26,7 +27,7 @@ def prioritize(report):
         if count:
             result.append({'code':code,'priority':priority,'count':count,'points':weight*min(count,5),'label':label,'action':action})
     result.sort(key=lambda row:(row['priority']!='High',-row['points'],row['code']))
-    if limited:headline='Limited local history only — current exposure risk unknown'
+    if limited:headline='Limited local history and authorized case records — current exposure risk unknown'
     elif any(row['priority']=='High' for row in result):headline='High-priority tracked work — actual overall risk unknown'
     elif result:headline='Tracked reviews need attention — actual overall risk unknown'
     else:headline='No prioritized tracked issues — unassessed exposure remains unknown'

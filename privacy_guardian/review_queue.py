@@ -8,7 +8,7 @@ from .discovery_watch import DiscoveryWatch
 def priority(row):
     """Local review order only; never changes due dates or authorizes actions."""
     kind,state=row['kind'],row['state']
-    if kind=='authorization_review':return 0
+    if kind in ('authorization_review','adult_consent_review'):return 0
     if kind=='email_review' and state in ('reserved','followup_reserved','delivery_uncertain'):return 1
     if state in ('observed_recurrence','recurrence'):return 2
     return 3
@@ -43,4 +43,6 @@ def queue(root,vault,now=None):
             if item['due']:rows.append({'kind':'privacy_service_review','id':item['id'],'state':item['state'],'due':item['next_review']})
     from .phone_privacy import due_details
     rows.extend(item for item,_ in due_details(vault,now=now))
+    from .representative_cases import due_items
+    rows.extend(due_items(vault,today=now.date()))
     return sorted(rows,key=order_key)

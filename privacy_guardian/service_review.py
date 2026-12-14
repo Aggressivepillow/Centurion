@@ -15,8 +15,8 @@ from .controls import require_running
 from .service_credentials import load,available,NAME,MAX_BYTES
 from . import dpapi
 
-DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review','phone_privacy_review')
-REVIEW_KINDS=('legacy_request_review','authorization_review','uncertain_delivery_review','confirmation_or_followup_review','post_claim_review','listing_verification','recurrence_review','identity_review','discovery_review','privacy_service_review','phone_privacy_review')
+DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review')
+REVIEW_KINDS=('legacy_request_review','authorization_review','uncertain_delivery_review','confirmation_or_followup_review','post_claim_review','listing_verification','recurrence_review','identity_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review')
 
 def credential_stamp(root):
     root=Path(root);require_running(root)
@@ -25,17 +25,19 @@ def credential_stamp(root):
     return (digest(root/NAME),digest(root/'identity.key'))
 
 def review(root,key,now,*,detailed=False):
-    root=Path(root);t=stamp(now);active=set();phone_due=0
+    root=Path(root);t=stamp(now);active=set();phone_due=0;adult_due=Counter()
     from .phone_privacy import profile_rows
+    from .representative_cases import reminder_rows
     with closing(read_db(root/'identity.vault')) as db:
         row=db.execute("SELECT value FROM metadata WHERE name='key_check'").fetchone()
         if not row or _open(key,row[0],CHECK_AAD)!=b'vault-ready':raise ValueError('Invalid key')
         for i,blob in db.execute('SELECT id,ciphertext FROM profiles'):
             p=json.loads(_open(key,blob,_aad(i)))
+            adult_due.update(row['kind'] for row in reminder_rows(p,today=now.date()))
             if p['authorization']=='self':
                 active.add(i)
                 phone_due+=sum(row['due'] for row in profile_rows(p,now=now))
-    counts=Counter();actions=Counter()
+    counts=Counter(adult_due);actions=Counter(adult_due)
     counts['phone_privacy_review']=phone_due;actions['phone_privacy_review']=phone_due
     with closing(read_db(root/'operations.db')) as db:
         counts['manual_request']=db.execute('SELECT count(*) FROM tracked WHERE due<=?',(t,)).fetchone()[0]

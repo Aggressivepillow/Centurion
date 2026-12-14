@@ -76,3 +76,41 @@ def record(vault,i,domain,state,*,attested=False,today=None):
         store[domain]={'state':state,'updated':today.isoformat()}
         return dict(store[domain],external_authorized=False,verified_removal=False)
     return vault._update_local_profile(i,update)
+
+
+def reminder_rows(p,*,today=None):
+    """Local consent metadata and currently authorized case reviews only."""
+    today=today_value(today)
+    if p.get('authorization')!='explicit_subject_consent':return []
+    result=[]
+    for key,scope in (('local_consent','local_history_only'),('case_consent',SCOPE)):
+        c=p.get(key,{})
+        if c.get('scope')!=scope:continue
+        expires=date.fromisoformat(c['expires'])
+        starts=date.fromisoformat(c['recorded'])
+        if starts<=today and today>=expires-timedelta(days=14):
+            result.append({'kind':'adult_consent_review','token':key,'state':'expired' if today>=expires else 'expiring','due':(expires-timedelta(days=14)).isoformat()})
+    if current(p,today):
+        for domain,row in p.get('subject_cases',{}).items():
+            days=30 if row['state']=='subject_reported_completed' else 7 if row['state'] in ('needs_review','subject_reported_denied','planned') else 14
+            due=date.fromisoformat(row['updated'])+timedelta(days=days)
+            if today>=due:result.append({'kind':'adult_case_review','token':domain,'state':row['state'],'due':due.isoformat()})
+    return result
+
+def due_items(vault,*,today=None):
+    import hashlib,hmac,json
+    today=today_value(today)
+    for i in vault.list_profiles():
+        try:p=vault.get(i)
+        except KeyError:continue
+        for row in reminder_rows(p,today=today):
+            token=json.dumps(['adult-local-review-v1',i,row['kind'],row['token']],separators=(',',':')).encode()
+            yield {k:row[k] for k in ('kind','state','due')} | {'id':hmac.new(vault.key,token,hashlib.sha256).hexdigest()}
+
+def summary(p,*,today=None):
+    from collections import Counter
+    today=today_value(today)
+    if consent_state(p,today=today)!='local_only':raise ValueError('Current adult history consent required')
+    if not current(p,today):return None
+    states=Counter(row['state'] for row in p.get('subject_cases',{}).values())
+    return {**{s:states[s] for s in STATES},'total':sum(states.values()),'due':sum(r['kind']=='adult_case_review' for r in reminder_rows(p,today=today))}
