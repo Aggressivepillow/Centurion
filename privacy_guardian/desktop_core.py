@@ -62,6 +62,9 @@ class DesktopCore:
         self.delivery.review(request_id,event,attested=confirmed)
     def followup_email(self,vault,request_id,provider,sender,token,**kwargs):
         return send_followup(self.root,vault,self.registry,self.delivery,self.operations,request_id,provider,sender,token,**kwargs)
+    def renew_email(self,vault,request_id,provider,sender,token,**kwargs):
+        from .renewal import send
+        return send(self.root,vault,self.registry,self.delivery,self.operations,request_id,provider,sender,token,**kwargs)
     def outbound_due(self):
         return self.delivery.due()
     def launch(self,procedure_id,*,confirmed=False):

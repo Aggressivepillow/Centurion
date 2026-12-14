@@ -65,6 +65,7 @@ def report(root,vault,registry,delivery,operations,*,now=None):
                      'absent_recheck_overdue':sum(r['state']=='operator_observed_absent' and r['due'] for r in exposures),
                      'active_listing_reviews_due':sum(bool(r['due']) for r in exposures)},
         'email_requests':{'states':email_states,'linked_active_requests':sum(r['profile_id'] in active and bool(r.get('exposure_id')) for r in delivery_rows),
+                          'active_renewal_allowances_used':sum(r['profile_id'] in active and bool(r.get('renewal_digest')) for r in delivery_rows),
                           'active_followup_allowances_used':sum(r['profile_id'] in active and delivery.followup_used(r['id']) for r in delivery_rows)},
         'manual_tracker':{'states':counts((r['state'] for r in manual),MANUAL_STATES),'profile_attribution':'unavailable_legacy_single_subject_tracker'},
         'discovery_watches':{'active':len(active_watches),'due':sum(bool(r['due']) for r in active_watches),

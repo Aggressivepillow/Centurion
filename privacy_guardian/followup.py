@@ -16,7 +16,7 @@ def eligible(root,vault,registry,delivery,operations,request_id,*,now=None,today
     vault.require_external_actions()
     now=now or datetime.now(timezone.utc)
     row=next((r for r in delivery.list() if r['id']==request_id),None)
-    if not row or not row.get('exposure_id') or row['state'] not in ('smtp_accepted','acknowledged') or not row['next_review'] or row['next_review']>stamp(now) or delivery.followup_used(request_id):
+    if not row or row.get('renewal_digest') or not row.get('exposure_id') or row['state'] not in ('smtp_accepted','acknowledged') or not row['next_review'] or row['next_review']>stamp(now) or delivery.followup_used(request_id):
         raise ValueError('Only a due linked request with unused follow-up allowance is eligible')
     route,data=selection(root,vault,registry,delivery,operations,row['exposure_id'],today=today)
     if route['recommended_action']!='review_existing_email' or route['procedure_id']!=row['procedure_id'] or data['profile_id']!=row['profile_id'] or data['state'] not in ('observed_present','observed_recurrence'):

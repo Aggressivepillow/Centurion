@@ -92,7 +92,12 @@ class DeliveryLedger:
                 db.execute('ALTER TABLE delivery ADD COLUMN message_digest TEXT')
             if 'exposure_id' not in columns:
                 db.execute('ALTER TABLE delivery ADD COLUMN exposure_id TEXT')
+            if 'renewal_digest' not in columns:
+                db.execute('ALTER TABLE delivery ADD COLUMN renewal_digest TEXT')
+            if 'renewal_at' not in columns:
+                db.execute('ALTER TABLE delivery ADD COLUMN renewal_at TEXT')
             db.execute('CREATE INDEX IF NOT EXISTS delivery_message ON delivery(message_digest)')
+            db.execute('CREATE UNIQUE INDEX IF NOT EXISTS delivery_renewal ON delivery(renewal_digest)')
             db.execute('CREATE TABLE IF NOT EXISTS followup(request_id TEXT PRIMARY KEY REFERENCES delivery(id), message_digest TEXT UNIQUE NOT NULL, prior_state TEXT NOT NULL, state TEXT NOT NULL, created TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS delivery_events(id INTEGER PRIMARY KEY,request_id TEXT NOT NULL,state TEXT NOT NULL,occurred TEXT NOT NULL)')
     def history(self,request_id):
@@ -125,13 +130,25 @@ class DeliveryLedger:
             if db.execute("UPDATE delivery SET state=?,updated=?,next_review=? WHERE id=? AND state='reserved'",(state,stamp(now),stamp(now+timedelta(days=14)) if state=='smtp_accepted' else None,request_id)).rowcount!=1:
                 raise ValueError('Invalid delivery reservation')
             db.execute('INSERT INTO delivery_events(request_id,state,occurred) VALUES (?,?,?)',(request_id,state,stamp(now)))
+    def reserve_renewal(self,request_id,expected,message_id,now=None):
+        """Consume a single lifetime repeat-request allowance; keep original correlation."""
+        t=stamp(now or datetime.now(timezone.utc))
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT * FROM delivery WHERE id=?',(request_id,)).fetchone()
+            if not row or dict(row)!=expected or row['state']!='completion_claimed' or not row['exposure_id'] or row['renewal_digest']:
+                raise ValueError('Request changed or renewal unavailable')
+            if db.execute("SELECT 1 FROM followup WHERE request_id=? AND state!='smtp_accepted'",(request_id,)).fetchone():
+                raise ValueError('Unresolved follow-up delivery')
+            db.execute("UPDATE delivery SET state='reserved',renewal_digest=?,renewal_at=?,updated=?,next_review=NULL WHERE id=?",(message_digest(message_id),t,t,request_id))
+            db.execute('INSERT INTO delivery_events(request_id,state,occurred) VALUES (?,?,?)',(request_id,'renewal_reserved',t))
     def reserve_followup(self,request_id,expected,message_id,now=None):
         now=now or datetime.now(timezone.utc)
         t=stamp(now)
         with self.connect() as db:
             db.execute('BEGIN IMMEDIATE')
             row=db.execute('SELECT * FROM delivery WHERE id=?',(request_id,)).fetchone()
-            if not row or dict(row)!=expected or row['state'] not in ('smtp_accepted','acknowledged') or not row['next_review'] or row['next_review']>t:
+            if not row or dict(row)!=expected or row['renewal_digest'] or row['state'] not in ('smtp_accepted','acknowledged') or not row['next_review'] or row['next_review']>t:
                 raise ValueError('Request changed or follow-up not due')
             if db.execute('SELECT 1 FROM followup WHERE request_id=?',(request_id,)).fetchone():
                 raise ValueError('Follow-up allowance already used; review manually')
@@ -157,7 +174,7 @@ class DeliveryLedger:
     def by_message(self,message_id):
         with self.connect() as db:
             digest=message_digest(message_id)
-            rows=db.execute('SELECT id,procedure_id,state FROM delivery WHERE message_digest=? UNION SELECT d.id,d.procedure_id,d.state FROM delivery d JOIN followup f ON f.request_id=d.id WHERE f.message_digest=?',(digest,digest)).fetchall()
+            rows=db.execute('SELECT id,procedure_id,state FROM delivery WHERE message_digest=? OR renewal_digest=? UNION SELECT d.id,d.procedure_id,d.state FROM delivery d JOIN followup f ON f.request_id=d.id WHERE f.message_digest=?',(digest,digest,digest)).fetchall()
             return dict(rows[0]) if len(rows)==1 else None
     def review(self,request_id,event,*,attested=False,now=None):
         if not attested: raise ValueError('Explicit operator attestation required')

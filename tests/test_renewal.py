@@ -1,0 +1,59 @@
+import tempfile
+import unittest
+from pathlib import Path
+from datetime import datetime,timezone,timedelta,date
+from privacy_guardian.desktop_core import DesktopCore
+from privacy_guardian.vault import Vault,generate_key
+from privacy_guardian.renewal import eligible
+from privacy_guardian.migration_inventory import validate_ledger
+
+class RenewalTests(unittest.TestCase):
+    def setUp(self):
+        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
+        self.root=Path(t.name);self.c=DesktopCore(self.root)
+        self.v=Vault(self.root/'identity.vault',generate_key())
+        self.attrs={'legal_name':'Synthetic Person','emails':'synthetic@example.invalid','phones':'5555550100'}
+        self.i=self.v.put(self.attrs,'self')
+        self.start=datetime(2026,12,13,tzinfo=timezone.utc)
+        self.now=self.start+timedelta(days=35)
+        self.l=self.c.exposure_ledger(self.v);self.b=self.c.broker('apollo')
+        self.e=self.l.add(self.v,self.i,self.b,'https://apollo.io/fictional',self.attrs,attested=True,now=self.start)
+        self.r=self.c.delivery.reserve(self.i,'apollo-privacy',self.start,message_id='<original@example.invalid>',exposure_id=self.e)
+        self.c.delivery.finish(self.r,'smtp_accepted',self.start)
+        self.c.delivery.review(self.r,'completion_claimed',attested=True,now=self.start+timedelta(days=14))
+        self.l.record(self.v,self.e,'explicit_absence',attested=True,now=self.start+timedelta(days=20))
+        self.l.record(self.v,self.e,'present',attested=True,now=self.now)
+        self.sent=[]
+    def send(self,**kwargs):
+        opts={'approve':lambda m:True,'dedicated_confirmed':True,'mailbox_reviewed':True,'transport':lambda *a:self.sent.append(a[-1]),'now':self.now,'today':self.now.date()}|kwargs
+        return self.c.renew_email(self.v,self.r,'gmail','sender@example.invalid','synthetic-token',**opts)
+    def test_success_and_history(self):
+        self.assertEqual(self.send()['state'],'renewal_smtp_accepted')
+        msg=self.sent[0]
+        self.assertIn('Renewed',str(msg['Subject']))
+        self.assertEqual(self.c.delivery.by_message(str(msg['Message-ID']))['id'],self.r)
+        self.assertEqual(self.c.delivery.by_message('<original@example.invalid>')['id'],self.r)
+        self.assertIn('renewal_reserved',[r['state'] for r in self.c.delivery.history(self.r)])
+        self.assertEqual(self.c.delivery.list()[0]['created'],self.start.isoformat(timespec='microseconds'))
+        with self.assertRaises(ValueError):self.send()
+        self.assertEqual(len(self.sent),1)
+        validate_ledger(self.root/'delivery.db')
+    def test_cancel_and_uncertain(self):
+        self.assertEqual(self.send(approve=lambda m:False)['state'],'cancelled')
+        self.assertIsNone(self.c.delivery.list()[0]['renewal_digest'])
+        def fail(*a):raise OSError('synthetic')
+        self.assertEqual(self.send(transport=fail)['state'],'renewal_delivery_uncertain')
+        with self.assertRaises(ValueError):self.send()
+        self.assertTrue(self.c.delivery.list()[0]['renewal_digest'])
+    def test_requires_fresh_positive(self):
+        with self.assertRaises(ValueError):self.send(now=self.now+timedelta(days=8),today=(self.now+timedelta(days=8)).date())
+        self.l.record(self.v,self.e,'uncertain',attested=True,now=self.now)
+        with self.assertRaises(ValueError):self.send()
+    def test_revoke_during_approval(self):
+        def revoke(m):self.v.revoke(self.i);return True
+        with self.assertRaises(ValueError):self.send(approve=revoke)
+        self.assertEqual(self.sent,[])
+        self.assertIsNone(self.c.delivery.list()[0]['renewal_digest'])
+    def test_requires_review(self):
+        with self.assertRaises(ValueError):self.send(mailbox_reviewed=False)
+        self.assertEqual(self.sent,[])

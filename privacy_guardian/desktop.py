@@ -165,6 +165,7 @@ class App:
         ttk.Button(bar,text='Review inbox',command=self.review_replies).pack(side='left',padx=4)
         followbar=ttk.Frame(self.delivery);followbar.pack(fill='x',pady=4)
         ttk.Button(followbar,text='Review due follow-up',command=self.send_followup_email).pack(side='left',padx=4)
+        ttk.Button(followbar,text='Review recurrence request',command=self.send_renewal_email).pack(side='left',padx=4)
         ttk.Label(self.delivery,text='Dedicated mailbox only. One approved status follow-up per due linked request. No automatic resends.',wraplength=950).pack(anchor='w')
         self.refresh_delivery()
     def refresh_delivery(self):
@@ -220,6 +221,19 @@ class App:
             r=self.core.followup_email(v,i,*inputs,approve=approve,dedicated_confirmed=True)
             self.refresh_delivery();self.refresh_due()
             messagebox.showinfo('Follow-up delivery',r['state']+' — not verified removal.')
+        self.with_vault(execute)
+    def send_renewal_email(self):
+        i=self.selected(self.dt)
+        if not i:return
+        if not messagebox.askyesno('Repeat request','Confirm the original mailbox and completion claim were reviewed, no unresolved request is pending, and a fresh independent recurrence was recorded after a later absence. One repeat request per original request; no automatic retry.'):return
+        inputs=self.mailbox_inputs()
+        if not inputs:return
+        def execute(v):
+            def approve(msg):
+                return messagebox.askyesno('Review exact repeat request','To: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this one renewed request?')
+            r=self.core.renew_email(v,i,*inputs,approve=approve,dedicated_confirmed=True,mailbox_reviewed=True)
+            self.refresh_delivery();self.refresh_due()
+            messagebox.showinfo('Renewal delivery',r['state']+' — not verified removal.')
         self.with_vault(execute)
     def review_replies(self):
         inputs=self.mailbox_inputs()
