@@ -15,6 +15,7 @@ from .review_queue import queue as review_queue
 class App:
     def __init__(self,window,core):
         self.w=window;self.core=core;self.due_signature=()
+        self.monitor_thread=None;self.monitor_stop=None;self.monitor_events=None
         window.title(f'Privacy Guardian {__version__} — local development pilot')
         window.geometry('1100x720');window.minsize(800,520)
         outer=ttk.Frame(window,padding=14);outer.pack(fill='both',expand=True)
@@ -353,7 +354,43 @@ class App:
         self.auth_status=tk.StringVar(value='Locked — unlock vault to view connection status.')
         ttk.Label(self.mailauth,textvariable=self.auth_status,wraplength=900).pack(anchor='w',pady=16)
         ttk.Label(self.mailauth,text='Enrollment requires a Google Desktop OAuth client JSON or Microsoft public-client application ID. See docs/oauth-cache.md in the repository. Store client configuration outside GitHub. Sign-in opens the official provider browser; enrollment checks access to the nominated mailbox before storing credentials. The window may be temporarily unresponsive during sign-in or review.',wraplength=900).pack(anchor='w')
-        ttk.Label(self.mailauth,text='Disconnect removes the local cache, not provider consent. Revoke the application separately in your provider account settings when needed. No mailbox is reviewed in the background.',wraplength=900).pack(anchor='w',pady=12)
+        ttk.Label(self.mailauth,text='Disconnect removes the local cache, not provider consent. Revoke the application separately in your provider account settings when needed. Optional monitoring runs only during an explicitly started, time-limited local session.',wraplength=900).pack(anchor='w',pady=12)
+        watchbar=ttk.Frame(self.mailauth);watchbar.pack(fill='x',pady=8)
+        ttk.Button(watchbar,text='Start local monitor',command=lambda:self.start_monitor(False)).pack(side='left',padx=4)
+        ttk.Button(watchbar,text='Start with mailbox',command=lambda:self.start_monitor(True)).pack(side='left',padx=4)
+        ttk.Button(watchbar,text='Stop monitor',command=self.stop_monitor).pack(side='left',padx=4)
+        self.monitor_status=tk.StringVar(value='Monitor stopped.')
+        ttk.Label(self.mailauth,textvariable=self.monitor_status,wraplength=900).pack(anchor='w',pady=4)
+    def start_monitor(self,with_mail):
+        if self.monitor_thread is not None and self.monitor_thread.is_alive():
+            return messagebox.showinfo('Monitoring','A session is already running.')
+        provider=self.oauth_provider.get() if with_mail else None
+        if not messagebox.askyesno('Authorize monitoring','Start a local four-hour review session (every 15 minutes)? '+('Also review recent headers in the saved dedicated mailbox. ' if provider else 'No mailbox access. ')+'The unlocked key remains in memory during the session. No unattended submissions, browser searches or message content storage. Closing the application ends monitoring.'):return
+        def start(v):
+            from threading import Thread,Event
+            from queue import SimpleQueue
+            from .monitor_session import run
+            self.monitor_stop=Event();self.monitor_events=SimpleQueue()
+            self.monitor_thread=Thread(target=run,args=(self.core.root,v),kwargs={'confirmed':True,'provider':provider,'polls':16,'interval':900,'stop':self.monitor_stop,'emit':self.monitor_events.put},daemon=True)
+            self.monitor_status.set('Monitoring session starting.')
+            self.monitor_thread.start()
+            self.w.after(250,self.read_monitor_events)
+        self.with_vault(start)
+    def read_monitor_events(self):
+        from queue import Empty
+        while True:
+            try:r=self.monitor_events.get_nowait()
+            except Empty:break
+            if r['status']=='reviewed':
+                count=sum(r['due_counts'].values())
+                replies=r['possible_reply_requests']
+                self.monitor_status.set(f"Poll {r['completed_polls']}/16 • {count} due reviews • "+('mail not checked' if replies is None else f'{replies} requests with possible replies'))
+            else:self.monitor_status.set('Monitoring '+r['status'].replace('_',' ')+f" • {r['completed_polls']} completed polls")
+        if self.monitor_thread is not None and self.monitor_thread.is_alive():self.w.after(500,self.read_monitor_events)
+    def stop_monitor(self):
+        if self.monitor_stop is not None:
+            self.monitor_stop.set()
+            self.monitor_status.set('Stop requested; any active mailbox read may finish.')
     def show_oauth_status(self,v):
         info=self.core.oauth_status(v)
         self.auth_status.set(' • '.join(p+': '+('saved authorization' if active else 'not enrolled') for p,active in info.items()))

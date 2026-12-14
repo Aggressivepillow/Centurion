@@ -1,0 +1,59 @@
+import tempfile
+import unittest
+from pathlib import Path
+from datetime import datetime,timezone,timedelta
+from privacy_guardian.desktop_core import DesktopCore
+from privacy_guardian.vault import Vault,generate_key
+from privacy_guardian.oauth_store import OAuthStore
+from privacy_guardian.monitor_session import run
+
+class Stop:
+    def __init__(self):self.stopped=False;self.waits=[]
+    def is_set(self):return self.stopped
+    def wait(self,seconds):self.waits.append(seconds);return self.stopped
+class MonitorSessionTests(unittest.TestCase):
+    def setUp(self):
+        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
+        self.root=Path(t.name);self.c=DesktopCore(self.root);self.v=Vault(self.root/'identity.vault',generate_key())
+        self.i=self.v.put({'legal_name':'Synthetic Person'},'self')
+        self.c.discovery_watch(self.v).add(self.i,self.c.broker('apollo'),confirmed=True,now=datetime.now(timezone.utc)-timedelta(days=1))
+        self.events=[];self.stop=Stop()
+    def monitor(self,**kwargs):
+        opts={'confirmed':True,'polls':2,'interval':900,'emit':self.events.append,'stop':self.stop,'clock':lambda:0}|kwargs
+        return run(self.root,self.v,**opts)
+    def test_local_counts(self):
+        self.assertEqual(self.monitor(),2)
+        self.assertEqual(self.events[0]['due_counts'],{'discovery_review':1})
+        self.assertIsNone(self.events[0]['possible_reply_requests'])
+        self.assertEqual(self.stop.waits,[900])
+        self.assertFalse((self.root/'oauth.vault').exists())
+        self.assertNotIn(self.i,str(self.events))
+        self.assertEqual(self.events[-1]['status'],'finished')
+    def test_mail_only_counts_active_correlated_requests(self):
+        store=OAuthStore(self.root,self.v);store.write('gmail',{'mailbox':'synthetic@example.invalid'})
+        i=self.c.delivery.reserve(self.i,'apollo-privacy')
+        def review(*args,**kwargs):
+            return [{'classification':'possible_reply','request_id':i,'private':'never log'}]*2
+        self.assertEqual(self.monitor(provider='gmail',reviewer=review),2)
+        self.assertEqual(self.events[0]['possible_reply_requests'],1)
+        self.assertNotIn('private',str(self.events));self.assertNotIn(i,str(self.events))
+        self.assertEqual(self.c.delivery.list()[0]['state'],'reserved')
+        self.v.revoke(self.i);self.events.clear()
+        self.monitor(provider='gmail',reviewer=review)
+        self.assertEqual(self.events[0]['possible_reply_requests'],0)
+    def test_pause_and_stop(self):
+        self.c.set_paused(True,confirmed=True)
+        self.assertEqual(self.monitor(),0)
+        self.assertEqual(self.events[-1]['status'],'review_stopped')
+        self.c.set_paused(False,confirmed=True)
+        self.stop.stopped=True
+        self.assertEqual(self.monitor(),0)
+    def test_failure_stops(self):
+        OAuthStore(self.root,self.v).write('gmail',{'mailbox':'synthetic@example.invalid'})
+        def fail(*a,**k):raise OSError('private secret')
+        self.assertEqual(self.monitor(provider='gmail',reviewer=fail),0)
+        self.assertEqual(self.events[-1]['status'],'review_stopped')
+        self.assertNotIn('private secret',str(self.events))
+    def test_session_limits(self):
+        for kw in ({'confirmed':False},{'interval':10},{'polls':33},{'polls':10,'interval':3600},{'provider':'other'}):
+            with self.assertRaises(ValueError):self.monitor(**kw)
