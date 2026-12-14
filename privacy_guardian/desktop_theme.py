@@ -36,7 +36,7 @@ def apply(root,mode):
     def recolor(widget):
         for child in widget.winfo_children():
             if isinstance(child,tk.Toplevel):child.configure(background=p['bg'])
-            elif isinstance(child,(tk.Listbox,tk.Text,tk.Entry)):
+            elif isinstance(child,(tk.Listbox,tk.Text,tk.Entry)) and not isinstance(child,ttk.Widget):
                 child.configure(background=p['field'],foreground=p['text'],selectbackground=p['selected'],selectforeground=p['selected_text'])
                 if isinstance(child,(tk.Text,tk.Entry)):child.configure(insertbackground=p['text'])
             recolor(child)
