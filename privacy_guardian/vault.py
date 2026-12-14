@@ -1,0 +1,128 @@
+"""Offline encrypted profile storage. Not exposed to the unauthenticated demo API."""
+import json
+import os
+import sqlite3
+import uuid
+from contextlib import contextmanager
+from pathlib import Path
+from cryptography.hazmat.primitives.ciphers.aead import AESGCM
+
+FIELDS = {'legal_name','aliases','addresses','emails','phones','birth_date','employers','education','usernames','websites'}
+SCHEMA = """CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY, ciphertext BLOB NOT NULL);
+CREATE TABLE IF NOT EXISTS metadata(name TEXT PRIMARY KEY, value BLOB NOT NULL);"""
+CHECK_AAD = b'privacy-guardian:vault:key-check:v1'
+
+def generate_key():
+    return AESGCM.generate_key(bit_length=256)
+
+def _cipher(key):
+    if not isinstance(key, bytes) or len(key)!=32:
+        raise ValueError('A separate 32-byte vault key is required')
+    return AESGCM(key)
+
+def _seal(key, payload, aad):
+    nonce=os.urandom(12)
+    return b'PGV1'+nonce+_cipher(key).encrypt(nonce,payload,aad)
+
+def _open(key, envelope, aad):
+    if len(envelope)<32 or envelope[:4]!=b'PGV1':
+        raise ValueError('Invalid vault envelope')
+    return _cipher(key).decrypt(envelope[4:16],envelope[16:],aad)
+
+def _aad(profile_id):
+    return b'privacy-guardian:profile:v1:'+profile_id.encode('ascii')
+
+def _validate(attributes, authorization):
+    if not isinstance(attributes,dict) or not attributes or not set(attributes)<=FIELDS:
+        raise ValueError('Unsupported or empty identity attributes')
+    for value in attributes.values():
+        values=value if isinstance(value,list) else [value]
+        if len(values)>100 or any(not isinstance(v,str) or not v.strip() or len(v)>500 for v in values):
+            raise ValueError('Identity values must be nonempty bounded strings')
+    if authorization not in ('self','explicit_subject_consent'):
+        raise ValueError('Explicit authorization is required')
+
+class Vault:
+    def __init__(self,path,key):
+        _cipher(key)
+        self.path=Path(path)
+        self.key=key
+        self.path.parent.mkdir(parents=True,exist_ok=True)
+        # The database contains only encrypted profiles; the key is never stored in it.
+        with self._db() as db:
+            db.executescript(SCHEMA)
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute("SELECT value FROM metadata WHERE name='key_check'").fetchone()
+            if row is None:
+                if db.execute('SELECT count(*) FROM profiles').fetchone()[0]:
+                    raise ValueError('Missing vault metadata')
+                db.execute("INSERT INTO metadata VALUES ('key_check',?)",(_seal(key,b'vault-ready',CHECK_AAD),))
+            elif _open(key,row[0],CHECK_AAD)!=b'vault-ready':
+                raise ValueError('Invalid vault key')
+
+    @contextmanager
+    def _db(self):
+        db=sqlite3.connect(self.path,timeout=10)
+        try:
+            with db:
+                yield db
+        finally:
+            db.close()
+
+    def _check(self,db):
+        row=db.execute("SELECT value FROM metadata WHERE name='key_check'").fetchone()
+        if row is None or _open(self.key,row[0],CHECK_AAD)!=b'vault-ready':
+            raise ValueError('Vault key unavailable or changed')
+
+    def put(self,attributes,authorization):
+        _validate(attributes,authorization)
+        profile_id=str(uuid.uuid4())
+        payload=json.dumps({'attributes':attributes,'authorization':authorization},ensure_ascii=False).encode()
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            db.execute('INSERT INTO profiles VALUES (?,?)',(profile_id,_seal(self.key,payload,_aad(profile_id))))
+        return profile_id
+
+    def get(self,profile_id):
+        with self._db() as db:
+            self._check(db)
+            row=db.execute('SELECT ciphertext FROM profiles WHERE id=?',(profile_id,)).fetchone()
+            if row is None: raise KeyError(profile_id)
+            return json.loads(_open(self.key,row[0],_aad(profile_id)))
+
+    def delete(self,profile_id):
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            return db.execute('DELETE FROM profiles WHERE id=?',(profile_id,)).rowcount==1
+
+    def rotate(self,new_key):
+        """Caller must securely persist the new key before rotation; retain old key for old backups."""
+        _cipher(new_key)
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            for profile_id,ciphertext in db.execute('SELECT id,ciphertext FROM profiles').fetchall():
+                plaintext=_open(self.key,ciphertext,_aad(profile_id))
+                db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(new_key,plaintext,_aad(profile_id)),profile_id))
+            db.execute("UPDATE metadata SET value=? WHERE name='key_check'",(_seal(new_key,b'vault-ready',CHECK_AAD),))
+        self.key=new_key
+
+    def backup(self,destination):
+        """Create a consistent encrypted-profile database snapshot. Store its key separately."""
+        destination=Path(destination)
+        if destination.resolve()==self.path.resolve(): raise ValueError('Separate backup required')
+        destination.parent.mkdir(parents=True,exist_ok=True)
+        # Exclusive creation prevents overwriting existing backups.
+        fd=os.open(destination,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        os.close(fd)
+        try:
+            with self._db() as source:
+                self._check(source)
+                target=sqlite3.connect(destination)
+                try: source.backup(target)
+                finally: target.close()
+        except Exception:
+            destination.unlink(missing_ok=True)
+            raise

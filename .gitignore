@@ -10,3 +10,7 @@ data/
 *.pem
 *.key
 *.log
+*.vault
+*.vault-*
+*.backup
+backups/
