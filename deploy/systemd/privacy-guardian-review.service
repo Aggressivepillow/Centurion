@@ -1,0 +1,9 @@
+[Unit]
+Description=Privacy Guardian local due request review
+[Service]
+Type=oneshot
+WorkingDirectory=%h/privacy-guardian
+ExecStart=%h/privacy-guardian/.venv/bin/python -m privacy_guardian.monitor
+NoNewPrivileges=true
+PrivateTmp=true
+UMask=0077
