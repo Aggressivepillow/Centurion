@@ -119,3 +119,16 @@ class BrokerExpansionTests(unittest.TestCase):
         self.assertIn('web tagging or panel',PROCEDURES['comscore-data-rights']['note'])
         self.assertEqual(self.c.delivery.list(),[])
         self.assertEqual(self.c.operations.status()['cases'],[])
+
+    def test_inmar_documented_external_portal(self):
+        from privacy_guardian.discovery_workbench import routes
+        today=date(2026,12,14)
+        i=self.c.add_listing(self.v,self.profile,'inmar','https://inmar.com/fictional',self.attrs,confirmed=True)
+        self.assertEqual(self.c.inspect_plan_item(self.v,i,today=today)['recommended_action'],'review_official_form')
+        self.assertEqual(self.c.inspect_plan_item(self.v,i,today=self.today)['recommended_action'],'revalidate_procedure')
+        seen=[]
+        self.assertTrue(self.c.open_plan_form(self.v,i,confirmed=True,today=today,opener=lambda u:seen.append(u) or True))
+        self.assertEqual(seen,['https://inmar.bigidprivacy.cloud/consumer/'])
+        self.assertIn('inmar.com',{b.domain for b in routes(self.c.registry,today=today)})
+        self.assertEqual(self.c.operations.status()['cases'],[])
+        self.assertEqual(self.c.delivery.list(),[])

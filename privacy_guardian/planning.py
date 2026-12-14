@@ -9,6 +9,7 @@ from .request_reconciliation import listing_cases,related_cases
 
 # Exact explicitly mapped domains only; no fuzzy brand matching or imported URLs.
 ROUTES={
+ 'inmar.com':('form','inmar-consumer-privacy'),
  'equifax.com':('form','equifax-consumer-privacy'),
  'comscore.com':('form','comscore-data-rights'),
  'experian.com':('form','experian-consumer-privacy'),

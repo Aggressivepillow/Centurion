@@ -12,7 +12,7 @@ class RegistryTests(unittest.TestCase):
     def test_seed_idempotent(self):
         self.r.seed()
         self.r.seed()
-        self.assertEqual(self.r.coverage(),{'known':29,'documented':0,'live_integrations':0,'unverified':29})
+        self.assertEqual(self.r.coverage(),{'known':30,'documented':0,'live_integrations':0,'unverified':30})
     def test_unverified_import_no_privilege(self):
         row={'id':'test','name':'Test','domain':'example.invalid','category':'demo','adapter':'evil','verified_on':date.today().isoformat()}
         self.assertEqual(self.r.import_candidates([row]),1)

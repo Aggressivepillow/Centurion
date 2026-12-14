@@ -7,6 +7,7 @@ from .operations import PROCEDURES
 # Separate exact-host allowlist for outbound browser handoffs. Third-party
 # portals are deliberately permitted only for their reviewed procedure.
 FORM_HOSTS={
+    'inmar-consumer-privacy':'inmar.bigidprivacy.cloud',
     'equifax-consumer-privacy':'www.equifax.com',
     'comscore-data-rights':'www.comscore.com',
     'experian-consumer-privacy':'consumerprivacy.experian.com',

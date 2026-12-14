@@ -63,6 +63,7 @@ class Broker:
 
 # These are names/domains to investigate, not verified integrations or current opt-out URLs.
 CANDIDATES=[
+    ('inmar','Inmar','inmar.com','marketing'),
     ('equifax','Equifax','equifax.com','risk_data'),
     ('comscore','Comscore','comscore.com','marketing'),
     ("experian","Experian","experian.com","marketing"),
