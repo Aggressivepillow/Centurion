@@ -17,6 +17,16 @@ PROCEDURES={
   'source':'https://www.traackr.com/legal/influencer-privacy-notice',
   'reviewed':'2026-12-13',
   'scope':'voluntary or applicable influencer privacy deletion request',
+  'target':'influencer database',
+  'sender_domain':'traackr.com',
+ },
+ 'apollo-privacy':{
+  'recipient':'privacy@apollo.io',
+  'source':'https://www.apollo.io/privacy-policy',
+  'reviewed':'2026-12-13',
+  'scope':'business contact database opt-out and deletion request',
+  'target':'business contact database',
+  'sender_domain':'apollo.io',
  }
 }
 HOSTS={'gmail':'smtp.gmail.com','outlook':'smtp.office365.com'}
@@ -53,7 +63,7 @@ def build_request(vault,profile_id,procedure_id,sender,*,email_index=0,today=Non
     msg['To']=p['recipient']
     msg['Subject']='Personal information privacy request'
     msg['Message-ID']=make_msgid(domain=sender.split('@')[1])
-    msg.set_content(f'Hello,\n\nI am requesting deletion of personal information about me that your influencer database maintains, where applicable or voluntarily available. Please let me know your process and any lawful limitations. If you need to verify my identity, please provide your official verification procedure.\n\nName: {name}\nAssociated email: {subject_email}\n\nPlease confirm the scope and outcome of the request. Thank you.\n')
+    msg.set_content(f"""Hello,\n\nI am requesting deletion of personal information about me that your {p['target']} maintains, where applicable or voluntarily available. Please let me know your process and any lawful limitations. If you need to verify my identity, please provide your official verification procedure.\n\nName: {name}\nAssociated email: {subject_email}\n\nPlease confirm the scope and outcome of the request. Thank you.\n""")
     return msg
 
 class DeliveryLedger:
@@ -61,17 +71,22 @@ class DeliveryLedger:
     def __init__(self,path):
         self.path=Path(path);self.path.parent.mkdir(parents=True,exist_ok=True)
         with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
             db.execute('CREATE TABLE IF NOT EXISTS delivery(id TEXT PRIMARY KEY, profile_id TEXT NOT NULL, procedure_id TEXT NOT NULL, state TEXT NOT NULL, created TEXT NOT NULL, updated TEXT NOT NULL, next_review TEXT, UNIQUE(profile_id,procedure_id))')
+            columns={r['name'] for r in db.execute('PRAGMA table_info(delivery)')}
+            if 'message_digest' not in columns:
+                db.execute('ALTER TABLE delivery ADD COLUMN message_digest TEXT')
+            db.execute('CREATE INDEX IF NOT EXISTS delivery_message ON delivery(message_digest)')
     def connect(self):
         db=sqlite3.connect(self.path,timeout=10);db.row_factory=sqlite3.Row;return db
-    def reserve(self,profile_id,procedure_id,now=None):
+    def reserve(self,profile_id,procedure_id,now=None,*,message_id=None):
         profile_id=str(uuid.UUID(profile_id))
         if procedure_id not in PROCEDURES:raise ValueError('Unknown procedure')
         now=stamp(now or datetime.now(timezone.utc))
         request_id=str(uuid.uuid4())
         try:
             with self.connect() as db:
-                db.execute('INSERT INTO delivery VALUES (?,?,?,?,?,?,NULL)',(request_id,profile_id,procedure_id,'reserved',now,now))
+                db.execute('INSERT INTO delivery(id,profile_id,procedure_id,state,created,updated,next_review,message_digest) VALUES (?,?,?,?,?,?,NULL,?)',(request_id,profile_id,procedure_id,'reserved',now,now,message_digest(message_id) if message_id else None))
         except sqlite3.IntegrityError:
             raise ValueError('Existing request: review ledger; no automatic duplicate sends') from None
         return request_id
@@ -81,11 +96,40 @@ class DeliveryLedger:
         with self.connect() as db:
             if db.execute("UPDATE delivery SET state=?,updated=?,next_review=? WHERE id=? AND state='reserved'",(state,stamp(now),stamp(now+timedelta(days=14)) if state=='smtp_accepted' else None,request_id)).rowcount!=1:
                 raise ValueError('Invalid delivery reservation')
+    def by_message(self,message_id):
+        with self.connect() as db:
+            rows=db.execute('SELECT id,procedure_id,state FROM delivery WHERE message_digest=?',(message_digest(message_id),)).fetchall()
+            return dict(rows[0]) if len(rows)==1 else None
+    def review(self,request_id,event,*,attested=False,now=None):
+        if not attested: raise ValueError('Explicit operator attestation required')
+        transitions={
+            'smtp_accepted':{'acknowledged','completion_claimed','manual_review'},
+            'delivery_uncertain':{'smtp_accepted','acknowledged','manual_review'},
+            'reserved':{'smtp_accepted','acknowledged','manual_review'},
+            'acknowledged':{'completion_claimed','manual_review'},
+            'completion_claimed':{'recurrence','manual_review','completion_claimed'},
+            'recurrence':{'manual_review'},
+            'manual_review':{'acknowledged','completion_claimed'},
+        }
+        now=now or datetime.now(timezone.utc)
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT state FROM delivery WHERE id=?',(request_id,)).fetchone()
+            if not row or event not in transitions.get(row['state'],set()):
+                raise ValueError('Invalid review transition')
+            delay=30 if event=='completion_claimed' else 14 if event in ('smtp_accepted','acknowledged') else None
+            due=stamp(now+timedelta(days=delay)) if delay else None
+            db.execute('UPDATE delivery SET state=?,updated=?,next_review=? WHERE id=?',(event,stamp(now),due,request_id))
     def list(self):
         with self.connect() as db:return [dict(r) for r in db.execute('SELECT * FROM delivery ORDER BY created')]
     def due(self,now=None):
         t=stamp(now or datetime.now(timezone.utc))
-        return [r for r in self.list() if r['state'] in ('reserved','delivery_uncertain') or (r['next_review'] and r['next_review']<=t)]
+        return [r for r in self.list() if r['state'] in ('reserved','delivery_uncertain','manual_review','recurrence') or (r['next_review'] and r['next_review']<=t)]
+
+def message_digest(value):
+    if not isinstance(value,str) or not 3<=len(value)<=998 or not value.startswith('<') or not value.endswith('>') or any(c.isspace() or not c.isascii() or ord(c)<33 or ord(c)==127 for c in value):
+        raise ValueError('Invalid Message-ID')
+    return hashlib.sha256(value.encode('ascii')).hexdigest()
 
 def smtp_send(provider,sender,token,message,factory=None):
     if provider not in HOSTS:raise ValueError('Unsupported provider')
@@ -109,7 +153,7 @@ def send_approved(vault,ledger,profile_id,procedure_id,provider,sender,token,*,a
     # Re-read profile immediately before disclosure; reject changes/revocation.
     current=build_request(vault,profile_id,procedure_id,sender,email_index=email_index,today=today)
     if current.get_content()!=msg.get_content():raise ValueError('Profile changed; review again')
-    request_id=ledger.reserve(profile_id,procedure_id)
+    request_id=ledger.reserve(profile_id,procedure_id,message_id=str(msg['Message-ID']))
     try:
         (transport or smtp_send)(provider,sender,token,msg)
     except Exception:

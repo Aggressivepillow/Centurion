@@ -13,6 +13,7 @@ def main():
     p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
     sub=p.add_subparsers(dest='command',required=True)
     sub.add_parser('status');sub.add_parser('due')
+    r=sub.add_parser('record');r.add_argument('request_id');r.add_argument('event',choices=['smtp_accepted','acknowledged','completion_claimed','manual_review','recurrence'])
     s=sub.add_parser('send')
     s.add_argument('procedure',choices=PROCEDURES)
     s.add_argument('profile_id')
@@ -20,6 +21,11 @@ def main():
     s.add_argument('--email-index',type=int,default=0)
     a=p.parse_args()
     ledger=DeliveryLedger(a.root/'delivery.db')
+    if a.command=='record':
+        if input('Type ATTEST to record an actual reviewed event: ')!='ATTEST':return
+        try:ledger.review(a.request_id,a.event,attested=True)
+        except ValueError:p.exit(2,'Review rejected.\n')
+        print('Review recorded; not independent verification.');return
     if a.command!='send':
         print(json.dumps(ledger.list() if a.command=='status' else ledger.due(),indent=2));return
     if input('Type DEDICATED to confirm a dedicated authorized mailbox: ')!='DEDICATED':return
