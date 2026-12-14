@@ -122,3 +122,21 @@ class SubjectIntegration(unittest.TestCase):
             self.assertEqual(bound.get(i)['value'],self.value)
             wrong=SubjectStore.from_keyfile(self.stores[1].q._dsn,root,subject,passphrase,synthetic_confirmed=True)
             with self.assertRaises(ValueError):wrong.list()
+
+    def test_api_isolation(self):
+        from fastapi.testclient import TestClient
+        from privacy_guardian.lab_api import create_app
+        a,b=self.stores
+        a.expected_subject=self.ids[0];b.expected_subject=self.ids[1]
+        i=a.create(self.value)
+        secret=secrets.token_urlsafe(32)
+        app=create_app(b,secret,synthetic_confirmed=True)
+        with TestClient(app,base_url='http://127.0.0.1:8766',client=('127.0.0.1',12345)) as c:
+            token=c.post('/session',headers={'Authorization':'Bearer '+secret}).json()['access_token']
+            h={'Authorization':'Bearer '+token}
+            self.assertEqual(c.get('/records/'+str(i),headers=h).status_code,404)
+            self.assertEqual(c.put('/records/'+str(i),headers=h,json=dict(self.value,revision=1)).status_code,409)
+            self.assertEqual(c.get('/records',headers=h).json()['records'],[])
+            self.assertEqual(c.post('/records',headers=h,json=self.value).status_code,201)
+            self.assertEqual(len(c.get('/records',headers=h).json()['records']),1)
+            self.assertEqual(len(a.list()),1)
