@@ -20,6 +20,29 @@ def same_page(actual,expected):
                 and not a.query and not a.fragment)
     except ValueError: return False
 
+# Inspect the selected DOM element, not an arbitrary text label. A conventional
+# HTTPS same-origin POST form is required; GET can expose identifiers in URLs.
+# This is a conservative hint, not a guarantee about site JavaScript.
+FIELD_FORM="""el => {
+    const form = el.form;
+    if (!form || el.ownerDocument !== document || !el.isConnected) return null;
+    return {action: form.action, method: form.method, target: form.target,
+            overrides: Array.from(form.elements).some(e =>
+                e.hasAttribute('formaction') || e.hasAttribute('formmethod') ||
+                e.hasAttribute('formtarget'))};
+}"""
+
+def safe_field_form(field,expected):
+    try:
+        info=field.evaluate(FIELD_FORM,timeout=5000)
+        if not isinstance(info,dict) or info.get('method','').lower()!='post' or info.get('target') not in ('','_self') or info.get('overrides') is not False:return False
+        action=info.get('action')
+        if not isinstance(action,str) or not action.isascii() or any(ord(c)<33 or ord(c)==127 for c in action) or '\\' in action:return False
+        a,b=urlsplit(action),urlsplit(expected)
+        return (a.scheme=='https' and a.hostname==b.hostname and a.netloc in (b.hostname,b.hostname+':443')
+                and not a.query and not a.fragment and bool(a.path))
+    except (ValueError,TypeError,AttributeError):return False
+
 def validate_email(email):
     if not isinstance(email,str) or not 1<=len(email)<=254 or email.count('@')!=1 or any(c.isspace() or not c.isprintable() for c in email):
         raise ValueError('Invalid profile email')
@@ -45,12 +68,13 @@ def prefill(page,expected,email,*,confirmed=False,guard=None):
     # Keep the strict locator rather than selecting .first: a newly inserted
     # second matching input must make the fill fail, not select by position.
     field=inputs
-    if not field.is_editable() or field.input_value():
+    if not field.is_editable() or field.input_value() or not safe_field_form(field,expected):
         raise ValueError('Email field not empty/editable; complete manually')
     if guard is not None:guard()
-    if not same_page(page.url,expected) or inputs.count()!=1 or not field.is_editable() or field.input_value(): raise ValueError('Page or email field changed')
+    if not same_page(page.url,expected) or inputs.count()!=1 or not field.is_editable() or field.input_value() or not safe_field_form(field,expected): raise ValueError('Page or email field changed')
     if guard is not None:guard()
-    if not same_page(page.url,expected):raise ValueError('Page changed')
+    if not same_page(page.url,expected) or not safe_field_form(field,expected):raise ValueError('Page or form changed')
+    if guard is not None:guard()
     field.fill(email,timeout=5000)
     return 'prefilled_not_submitted'
 
@@ -69,14 +93,15 @@ def prefill_name(page,expected,name,*,confirm,guard=None):
     if guard is not None:guard()
     if not same_page(page.url,expected):raise ValueError('Page changed')
     field=page.locator('input[type="text"][autocomplete="name"]:visible')
-    if field.count()!=1 or not field.is_editable() or field.input_value():
+    if field.count()!=1 or not field.is_editable() or field.input_value() or not safe_field_form(field,expected):
         return False
     if confirm(name) is not True:return False
     if guard is not None:guard()
-    if not same_page(page.url,expected) or field.count()!=1 or not field.is_editable() or field.input_value():
+    if not same_page(page.url,expected) or field.count()!=1 or not field.is_editable() or field.input_value() or not safe_field_form(field,expected):
         return False
     if guard is not None:guard()
-    if not same_page(page.url,expected):raise ValueError('Page changed')
+    if not same_page(page.url,expected) or not safe_field_form(field,expected):raise ValueError('Page or form changed')
+    if guard is not None:guard()
     field.fill(name,timeout=5000)
     return True
 

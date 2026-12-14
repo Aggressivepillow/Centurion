@@ -66,15 +66,16 @@ def session(root,vault,registry,delivery,i,*,confirmed=False,select=None,approve
                 response=page.goto(url,wait_until='domcontentloaded',timeout=30000)
                 if response is None or response.status!=200 or response.request.redirected_from is not None or page.url!=url:
                     raise ValueError('Unexpected response or redirect; inspect manually')
-                if not select():return {'state':'cancelled','state_changed':False}
+                if select() is not True:return {'state':'cancelled','state_changed':False}
                 guard()
                 text=capture(page,url)
                 result=assess(profile,text)
                 if result['classification']!='corroborated_presence':
                     return dict(result,state='not_recorded',state_changed=False)
-                if not approve(dict(result)):return {'state':'cancelled','state_changed':False}
+                if approve(dict(result)) is not True:return {'state':'cancelled','state_changed':False}
                 guard()
                 if capture(page,url)!=text:raise ValueError('Selection changed; review again')
+                guard()
                 result=ledger.record_excerpt(vault,i,broker,url,text,attested=True,expected=data,expected_profile=profile,selected_browser=True)
                 return dict(result,state_changed=True)
             finally:ctx.close()

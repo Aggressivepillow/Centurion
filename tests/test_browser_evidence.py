@@ -59,3 +59,9 @@ class BrowserEvidenceTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.run_session(confirmed=False)
         with self.assertRaises(ValueError):self.run_session(today=date(2027,4,1))
         self.factory.assert_not_called()
+
+    def test_literal_selection_and_save_approval(self):
+        before=self.l.history(self.v,self.i)
+        self.assertEqual(self.run_session(select=lambda:1)['state'],'cancelled')
+        self.assertEqual(self.run_session(approve=lambda _:1)['state'],'cancelled')
+        self.assertEqual(self.l.history(self.v,self.i),before)

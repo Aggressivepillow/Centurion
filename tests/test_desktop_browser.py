@@ -14,6 +14,7 @@ class Field:
     def is_editable(self):return True
     def input_value(self):return self.value
     def fill(self,value,timeout):self.value=value
+    def evaluate(self,script,timeout):return self.form
 class Fake:
     def __init__(self):
         self.field=Field();self.name_field=Field();self.chromium=self;self.closed=0
@@ -22,7 +23,9 @@ class Fake:
     def launch(self,**kwargs):self.options=kwargs;return self
     def new_context(self,**kwargs):self.context_options=kwargs;return self
     def new_page(self):return self
-    def goto(self,url,**kwargs):self.url=url
+    def goto(self,url,**kwargs):
+        self.url=url
+        self.field.form=self.name_field.form={'action':url,'method':'post','target':'','overrides':False}
     def locator(self,selector):return self.name_field if 'autocomplete' in selector else self.field
     def close(self):self.closed+=1
 class DesktopBrowserTests(unittest.TestCase):
@@ -115,3 +118,28 @@ class DesktopBrowserTests(unittest.TestCase):
         self.assertEqual(self.fake.name_field.value,'')
         self.assertEqual(self.fake.field.value,'synthetic@example.invalid')
         self.assertEqual(self.fake.closed,2)
+
+    def test_unsafe_form_destinations_never_prefill(self):
+        for change in ({'action':'https://evil.invalid/collect'},{'method':'get'},
+                       {'target':'_blank'},{'overrides':True},
+                       {'action':'https://www.peopledatalabs.com/optout?redirect=other'},
+                       {'action':'https://www.peopledatalabs.com@evil.invalid/collect'}):
+            with self.subTest(change=change):
+                self.fake=Fake()
+                def confirm(_):
+                    self.fake.field.form=dict(self.fake.field.form,**change)
+                    return True
+                with self.assertRaises(ValueError):self.run_session(confirm=confirm)
+                self.assertEqual(self.fake.field.value,'')
+                self.assertEqual(self.fake.closed,2)
+    def test_form_changes_after_initial_validation(self):
+        original=self.fake.field.evaluate
+        calls=[]
+        def evaluate(*args,**kw):
+            calls.append(1)
+            info=dict(original(*args,**kw))
+            if len(calls)>1:info['method']='get'
+            return info
+        self.fake.field.evaluate=evaluate
+        with self.assertRaises(ValueError):self.run_session()
+        self.assertEqual(self.fake.field.value,'')
