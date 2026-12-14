@@ -7,6 +7,8 @@ from .operations import PROCEDURES
 # Separate exact-host allowlist for outbound browser handoffs. Third-party
 # portals are deliberately permitted only for their reviewed procedure.
 FORM_HOSTS={
+    "datonics-privacy":"www.datonics.com",
+    "lotame-privacy":"legal.epsilon.com",
     "stirista-privacy":"unsubscribe.stirista.com",
     "versium-optout":"versium.com",
     "leadpost-privacy":"app.leadpost.com",

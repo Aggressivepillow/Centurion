@@ -9,6 +9,8 @@ from .request_reconciliation import listing_cases,related_cases
 
 # Exact explicitly mapped domains only; no fuzzy brand matching or imported URLs.
 ROUTES={
+    "datonics.com":('form',"datonics-privacy"),
+    "lotame.com":('form',"lotame-privacy"),
  "stirista.com":('form',"stirista-privacy"),
  "versium.com":('form',"versium-optout"),
  "leadpost.com":('form',"leadpost-privacy"),

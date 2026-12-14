@@ -42,7 +42,7 @@ class MaintenanceTests(unittest.TestCase):
         r=health(self.root,date(2026,12,13))
         self.assertEqual(r['databases']['identity.vault'],'sqlite_ok')
         self.assertFalse(r['database_payloads_verified'])
-        self.assertEqual(r['stale_procedures'],10)
+        self.assertEqual(r['stale_procedures'],12)
         self.assertEqual(health(self.root,date(2026,12,14))['stale_procedures'],0)
         self.assertGreater(health(self.root,date(2027,4,1))['stale_procedures'],0)
         ExposureLedger(self.root/'exposures.vault',self.key)
