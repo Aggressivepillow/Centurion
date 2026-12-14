@@ -57,6 +57,13 @@ class Session:
         if result:e['launched']=True
         return result
 
+    def launch_contact(self,bid,kind,identifier,engine,*,confirmed=False,contact_confirmed=False,now=None,opener=None):
+        if confirmed is not True or contact_confirmed is not True:raise ValueError('Explicit individual contact disclosure required')
+        now=now or datetime.now(timezone.utc);e=self.guard(bid,now)
+        result=direct.contact_search(self.root,self.vault,self.registry,self.profile_id,[bid],kind,identifier,engine,confirmed=True,contact_confirmed=True,today=now.date(),opener=opener)
+        if result:e['launched']=True
+        return result
+
     def record(self,bid,outcome,*,attested=False,now=None):
         if attested is not True or outcome not in direct.OUTCOMES:raise ValueError('Actual outcome attestation required')
         now=now or datetime.now(timezone.utc);e=self.guard(bid,now)

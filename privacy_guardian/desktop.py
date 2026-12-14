@@ -521,7 +521,23 @@ class App:
         extra=ttk.Frame(self.exposures);extra.pack(fill='x',pady=4)
         ttk.Button(extra,text='Direct broker discovery',command=self.direct_discovery).pack(side='left',padx=4)
         ttk.Button(extra,text='Guided review session',command=self.guided_review_session).pack(side='left',padx=4)
+        ttk.Button(extra,text='Discovery coverage',command=self.discovery_coverage).pack(side='left',padx=4)
         ttk.Label(self.exposures,text='Search candidates are not proof of exposure or deletion. Optional API results are transient. Record only independently inspected listings.',wraplength=920).pack(anchor='w')
+    def discovery_coverage(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Discovery coverage','Select your active self profile first.')
+        def show(v):
+            from .discovery_coverage import report
+            data=report(self.core.root,v,self.core.registry,profile)
+            dialog=tk.Toplevel(self.w);dialog.title('Discovery coverage — selected profile');dialog.geometry('1100x600')
+            counts=data['counts']
+            ttk.Label(dialog,text=str(counts['eligible_domains'])+' current search domains / '+str(counts['directory_domains'])+' directory domains; '+str(counts['reviewed_domains'])+' with a recorded review outcome; '+str(counts['due_domains'])+' due domains.',wraplength=1040).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Directory presence is not search eligibility. Recorded outcomes include deferred and inconclusive reviews. No results does not establish absence. Old or duplicate watches require review; this screen does not enroll or launch anything.',wraplength=1040).pack(anchor='w',padx=10,pady=6)
+            tree=self.tree(dialog,[('Domain',280),('Current search route',210),('Watch state',200),('Last outcome',170),('Next review UTC',220)])
+            for row in data['rows']:tree.insert('','end',values=(row['domain'],row['route'],row['watch'],row['outcome'] or '—',row['next_review'] or '—'))
+            ttk.Button(dialog,text='Close',command=dialog.destroy).pack(pady=6)
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
     def guided_review_session(self):
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Guided discovery','Select your active self profile first.')
@@ -559,6 +575,29 @@ class App:
                         session.launch(bid,engine,confirmed=True,approved_names=names,approved_addresses=addresses,address_confirmed=addresses is not None)
                     refresh()
                 except Exception:messagebox.showerror('Guided review','Visit unavailable, not supported for this broker, or watch changed. Reopen if needed.',parent=dialog)
+            def contact(kind):
+                bid=self.selected(tree)
+                if not bid:return
+                from .direct_discovery import identifiers
+                from .exposure import active_self
+                try:options=identifiers(active_self(v,profile),kind)
+                except Exception:return messagebox.showerror('Contact search','Active self profile required.',parent=dialog)
+                if not options:return messagebox.showinfo('Contact search','No supported contact saved.',parent=dialog)
+                pick=tk.Toplevel(dialog);pick.title('Approve contact disclosure');pick.geometry('640x420')
+                ttk.Label(pick,text='Select one of your own identifiers to disclose to the search engine for this broker only. Search providers may retain queries. No name or address is included.',wraplength=590).pack(anchor='w',padx=10,pady=8)
+                choice=tk.StringVar(value='');engine=tk.StringVar(value='google')
+                for value in options:ttk.Radiobutton(pick,text=value,value=value,variable=choice).pack(anchor='w',padx=12,pady=3)
+                ttk.Combobox(pick,textvariable=engine,values=['google','bing'],state='readonly').pack(pady=6)
+                def approve():
+                    if not choice.get():return
+                    if not messagebox.askyesno('Disclose contact','Send selected contact to '+engine.get()+' for the selected broker only?',parent=pick):return
+                    try:
+                        session.launch_contact(bid,kind,choice.get(),engine.get(),confirmed=True,contact_confirmed=True)
+                        pick.destroy();refresh()
+                    except Exception:messagebox.showerror('Contact search','Search rejected or watch changed.',parent=pick)
+                ttk.Button(pick,text='Open approved search',command=approve).pack(pady=5)
+                ttk.Button(pick,text='Cancel',command=pick.destroy).pack()
+                pick.transient(dialog);pick.grab_set();dialog.wait_window(pick);dialog.grab_set()
             outcome=tk.StringVar(value='deferred')
             def record():
                 bid=self.selected(tree)
@@ -571,6 +610,9 @@ class App:
                 ttk.Button(bar,text=name,command=lambda e=engine:launch(e)).pack(side='left',padx=4)
             ttk.Combobox(bar,textvariable=outcome,values=OUTCOMES,state='readonly',width=18).pack(side='left',padx=4)
             ttk.Button(bar,text='Record outcome / next',command=record).pack(side='left',padx=4)
+            contactbar=ttk.Frame(dialog);contactbar.pack(fill='x',pady=4)
+            ttk.Button(contactbar,text='Search own phone',command=lambda:contact('phones')).pack(side='left',padx=4)
+            ttk.Button(contactbar,text='Search own email',command=lambda:contact('emails')).pack(side='left',padx=4)
             ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
             refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
