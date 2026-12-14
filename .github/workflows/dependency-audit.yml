@@ -1,6 +1,8 @@
 name: Dependency vulnerability audit
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '37 8 * * 1'
   push:
     branches: [main]
     paths:
@@ -8,6 +10,9 @@ on:
       - '.github/workflows/dependency-audit.yml'
 permissions:
   contents: read
+concurrency:
+  group: dependency-audit-${{ github.ref }}
+  cancel-in-progress: false
 jobs:
   audit:
     runs-on: ubuntu-latest
@@ -35,12 +40,27 @@ jobs:
         run: |
           python - <<'PY'
           import json
+          import os
           from pathlib import Path
           p = Path("audit-results/vulnerabilities.json")
+          summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
           if not p.is_file():
+              with summary.open("a", encoding="utf-8") as out:
+                  out.write("## Dependency audit\n\nNo completed vulnerability report was produced. Inspect the failed or skipped audit steps.\n")
               print("No completed vulnerability report was produced.")
-              raise SystemExit(0)
+              raise SystemExit(1)
           report = json.loads(p.read_text(encoding="utf-8"))
+          dependencies = report["dependencies"]
+          findings = [(dep, finding) for dep in dependencies for finding in dep.get("vulns", [])]
+          skipped = [dep for dep in dependencies if dep.get("skip_reason")]
+          with summary.open("a", encoding="utf-8") as out:
+              out.write("## Dependency audit\n\n")
+              out.write(f"- Dependency records: {len(dependencies)}\n")
+              out.write(f"- Reported advisory entries: {len(findings)}\n")
+              out.write(f"- Skipped dependency records: {len(skipped)}\n")
+              out.write("\nReview the audit step result and retained JSON evidence. No reported findings is not proof of security.\n")
+          if skipped or not dependencies:
+              raise SystemExit("Incomplete dependency audit evidence")
           for dep in report.get("dependencies", []):
               for finding in dep.get("vulns", []):
                   fixed = ", ".join(finding.get("fix_versions", [])) or "no fixed version listed"
