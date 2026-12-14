@@ -1,6 +1,9 @@
 """Transparent local work prioritization; never a calibrated privacy risk score."""
 
 RULES=(
+    ('presence_after_claim','listing_verification',('presence_observed_after_claim',),'High',5,'Listing observed after provider completion claim','Inspect current listing and reconcile the directly linked request.'),
+    ('post_claim_review','listing_verification',('post_claim_listing_review_required','single_operator_observed_absence','absence_recheck_due'),'Medium',3,'Provider completion claim needs listing recheck','Review the exact saved listing; record actual observations, not search omissions.'),
+    ('correlation_unavailable','listing_verification',('correlation_unavailable',),'Medium',2,'Listing correlation unavailable','Check the current broker mapping and listing evidence.'),
     ('possible_reappearance','discovery_patterns',('potential_match_after_no_results',),'Medium',4,'Possible exposure after no-results search','Corroborate the actual listing; do not assume recurrence.'),
     ('repeated_possible_match','discovery_patterns',('repeated_potential_match',),'Medium',3,'Repeated possible matches','Inspect the specific listing and corroborate identity.'),
     ('due_possible_match','discovery_patterns',('due_potential_match',),'Medium',3,'Due potential-match reviews','Review the due watch and inspect actual evidence.'),

@@ -58,3 +58,27 @@ class VerificationTests(unittest.TestCase):
         with self.assertRaises(ValueError):v.open_original(*self.args,confirmed=True,opener=lambda u:self.fail())
         self.v.revoke(self.profile)
         with self.assertRaises(ValueError):self.status(1)
+
+    def test_report_correlates_only_selected_profile(self):
+        from privacy_guardian.profile_report import report
+        from privacy_guardian.risk_triage import prioritize
+        def read(day):
+            return report(self.root,self.v,self.profile,self.c.delivery,now=self.now+timedelta(days=day))
+        self.assertEqual(read(0)['listing_verification'],{'no_current_direct_completion_claim':1})
+        self.claim()
+        self.assertEqual(read(0)['listing_verification'],{'post_claim_listing_review_required':1})
+        self.assertIn('post_claim_review',[r['code'] for r in prioritize(read(0))['items']])
+        self.record(1);self.record(2)
+        result=read(2)
+        self.assertEqual(result['listing_verification'],{'repeated_operator_observed_absence':1})
+        self.assertEqual(result['verification']['independently_verified_backend_deletions'],0)
+        self.assertNotIn(self.url,str(result))
+        self.assertNotIn(self.profile,str(result))
+        other=self.v.put({'legal_name':'Other Synthetic Person'},'self')
+        self.assertEqual(report(self.root,self.v,other,self.c.delivery,now=self.now+timedelta(days=2))['listing_verification'],{})
+        self.ledger.record(self.v,self.i,'present',attested=True,now=self.now+timedelta(days=3))
+        result=read(3)
+        self.assertEqual(result['listing_verification'],{'presence_observed_after_claim':1})
+        self.assertEqual(next(r for r in prioritize(result)['items'] if r['code']=='presence_after_claim')['priority'],'High')
+        self.v.revoke(self.profile)
+        with self.assertRaises(ValueError):read(3)

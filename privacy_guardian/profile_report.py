@@ -26,10 +26,32 @@ def report(root,vault,profile_id,delivery,*,now=None):
         if data is not None:result['adult_subject_cases']=data
         return result
     active_self(vault,profile_id)
-    exposures=[];watches=[];services=[];patterns=Counter()
+    exposures=[];watches=[];services=[];patterns=Counter();verification=Counter()
     if (root/'exposures.vault').exists():
         l=ExposureLedger(root/'exposures.vault',vault.key)
         exposures=[x for x in l.list(vault,now) if x['state']!='authorization_unavailable' and l.get(x['id'])['profile_id']==profile_id]
+        # Load shared inputs once; use exact current broker IDs and URLs only.
+        if exposures:
+            from .registry import Registry
+            from .listing_verification import classify
+            from .request_reconciliation import listing_cases
+            registry_path=root/'registry.db'
+            if registry_path.is_file():
+                brokers={b.id:b for b in Registry(registry_path).list()}
+                requests=delivery.list();cases=listing_cases(l)
+                for item in exposures:
+                    data=l.get(item['id'])
+                    broker=brokers.get(data['broker_id'])
+                    if broker is None:
+                        verification['correlation_unavailable']+=1
+                        continue
+                    try:
+                        if data['profile_id']!=profile_id:raise ValueError('Profile changed')
+                        status=classify(l,vault,item['id'],data,broker,requests,cases,now=now)['status']
+                    except (ValueError,KeyError):
+                        status='correlation_unavailable'
+                    verification[status]+=1
+            else:verification['correlation_unavailable']=len(exposures)
         w=DiscoveryWatch(root,vault)
         for x in w.list(now):
             if x['state']!='active':continue
@@ -46,6 +68,7 @@ def report(root,vault,profile_id,delivery,*,now=None):
     result.update(exposures=dict(e,total=len(exposures),due=sum(x['due'] for x in exposures)),
                   email_request_states=dict(req),discovery={'tracked':len(watches),'due':sum(x['due'] for x in watches)},
                   discovery_patterns=dict(patterns),
+                  listing_verification=dict(verification),
                   privacy_services={'tracked':len(services),'due':sum(x['due'] for x in services)},
                   phone_privacy={'registry_entries':len(phone),'registration_confirmed':sum(x['state']=='registration_confirmed' for x in phone),'due':sum(x['due'] for x in phone)})
     active_self(vault,profile_id)

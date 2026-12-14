@@ -23,15 +23,25 @@ def context(root,vault,registry,delivery,i):
 def review(root,vault,registry,delivery,i,*,now=None):
     now=now or datetime.now(timezone.utc);t=stamp(now)
     ledger,data,broker=context(root,vault,registry,delivery,i)
+    return classify(ledger,vault,i,data,broker,delivery.list(),listing_cases(ledger),now=now)
+
+def classify(ledger,vault,i,data,broker,requests,cases,*,now):
+    """Read-only correlation of current claims and attested exact-listing observations."""
+    t=stamp(now)
+    active_self(vault,data['profile_id'])
+    broker.validate()
+    if broker.id!=data['broker_id'] or listing_url(data['url'],broker)!=data['url']:
+        raise ValueError('Listing or registry changed')
+    if ledger.get(i)!=data:raise ValueError('Listing changed during correlation')
     from .planning import ROUTES
     route=ROUTES.get(broker.domain)
     claims=[]
-    for r in delivery.list():
+    for r in requests:
         if (r.get('exposure_id')==i and r['profile_id']==data['profile_id']
             and route==('email',r['procedure_id']) and r['state']=='completion_claimed'
             and r['updated']<=t):
             claims.append(r['updated'])
-    for _,case in listing_cases(ledger):
+    for _,case in cases:
         if case['profile_id']==data['profile_id'] and case['target']==data['url'] and case['state']=='provider_claimed' and case['updated']<=t:
             claims.append(case['updated'])
     claim=max(claims,default=None)
@@ -61,6 +71,8 @@ def review(root,vault,registry,delivery,i,*,now=None):
             elif datetime.fromisoformat(last)-datetime.fromisoformat(first)>=timedelta(days=1):status='repeated_operator_observed_absence'
             else:status='single_operator_observed_absence'
         else:status='post_claim_listing_review_required'
+    active_self(vault,data['profile_id'])
+    if ledger.get(i)!=data:raise ValueError('Listing changed during correlation')
     return {'status':status,'latest_direct_claim':claim,'guided_absence_checks':n,
             'first_guided_absence':first,'last_guided_absence':last,
             'listing_state':data['state'],'next_review':data['next_review'],
