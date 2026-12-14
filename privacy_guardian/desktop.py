@@ -1417,6 +1417,13 @@ class App:
             ttk.Button(bar,text='Grant / renew case consent',command=grant).pack(side='left',padx=4)
             ttk.Button(bar,text='Withdraw case consent',command=withdraw).pack(side='left',padx=4)
             ttk.Button(bar,text='Clear local cases',command=clear).pack(side='left',padx=4)
+            def requirements():
+                from .agent_requirements import lookup
+                chosen=domain.get()
+                if not chosen:return messagebox.showinfo('Agent requirements','Select a broker domain first.',parent=dialog)
+                info=lookup(chosen)
+                messagebox.showinfo('Agent requirements — reference only',info['status'].replace('_',' ')+'\n\n'+info['requirements']+'\n\nSource: '+(info['source'] or 'Not yet reviewed')+'\n\nNo representative submission is enabled. Check applicable law and current provider policy.',parent=dialog)
+            ttk.Button(bar,text='Agent requirements',command=requirements).pack(side='left',padx=4)
             bar2=ttk.Frame(dialog);bar2.pack(fill='x',pady=5)
             ttk.Combobox(bar2,textvariable=domain,values=cases.eligible(),state='readonly',width=30).pack(side='left',padx=4)
             ttk.Combobox(bar2,textvariable=state,values=cases.STATES,state='readonly',width=30).pack(side='left',padx=4)
