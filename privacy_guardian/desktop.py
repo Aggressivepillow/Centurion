@@ -541,7 +541,7 @@ class App:
         bar=ttk.Frame(self.maintenance);bar.pack(fill='x',pady=10)
         ttk.Button(bar,text='Run local diagnostics',command=self.refresh_health).pack(side='left',padx=4)
         ttk.Button(bar,text='Change vault passphrase',command=self.change_passphrase).pack(side='left',padx=4)
-        ttk.Button(bar,text='Stage rotated copy',command=self.stage_rotation).pack(side='left',padx=4)
+        ttk.Button(bar,text='Stage migration copy',command=self.stage_rotation).pack(side='left',padx=4)
         ttk.Button(bar,text='Scheduled monitor status',command=self.show_scheduled_status).pack(side='left',padx=4)
         ttk.Button(bar,text='Run locked check now',command=self.run_locked_check).pack(side='left',padx=4)
         self.health_text=tk.StringVar(value='Run diagnostics to inspect local database integrity and procedure freshness.')
@@ -550,7 +550,7 @@ class App:
     def stage_rotation(self):
         if self.monitor_thread is not None and self.monitor_thread.is_alive():
             return messagebox.showinfo('Rotation','Stop the monitoring session first.')
-        if not messagebox.askyesno('Stage rotation','Close all other instances and make a verified backup first. Create a separate inspection-only copy under a new data key? The active source is not replaced. Mailbox credentials and operational ledgers are not copied.'):return
+        if not messagebox.askyesno('Stage rotation','Close all other instances and make a verified backup first. Create a separate inspection-only copy under a new data key? The active source is not replaced. Operational history and duplicate protection are copied; mailbox credentials are excluded.'):return
         parent=filedialog.askdirectory(parent=self.w,title='Choose parent for a new rotated inspection directory')
         if not parent:return
         name=simpledialog.askstring('Directory','New folder name (must not already exist)',parent=self.w)
@@ -562,8 +562,8 @@ class App:
         if new!=self.ask_secret('Repeat new passphrase'):
             return messagebox.showerror('Rotation','Passphrases differ.')
         try:
-            result=self.core.stage_rotation(Path(parent)/name,old,new,confirmed=True)
-            messagebox.showinfo('Rotation','Verified rotated inspection copy created. Original vault unchanged. Do not activate this copy; reconcile current authorization and request ledgers first.')
+            result=self.core.stage_rotation(Path(parent)/name,old,new,confirmed=True,include_operations=True)
+            messagebox.showinfo('Rotation','Authenticated migration inspection copy created, including operational ledgers. Original vault unchanged. Do not activate this copy; reconcile current authorization and request ledgers first.')
         except Exception:messagebox.showerror('Rotation','Staging rejected or unavailable. Original vault not replaced.')
     def show_scheduled_status(self):
         r=read_status(self.core.root)

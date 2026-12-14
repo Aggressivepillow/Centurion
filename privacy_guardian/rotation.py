@@ -66,7 +66,8 @@ def exposures(path,old,new):
         if db.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('Broken observation references')
     return counts
 
-def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False):
+def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,include_operations=False):
+    if type(include_operations) is not bool:raise ValueError('Invalid migration option')
     if not confirmed or old_passphrase==new_passphrase:raise ValueError('Explicit approval and distinct new passphrase required')
     root=Path(root).resolve();dest=Path(destination)
     if dest.resolve()==root or root in dest.resolve().parents or dest.resolve() in root.parents:
@@ -76,7 +77,15 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False):
     old=unlock(regular(root/'identity.key'),old_passphrase)
     names=['identity.key','identity.vault']
     if (root/'exposures.vault').exists() or (root/'exposures.vault').is_symlink():names.append('exposures.vault')
+    ledger_names=[]
+    if include_operations:
+        from .migration_inventory import validate_ledger,logical_digest,write_inventory,verify
+        ledger_names=['registry.db','operations.db','delivery.db']
+        if (root/'search-budget.db').exists() or (root/'search-budget.db').is_symlink():ledger_names.append('search-budget.db')
+        names.extend(ledger_names)
     def source_state():
+        for optional in ('exposures.vault',*(['search-budget.db'] if include_operations else [])):
+            if ((root/optional).exists() or (root/optional).is_symlink())!=(optional in names):raise ValueError('Source membership changed')
         result={n:digest(root/n) for n in names}
         for n in names[1:]:
             for suffix in ('-wal','-journal','-shm'):
@@ -97,12 +106,21 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False):
         if 'exposures.vault' in names:
             snapshot(root/'exposures.vault',dest/'exposures.vault')
             result.update(exposures(dest/'exposures.vault',old,new))
+        for n in ledger_names:
+            expected=logical_digest(root/n)
+            snapshot(root/n,dest/n)
+            if logical_digest(dest/n)!=expected:raise ValueError('Operational snapshot mismatch')
         if source_state()!=before:raise ValueError('Source changed during staging; close all other instances')
         if not hmac.compare_digest(unlock(dest/'identity.key',new_passphrase),new):raise ValueError('New wrapped key mismatch')
         check_db(dest/'identity.vault',new)
         if 'exposures.vault' in names:check_db(dest/'exposures.vault',new,True)
-        return {'mode':'rotated_inspection_copy','data_key_rotated_in_copy':True,'source_replaced':False,
-                'oauth_copied':False,'operational_ledgers_copied':False,'counts':result}
+        info={'mode':'rotated_inspection_copy','data_key_rotated_in_copy':True,'source_replaced':False,
+                'oauth_copied':False,'operational_ledgers_copied':include_operations,'counts':result}
+        if include_operations:
+            write_inventory(dest,new,names)
+            info['inventory']=verify(dest,new_passphrase)
+            if source_state()!=before:raise ValueError('Source changed during migration verification')
+        return info
     except Exception:
         shutil.rmtree(dest)
         raise

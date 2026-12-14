@@ -119,9 +119,9 @@ class DesktopCore:
         return export(self.root,vault,self.registry,self.delivery,self.operations,destination,**kwargs)
     def health(self):
         return health(self.root)
-    def stage_rotation(self,destination,old,new,*,confirmed=False):
+    def stage_rotation(self,destination,old,new,*,confirmed=False,include_operations=False):
         from .rotation import stage
-        return stage(self.root,destination,old,new,confirmed=confirmed)
+        return stage(self.root,destination,old,new,confirmed=confirmed,include_operations=include_operations)
     def change_passphrase(self,old,new,*,confirmed=False):
         return change_local_passphrase(self.root,old,new,confirmed=confirmed)
     def oauth_status(self,vault):
