@@ -185,11 +185,28 @@ class App:
         ttk.Label(self.reports,text='Actual tracked records, not synthetic demo data. Operator observations and broker claims are not verified deletion. Unlock to view aggregate counts.',wraplength=930).pack(anchor='w',pady=8)
         bar=ttk.Frame(self.reports);bar.pack(fill='x',pady=6)
         ttk.Button(bar,text='Refresh report',command=self.refresh_report).pack(side='left',padx=4)
+        ttk.Button(bar,text='Selected profile report',command=self.selected_profile_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Export aggregate JSON',command=self.export_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Clear report',command=self.clear_report).pack(side='left',padx=4)
         self.report_summary=tk.StringVar(value='Locked — report not loaded.')
         ttk.Label(self.reports,textvariable=self.report_summary,wraplength=930).pack(anchor='w',pady=8)
         self.report_tree=self.tree(self.reports,[('Category',220),('Metric',510),('Count',100)])
+    def selected_profile_report(self):
+        i=self.selected(self.pt)
+        if not i:return messagebox.showinfo('Profile report','Select a profile in Identity vault first.')
+        def show(v):
+            from .profile_report import report
+            data=report(self.core.root,v,i,self.core.delivery)
+            dialog=tk.Toplevel(self.w);dialog.title('Selected profile — local statistics');dialog.geometry('850x540')
+            ttk.Label(dialog,text='Profile-scoped counts only. Provider claims and observed absence do not prove backend deletion. Representative profiles show only authorized local history; legacy manual cases cannot be attributed.',wraplength=790).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('Category',210),('Metric',400),('Count',100)])
+            for group,metrics in data.items():
+                if isinstance(metrics,dict):
+                    for key,value in metrics.items():
+                        if type(value) is int:tree.insert('','end',values=(group.replace('_',' '),key.replace('_',' '),value))
+            ttk.Button(dialog,text='Close',command=dialog.destroy).pack(pady=6)
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
     def clear_report(self):
         self.report_tree.delete(*self.report_tree.get_children())
         self.report_summary.set('Report cleared — unlock to refresh.')

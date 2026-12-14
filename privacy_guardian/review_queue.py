@@ -41,4 +41,6 @@ def queue(root,vault,now=None):
         from .service_cases import ServiceCases
         for item in ServiceCases(root,vault).list(now):
             if item['due']:rows.append({'kind':'privacy_service_review','id':item['id'],'state':item['state'],'due':item['next_review']})
+    from .phone_privacy import due_details
+    rows.extend(item for item,_ in due_details(vault,now=now))
     return sorted(rows,key=order_key)

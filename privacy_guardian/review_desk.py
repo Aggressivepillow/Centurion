@@ -63,6 +63,12 @@ class Desk:
             actions=('review_required',) if old!='review_required' else ()
             if old in ('submitted','review_required'):actions+=('provider_claimed',)
             if data['service_id'] in GUIDES:visit=('guide',)
+        elif kind=='phone_privacy_review':
+            from .phone_privacy import due_details,STATES
+            data=next((d for task,d in due_details(self.vault,now=now) if task==item),None)
+            if data is None:raise ValueError('Phone review changed')
+            label=data['registry']+' registry — phone ending '+data['number'][-4:]
+            actions=STATES;visit=('phone_guide',)
         elif kind=='authorization_review':
             label='Authorization unavailable — no action'
         else:raise ValueError('Unknown queue kind')
@@ -82,6 +88,9 @@ class Desk:
         if kind=='listing_review':return ExposureLedger(self.root/'exposures.vault',self.vault.key).record(self.vault,i,action,attested=True,now=now,expected=data)
         if kind=='discovery_review':return DiscoveryWatch(self.root,self.vault).record(i,action,attested=True,now=now,expected=data)
         if kind=='privacy_service_review':return ServiceCases(self.root,self.vault).record(i,action,attested=True,now=now,expected=data)
+        if kind=='phone_privacy_review':
+            from .phone_privacy import record
+            return record(self.vault,data['profile_id'],data['number'],data['registry'],action,attested=True,now=now,expected=data['prior'])
         raise ValueError('Review unavailable')
     def visit(self,selected,action,*,confirmed=False,now=None,opener=None):
         if confirmed is not True:raise ValueError('Explicit browser handoff required')
@@ -93,4 +102,7 @@ class Desk:
         if action=='listing':return open_original(self.root,self.vault,self.registry,self.delivery,i,confirmed=True,opener=opener)
         if action in ('google','bing'):return DiscoveryWatch(self.root,self.vault).launch(i,self.registry,action,confirmed=True,opener=opener)
         if action=='guide':return ServiceCases(self.root,self.vault).guide(i,confirmed=True,opener=opener,today=now.date())
+        if action=='phone_guide':
+            from .phone_privacy import open_guide
+            return open_guide(self.root,current['snapshot']['registry'],confirmed=True,opener=opener)
         raise ValueError('Unknown visit')

@@ -1,5 +1,8 @@
 """Local phone privacy checklist. Fixed public handoffs; no automated enrollment."""
 from datetime import datetime,timezone,timedelta
+import hashlib
+import hmac
+import json
 from .exposure import active_self
 from .discovery import normalized_set
 
@@ -33,7 +36,11 @@ def numbers(vault,profile_id):
     return sorted(normalized_set(active_self(vault,profile_id)['attributes'],'phones'))
 
 def rows(vault,profile_id,*,now=None):
-    p=active_self(vault,profile_id);now=now_utc(now)
+    return profile_rows(active_self(vault,profile_id),now=now)
+
+def profile_rows(p,*,now=None):
+    if p.get('authorization')!='self':raise ValueError('Active self profile required')
+    now=now_utc(now)
     data=p.get('phone_privacy',{})
     result=[]
     for n in sorted(normalized_set(p['attributes'],'phones')):
@@ -45,7 +52,7 @@ def rows(vault,profile_id,*,now=None):
                            'due':bool(due and datetime.fromisoformat(due)<=now)})
     return result
 
-def record(vault,profile_id,number,registry,state,*,attested=False,now=None):
+def record(vault,profile_id,number,registry,state,*,attested=False,now=None,expected=None):
     if attested is not True or registry not in REGISTRIES or state not in STATES:
         raise ValueError('Explicit actual registration status required')
     now=now_utc(now)
@@ -54,6 +61,7 @@ def record(vault,profile_id,number,registry,state,*,attested=False,now=None):
             raise ValueError('Active self phone required')
         store=p.setdefault('phone_privacy',{}).setdefault(number,{})
         prior=store.get(registry,{})
+        if expected is not None and prior!=expected:raise ValueError('Phone review changed; refresh')
         if prior and now<datetime.fromisoformat(prior['updated']):raise ValueError('Stale observation')
         # The 72-hour email-link expiration is not a reminder deadline: prompt next day.
         # Confirmed status is operator-attested; federal 31 days is a conservative check
@@ -68,3 +76,17 @@ def clear(vault,profile_id,*,confirmed=False):
     def update(p):
         p.pop('phone_privacy',None)
     return vault._update_local_profile(profile_id,update)
+
+def due_details(vault,*,now=None):
+    """Opaque keyed identifiers, never put phone numbers or profile IDs in queue rows."""
+    now=now_utc(now)
+    for i in vault.list_profiles():
+        try:p=active_self(vault,i)
+        except (KeyError,ValueError):continue
+        for row in profile_rows(p,now=now):
+            if not row['due']:continue
+            n,reg=row['phone'],row['registry']
+            payload=json.dumps(['phone-privacy-review-v1',i,n,reg],separators=(',',':')).encode()
+            ident=hmac.new(vault.key,payload,hashlib.sha256).hexdigest()
+            item={'kind':'phone_privacy_review','id':ident,'state':row['state'],'due':row['next_check']}
+            yield item,{'profile_id':i,'number':n,'registry':reg,'prior':dict(p['phone_privacy'][n][reg])}

@@ -1,0 +1,39 @@
+"""Subject-scoped local report. No raw identity, URLs, or claim of deletion."""
+from collections import Counter
+from pathlib import Path
+from datetime import datetime,timezone
+from .provider_history import consent_state,history,STATUSES
+from .exposure import ExposureLedger,active_self
+from .discovery_watch import DiscoveryWatch
+from .service_cases import ServiceCases
+from .phone_privacy import rows
+
+def report(root,vault,profile_id,delivery,*,now=None):
+    root=Path(root).resolve()
+    if root!=vault.path.parent.resolve() or root!=delivery.path.parent.resolve():raise ValueError('Directory mismatch')
+    now=now or datetime.now(timezone.utc)
+    if now.tzinfo is None:raise ValueError('Timezone required')
+    p=vault.get(profile_id)
+    auth=consent_state(p,today=now.date())
+    if auth not in ('self','local_only'):raise ValueError('Current local authorization required')
+    prior=Counter(x['status'] for x in history(vault,profile_id,today=now.date()))
+    result={'provider_reported_history':{k:prior[k] for k in STATUSES},'verification':{'independently_verified_backend_deletions':0}}
+    if auth=='local_only':return result
+    active_self(vault,profile_id)
+    exposures=[];watches=[];services=[]
+    if (root/'exposures.vault').exists():
+        l=ExposureLedger(root/'exposures.vault',vault.key)
+        exposures=[x for x in l.list(vault,now) if x['state']!='authorization_unavailable' and l.get(x['id'])['profile_id']==profile_id]
+        w=DiscoveryWatch(root,vault)
+        watches=[x for x in w.list(now) if x['state']=='active' and w.get(x['id'])['profile_id']==profile_id]
+        s=ServiceCases(root,vault)
+        services=[x for x in s.list(now) if x['state']!='authorization_unavailable' and s.get(x['id'])['profile_id']==profile_id]
+    e=Counter(x['state'] for x in exposures)
+    req=Counter(x['state'] for x in delivery.list() if x['profile_id']==profile_id)
+    phone=rows(vault,profile_id,now=now)
+    result.update(exposures=dict(e,total=len(exposures),due=sum(x['due'] for x in exposures)),
+                  email_request_states=dict(req),discovery={'tracked':len(watches),'due':sum(x['due'] for x in watches)},
+                  privacy_services={'tracked':len(services),'due':sum(x['due'] for x in services)},
+                  phone_privacy={'registry_entries':len(phone),'registration_confirmed':sum(x['state']=='registration_confirmed' for x in phone),'due':sum(x['due'] for x in phone)})
+    active_self(vault,profile_id)
+    return result
