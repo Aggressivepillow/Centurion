@@ -713,9 +713,22 @@ class App:
         ttk.Button(servicebar,text='Enroll OS local review key',command=self.enroll_service_key).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Revoke local review key',command=self.revoke_service_key).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Run authorized review',command=self.run_service_review).pack(side='left',padx=4)
+        ttk.Button(servicebar,text='Check release version',command=self.check_release_version).pack(side='left',padx=4)
         self.health_text=tk.StringVar(value='Run diagnostics to inspect local database integrity and procedure freshness.')
         ttk.Label(self.maintenance,textvariable=self.health_text,wraplength=930,justify='left').pack(anchor='w',pady=8)
         ttk.Label(self.maintenance,text='Diagnostics do not verify live broker integrations or provider credentials. Passphrase change keeps the same data encryption key, and old backups retain their previous passphrase. Close other instances and make a verified backup first.',wraplength=930).pack(anchor='w',pady=12)
+    def check_release_version(self):
+        if not messagebox.askyesno('Release check','Check the public GitHub release version? GitHub will receive your network metadata, but no vault data. Nothing will be downloaded or installed.'):return
+        try:
+            from .release_check import check
+            r=check(self.core.root,confirmed=True)
+            self.health_text.set('Installed: '+r['installed']+' • '+r['status'].replace('_',' ')+(' • published: '+r['latest'] if 'latest' in r else '')+'\nNo publisher signature verification or automatic installation.')
+            if messagebox.askyesno('Release check','Open the official repository release page in your browser? Verify release provenance before installing.'):
+                from .controls import require_running
+                require_running(self.core.root)
+                import webbrowser
+                webbrowser.open(r['release_page'])
+        except Exception:messagebox.showerror('Release check','Version check unavailable.')
     def enroll_service_key(self):
         if sys.platform not in ('win32','linux'):return messagebox.showinfo('Local review','No supported OS credential provider. Continue using locked or manually unlocked monitoring.')
         if not messagebox.askyesno('Optional OS key enrollment','Allow this OS account to decrypt the full vault key without a passphrase for up to 30 days? Linux requires an available unlocked Secret Service keyring. Other software running as this account may be able to recover the key, including access to saved OAuth credentials. The scheduled review itself is local-only. Use only on a trusted computer. This does not install a task.'):return

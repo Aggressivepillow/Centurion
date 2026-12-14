@@ -1,0 +1,49 @@
+name: Docker deployment smoke test
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'Dockerfile'
+      - 'compose.yaml'
+      - '.dockerignore'
+      - 'requirements.txt'
+      - 'privacy_guardian/web.py'
+      - 'privacy_guardian/operations_web.py'
+      - 'privacy_guardian/operations.py'
+      - 'privacy_guardian/services.py'
+      - '.github/workflows/docker-smoke.yml'
+permissions:
+  contents: read
+jobs:
+  docker-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify synthetic deployment
+        shell: bash
+        run: |
+          set -euo pipefail
+          export COMPOSE_PROJECT_NAME=pgsmoke
+          export PG_DASHBOARD_TOKEN="$(python -c 'import secrets; print(secrets.token_urlsafe(32))')"
+          echo "::add-mask::$PG_DASHBOARD_TOKEN"
+          trap 'docker compose down -v --remove-orphans' EXIT
+          docker compose up --build -d
+          ready() {
+            for n in $(seq 1 40); do
+              if curl --silent --fail --max-time 2 -u "guardian:$PG_DASHBOARD_TOKEN" http://127.0.0.1:8765/api/status >/dev/null; then return 0; fi
+              sleep 2
+            done
+            return 1
+          }
+          ready
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' http://127.0.0.1:8765/api/status)" = 401
+          curl --silent --fail -u "guardian:$PG_DASHBOARD_TOKEN" http://127.0.0.1:8765/api/report | python -c 'import json,sys; r=json.load(sys.stdin); assert r["mode"]=="synthetic-only" and r["real_removals_verified"]==0'
+          test "$(docker compose exec -T dashboard id -u)" = 10001
+          docker inspect "$(docker compose ps -q dashboard)" | python -c 'import json,sys; c=json.load(sys.stdin)[0]; h=c["HostConfig"]; assert h["ReadonlyRootfs"] and "ALL" in h["CapDrop"] and h["PortBindings"]["8765/tcp"][0]["HostIp"]=="127.0.0.1"; assert any(x.startswith("no-new-privileges") for x in h["SecurityOpt"])'
+          docker compose exec -T dashboard python -c 'from pathlib import Path; Path("/data/synthetic-smoke-marker").write_text("synthetic")'
+          docker compose restart dashboard
+          ready
+          docker compose exec -T dashboard python -c 'from pathlib import Path; assert Path("/data/synthetic-smoke-marker").read_text()=="synthetic"'
+          test "$(curl --silent --output /dev/null --write-out '%{http_code}' -u "guardian:$PG_DASHBOARD_TOKEN" -X POST -H 'Origin: https://example.invalid' -H 'Content-Type: application/x-www-form-urlencoded' --data 'attest=yes' http://127.0.0.1:8765/operations/record)" = 403

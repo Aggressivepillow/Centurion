@@ -1,4 +1,4 @@
-# Privacy Guardian — v0.32 development pilot
+# Privacy Guardian — v0.44 development pilot
 
 Self-hosted, local-first personal privacy management pilot. Includes a 1,002-record research source directory, 12 reviewed assisted form procedures, three email procedures, three supervised email prefill routes, encrypted profiles and exposure review, recurring discovery watches, approved follow-ups, optional renewable mailbox authorization, local monitoring sessions, aggregate reporting, locked scheduled reminders, and backup and maintenance tools. **Zero fully automated live broker integrations.** Synthetic tests are not proof of real removals.
 
@@ -16,7 +16,10 @@ The desktop defaults to ~/.privacy-guardian. Use fictional identities for develo
 Windows: scripts/start-windows.ps1. Ubuntu: sh scripts/start-ubuntu.sh. Open http://127.0.0.1:8765 with the locally generated dashboard token and username guardian. The web demo is synthetic except the separately protected manual operations console. Do not expose outside loopback. Docker Compose instructions in docs/operational-deployment.md. Desktop on Ubuntu may require python3-tk.
 
 ## Scheduled local checks
-See docs/locked-monitor.md for Ubuntu user timer and Windows signed-in task configuration. The locked monitor writes aggregate due counts and freshness status, not decrypted schedules or live broker observations. No credentials are stored for automatic startup.
+See docs/locked-monitor.md for Ubuntu user timer and Windows signed-in task configuration. The locked monitor writes aggregate due counts and freshness status, not decrypted schedules or live broker observations. Optional OS-protected local-review enrollment is disabled by default; see docs/service-credentials.md and docs/linux-service-review.md. No scheduled external submissions.
+
+## Release and validation
+Maintenance includes an opt-in published-release version check; it does not download or install updates. See docs/release-check.md. Docker deployment smoke testing validates the synthetic dashboard only. See docs/production-readiness.md for remaining real-world gates.
 
 ## Tests
 Install requirements-dev.txt, then run python -m unittest discover -s tests -v. Dependencies are development ranges; lock and audit before production. See docs/desktop.md, docs/oauth-cache.md, docs/backup-and-exposure-desktop.md, docs/local-integrations.md and docs/architecture.md for remaining gates and limitations.

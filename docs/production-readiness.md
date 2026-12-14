@@ -1,0 +1,15 @@
+# Production readiness gates — v0.44
+
+Implemented in the local development pilot: encrypted self profile/exposure storage, assisted reviewed procedures, supervised browser handoff/prefill, individually approved email submissions (including saved Gmail), duplicate prevention, read-only mail correlation, recurrence and follow-up rules, local scheduled reminders, opt-in OS-protected credentials, encrypted backup/rotation and offline cutover, local reports, search/advertising/account assistance, optional password range checks. Mandatory subscription cost is zero; optional API/provider access may have charges. Source and CI must contain only fictional data.
+
+Validation gates:
+- Automated unit tests and Windows executable builds are not proof of live broker removals. Check current commit's workflow outcomes, not prior version's artifacts.
+- Docker smoke workflow builds and exercises only synthetic dashboard, loopback binding, authentication, non-root UID, dropped capabilities, read-only root, persistence and invalid Origin refusal. No real vault/API deployment.
+- Current broker procedures need independent source revalidation, provider permission and scoped live pilot; do not infer deletion from provider claim or search failure. Newly discovered brokers remain research-only until verified.
+- Real email/provider setup, authorization and restricted scopes must be tested with a dedicated authorized mailbox. No unattended external submission. Native OS scheduled task, keyring and restart validation required.
+- Production web architecture, PostgreSQL schema and migration, transactional outbox/worker, per-subject authorization, API authentication, TLS, audit and deployment secrets are not complete. Do not point the synthetic dashboard at real data or expose it publicly. Do not introduce a second database of real records before a validated migration.
+- Release version check is advisory only. Signed builds, dependency locking, package authenticity and upgrade recovery remain open.
+- No live breach notification processing; HIBP enrollment is external. No actual paid provider or live broker operation is needed for tests.
+- Before pilot: verify backup/restore and cutover offline, consent/revocation, refusal paths, network boundaries, error redaction, live procedure scope and logging. Human approval required to perform any live action.
+
+This is an explicit readiness checklist, not a claim that production security validation has been completed.
