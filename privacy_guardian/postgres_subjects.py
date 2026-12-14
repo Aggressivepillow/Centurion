@@ -17,10 +17,20 @@ def aad(subject,i,revision):
     return ('PG-POSTGRES-SUBJECT-1:'+str(subject)+':'+str(i)+':'+str(revision)).encode('ascii')
 
 class SubjectStore:
-    def __init__(self,dsn,key,*,synthetic_confirmed=False):
+    def __init__(self,dsn,key,*,synthetic_confirmed=False,expected_subject=None):
         self.q=Queue(dsn,synthetic_confirmed=synthetic_confirmed)
         if not isinstance(key,bytes) or len(key)!=32:raise ValueError('Separate 32-byte synthetic subject key required')
         self._key=key
+        self.expected_subject=uuid.UUID(str(expected_subject)) if expected_subject is not None else None
+    @classmethod
+    def from_keyfile(cls,dsn,directory,subject,passphrase,*,synthetic_confirmed=False):
+        if synthetic_confirmed is not True:raise ValueError('Explicit synthetic-only confirmation required')
+        from .postgres_subject_keys import unlock
+        return cls(dsn,unlock(directory,subject,passphrase),synthetic_confirmed=True,expected_subject=subject)
+    def lock_subject(self,db,subject):
+        # Cooperative mutation serialization. Database RLS still enforces access.
+        db.execute('SELECT pg_advisory_xact_lock(hashtextextended(%s,0))',('guardian-subject:'+str(subject),))
+        if self.subject(db)!=subject:raise ValueError('Subject authorization changed')
     def subject(self,db):
         # Reject owner/superuser/BYPASSRLS sessions even if they have a mapping.
         role=db.execute("""SELECT r.rolsuper,r.rolbypassrls,session_user=current_user AS direct,
@@ -32,12 +42,14 @@ class SubjectStore:
         if not ver or ver['version']!=SCHEMA_VERSION:raise ValueError('Unsupported schema version')
         row=db.execute('SELECT subject_id FROM guardian_lab.subject_logins WHERE login_name=session_user AND active').fetchone()
         if not row:raise ValueError('No active subject authorization')
+        if self.expected_subject is not None and self.expected_subject!=row['subject_id']:raise ValueError('Authenticated subject does not match key envelope')
         return row['subject_id']
     def create(self,value):
         from .vault import _seal
         raw=payload(value);i=uuid.uuid4()
         with self.q.db() as db:
             subject=self.subject(db)
+            self.lock_subject(db,subject)
             blob=_seal(self._key,raw,aad(subject,i,1))
             db.execute('INSERT INTO guardian_lab.subject_records(id,subject_id,revision,ciphertext) VALUES (%s,%s,1,%s)',(i,subject,blob))
         return i
@@ -62,6 +74,7 @@ class SubjectStore:
         raw=payload(value)
         with self.q.db() as db:
             subject=self.subject(db)
+            self.lock_subject(db,subject)
             row=db.execute('SELECT id,revision,ciphertext FROM guardian_lab.subject_records WHERE id=%s AND revision=%s FOR UPDATE',(i,expected_revision)).fetchone()
             if not row:raise ValueError('Record unavailable or changed')
             self.decode(subject,row) # Do not overwrite ciphertext under an incorrect key.

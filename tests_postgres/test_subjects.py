@@ -77,3 +77,48 @@ class SubjectIntegration(unittest.TestCase):
     def test_admin_session_refused(self):
         admin=SubjectStore(os.environ['PG_LAB_DSN'],generate_key(),synthetic_confirmed=True)
         with self.assertRaises(ValueError):admin.list()
+
+    def test_migration_rehearsal_and_idempotence(self):
+        import tempfile
+        from privacy_guardian.vault import Vault
+        from privacy_guardian.postgres_migration import rehearse,SOURCE
+        from privacy_guardian.backup_set import digest
+        a,b=self.stores
+        with tempfile.TemporaryDirectory() as t:
+            path=Path(t)/SOURCE;key=generate_key();v=Vault(path,key)
+            ids=[uuid.UUID(v.put({'legal_name':'synthetic-fixture-'+str(n)},'self')) for n in range(3)]
+            before=digest(path)
+            r=rehearse(path,key,a,confirmed=True)
+            self.assertEqual(r['records_verified'],3);self.assertFalse(r['cutover_authorized'])
+            self.assertEqual({r['id'] for r in a.list()},set(ids))
+            self.assertEqual(b.list(),[])
+            self.assertEqual(rehearse(path,key,a,confirmed=True)['mode'],'already_rehearsed')
+            self.assertEqual(digest(path),before)
+            a.update(ids[0],1,{'label':'synthetic-fixture-0','state':'reviewed'})
+            with self.assertRaises(ValueError):rehearse(path,key,a,confirmed=True)
+    def test_migration_transaction_rollback_on_cross_subject_id_collision(self):
+        import tempfile
+        from privacy_guardian.vault import Vault,_seal,_aad
+        from privacy_guardian.postgres_migration import rehearse,SOURCE
+        import json
+        a,b=self.stores
+        i=b.create(self.value)
+        with tempfile.TemporaryDirectory() as t:
+            path=Path(t)/SOURCE;key=generate_key();v=Vault(path,key)
+            v.put({'legal_name':'synthetic-first'},'self')
+            with v._db() as db:
+                db.execute('INSERT INTO profiles VALUES (?,?)',(str(i),_seal(key,json.dumps({'attributes':{'legal_name':'synthetic-collision'},'authorization':'self'}).encode(),_aad(str(i)))))
+            with self.assertRaises(psycopg.errors.UniqueViolation):rehearse(path,key,a,confirmed=True)
+            self.assertEqual(a.list(),[])
+            self.assertEqual(b.get(i)['value'],self.value)
+    def test_keyfile_subject_mismatch(self):
+        import tempfile
+        from privacy_guardian.postgres_subject_keys import create
+        a=self.stores[0];subject=self.ids[0];passphrase='synthetic-passphrase-one'
+        with tempfile.TemporaryDirectory() as t:
+            root=Path(t);create(root,subject,passphrase,confirmed=True)
+            bound=SubjectStore.from_keyfile(a.q._dsn,root,subject,passphrase,synthetic_confirmed=True)
+            i=bound.create(self.value)
+            self.assertEqual(bound.get(i)['value'],self.value)
+            wrong=SubjectStore.from_keyfile(self.stores[1].q._dsn,root,subject,passphrase,synthetic_confirmed=True)
+            with self.assertRaises(ValueError):wrong.list()
