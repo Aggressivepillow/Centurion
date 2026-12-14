@@ -53,3 +53,59 @@ class BackupExposureTests(unittest.TestCase):
         with self.assertRaises(ValueError):verify_backup(dest,self.secret)
         with self.assertRaises(ValueError):recover_inspection(dest,self.base/'restored',self.secret)
         self.assertFalse((self.base/'restored').exists())
+
+    def test_authenticated_manifest_and_legacy_compatibility(self):
+        import json
+        dest=self.base/'backup';result=create_backup(self.root,dest,self.secret)
+        self.assertTrue(result['manifest_authenticated'])
+        p=dest/'manifest.json';m=json.loads(p.read_text())
+        m['created']='2000-01-01T00:00:00+00:00'
+        p.write_text(json.dumps(m))
+        with self.assertRaises(ValueError):verify_backup(dest,self.secret)
+        m['format']='PG-BACKUP-1';m.pop('authentication')
+        p.write_text(json.dumps(m))
+        self.assertFalse(verify_backup(dest,self.secret)['manifest_authenticated'])
+        restored=self.base/'legacy-restore'
+        self.assertFalse(recover_inspection(dest,restored,self.secret)['manifest_authenticated'])
+        with self.assertRaises(ValueError):Vault(restored/'identity.vault',unlock(restored/'identity.key',self.secret)).require_external_actions()
+
+    def test_interrupted_recovery_always_has_inspection_marker(self):
+        from unittest.mock import patch
+        from privacy_guardian.backup_set import copy_file
+        dest=self.base/'backup';create_backup(self.root,dest,self.secret)
+        restored=self.base/'interrupted'
+        def interrupted(src,dst):
+            self.assertTrue((restored/'RECOVERY_REVIEW_REQUIRED').is_file())
+            copy_file(src,dst)
+            raise KeyboardInterrupt()
+        with patch('privacy_guardian.backup_set.copy_file',side_effect=interrupted):
+            with self.assertRaises(KeyboardInterrupt):recover_inspection(dest,restored,self.secret)
+        from privacy_guardian.controls import require_running
+        with self.assertRaises(ValueError):require_running(restored)
+
+    def test_source_mutation_rejected_without_overwriting(self):
+        from unittest.mock import patch
+        from privacy_guardian.backup_set import snapshot
+        dest=self.base/'backup'
+        def changed(src,dst):
+            snapshot(src,dst)
+            self.v.revoke(self.i)
+        with patch('privacy_guardian.backup_set.snapshot',side_effect=changed):
+            with self.assertRaises(ValueError):create_backup(self.root,dest,self.secret)
+        self.assertFalse(dest.exists())
+        self.assertEqual(self.v.get(self.i)['authorization'],'revoked')
+
+    def test_backup_refuses_sidecars_and_preserves_revocation(self):
+        marker=self.root/'identity.vault-wal';marker.touch()
+        dest=self.base/'backup'
+        with self.assertRaises(ValueError):create_backup(self.root,dest,self.secret)
+        self.assertFalse(dest.exists())
+        marker.unlink()
+        self.v.revoke(self.i)
+        create_backup(self.root,dest,self.secret)
+        restored=self.base/'restored'
+        recover_inspection(dest,restored,self.secret)
+        v=Vault(restored/'identity.vault',unlock(restored/'identity.key',self.secret))
+        self.assertEqual(v.get(self.i)['authorization'],'revoked')
+        from privacy_guardian.controls import set_paused
+        with self.assertRaises(ValueError):set_paused(restored,False,confirmed=True)

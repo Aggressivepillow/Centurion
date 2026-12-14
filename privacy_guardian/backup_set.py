@@ -1,5 +1,7 @@
 """Validated encrypted identity/exposure backup sets; recovery to a new inspection directory."""
 import hashlib
+import hmac
+import re
 import json
 import os
 import shutil
@@ -11,7 +13,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from .local_keys import unlock
-from .local_storage import checked_file,connect_local
+from .local_storage import checked_file,checked_directory,connect_local
 from .vault import _open,_aad,CHECK_AAD
 from .exposure import aad,observation_data
 
@@ -35,9 +37,10 @@ def copy_file(src,dst):
         fd=os.open(dst,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
         with os.fdopen(fd,'wb') as out:
             shutil.copyfileobj(inp,out)
+            out.flush();os.fsync(out.fileno())
 def snapshot(src,dst):
     fd=os.open(dst,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600);os.close(fd)
-    with closing(read_db(src)) as source,closing(sqlite3.connect(dst)) as target:
+    with closing(read_db(src)) as source,closing(connect_local(dst)) as target:
         source.backup(target)
 def check_db(path,key,exposure=False):
     with closing(read_db(path)) as db:
@@ -62,53 +65,95 @@ def check_db(path,key,exposure=False):
             if not row or _open(key,row[0],CHECK_AAD)!=b'vault-ready':raise ValueError('Identity key mismatch')
             for i,blob in db.execute('SELECT id,ciphertext FROM profiles'):
                 json.loads(_open(key,blob,_aad(i)))
+def stable_members(root,names,*,check_optional=False):
+    """Require a quiescent source; digest comparisons are not a global lock."""
+    root=Path(root)
+    checked_directory(root)
+    if check_optional and ((root/'exposures.vault').exists() or (root/'exposures.vault').is_symlink())!=('exposures.vault' in names):
+        raise ValueError('Backup source membership changed')
+    for name in names:
+        if name.endswith('.vault'):
+            for suffix in ('-journal','-wal','-shm'):
+                p=root/(name+suffix)
+                if p.exists() or p.is_symlink():raise ValueError('Close other instances and resolve database sidecars')
+    if (root/'identity.key.rewrap-lock').exists() or (root/'identity.key.rewrap-lock').is_symlink():
+        raise ValueError('Key maintenance in progress')
+    return {name:digest(root/name) for name in sorted(names)}
+
+def manifest_mac(key,manifest):
+    signing_key=HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=b'pg-backup-manifest-v2').derive(key)
+    raw=json.dumps({k:v for k,v in manifest.items() if k!='authentication'},sort_keys=True,separators=(',',':'),ensure_ascii=True).encode()
+    return hmac.new(signing_key,raw,hashlib.sha256).hexdigest()
+
 def verify_backup(root,passphrase):
     root=Path(root)
-    if root.is_symlink() or not root.is_dir():raise ValueError('Invalid backup folder')
+    checked_directory(root)
     manifest_path=regular(root/'manifest.json')
     if manifest_path.stat().st_size>16384:raise ValueError('Invalid manifest size')
     m=json.loads(manifest_path.read_text(encoding='utf-8'))
-    if m.get('format')!='PG-BACKUP-1' or not isinstance(m.get('files'),dict):raise ValueError('Unsupported backup')
+    if not isinstance(m,dict) or m.get('format') not in ('PG-BACKUP-1','PG-BACKUP-2') or not isinstance(m.get('files'),dict):raise ValueError('Unsupported backup')
     names=set(m['files'])
     if not REQUIRED<=names<=NAMES:raise ValueError('Invalid backup members')
     if {p.name for p in root.iterdir()}!=names|{'manifest.json'}:raise ValueError('Unexpected backup members')
-    for name in names:
-        if digest(root/name)!=m['files'][name]:raise ValueError('Backup checksum mismatch')
+    before=stable_members(root,names)
+    if before!=m['files']:raise ValueError('Backup checksum mismatch')
     key=unlock(root/'identity.key',passphrase)
+    authenticated=m['format']=='PG-BACKUP-2'
+    if authenticated:
+        mac=m.get('authentication')
+        if not isinstance(mac,str) or not re.fullmatch('[0-9a-f]{64}',mac) or not hmac.compare_digest(mac,manifest_mac(key,m)):
+            raise ValueError('Backup manifest authentication failed')
     check_db(root/'identity.vault',key)
     if 'exposures.vault' in names:check_db(root/'exposures.vault',key,True)
-    return {'format':m['format'],'files':sorted(names),'created':m.get('created'),'verified':True}
+    if stable_members(root,names)!=before or json.loads(manifest_path.read_text(encoding='utf-8'))!=m:
+        raise ValueError('Backup changed during verification')
+    return {'format':m['format'],'files':sorted(names),'created':m.get('created'),'verified':True,'manifest_authenticated':authenticated}
 def create_backup(root,destination,passphrase):
     root=Path(root).resolve();dest=Path(destination)
-    if dest.resolve()==root or root in dest.resolve().parents:
+    if dest.resolve()==root or root in dest.resolve().parents or dest.resolve() in root.parents:
         raise ValueError('Backup must be outside active data directory')
+    names=set(REQUIRED)
+    if (root/'exposures.vault').exists() or (root/'exposures.vault').is_symlink():names.add('exposures.vault')
+    before=stable_members(root,names,check_optional=True)
     key=unlock(regular(root/'identity.key'),passphrase)
     check_db(root/'identity.vault',key)
-    names=set(REQUIRED)
-    if (root/'exposures.vault').exists() or (root/'exposures.vault').is_symlink():
-        check_db(root/'exposures.vault',key,True);names.add('exposures.vault')
+    if 'exposures.vault' in names:check_db(root/'exposures.vault',key,True)
     dest.mkdir(mode=0o700,exist_ok=False)
     try:
         copy_file(root/'identity.key',dest/'identity.key')
         for name in names-{'identity.key'}:snapshot(root/name,dest/name)
-        m={'format':'PG-BACKUP-1','created':datetime.now(timezone.utc).isoformat(),'files':{n:digest(dest/n) for n in sorted(names)}}
+        if stable_members(root,names,check_optional=True)!=before:raise ValueError('Source changed during backup')
+        m={'format':'PG-BACKUP-2','created':datetime.now(timezone.utc).isoformat(),'files':{n:digest(dest/n) for n in sorted(names)}}
+        m['authentication']=manifest_mac(key,m)
         fd=os.open(dest/'manifest.json',os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
-        with os.fdopen(fd,'w',encoding='utf-8') as out:json.dump(m,out,indent=2)
-        return verify_backup(dest,passphrase)
+        with os.fdopen(fd,'w',encoding='utf-8') as out:
+            json.dump(m,out,indent=2);out.flush();os.fsync(out.fileno())
+        info=verify_backup(dest,passphrase)
+        if stable_members(root,names,check_optional=True)!=before:raise ValueError('Source changed during verification')
+        return info
     except Exception:
         shutil.rmtree(dest);raise
 def recover_inspection(backup,destination,passphrase):
     backup=Path(backup);dest=Path(destination)
     info=verify_backup(backup,passphrase)
-    if dest.resolve()==backup.resolve() or backup.resolve() in dest.resolve().parents:
+    if dest.resolve()==backup.resolve() or backup.resolve() in dest.resolve().parents or dest.resolve() in backup.resolve().parents:
         raise ValueError('Choose a separate recovery directory')
+    expected=stable_members(backup,set(info['files']))
+    if verify_backup(backup,passphrase)!=info or stable_members(backup,set(info['files']))!=expected:
+        raise ValueError('Backup changed before recovery')
     dest.mkdir(mode=0o700,exist_ok=False)
     try:
+        # Persist the inspection barrier before any recoverable identity files.
+        fd=os.open(dest/'RECOVERY_REVIEW_REQUIRED',os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        with os.fdopen(fd,'w',encoding='utf-8') as out:
+            out.write('Inspection only. Reconcile current consent and all operational request ledgers before any external disclosure.\n')
+            out.flush();os.fsync(out.fileno())
         for name in info['files']:copy_file(backup/name,dest/name)
+        if stable_members(dest,set(info['files']))!=expected or stable_members(backup,set(info['files']))!=expected:
+            raise ValueError('Recovery copy changed')
         key=unlock(dest/'identity.key',passphrase)
         check_db(dest/'identity.vault',key)
         if 'exposures.vault' in info['files']:check_db(dest/'exposures.vault',key,True)
-        (dest/'RECOVERY_REVIEW_REQUIRED').write_text('Inspection only. Reconcile current consent and all operational request ledgers before any external disclosure.\n',encoding='utf-8')
-        return {'mode':'inspection_only','files':info['files']}
+        return {'mode':'inspection_only','files':info['files'],'manifest_authenticated':info['manifest_authenticated']}
     except Exception:
         shutil.rmtree(dest);raise

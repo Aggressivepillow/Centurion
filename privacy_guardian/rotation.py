@@ -13,6 +13,7 @@ from .vault import _open,_seal,_aad,CHECK_AAD
 from .exposure import aad,observation_data
 from .local_keys import create,unlock
 from .backup_set import regular,snapshot,check_db,digest
+from .local_storage import connect_local
 
 def derive(key,info):
     return HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=info).derive(key)
@@ -21,7 +22,7 @@ def fingerprint(key,values):
     return hmac.new(key,json.dumps(values,separators=(',',':')).encode(),hashlib.sha256).hexdigest()
 
 def identity(path,old,new):
-    with closing(sqlite3.connect(path)) as db,db:
+    with closing(connect_local(path)) as db,db:
         db.execute('BEGIN IMMEDIATE')
         row=db.execute("SELECT value FROM metadata WHERE name='key_check'").fetchone()
         if not row or _open(old,row[0],CHECK_AAD)!=b'vault-ready':raise ValueError('Invalid source identity key')
@@ -36,7 +37,7 @@ def exposures(path,old,new):
     ok,nk=(derive(k,b'pg-exposure-data-v1') for k in (old,new))
     oi,ni=(derive(k,b'pg-exposure-index-v1') for k in (old,new))
     counts={}
-    with closing(sqlite3.connect(path)) as db,db:
+    with closing(connect_local(path)) as db,db:
         db.execute('PRAGMA foreign_keys=ON')
         db.execute('BEGIN IMMEDIATE')
         row=db.execute("SELECT value FROM exposure_meta WHERE name='keycheck'").fetchone()
@@ -69,7 +70,7 @@ def exposures(path,old,new):
 
 def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,include_operations=False):
     if type(include_operations) is not bool:raise ValueError('Invalid migration option')
-    if not confirmed or old_passphrase==new_passphrase:raise ValueError('Explicit approval and distinct new passphrase required')
+    if confirmed is not True or old_passphrase==new_passphrase:raise ValueError('Explicit approval and distinct new passphrase required')
     root=Path(root).resolve();dest=Path(destination)
     if dest.resolve()==root or root in dest.resolve().parents or dest.resolve() in root.parents:
         raise ValueError('Separate new destination outside the source required')
