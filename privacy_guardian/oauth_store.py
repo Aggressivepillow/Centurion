@@ -3,6 +3,7 @@ import json
 import sqlite3
 import uuid
 from pathlib import Path
+from .local_storage import connect_local
 from contextlib import contextmanager
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -35,7 +36,7 @@ class OAuthStore:
         self.vault.list_profiles()
     @contextmanager
     def db(self):
-        db=sqlite3.connect(self.path,timeout=10)
+        db=connect_local(self.path)
         try:
             with db:yield db
         finally:db.close()

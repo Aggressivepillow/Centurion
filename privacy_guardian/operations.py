@@ -1,6 +1,7 @@
 """Local assisted opt-out tracking. Records operator attestations, never sends requests."""
 import sqlite3
 from pathlib import Path
+from .local_storage import connect_local
 from datetime import datetime,timedelta,timezone,date
 from contextlib import contextmanager
 from .removal import stamp
@@ -52,7 +53,7 @@ class Operations:
             CREATE TABLE IF NOT EXISTS history(id INTEGER PRIMARY KEY,procedure_id TEXT NOT NULL,action TEXT NOT NULL,at TEXT NOT NULL);""")
     @contextmanager
     def db(self):
-        db=sqlite3.connect(self.path,timeout=10)
+        db=connect_local(self.path)
         db.row_factory=sqlite3.Row
         try:
             with db: yield db

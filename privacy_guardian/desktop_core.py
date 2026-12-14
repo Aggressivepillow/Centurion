@@ -1,5 +1,6 @@
 """Shared local desktop operations. No automated submissions or external scanning."""
 from pathlib import Path
+from .local_storage import checked_directory,checked_file
 from .operations import Operations,ACTIONS
 from .registry import Registry
 from .research import import_research
@@ -33,6 +34,9 @@ class DesktopCore:
     def __init__(self,root=None):
         self.root=Path(root) if root else Path.home()/'.privacy-guardian'
         self.root.mkdir(mode=0o700,parents=True,exist_ok=True)
+        checked_directory(self.root)
+        for name in ('identity.key','identity.vault','exposures.vault','oauth.vault','registry.db','operations.db','delivery.db','search-budget.db','service-credential.vault'):
+            checked_file(self.root/name,missing_ok=True)
         self.registry=Registry(self.root/'registry.db')
         self.registry.seed()
         self.import_info=import_research(self.registry)
@@ -78,7 +82,7 @@ class DesktopCore:
         if vault.path.parent.resolve()!=self.root.resolve():raise ValueError('Vault directory mismatch')
         return session(vault,profile_id,procedure_id=procedure_id,**kwargs)
     def initialize_vault(self,passphrase):
-        if self.keyfile.exists() or self.vaultfile.exists():
+        if self.keyfile.exists() or self.keyfile.is_symlink() or self.vaultfile.exists() or self.vaultfile.is_symlink():
             raise ValueError('Vault already exists or needs recovery')
         return Vault(self.vaultfile,create(self.keyfile,passphrase))
     def unlock_vault(self,passphrase):

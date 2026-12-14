@@ -7,6 +7,7 @@ import ssl
 from contextlib import closing
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
+from .local_storage import connect_local
 from urllib.request import Request,build_opener,HTTPSHandler,HTTPRedirectHandler,ProxyHandler
 from urllib.error import HTTPError,URLError
 from .exposure import active_self,listing_url
@@ -44,7 +45,7 @@ class SearchBudget:
         if now.tzinfo is None:raise ValueError('UTC-aware time required')
         now=now.astimezone(timezone.utc)
         month=now.strftime('%Y-%m')
-        with closing(sqlite3.connect(self.path,timeout=10)) as db:
+        with closing(connect_local(self.path)) as db:
             with db:
                 db.execute('CREATE TABLE IF NOT EXISTS budget(id INTEGER PRIMARY KEY CHECK(id=1), month TEXT NOT NULL, attempts INTEGER NOT NULL, last_at TEXT NOT NULL)')
                 db.execute('BEGIN IMMEDIATE')

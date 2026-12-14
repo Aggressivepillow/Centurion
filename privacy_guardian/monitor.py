@@ -9,6 +9,7 @@ from datetime import datetime,timezone,timedelta
 from pathlib import Path
 from .removal import stamp
 from .controls import paused
+from .local_storage import connect_local
 
 MAX_STATUS_BYTES=8192
 STALE_AFTER=timedelta(minutes=90)
@@ -19,7 +20,7 @@ def count(root,name,sql,params):
     if p.is_symlink():raise ValueError('Unsafe ledger path')
     if not p.exists():return None
     if not p.is_file():raise ValueError('Invalid ledger path')
-    with closing(sqlite3.connect(p.resolve().as_uri()+'?mode=ro',uri=True,timeout=5)) as db:
+    with closing(connect_local(p,readonly=True)) as db:
         db.execute('PRAGMA query_only=ON')
         return db.execute(sql,params).fetchone()[0]
 

@@ -1,0 +1,54 @@
+"""Local database path checks and conservative SQLite connection defaults.
+
+Not a sandbox or an atomic defense against a hostile same-account process.
+"""
+import os
+import sqlite3
+import stat
+from pathlib import Path
+
+def reparse(info):
+    return bool(getattr(info,'st_file_attributes',0)&getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',0))
+
+def checked_directory(path):
+    try:info=Path(path).lstat()
+    except OSError as exc:raise ValueError('Invalid storage directory') from exc
+    if not stat.S_ISDIR(info.st_mode) or reparse(info):
+        raise ValueError('Storage directory must not be a link or reparse point')
+    return info
+
+def checked_file(path,*,missing_ok=False):
+    path=Path(path)
+    try:info=path.lstat()
+    except FileNotFoundError:
+        if missing_ok:return None
+        raise ValueError('Storage file unavailable') from None
+    except OSError as exc:raise ValueError('Invalid storage file') from exc
+    if not stat.S_ISREG(info.st_mode) or reparse(info) or info.st_nlink!=1:
+        raise ValueError('Storage file must be a regular single-link file')
+    return info
+
+def connect_local(path,*,readonly=False):
+    path=Path(path)
+    checked_directory(path.parent)
+    existing=checked_file(path,missing_ok=not readonly)
+    # SQLite may read or write these associated files; never accept a redirected one.
+    for suffix in ('-journal','-wal','-shm'):
+        checked_file(path.with_name(path.name+suffix),missing_ok=True)
+    if existing is None:
+        try:
+            fd=os.open(path,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
+        except FileExistsError:
+            checked_file(path)
+        else:os.close(fd)
+    checked_file(path)
+    mode='ro' if readonly else 'rw'
+    db=sqlite3.connect(path.absolute().as_uri()+'?mode='+mode,uri=True,timeout=10)
+    try:
+        db.execute('PRAGMA trusted_schema=OFF')
+        if readonly:db.execute('PRAGMA query_only=ON')
+        else:db.execute('PRAGMA secure_delete=ON')
+        return db
+    except Exception:
+        db.close()
+        raise

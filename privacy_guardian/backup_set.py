@@ -11,6 +11,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from .local_keys import unlock
+from .local_storage import checked_file,connect_local
 from .vault import _open,_aad,CHECK_AAD
 from .exposure import aad,observation_data
 
@@ -20,8 +21,7 @@ MAX_FILE=256*1024*1024
 
 def regular(path):
     path=Path(path)
-    try:info=path.lstat()
-    except OSError as exc:raise ValueError('Invalid backup member') from exc
+    info=checked_file(path)
     if not stat.S_ISREG(info.st_mode) or getattr(info,'st_file_attributes',0)&getattr(stat,'FILE_ATTRIBUTE_REPARSE_POINT',0) or info.st_size>MAX_FILE:
         raise ValueError('Invalid backup member')
     return path
@@ -29,7 +29,7 @@ def digest(path):
     with regular(path).open('rb') as f:
         return hashlib.file_digest(f,'sha256').hexdigest()
 def read_db(path):
-    return sqlite3.connect(regular(path).resolve().as_uri()+'?mode=ro',uri=True)
+    return connect_local(regular(path),readonly=True)
 def copy_file(src,dst):
     with regular(src).open('rb') as inp:
         fd=os.open(dst,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)

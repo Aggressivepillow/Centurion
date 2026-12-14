@@ -6,6 +6,7 @@ from email.parser import BytesParser
 from contextlib import contextmanager
 from email.utils import make_msgid
 from pathlib import Path
+from .local_storage import connect_local
 import hashlib
 import sqlite3
 import ssl
@@ -105,7 +106,7 @@ class DeliveryLedger:
             return [dict(r) for r in db.execute('SELECT state,occurred FROM delivery_events WHERE request_id=? ORDER BY id',(request_id,))]
     @contextmanager
     def connect(self):
-        db=sqlite3.connect(self.path,timeout=10)
+        db=connect_local(self.path)
         db.row_factory=sqlite3.Row
         try:
             with db: yield db

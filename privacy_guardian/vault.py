@@ -5,6 +5,7 @@ import sqlite3
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
+from .local_storage import connect_local
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 FIELDS = {'legal_name','aliases','addresses','emails','phones','birth_date','employers','education','usernames','websites'}
@@ -62,7 +63,7 @@ class Vault:
 
     @contextmanager
     def _db(self):
-        db=sqlite3.connect(self.path,timeout=10)
+        db=connect_local(self.path)
         try:
             with db:
                 yield db

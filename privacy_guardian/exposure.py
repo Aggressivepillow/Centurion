@@ -9,6 +9,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
+from .local_storage import connect_local
 from urllib.parse import urlsplit,urlunsplit,urlencode
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -101,7 +102,7 @@ class ExposureLedger:
             elif _open(self.key,row[0],b'pg-exposure-keycheck-v1')!=b'ready':raise ValueError('Invalid key')
     @contextmanager
     def db(self):
-        db=sqlite3.connect(self.path,timeout=10);db.row_factory=sqlite3.Row
+        db=connect_local(self.path);db.row_factory=sqlite3.Row
         db.execute('PRAGMA foreign_keys=ON')
         try:
             with db:yield db

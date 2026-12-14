@@ -7,6 +7,7 @@ from pathlib import Path
 from cryptography.hazmat.primitives.kdf.scrypt import Scrypt
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from .vault import generate_key
+from .local_storage import checked_file,checked_directory
 
 MAGIC=b'PGK1'
 AAD=b'privacy-guardian:wrapped-key:v1'
@@ -23,6 +24,8 @@ def wrap(key,passphrase):
 def create(path,passphrase):
     p=Path(path)
     p.parent.mkdir(mode=0o700,parents=True,exist_ok=True)
+    checked_directory(p.parent)
+    checked_file(p,missing_ok=True)
     key=generate_key()
     wrapped=wrap(key,passphrase)
     fd=os.open(p,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
@@ -38,7 +41,8 @@ def create(path,passphrase):
 
 def unlock(path,passphrase):
     p=Path(path)
-    if p.is_symlink(): raise ValueError('Symlink key file rejected')
+    checked_directory(p.parent)
+    checked_file(p)
     if os.name=='posix' and stat.S_IMODE(p.stat().st_mode)&0o077:
         raise ValueError('Key file must not be accessible to group or other users')
     with p.open('rb') as f: raw=f.read(81)
@@ -50,7 +54,8 @@ def change_passphrase(path,old,new,*,confirmed=False,validate=None):
     if confirmed is not True:raise ValueError('Explicit passphrase change authorization required')
     if old==new:raise ValueError('Choose a different passphrase')
     p=Path(path)
-    if not p.is_file() or p.is_symlink():raise ValueError('Invalid key file')
+    checked_directory(p.parent)
+    checked_file(p)
     lock=p.with_name(p.name+'.rewrap-lock')
     fd=os.open(lock,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
     os.close(fd)

@@ -6,6 +6,7 @@ from dataclasses import asdict, dataclass
 from datetime import date
 from urllib.parse import urlsplit
 from pathlib import Path
+from .local_storage import connect_local
 
 METHODS={'web_form','email','api','manual','unknown'}
 PRIORITIES={'high','normal','low'}
@@ -101,13 +102,13 @@ class Registry:
         self.path.parent.mkdir(parents=True,exist_ok=True)
         self._execute('CREATE TABLE IF NOT EXISTS broker_registry(id TEXT PRIMARY KEY, payload TEXT NOT NULL)')
     def _execute(self,query,args=()):
-        db=sqlite3.connect(self.path,timeout=10)
+        db=connect_local(self.path)
         try:
             with db: return db.execute(query,args).fetchall()
         finally: db.close()
     def seed(self):
         rows=[Broker(*x,priority='high' if x[3]=='people_search' else 'normal').validate() for x in CANDIDATES]
-        db=sqlite3.connect(self.path,timeout=10)
+        db=connect_local(self.path)
         try:
             with db: db.executemany('INSERT OR IGNORE INTO broker_registry VALUES (?,?)',[(x.id,json.dumps(asdict(x))) for x in rows])
         finally: db.close()
@@ -122,7 +123,7 @@ class Registry:
         rows=[]
         for r in records:
             rows.append(Broker(r['id'],r['name'],r['domain'],r['category']).validate())
-        db=sqlite3.connect(self.path,timeout=10)
+        db=connect_local(self.path)
         try:
             with db:
                 before=db.total_changes
