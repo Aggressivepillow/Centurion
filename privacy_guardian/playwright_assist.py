@@ -38,6 +38,7 @@ def prefill(page,expected,email,*,confirmed=False):
 
 def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,today=None):
     if not approved: raise ValueError('Explicit browser session approval required')
+    vault.require_external_actions()
     url=reviewed_url(PROCEDURE,today)
     select_email(vault.get(profile_id),email_index)  # validate before opening browser
     from playwright.sync_api import sync_playwright

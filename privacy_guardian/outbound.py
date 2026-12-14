@@ -49,6 +49,7 @@ def address(value):
 
 def build_request(vault,profile_id,procedure_id,sender,*,email_index=0,today=None):
     p=procedure(procedure_id,today)
+    vault.require_external_actions()
     profile=vault.get(profile_id)
     if profile['authorization']!='self':raise ValueError('Only active self profiles may send')
     attrs=profile['attributes']

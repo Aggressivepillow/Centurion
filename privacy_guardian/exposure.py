@@ -35,6 +35,7 @@ def listing_url(value,broker):
     return urlunsplit(('https',p.hostname,p.path,'',''))
 
 def search_url(vault,profile_id,broker,engine='google'):
+    vault.require_external_actions()
     profile=active_self(vault,profile_id)
     name=profile['attributes'].get('legal_name')
     if isinstance(name,list):name=name[0] if name else ''
@@ -101,7 +102,16 @@ class ExposureLedger:
         with self.db() as db:
             db.execute('BEGIN IMMEDIATE')
             row=db.execute('SELECT id FROM exposures WHERE fingerprint=?',(fingerprint,)).fetchone()
-            if row:return row['id']
+            if row:
+                existing=db.execute('SELECT payload FROM exposures WHERE id=?',(row['id'],)).fetchone()
+                prior=self.decode(row['id'],existing['payload'])
+                if prior['confidence']!=confidence.value:
+                    prior.update(confidence=confidence.value,
+                                 state='observed_present' if confidence==Match.HIGH else 'identity_review_required',
+                                 updated=stamp(now),next_review=stamp(now+timedelta(days=30)))
+                    db.execute('UPDATE exposures SET payload=? WHERE id=?',(self.seal(row['id'],prior),row['id']))
+                    self.event(db,row['id'],'identity_corroborated' if confidence==Match.HIGH else 'identity_review_required',now)
+                return row['id']
             db.execute('INSERT INTO exposures VALUES (?,?,?)',(i,fingerprint,self.seal(i,data)))
             self.event(db,i,data['state'],now)
         return i
@@ -124,6 +134,7 @@ class ExposureLedger:
                             'due':bool(active and data['next_review'] and data['next_review']<=t)})
         return results
     def target(self,vault,i):
+        vault.require_external_actions()
         data=self.get(i);active_self(vault,data['profile_id']);return data['url']
     def record(self,vault,i,outcome,*,attested=False,now=None):
         if not attested:raise ValueError('Actual observation must be attested')
@@ -151,7 +162,7 @@ class ExposureLedger:
             self.event(db,i,outcome,now)
             return state
     def history(self,vault,i):
-        self.target(vault,i)
+        data=self.get(i);active_self(vault,data['profile_id'])
         with self.db() as db:
             rows=db.execute('SELECT id,payload FROM observations WHERE exposure_id=? ORDER BY rowid',(i,)).fetchall()
             return [self.decode(r['id'],r['payload']) for r in rows]

@@ -1,0 +1,12 @@
+# v0.15 — desktop exposure review and encrypted backup sets
+
+The Exposure review tab uses the selected broker and self profile, passphrase prompts, explicitly approved Google/Bing search handoff, attested listing evidence, review dates, encrypted observation history and an on-demand refresh. No automatic network requests or independent automated verification. A second actual inspection can strengthen an ambiguous match, or return a previously strong match to manual review if corroboration is lost. Duplicate records retain one identity/listing association. The user must record actual recurrence separately after absence.
+
+Backup set copies the passphrase-wrapped key, encrypted identity database and (if present) encrypted exposure database into a new folder outside the live data directory. SQLite backup snapshots and SHA-256 member checks are verified, followed by decrypting all encrypted records and SQLite quick_check. Checksums are not signatures and cannot detect a rollback to an older valid backup. Do not run other instances, edit, or rotate keys during backup; this is not an atomic snapshot across multiple databases. Store copies offline with restrictive permissions and a strong unique passphrase. Windows ACLs must be checked locally. No plaintext attributes exported. Existing folders are not overwritten.
+
+Commands from source:
+    python -m privacy_guardian.backup_cli create PATH_TO_NEW_FOLDER
+    python -m privacy_guardian.backup_cli verify PATH_TO_BACKUP
+    python -m privacy_guardian.backup_cli recover PATH_TO_BACKUP PATH_TO_NEW_INSPECTION_FOLDER
+
+Recovery is inspection-only, into a new folder with a recovery marker. The identity and exposure stores may be examined there. Outbound email, search handoff, listing browser opening and supervised prefill are blocked through the normal vault-backed code paths while the marker is present. Request tracking, delivery history, registry, OAuth credentials and scheduled tasks are NOT backed up by this set. Never replace an active vault or resume sending from a stale backup without separately reconciling consent, operational state and any uncertain requests. No full disaster-recovery or key-rotation orchestrator yet. The marker is a local guard, not a tamper-proof boundary. Use fictional data until pilot validation. No actual requests or personal data sent.

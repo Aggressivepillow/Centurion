@@ -91,6 +91,10 @@ class Vault:
             if row is None: raise KeyError(profile_id)
             return json.loads(_open(self.key,row[0],_aad(profile_id)))
 
+    def require_external_actions(self):
+        if (self.path.parent/'RECOVERY_REVIEW_REQUIRED').exists():
+            raise ValueError('Inspection recovery: external actions disabled')
+
     def list_profiles(self):
         with self._db() as db:
             self._check(db)

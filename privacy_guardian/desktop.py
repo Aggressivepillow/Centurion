@@ -24,7 +24,8 @@ class App:
         self.requests=ttk.Frame(tabs,padding=12);tabs.add(self.requests,text='Removal tracker')
         self.profiles=ttk.Frame(tabs,padding=12);tabs.add(self.profiles,text='Identity vault')
         self.delivery=ttk.Frame(tabs,padding=12);tabs.add(self.delivery,text='Email requests')
-        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery()
+        self.exposures=ttk.Frame(tabs,padding=12);tabs.add(self.exposures,text='Exposure review')
+        self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures()
         self.refresh_requests();self.poll()
     def tree(self,parent,columns):
         frame=ttk.Frame(parent);frame.pack(fill='both',expand=True)
@@ -155,10 +156,74 @@ class App:
             detail='\n'.join(str(r.get('procedure_id','Ambiguous'))+' • '+str(r.get('request_id','review required'))+' • UID '+r['uid'] for r in rows)
             messagebox.showinfo('Unverified reply candidates',detail or 'No matching recent headers. This does not prove that there are no replies.')
         except Exception:messagebox.showerror('Mailbox','Review failed. Check token, scope and provider settings. No case changes made.')
+    def build_exposures(self):
+        ttk.Label(self.exposures,text='Inspect your own public listings. Select a broker and a self profile in the other tabs.',wraplength=900).pack(anchor='w')
+        bar=ttk.Frame(self.exposures);bar.pack(fill='x',pady=8)
+        for name,fn in [('Search Google',lambda:self.search_exposure('google')),('Search Bing',lambda:self.search_exposure('bing')),('Record listing',self.add_exposure),('List / due',self.list_exposures),('Open listing',self.open_exposure),('History',self.exposure_history)]:
+            ttk.Button(bar,text=name,command=fn).pack(side='left',padx=3)
+        self.xt=self.tree(self.exposures,[('Broker ID',230),('State',220),('Confidence',160),('Next review UTC',230),('Due',80)])
+        row=ttk.Frame(self.exposures);row.pack(fill='x',pady=8)
+        self.observation=tk.StringVar(value='uncertain')
+        ttk.Combobox(row,textvariable=self.observation,values=['present','explicit_absence','blocked','uncertain'],state='readonly').pack(side='left',padx=4)
+        ttk.Button(row,text='Record actual observation',command=self.record_exposure).pack(side='left')
+        ttk.Button(row,text='Clear display',command=lambda:self.xt.delete(*self.xt.get_children())).pack(side='left',padx=4)
+        ttk.Label(self.exposures,text='A missing search result is not deletion. Record explicit absence only after checking the exact listing. No automatic scans.',wraplength=920).pack(anchor='w')
+    def exposure_selection(self):
+        broker=self.selected(self.bt);profile=self.selected(self.pt)
+        if not broker or not profile:
+            messagebox.showinfo('Selection','Select a broker in Broker Directory and an active self profile in Identity Vault first.')
+            return None
+        return profile,broker
+    def search_exposure(self,engine):
+        selected=self.exposure_selection()
+        if not selected:return
+        if not messagebox.askyesno('Search disclosure','Open a normal browser search disclosing your name and the selected broker domain to '+engine+'?'):return
+        self.with_vault(lambda v:self.core.search_listing(v,*selected,engine,confirmed=True))
+    def add_exposure(self):
+        selected=self.exposure_selection()
+        if not selected:return
+        if not messagebox.askyesno('Attestation','Confirm that you actually inspected this public listing and believe it contains your own information. Do not enter other people’s data.'):return
+        url=self.ask_secret('Exact HTTPS listing URL (no query or fragment)')
+        if not url:return
+        attrs={}
+        for name in ('legal_name','emails','phones','addresses','birth_date'):
+            value=self.ask_secret('Observed '+name+' (optional, hidden)')
+            if value is None:return
+            if value.strip():attrs[name]=value.strip()
+        def add(v):
+            self.core.add_listing(v,*selected,url,attrs,confirmed=True)
+            self.render_exposures(v)
+        self.with_vault(add)
+    def render_exposures(self,v):
+        self.xt.delete(*self.xt.get_children())
+        for r in self.core.exposure_ledger(v).list(v):
+            self.xt.insert('','end',iid=r['id'],values=(r['broker_id'],r['state'],r['confidence'],r['next_review'] or '—','Yes' if r['due'] else 'No'))
+    def list_exposures(self):self.with_vault(self.render_exposures)
+    def open_exposure(self):
+        i=self.selected(self.xt)
+        if i and messagebox.askyesno('Open listing','Open the saved listing in your normal browser? The website may record your visit.'):
+            import webbrowser
+            self.with_vault(lambda v:webbrowser.open(self.core.exposure_ledger(v).target(v,i)))
+    def record_exposure(self):
+        i=self.selected(self.xt)
+        if not i:return
+        outcome=self.observation.get()
+        if not messagebox.askyesno('Actual observation','Confirm this outcome was observed at the exact listing. A blocked page or omitted search result is not absence.'):return
+        def record(v):
+            self.core.exposure_ledger(v).record(v,i,outcome,attested=True)
+            self.render_exposures(v)
+        self.with_vault(record)
+    def exposure_history(self):
+        i=self.selected(self.xt)
+        if i:
+            def show(v):
+                rows=self.core.exposure_ledger(v).history(v,i)
+                messagebox.showinfo('Observation history','\n'.join(r['at']+' — '+r['outcome'] for r in rows[-20:]))
+            self.with_vault(show)
     def build_profiles(self):
         ttk.Label(self.profiles,text='Profiles are encrypted locally. Passphrase required for each operation. No profile data is transmitted.').pack(anchor='w')
         bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)
-        for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Add profile',self.add_profile),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup)]:
+        for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Add profile',self.add_profile),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
             ttk.Button(bar,text=name,command=cmd).pack(side='left',padx=3)
         self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)])
         ttk.Label(self.profiles,text='Use fictional data during the pilot. Preserve the wrapped key and encrypted backup separately.').pack(anchor='w',pady=8)
@@ -201,6 +266,18 @@ class App:
     def backup(self):
         path=filedialog.asksaveasfilename(parent=self.w,defaultextension='.vault',filetypes=[('Encrypted vault','*.vault')])
         if path:self.with_vault(lambda v:(v.backup(path),messagebox.showinfo('Backup','Snapshot saved. Preserve the wrapped key separately.')))
+    def backup_set(self):
+        parent=filedialog.askdirectory(parent=self.w,title='Select parent folder for a new backup set')
+        if not parent:return
+        name=simpledialog.askstring('Backup','New folder name (letters, digits, hyphens only)',parent=self.w)
+        if not name or not name.isascii() or not all(c.isalnum() or c=='-' for c in name):return
+        if not messagebox.askyesno('Backup','Close other Privacy Guardian instances first. Create an encrypted identity and exposure backup set, including the wrapped key?'):return
+        secret=self.ask_secret('Vault passphrase')
+        if secret is None:return
+        try:
+            self.core.backup_identity(Path(parent)/name,secret)
+            messagebox.showinfo('Backup','Backup set created. Store it securely. It excludes operational request ledgers; recovery is for inspection only.')
+        except Exception:messagebox.showerror('Backup','Backup rejected or failed. Existing folders are not overwritten.')
     def refresh_due(self):
         due=self.core.due()
         outbound=self.core.outbound_due()
