@@ -71,3 +71,18 @@ class DesktopBrowserTests(unittest.TestCase):
         with self.assertRaises(ValueError):target('atdata-optout',date(2027,4,1))
         self.assertEqual(self.c.browser_prefill(self.v,self.i,'atdata-optout',approved=True,confirm=lambda _:False,finish=lambda:None,today=date(2026,12,14),playwright_factory=lambda:self.fake),'cancelled')
         self.assertEqual(self.fake.field.value,'')
+
+    def test_requires_literal_consent(self):
+        with self.assertRaises(ValueError):self.run_session(approved=1)
+        self.assertEqual(self.fake.closed,0)
+        self.assertEqual(self.run_session(confirm=lambda _:1),'cancelled')
+        self.assertEqual(self.fake.field.value,'')
+        self.assertEqual(self.fake.closed,2)
+
+    def test_profile_revoked_during_confirmation(self):
+        def confirm(_):
+            self.v.revoke(self.i)
+            return True
+        with self.assertRaises(ValueError):self.run_session(confirm=confirm)
+        self.assertEqual(self.fake.field.value,'')
+        self.assertEqual(self.fake.closed,2)

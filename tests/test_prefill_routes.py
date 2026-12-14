@@ -10,6 +10,11 @@ class Field:
 class Inputs:
     def __init__(self,n):self.n=n;self.first=Field()
     def count(self):return self.n
+    def is_editable(self):return self.first.is_editable()
+    def input_value(self):return self.first.input_value()
+    def fill(self,value,timeout):
+        if self.n!=1:raise ValueError('Strict locator is ambiguous')
+        self.first.fill(value,timeout)
 class Page:
     def __init__(self,url,n=1):self.url=url;self.inputs=Inputs(n)
     def locator(self,selector):
@@ -38,3 +43,19 @@ class PrefillTests(unittest.TestCase):
             self.assertEqual(page.inputs.first.value,'')
     def test_session_refuses_unapproved(self):
         with self.assertRaises(ValueError):session(None,'fictional',procedure_id='pdl-sale-optout')
+
+    def test_strict_locator_and_disclosure_validation(self):
+        url=target('pdl-sale-optout',self.today)
+        for email in ('@example.invalid','synthetic@','a b@example.invalid'):
+            p=Page(url)
+            with self.assertRaises(ValueError):prefill(p,url,email,confirmed=True)
+            self.assertEqual(p.inputs.first.value,'')
+        p=Page(url)
+        with self.assertRaises(ValueError):prefill(p,url,'self@example.invalid',confirmed=1)
+        self.assertEqual(p.inputs.first.value,'')
+        def changing():
+            p.inputs.n=2
+            return ''
+        p.inputs.input_value=changing
+        with self.assertRaises(ValueError):prefill(p,url,'self@example.invalid',confirmed=True)
+        self.assertEqual(p.inputs.first.value,'')
