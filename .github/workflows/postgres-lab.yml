@@ -16,6 +16,8 @@ on:
       - 'privacy_guardian/lab_dashboard.py'
       - 'privacy_guardian/lab_audit.py'
       - 'privacy_guardian/lab_server.py'
+      - 'privacy_guardian/lab_totp.py'
+      - 'privacy_guardian/lab_tls.py'
       - 'privacy_guardian/local_keys.py'
       - 'privacy_guardian/backup_set.py'
       - 'privacy_guardian/vault.py'

@@ -3,7 +3,7 @@ HTML="""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Privacy Guardian | Synthetic laboratory</title><link rel="stylesheet" href="/dashboard.css"><script src="/dashboard.js" defer></script></head>
 <body><main><header><p class="eyebrow">PRIVACY GUARDIAN / LABORATORY</p><h1>Subject records</h1><p>Local synthetic fixtures only. No real personal information or external removal requests.</p></header>
-<section><h2>Session</h2><form id="login"><label for="bootstrap">Local bootstrap token</label><input id="bootstrap" type="password" autocomplete="off" required maxlength="43"><button>Sign in</button></form>
+<section><h2>Session</h2><form id="login"><label for="bootstrap">Local bootstrap token</label><input id="bootstrap" type="password" autocomplete="off" required maxlength="43"><!-- MFA --><button>Sign in</button></form>
 <button id="logout" disabled>Revoke session</button><p id="status" role="status" aria-live="polite">Locked</p></section>
 <section><h2>Encrypted fixtures</h2><div class="actions"><button id="refresh" disabled>Refresh</button></div>
 <form id="new-record"><label for="label">Synthetic label</label><input id="label" required maxlength="110" pattern="synthetic-[a-z0-9_\\-]{1,100}" placeholder="synthetic-example" disabled><button id="create" disabled>Create fixture</button></form>
@@ -17,7 +17,7 @@ JS="""'use strict';
   const status = text => { $('status').textContent = text; };
   function lock(text) {
     token = null; epoch++; clearTimeout(expiryTimer); expiryTimer = null; expiresAt = 0;
-    $('records').replaceChildren(); $('bootstrap').value = '';
+    $('records').replaceChildren(); $('bootstrap').value = ''; if($('otp')) $('otp').value='';
     $('label').value = ''; controls(); status(text);
   }
   function expired() {
@@ -27,11 +27,13 @@ JS="""'use strict';
   function controls() {
     for (const id of ['logout','refresh','create','label']) $(id).disabled = !token || busy;
     $('bootstrap').disabled = !!token || busy;
+    if($('otp')) $('otp').disabled=!!token||busy;
     $('login').querySelector('button').disabled = !!token || busy;
     for (const control of $('records').querySelectorAll('button,select')) control.disabled = busy || !token;
   }
-  async function request(path, method='GET', body, secret=token) {
+  async function request(path, method='GET', body, secret=token, otp=null) {
     const headers = {Authorization: 'Bearer ' + secret};
+    if (otp!==null) headers['X-PG-OTP']=otp;
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     const response = await fetch(path,{method,headers,body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'omit',redirect:'error'});
     if (response.status===401) { lock('Session invalid or expired. Sign in again.'); throw new Error('unauthorized'); }
@@ -73,9 +75,10 @@ JS="""'use strict';
   $('login').addEventListener('submit',e=>{
     e.preventDefault();if(busy||token)return;
     const secret=$('bootstrap').value;$('bootstrap').value='';
+    const otp=$('otp')?$('otp').value:null;if($('otp'))$('otp').value='';
     perform(async()=>{try{
       const started=Date.now(), generation=epoch;
-      const r=await request('/session','POST',undefined,secret);
+      const r=await request('/session','POST',undefined,secret,otp);
       if(generation!==epoch)return;
       token=r.access_token;epoch++;expiresAt=started+Math.min(900,r.expires_in)*1000;
       if(expired())return;

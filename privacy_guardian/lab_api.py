@@ -17,12 +17,12 @@ TOKEN_RE=re.compile(r'[A-Za-z0-9_-]{43}')
 MAX_BODY=8192
 
 class Sessions:
-    def __init__(self,bootstrap,*,clock=time.monotonic,single_use=False):
+    def __init__(self,bootstrap,*,clock=time.monotonic,single_use=False,totp=None):
         if not isinstance(bootstrap,str) or not TOKEN_RE.fullmatch(bootstrap):raise ValueError('Random 32-byte bootstrap token required')
         self.bootstrap=hashlib.sha256(bootstrap.encode()).digest()
         self.clock=clock;self.lock=threading.Lock();self.sessions={};self.attempts=deque()
-        self.single_use=single_use;self.used=False
-    def issue(self,secret):
+        self.single_use=single_use;self.used=False;self.totp=totp
+    def issue(self,secret,otp=None):
         with self.lock:
             now=self.clock()
             while self.attempts and self.attempts[0]<=now-60:self.attempts.popleft()
@@ -33,6 +33,7 @@ class Sessions:
                 raise HTTPException(401,'Unauthorized')
             self.sessions={k:v for k,v in self.sessions.items() if v>now}
             if len(self.sessions)>=8:raise HTTPException(429,'Session capacity reached')
+            if self.totp is not None and not self.totp.consume(otp):raise HTTPException(401,'Unauthorized')
             token=secrets.token_urlsafe(32)
             self.sessions[hashlib.sha256(token.encode()).digest()]=now+900
             self.used=True
@@ -59,10 +60,12 @@ class Fixture(BaseModel):
 class Change(Fixture):
     revision:StrictInt
 
-def create_app(store,bootstrap,*,synthetic_confirmed=False,clock=time.monotonic,audit=None,single_use=False):
+def create_app(store,bootstrap,*,synthetic_confirmed=False,clock=time.monotonic,audit=None,single_use=False,totp=None,scheme='http'):
     if synthetic_confirmed is not True or store.expected_subject is None:
         raise ValueError('Explicit synthetic confirmation and bound subject required')
-    sessions=Sessions(bootstrap,clock=clock,single_use=single_use)
+    if scheme not in ('http','https'):raise ValueError('Invalid local transport scheme')
+    if totp is not None and scheme!='https':raise ValueError('Authenticator verification requires local TLS')
+    sessions=Sessions(bootstrap,clock=clock,single_use=single_use,totp=totp)
     from .lab_dashboard import HTML,CSS,JS
     app=FastAPI(title='Privacy Guardian synthetic subject API',docs_url=None,redoc_url=None,openapi_url=None)
     app.state.sessions=sessions
@@ -71,9 +74,9 @@ def create_app(store,bootstrap,*,synthetic_confirmed=False,clock=time.monotonic,
         # Host and peer check also limits DNS rebinding. Do not enable proxy-header trust.
         host=request.headers.get('host','')
         peer=request.client.host if request.client else ''
-        if host not in ('127.0.0.1:8766','localhost:8766') or peer not in ('127.0.0.1','::1'):
+        if host not in ('127.0.0.1:8766','localhost:8766') or peer not in ('127.0.0.1','::1') or request.url.scheme!=scheme:
             response=JSONResponse({'detail':'Loopback only'},status_code=403)
-        elif request.headers.get('origin') not in (None,'http://'+host) or request.headers.get('cookie') is not None or request.headers.get('sec-fetch-site') not in (None,'none','same-origin'):
+        elif request.headers.get('origin') not in (None,scheme+'://'+host) or request.headers.get('cookie') is not None or request.headers.get('sec-fetch-site') not in (None,'none','same-origin'):
             response=JSONResponse({'detail':'Cross-origin or cookie requests not supported'},status_code=403)
         elif request.method in ('POST','PUT'):
             # Require a bounded declared length, reject transfer encoding. ASGI server
@@ -108,7 +111,7 @@ def create_app(store,bootstrap,*,synthetic_confirmed=False,clock=time.monotonic,
     async def invalid(request,exc):
         return JSONResponse({'detail':'Invalid request'},status_code=422)
     @app.get('/',response_class=HTMLResponse)
-    def dashboard():return HTMLResponse(HTML)
+    def dashboard():return HTMLResponse(HTML.replace('<!-- MFA -->','<label for="otp">Authenticator code</label><input id="otp" type="password" inputmode="numeric" autocomplete="off" pattern="[0-9]{6}" maxlength="6" required>' if totp is not None else ''))
     @app.get('/dashboard.js')
     def javascript():return Response(JS,media_type='text/javascript')
     @app.get('/dashboard.css')
@@ -121,7 +124,7 @@ def create_app(store,bootstrap,*,synthetic_confirmed=False,clock=time.monotonic,
     @app.post('/session')
     def login(request:Request):
         header=request.headers.get('authorization','')
-        token=sessions.issue(header[7:] if header.startswith('Bearer ') else '')
+        token=sessions.issue(header[7:] if header.startswith('Bearer ') else '',request.headers.get('x-pg-otp'))
         return {'access_token':token,'token_type':'Bearer','expires_in':900,'mode':'synthetic_only'}
     @app.delete('/session')
     def logout(request:Request):
