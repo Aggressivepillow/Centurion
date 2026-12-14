@@ -179,6 +179,7 @@ class App:
         ttk.Button(bar,text='Refresh',command=self.refresh_requests).pack(side='left',padx=4)
         browserbar=ttk.Frame(self.requests);browserbar.pack(fill='x',pady=4)
         ttk.Button(browserbar,text='Supervised email prefill',command=self.prefill_selected_form).pack(side='left',padx=4)
+        ttk.Button(browserbar,text='Local form worksheet',command=self.show_form_worksheet).pack(side='left',padx=4)
         self.detail=tk.StringVar();ttk.Label(self.requests,textvariable=self.detail,wraplength=950).pack(anchor='w')
     def selected(self,tree):
         selection=tree.selection()
@@ -204,6 +205,35 @@ class App:
             try:
                 if not self.core.launch(i,confirmed=True):raise ValueError('Browser unavailable')
             except Exception:messagebox.showerror('Unable to open','Procedure is stale or browser unavailable. Review the official procedure manually.')
+    def show_form_worksheet(self):
+        from .form_worksheet import FIELDS,prepare
+        from .playwright_assist import select_email
+        i=self.selected(self.rt);profile=self.selected(self.pt)
+        if i not in FIELDS or not profile:
+            return messagebox.showinfo('Local worksheet','Select an active self profile and a supported email-prefill procedure.')
+        if not messagebox.askyesno('Local worksheet','Display only the documented fields from your encrypted profile? No browser, clipboard or network action is performed by the app. Copy values manually only if required by the official form.'):return
+        def run(v):
+            data=v.get(profile)
+            values=data['attributes'].get('emails',[])
+            if isinstance(values,str):values=[values]
+            index=0
+            if isinstance(values,list) and len(values)>1:
+                choices='\n'.join(str(n+1)+'. '+select_email(data,n) for n in range(len(values)))
+                picked=simpledialog.askinteger('Select email','Choose the email for this worksheet:\n'+choices,parent=self.w,minvalue=1,maxvalue=len(values))
+                if picked is None:return
+                index=picked-1
+            row=prepare(self.core.root,v,profile,i,confirmed=True,email_index=index)
+            dialog=tk.Toplevel(self.w);dialog.title('Local form worksheet');dialog.geometry('780x440')
+            ttk.Label(dialog,text=row['broker']+' — '+row['scope'],wraplength=740).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text=row['form'],wraplength=740).pack(anchor='w',padx=10)
+            ttk.Label(dialog,text=row['note']+'\n'+row['manual_steps'],wraplength=740).pack(anchor='w',padx=10,pady=8)
+            for field in row['fields']:
+                ttk.Label(dialog,text=field['label']).pack(anchor='w',padx=10)
+                entry=ttk.Entry(dialog,width=80);entry.insert(0,field['value']);entry.configure(state='readonly');entry.pack(fill='x',padx=10,pady=4)
+            ttk.Label(dialog,text='Local display only. No submission recorded. Manual copying may leave data in clipboard history; clear it when finished.',wraplength=740).pack(anchor='w',padx=10,pady=8)
+            ttk.Button(dialog,text='Close',command=dialog.destroy).pack(pady=8)
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(run)
     def prefill_selected_form(self):
         from .playwright_assist import SUPPORTED,available
         i=self.selected(self.rt);profile=self.selected(self.pt)
