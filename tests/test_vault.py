@@ -1,6 +1,7 @@
 import tempfile
 import unittest
 import sqlite3
+from contextlib import closing
 from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from privacy_guardian.vault import Vault,generate_key
@@ -26,14 +27,14 @@ class VaultTests(unittest.TestCase):
         with self.assertRaises(ValueError): self.v.put({'ssn':'test'},'self')
     def test_tamper(self):
         i=self.v.put(self.p,'self')
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             c=db.execute('SELECT ciphertext FROM profiles WHERE id=?',(i,)).fetchone()[0]
             db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(c[:-1]+bytes([c[-1]^1]),i))
         with self.assertRaises(InvalidTag): self.v.get(i)
     def test_swap(self):
         i=self.v.put(self.p,'self')
         j=self.v.put({'legal_name':'Other Synthetic'},'self')
-        with sqlite3.connect(self.path) as db:
+        with closing(sqlite3.connect(self.path)) as db, db:
             c=db.execute('SELECT ciphertext FROM profiles WHERE id=?',(j,)).fetchone()[0]
             db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(c,i))
         with self.assertRaises(InvalidTag): self.v.get(i)

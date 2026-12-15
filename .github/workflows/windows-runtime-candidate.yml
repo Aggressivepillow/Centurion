@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - '.github/workflows/windows-runtime-candidate.yml'
+      - 'tests/test_reply_tracking.py'
+      - 'tests/test_vault.py'
 permissions:
   contents: read
 jobs:

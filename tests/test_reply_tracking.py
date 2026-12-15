@@ -3,6 +3,7 @@ import unittest
 from pathlib import Path
 from datetime import date,datetime,timedelta,timezone
 import sqlite3
+from contextlib import closing
 from privacy_guardian.vault import Vault,generate_key
 from privacy_guardian.outbound import DeliveryLedger,build_request,send_approved
 from privacy_guardian.replies import correlate
@@ -45,7 +46,7 @@ class ReplyTrackingTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.send()
     def test_legacy_migration(self):
         p=self.root/'legacy.db'
-        with sqlite3.connect(p) as db:
+        with closing(sqlite3.connect(p)) as db, db:
             db.execute('CREATE TABLE delivery(id TEXT PRIMARY KEY, profile_id TEXT NOT NULL, procedure_id TEXT NOT NULL, state TEXT NOT NULL, created TEXT NOT NULL, updated TEXT NOT NULL, next_review TEXT, UNIQUE(profile_id,procedure_id))')
         l=DeliveryLedger(p)
         self.assertEqual(l.list(),[])
