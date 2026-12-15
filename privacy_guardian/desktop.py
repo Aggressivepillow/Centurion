@@ -1409,10 +1409,19 @@ class App:
             dialog=tk.Toplevel(self.w);dialog.title('Post-claim listing follow-ups');dialog.geometry('1060x520')
             ttk.Label(dialog,text='Derived local schedule for current directly linked claims. No external checks are automatic. Open an exact listing review to record actual observations.',wraplength=1000).pack(anchor='w',padx=10,pady=8)
             tree=self.tree(dialog,[('Broker',190),('Status',270),('Follow-up',260),('Due UTC',230),('Due?',75)])
+            indexed={row['id']:row for row in rows}
             for row in rows:tree.insert('','end',iid=row['id'],values=(row['broker'],row['status'].replace('_',' '),row['reason'].replace('_',' '),row['due'],'Yes' if row['is_due'] else 'No'))
             def select():
                 i=self.selected(tree)
-                if i:chosen[0]=i;dialog.destroy()
+                if not i:return
+                try:
+                    fresh={r['id']:r for r in followup_rows(self.core.root,v,self.core.registry,self.core.delivery,profile)}
+                    if fresh.get(i)!=indexed.get(i):raise ValueError('Task changed')
+                    if fresh[i]['status']=='correlation_unavailable':
+                        return messagebox.showinfo('Follow-ups','Resolve the current broker mapping and original request locally before reviewing this listing. No external visit is available.',parent=dialog)
+                    chosen[0]=i;dialog.destroy()
+                except Exception:
+                    messagebox.showerror('Follow-ups','Task changed or unavailable. Close and refresh.',parent=dialog)
             bar=ttk.Frame(dialog);bar.pack(fill='x',pady=6)
             ttk.Button(bar,text='Review selected listing',command=select).pack(side='left',padx=6)
             ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=6)

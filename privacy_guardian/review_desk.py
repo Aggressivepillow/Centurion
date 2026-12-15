@@ -56,10 +56,13 @@ class Desk:
             label=broker.name+' — enrolled local reminder; scheduled network checks disabled'
             visit=('listing',)
         elif kind=='post_claim_followup':
-            from .listing_verification import context
-            _,data,broker=context(self.root,self.vault,self.registry,self.delivery,i)
-            label=broker.name+' — use Post-claim follow-ups for guided evidence recording'
-            visit=('listing',)
+            if item['state']=='correlation_unavailable':
+                label='Unresolved listing correlation — review current broker mapping and original request locally'
+            else:
+                from .listing_verification import context
+                _,data,broker=context(self.root,self.vault,self.registry,self.delivery,i)
+                label=broker.name+' — use Post-claim follow-ups for guided evidence recording'
+                visit=('listing',)
         elif kind=='discovery_review':
             watch=DiscoveryWatch(self.root,self.vault);data=watch.get(i)
             active_self(self.vault,data['profile_id'])

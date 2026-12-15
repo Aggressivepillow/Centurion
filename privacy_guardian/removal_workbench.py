@@ -44,7 +44,7 @@ def snapshot(root,vault,registry,delivery,profile_id,*,now=None):
         for r in followup_rows(root,vault,registry,delivery,profile_id,now=now):
             rows.append({'kind':'exact_listing','id':r['id'],'label':r['broker'],
                          'state':r['status'],'review_at':r['due'],'due':r['is_due'],
-                         'rank':0 if r['status']=='presence_observed_after_claim' else 2,
+                         'rank':0 if r['status'] in ('presence_observed_after_claim','correlation_unavailable') else 2,
                          'next_action':r['reason'].replace('_',' ')})
     if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed')
     rows.sort(key=lambda r:(not r['due'],r['rank'],r['review_at'] or '',r['kind'],r['id']))

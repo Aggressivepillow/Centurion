@@ -33,7 +33,7 @@ def report(root,vault,profile_id,delivery,*,now=None):
         # Load shared inputs once; use exact current broker IDs and URLs only.
         if exposures:
             from .registry import Registry
-            from .listing_verification import classify,ClaimIndex
+            from .listing_verification import classify,ClaimIndex,unavailable_followup
             from .request_reconciliation import listing_cases
             registry_path=root/'registry.db'
             if registry_path.is_file():
@@ -41,13 +41,11 @@ def report(root,vault,profile_id,delivery,*,now=None):
                 claim_index=ClaimIndex(delivery.list(),listing_cases(l),now=now)
                 for item in exposures:
                     data=l.get(item['id'])
+                    if data['profile_id']!=profile_id:raise ValueError('Profile changed')
+                    requests,cases=claim_index.candidates(item['id'],data)
                     broker=brokers.get(data['broker_id'])
-                    if broker is None:
-                        verification['correlation_unavailable']+=1
-                        continue
                     try:
-                        if data['profile_id']!=profile_id:raise ValueError('Profile changed')
-                        requests,cases=claim_index.candidates(item['id'],data)
+                        if broker is None:raise ValueError('Unknown broker')
                         correlated=classify(l,vault,item['id'],data,broker,requests,cases,now=now)
                         status=correlated['status']
                         if correlated['followup_due'] is not None:
@@ -55,6 +53,8 @@ def report(root,vault,profile_id,delivery,*,now=None):
                             followups['due' if correlated['followup_is_due'] else 'upcoming']+=1
                     except (ValueError,KeyError):
                         status='correlation_unavailable'
+                        if unavailable_followup(requests,cases):
+                            followups['scheduled']+=1;followups['due']+=1
                     verification[status]+=1
             else:verification['correlation_unavailable']=len(exposures)
         w=DiscoveryWatch(root,vault)

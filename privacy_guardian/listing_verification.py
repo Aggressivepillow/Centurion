@@ -133,6 +133,13 @@ def followup_schedule(result,data,*,now):
             due=max(claim,updated);reason='first_guided_review'
     return {'followup_due':due,'followup_reason':reason,'followup_is_due':bool(due and due<=stamp(now))}
 
+def unavailable_followup(requests,cases):
+    """Stable local reconciliation reminder for a candidate claim; never proof of linkage."""
+    times=[r['updated'] for r in requests]+[r['updated'] for _,r in cases]
+    if not times:return None
+    return {'status':'correlation_unavailable','followup_due':max(times),
+            'followup_reason':'resolve_current_mapping_or_record','followup_is_due':True}
+
 def followup_rows(root,vault,registry,delivery,profile_id,*,now=None):
     """Selected-self local schedule; no new records or external requests."""
     root=Path(root).resolve()
@@ -161,11 +168,15 @@ def all_followup_rows(root,vault,registry,delivery,*,profile_id=None,now=None):
         requests,cases=claims.candidates(item['id'],data)
         if not requests and not cases:continue
         broker=brokers.get(data['broker_id'])
-        if broker is None:continue
-        try:r=classify(ledger,vault,item['id'],data,broker,requests,cases,now=now)
-        except (KeyError,ValueError):continue
-        if r['followup_due'] is not None:
-            rows.append({'id':item['id'],'broker':broker.name,'status':r['status'],
+        try:
+            if broker is None:raise ValueError('Unknown broker')
+            r=classify(ledger,vault,item['id'],data,broker,requests,cases,now=now)
+        except (KeyError,ValueError):
+            # Never expose a task for a profile that lost authorization.
+            if data['profile_id'] not in vault.active_self_ids():continue
+            r=unavailable_followup(requests,cases)
+        if r and r['followup_due'] is not None:
+            rows.append({'id':item['id'],'broker':broker.name if broker is not None and r['status']!='correlation_unavailable' else 'Unresolved broker mapping','status':r['status'],
                          'due':r['followup_due'],'reason':r['followup_reason'],'is_due':r['followup_is_due']})
     if profile_id is not None:active_self(vault,profile_id)
     return sorted(rows,key=lambda row:(not row['is_due'],row['due'],row['broker'],row['id']))

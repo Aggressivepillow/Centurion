@@ -64,7 +64,7 @@ def review(root,key,now,*,detailed=False):
             # Separate derived post-claim reminders, not new ledger writes.
             from .verification_enrollment import due_entry
             from .registry import Broker
-            from .listing_verification import classify_snapshot,ClaimIndex
+            from .listing_verification import classify_snapshot,ClaimIndex,unavailable_followup
             with closing(read_db(root/'registry.db')) as reg:
                 brokers={i:Broker(**json.loads(payload)) for i,payload in reg.execute('SELECT id,payload FROM broker_registry')}
             cases=[]
@@ -76,13 +76,16 @@ def review(root,key,now,*,detailed=False):
             if claim_index:
                 for i,blob in db.execute('SELECT id,payload FROM exposures'):
                     data=json.loads(_open(k,blob,aad(i)))
-                    if data['profile_id'] not in active or data['broker_id'] not in brokers:continue
+                    if data['profile_id'] not in active:continue
                     requests,matched_cases=claim_index.candidates(i,data)
                     if not requests and not matched_cases:continue
-                    observations=[observation_data(k,eid,i,payload) for eid,payload in db.execute('SELECT id,payload FROM observations WHERE exposure_id=? ORDER BY rowid',(i,))]
-                    try:r=classify_snapshot(i,data,brokers[data['broker_id']],requests,matched_cases,observations,now=now)
-                    except (ValueError,KeyError):continue
-                    if r['followup_is_due']:
+                    try:
+                        broker=brokers[data['broker_id']]
+                        observations=[observation_data(k,eid,i,payload) for eid,payload in db.execute('SELECT id,payload FROM observations WHERE exposure_id=? ORDER BY rowid',(i,))]
+                        r=classify_snapshot(i,data,broker,requests,matched_cases,observations,now=now)
+                    except (ValueError,KeyError):
+                        r=unavailable_followup(requests,matched_cases)
+                    if r and r['followup_is_due']:
                         counts['post_claim_followup']+=1;actions['post_claim_followup']+=1
             for table,kind in (('exposures','listing_review'),('discovery_watch','discovery_review'),('service_cases','privacy_service_review')):
                 if table not in tables:continue

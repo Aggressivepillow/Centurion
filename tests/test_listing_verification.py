@@ -197,3 +197,32 @@ class VerificationTests(unittest.TestCase):
         with self.ledger.db() as db:
             plan=db.execute('EXPLAIN QUERY PLAN SELECT id,payload FROM observations WHERE exposure_id=? ORDER BY rowid',(self.i,)).fetchall()
             self.assertTrue(any('observations_exposure' in row[3] for row in plan))
+
+    def test_unresolved_claim_remains_due_without_external_action(self):
+        from privacy_guardian.registry import Broker
+        from privacy_guardian.review_queue import queue
+        from privacy_guardian.review_desk import Desk
+        from privacy_guardian.service_review import review
+        from privacy_guardian.profile_report import report
+        self.claim()
+        old=self.c.broker('spokeo')
+        self.c.registry.save(Broker('spokeo','Synthetic changed','example.invalid','people_search'))
+        now=self.now+timedelta(days=1)
+        rows=v.followup_rows(self.root,self.v,self.c.registry,self.c.delivery,self.profile,now=now)
+        self.assertEqual(len(rows),1)
+        self.assertEqual(rows[0]['status'],'correlation_unavailable')
+        self.assertTrue(rows[0]['is_due'])
+        self.assertNotIn(self.url,str(rows))
+        desk=Desk(self.root,self.v,self.c.registry,self.c.delivery,self.c.operations)
+        snap=desk.snapshot('post_claim_followup',self.i,now=now)
+        self.assertEqual(snap['visit'],())
+        self.assertEqual(snap['actions'],())
+        with self.assertRaises(ValueError):
+            desk.visit(snap,'listing',confirmed=True,now=now,opener=lambda _:self.fail())
+        self.assertEqual(review(self.root,self.v.key,now)['post_claim_followup'],1)
+        self.assertEqual(report(self.root,self.v,self.profile,self.c.delivery,now=now)['post_claim_followups']['due'],1)
+        self.c.registry.save(old)
+        self.assertEqual(v.followup_rows(self.root,self.v,self.c.registry,self.c.delivery,self.profile,now=now)[0]['status'],'post_claim_listing_review_required')
+        self.v.revoke(self.profile)
+        self.assertEqual(v.all_followup_rows(self.root,self.v,self.c.registry,self.c.delivery,now=now),[])
+        self.assertEqual(review(self.root,self.v.key,now)['post_claim_followup'],0)
