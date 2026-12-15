@@ -33,6 +33,23 @@ def result(reason,*,attempted=False,hint=None,signal='no_usable_hint'):
             'recurrence_signal':signal,'recurrence_verified':False}
 
 def run_fixture(root,vault,registry,delivery,i,*,policies,transport,clock=lambda:datetime.now(timezone.utc)):
+    return _run(root,vault,registry,delivery,i,policies=policies,transport=transport,clock=clock,authenticated=False)
+
+def run_rehearsal(root,vault,registry,delivery,i,*,scenario='success',timeout=30,clock=lambda:datetime.now(timezone.utc)):
+    """Opt-in synthetic subprocess rehearsal using authenticated state.
+
+    No listing URL, identity, key or broker credentials reach the child.
+    """
+    from . import verification_policy,verification_deadline
+    if scenario not in verification_deadline.FIXTURES:raise ValueError('Unknown fixture')
+    def transport(url,broker,hosts,*,guard):
+        outcome=verification_deadline.run_fixture(scenario,guard=guard,timeout=timeout)
+        if outcome['reason']!='fixture_completed':raise ValueError(outcome['reason'])
+        return 404 # fixed synthetic status, never an observation
+    return _run(root,vault,registry,delivery,i,policies=verification_policy.POLICIES,
+                transport=transport,clock=clock,authenticated=True)
+
+def _run(root,vault,registry,delivery,i,*,policies,transport,clock,authenticated):
     """Only .invalid fixture brokers and caller-supplied synthetic transport.
 
     No default network transport; do not schedule against real profiles.
@@ -48,16 +65,23 @@ def run_fixture(root,vault,registry,delivery,i,*,policies,transport,clock=lambda
     decision=evaluate(profile_id,profile,i,data,broker,now=now,policies=policies)
     if not decision['policy_candidate']:return result(decision['reason'])
     policy=policies[broker.id]
+    if authenticated:
+        from . import verification_execution_state as execution
+        execution.require_selected(root,vault.key,broker.id,now=now)
     attempts=Attempts(root)
     listing_key,broker_key=keys(vault.key,profile_id,i,broker)
     decision=evaluate(profile_id,profile,i,data,broker,now=now,policies=policies,
                       last_attempt=attempts.last_attempt(listing_key))
     if not decision['policy_candidate']:return result(decision['reason'])
-    reservation=attempts.reserve(listing_key,broker_key,now=now,interval_days=policy.interval_days)
+    if authenticated:
+        reservation=execution.transition(root,vault.key,broker.id,listing_key,broker_key,now=now,action='reserve')
+    else:
+        reservation=attempts.reserve(listing_key,broker_key,now=now,interval_days=policy.interval_days)
     if reservation is None:return result('throttled')
     def guard():
         at=clock()
         vault.require_external_actions()
+        if authenticated:execution.require_selected(root,vault.key,broker.id,now=at)
         attempts.require_active(reservation,listing_key,broker_key,now=at)
         _,latest,current_broker=context(root,vault,registry,delivery,i)
         current=vault.get(profile_id)
@@ -65,6 +89,11 @@ def run_fixture(root,vault,registry,delivery,i,*,policies,transport,clock=lambda
             raise ValueError('Listing, policy or authorization changed')
         if not evaluate(profile_id,current,i,latest,current_broker,now=at,policies=policies)['policy_candidate']:
             raise ValueError('Verification no longer eligible')
+    def finish(outcome):
+        if authenticated:
+            return execution.transition(root,vault.key,broker.id,listing_key,broker_key,now=clock(),
+                                        action='finish',reservation=reservation,outcome=outcome)
+        return attempts.finish(reservation,outcome,now=clock())
     attempted=False
     try:
         guard()
@@ -72,9 +101,9 @@ def run_fixture(root,vault,registry,delivery,i,*,policies,transport,clock=lambda
         status=transport(data['url'],broker,policy.hosts,guard=guard)
         guard()
         hint=classify(status)['classification']
-        attempts.finish(reservation,hint,now=clock())
+        finish(hint)
         return result('fixture_completed',attempted=True,hint=hint,signal=recurrence_signal(data,hint))
     except (ValueError,KeyError,OSError):
-        try:attempts.finish(reservation,'cancelled',now=clock())
+        try:finish('cancelled')
         except (ValueError,OSError):pass
         return result('fixture_cancelled_or_interrupted',attempted=attempted)

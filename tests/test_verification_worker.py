@@ -14,7 +14,7 @@ class WorkerTests(unittest.TestCase):
     def setUp(self):
         t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
         self.root=Path(t.name);self.c=DesktopCore(self.root)
-        self.v=Vault(self.root/'identity.vault',generate_key())
+        self.v=self.c.initialize_vault('synthetic-rehearsal-passphrase')
         self.attrs={'legal_name':'Synthetic Person','emails':'test@example.invalid','phones':'5555550100'}
         self.p=self.v.put(self.attrs,'self')
         self.now=datetime(2026,12,14,tzinfo=timezone.utc)
@@ -93,3 +93,41 @@ class WorkerTests(unittest.TestCase):
             for status in (None,302,403,429,500):
                 self.assertEqual(recurrence_signal(state,classify(status)['classification']),'inconclusive_manual_review')
             self.assertEqual(recurrence_signal(state,None),'no_usable_hint')
+
+    def prepare_rehearsal(self):
+        from unittest.mock import patch
+        from privacy_guardian import verification_readiness as r,verification_execution_state as e
+        p=patch('privacy_guardian.verification_policy.POLICIES',self.policies)
+        p.start();self.addCleanup(p.stop)
+        Attempts(self.root)
+        r.prepare(self.root,'synthetic-rehearsal-passphrase',['fixture'],confirmed=True,now=self.now)
+        e.prepare(self.root,'synthetic-rehearsal-passphrase',['fixture'],confirmed=True,now=self.now)
+        return e
+
+    def test_authenticated_rehearsal_completion(self):
+        from privacy_guardian.verification_worker import run_rehearsal
+        e=self.prepare_rehearsal()
+        before=self.l.get(self.i)
+        r=run_rehearsal(*self.args,timeout=10,clock=lambda:self.now)
+        self.assertEqual(r['hint'],'not_found_status_hint')
+        self.assertEqual(e.status(self.root,self.v.key,now=self.now)['sequence'],2)
+        self.assertEqual(self.l.get(self.i),before)
+        self.assertEqual(run_rehearsal(*self.args,clock=lambda:self.now)['reason'],'interval_not_elapsed')
+
+    def test_authenticated_rehearsal_timeout(self):
+        from privacy_guardian.verification_worker import run_rehearsal
+        e=self.prepare_rehearsal()
+        r=run_rehearsal(*self.args,scenario='hang',timeout=0.3,clock=lambda:self.now)
+        self.assertIsNone(r['hint'])
+        self.assertEqual(r['reason'],'fixture_cancelled_or_interrupted')
+        self.assertEqual(Attempts(self.root).summary(),{'cancelled':1})
+        self.assertEqual(e.status(self.root,self.v.key,now=self.now)['sequence'],2)
+
+    def test_authenticated_rehearsal_withdrawal(self):
+        from unittest.mock import patch
+        from privacy_guardian.verification_worker import run_rehearsal
+        e=self.prepare_rehearsal()
+        e.withdraw(self.root,confirmed=True)
+        with patch('privacy_guardian.verification_deadline.run_fixture') as child:
+            with self.assertRaises(ValueError):run_rehearsal(*self.args,clock=lambda:self.now)
+            child.assert_not_called()

@@ -97,6 +97,12 @@ def status(root,key,*,now=None):
         return {'status':'fixture_state_current','sequence':data['sequence'],'external_authorized':False}
     except Exception:return {'status':'unavailable','sequence':None,'external_authorized':False}
 
+def require_selected(root,key,broker_id,*,now):
+    root=Path(root).resolve()
+    with locked(root):
+        data=read(root,key,now)
+        if broker_id not in data['snapshot']['policies']:raise ValueError('Broker not selected')
+
 def transition(root,key,broker_id,listing_key,broker_key,*,now,action,reservation=None,outcome=None):
     """Trusted synthetic callers only; no network or identity disclosure."""
     root=Path(root).resolve()
