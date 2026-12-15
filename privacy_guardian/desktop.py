@@ -1582,6 +1582,7 @@ class App:
         ttk.Button(auditbar,text='Authenticate local databases',command=self.authenticate_databases).pack(side='left',padx=4)
         ttk.Button(auditbar,text='Scheduled run history',command=self.show_run_history).pack(side='left',padx=4)
         ttk.Button(auditbar,text='Compare recovery copy',command=self.compare_recovery_copy).pack(side='left',padx=4)
+        ttk.Button(auditbar,text='Compare operational backup',command=self.compare_operational_backup).pack(side='left',padx=4)
         self.health_text=tk.StringVar(value='Run diagnostics to inspect local database integrity and procedure freshness.')
         ttk.Label(self.maintenance,textvariable=self.health_text,wraplength=930,justify='left').pack(anchor='w',pady=8)
         ttk.Label(self.maintenance,text='Diagnostics do not verify live broker integrations or provider credentials. Passphrase change keeps the same data encryption key, and old backups retain their previous passphrase. Close other instances and make a verified backup first.',wraplength=930).pack(anchor='w',pady=12)
@@ -1599,6 +1600,26 @@ class App:
             from .recovery_rehearsal import compare
             self.health_text.set(json.dumps(compare(self.core.root,Path(destination),old,new,confirmed=True),indent=2))
         except Exception:messagebox.showerror('Recovery comparison','Comparison rejected or data differs. Do not activate this copy.')
+    def compare_operational_backup(self):
+        if not self.core.is_paused():
+            return messagebox.showinfo('Backup comparison','Pause external actions in Removal plan first. Close other instances and stop scheduled reviews.',parent=self.w)
+        if not messagebox.askyesno('Offline backup comparison','Confirm all other instances and scheduled reviews are stopped. Compare an authenticated operational backup with this paused data directory? Neither directory will be modified or activated.',parent=self.w):return
+        source=filedialog.askdirectory(parent=self.w,title='Choose authenticated PG-BACKUP-3 backup folder')
+        if not source:return
+        old=self.ask_secret('Backup vault passphrase')
+        if old is None:return
+        current=self.ask_secret('Current vault passphrase')
+        if current is None:return
+        self.health_text.set('Backup comparison not completed. No activation authorized.')
+        try:
+            report=self.core.compare_operational_backup(Path(source),old,current,confirmed=True)
+            labels={'unchanged':'Unchanged','different':'Different','backup_only':'Only in backup','current_only':'Only in current data'}
+            rows=['Operational backup comparison — inspection only']
+            rows.extend(f"{name}: {labels[state]}" for name,state in report['members'].items())
+            rows.extend(['','Current consent and request reconciliation are required even if every member is unchanged.','No activation, merge or external action authorized.'])
+            self.health_text.set('\n'.join(rows))
+        except Exception:
+            messagebox.showerror('Backup comparison','Comparison rejected. Check the passphrases, authenticated backup format and offline data state. Do not activate the backup.',parent=self.w)
     def authenticate_databases(self):
         def run(v):
             import json

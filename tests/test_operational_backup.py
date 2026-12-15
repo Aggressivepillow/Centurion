@@ -84,3 +84,18 @@ class OperationalBackupTests(unittest.TestCase):
         with self.assertRaises(ValueError):compare_recovery(backup,backup,self.secret,self.secret)
         (self.root/'delivery.db-wal').touch()
         with self.assertRaises(ValueError):compare_recovery(backup,self.root,self.secret,self.secret)
+
+    def test_desktop_comparison_requires_pause_and_confirmation(self):
+        from unittest.mock import patch
+        backup=self.base/'backup'
+        create_backup(self.root,backup,self.secret,include_operations=True)
+        compare=self.c.compare_operational_backup
+        with self.assertRaises(ValueError):compare(backup,self.secret,self.secret,confirmed=True)
+        self.c.set_paused(True,confirmed=True)
+        with self.assertRaises(ValueError):compare(backup,self.secret,self.secret)
+        result=compare(backup,self.secret,self.secret,confirmed=True)
+        self.assertFalse(result['activation_authorized'])
+        self.assertTrue(result['current_consent_review_required'])
+        self.assertTrue(self.c.is_paused())
+        with patch('privacy_guardian.recovery_comparison.compare_recovery',return_value=result),patch.object(self.c,'is_paused',side_effect=[True,False]):
+            with self.assertRaises(ValueError):compare(backup,self.secret,self.secret,confirmed=True)

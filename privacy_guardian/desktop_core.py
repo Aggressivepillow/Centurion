@@ -114,6 +114,13 @@ class DesktopCore:
         return ledger.record_excerpt(vault,exposure_id,self.broker(data['broker_id']),url,text,attested=confirmed)
     def backup_identity(self,destination,passphrase,*,include_operations=False):
         return create_backup(self.root,destination,passphrase,include_operations=include_operations)
+    def compare_operational_backup(self,backup,backup_passphrase,current_passphrase,*,confirmed=False):
+        if confirmed is not True or not self.is_paused():
+            raise ValueError('Explicit offline confirmation and paused external actions required')
+        from .recovery_comparison import compare_recovery
+        result=compare_recovery(backup,self.root,backup_passphrase,current_passphrase)
+        if not self.is_paused():raise ValueError('External action pause changed during comparison')
+        return result
     def is_paused(self):
         return paused(self.root)
     def set_paused(self,value,*,confirmed=False):
