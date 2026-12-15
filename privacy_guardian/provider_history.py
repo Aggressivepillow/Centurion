@@ -6,6 +6,7 @@ report retrieval or raw reports retained. Metadata lives in the profile payload.
 import csv
 import io
 import re
+import uuid
 from datetime import date,timedelta
 
 PROVIDERS=('incogni','pentester','other')
@@ -19,17 +20,18 @@ def today_value(today):
     if type(today) is not date:raise ValueError('Date required')
     return today
 
-def record_consent(vault,profile_id,*,adult_confirmed=False,subject_confirmed=False,local_only_confirmed=False,today=None):
+def record_consent(vault,profile_id,*,adult_confirmed=False,subject_confirmed=False,local_only_confirmed=False,today=None,expected=None):
     if adult_confirmed is not True or subject_confirmed is not True or local_only_confirmed is not True:
         raise ValueError('Adult subject explicit local-only consent required')
     today=today_value(today)
     def update(data):
+        if expected is not None and data!=expected:raise ValueError('Profile changed; refresh consent')
         if data['authorization']!='explicit_subject_consent':raise ValueError('Active adult representative profile required')
         prior=data.get('local_consent')
         if prior and today<date.fromisoformat(prior['recorded']):raise ValueError('Consent date predates previous record')
-        # Renewing expired or missing parent permission must not revive a child scope.
-        if consent_state(data,today=today)!='local_only':data.pop('case_consent',None)
-        consent={'recorded':today.isoformat(),'expires':(today+timedelta(days=90)).isoformat(),'scope':'local_history_only','attestation':'operator_records_adult_subject_permission'}
+        # Every new parent grant requires a fresh separate child grant.
+        data.pop('case_consent',None)
+        consent={'recorded':today.isoformat(),'expires':(today+timedelta(days=90)).isoformat(),'scope':'local_history_only','attestation':'operator_records_adult_subject_permission','generation':uuid.uuid4().hex}
         data['local_consent']=consent
         return dict(consent)
     return vault._update_local_profile(profile_id,update)
@@ -67,12 +69,13 @@ def parse_csv(text,*,today=None):
         return result
     except csv.Error as e:raise ValueError('Invalid CSV') from e
 
-def import_history(vault,profile_id,text,*,confirmed=False,today=None):
+def import_history(vault,profile_id,text,*,confirmed=False,today=None,expected=None):
     if confirmed is not True:raise ValueError('Explicit subject-specific history import approval required')
     today=today_value(today)
     rows=parse_csv(text,today=today)
     def update(data):
         require_local(data,today=today)
+        if expected is not None and data!=expected:raise ValueError('Profile changed; refresh history')
         prior=data.get('provider_history',[])
         existing={tuple(x[k] for k in HEADER) for x in prior}
         additions=[]

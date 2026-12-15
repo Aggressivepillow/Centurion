@@ -5,7 +5,7 @@ from .representative_cases import SCOPE,current
 
 def _row(p,*,today):
     auth=p.get('authorization')
-    if auth=='self':return {'authorization':'self','history':'not_applicable','cases':'not_applicable','history_expires':None,'cases_expires':None,'history_days':None,'case_days':None,'external_representative_authorized':False}
+    if auth=='self':return {'authorization':'self','history':'not_applicable','cases':'not_applicable','history_expires':None,'cases_expires':None,'history_days':None,'case_days':None,'history_generation':None,'case_generation':None,'external_representative_authorized':False}
     hs=consent_state(p,today=today)
     local=p.get('local_consent',{}) if auth=='explicit_subject_consent' else {}
     child=p.get('case_consent',{}) if auth=='explicit_subject_consent' else {}
@@ -15,7 +15,7 @@ def _row(p,*,today):
         return day.isoformat(),(day-today).days
     he,hd=expires(local,'local_history_only');ce,cd=expires(child,SCOPE)
     cs='unavailable' if auth!='explicit_subject_consent' else 'parent_permission_required' if hs!='local_only' else 'current' if current(p,today) else 'expired_or_not_current' if ce else 'consent_required'
-    return {'authorization':auth,'history':hs,'cases':cs,'history_expires':he,'cases_expires':ce,'history_days':hd,'case_days':cd,'external_representative_authorized':False}
+    return {'authorization':auth,'history':hs,'cases':cs,'history_expires':he,'cases_expires':ce,'history_days':hd,'case_days':cd,'history_generation':local.get('generation'),'case_generation':child.get('generation'),'external_representative_authorized':False}
 
 def status(vault,profile_id,*,today=None):
     return _row(vault.get(profile_id),today=today_value(today))

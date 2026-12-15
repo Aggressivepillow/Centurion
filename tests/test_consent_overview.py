@@ -58,3 +58,24 @@ class ConsentOverviewTests(unittest.TestCase):
         self.grant(self.day+timedelta(days=91))
         self.assertIsNone(self.v.get(self.i).get('case_consent'))
         self.assertEqual(self.status(self.day+timedelta(days=91))['cases'],'consent_required')
+
+    def test_same_day_consent_generation_and_stale_actions(self):
+        self.grant();self.child()
+        prior=self.status();old=self.v.get(self.i)
+        self.grant()
+        self.assertNotEqual(prior['history_generation'],self.status()['history_generation'])
+        self.assertEqual(self.status()['cases'],'consent_required')
+        self.child()
+        self.assertNotEqual(prior['case_generation'],self.status()['case_generation'])
+        with self.assertRaises(ValueError):overview.withdraw(self.v,self.i,'cases_only',expected=prior,confirmed=True,today=self.day)
+        with self.assertRaises(ValueError):cases.record(self.v,self.i,'apollo.io','planned',attested=True,today=self.day,expected=old)
+        with self.assertRaises(ValueError):import_history(self.v,self.i,'provider,broker_domain,reported_date,status\nincogni,example.com,2026-12-14,reported_removed\n',confirmed=True,today=self.day,expected=old)
+        self.assertEqual(cases.cases(self.v,self.i,today=self.day),[])
+        with self.assertRaises(ValueError):active_self(self.v,self.i)
+    def test_parent_generation_mismatch_cannot_authorize_child(self):
+        self.grant();self.child()
+        old=self.v.get(self.i)['case_consent']
+        self.grant()
+        self.v._update_local_profile(self.i,lambda p:p.update(case_consent=old))
+        self.assertFalse(cases.status(self.v,self.i,today=self.day)['current'])
+        with self.assertRaises(ValueError):cases.cases(self.v,self.i,today=self.day)

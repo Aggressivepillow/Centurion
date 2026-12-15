@@ -1,5 +1,6 @@
 """Adult subject-reported privacy cases; no external representative authorization."""
 from datetime import date,timedelta
+import uuid
 from .provider_history import consent_state,today_value
 from .planning import ROUTES
 from .operations import PROCEDURES as FORMS
@@ -12,24 +13,27 @@ CHECK_OUTCOMES=('subject_reported_not_found','subject_reported_possible_reappear
 def current(p,today):
     if consent_state(p,today=today)!='local_only':return False
     c=p.get('case_consent',{})
-    return c.get('scope')==SCOPE and date.fromisoformat(c['recorded'])<=today<date.fromisoformat(c['expires'])
+    return (c.get('scope')==SCOPE and c.get('parent_generation')==p['local_consent'].get('generation')
+            and date.fromisoformat(p['local_consent']['recorded'])<=date.fromisoformat(c['recorded'])<=today<date.fromisoformat(c['expires'])<=date.fromisoformat(p['local_consent']['expires']))
 
-def grant(vault,i,*,adult_confirmed=False,subject_confirmed=False,scope_confirmed=False,today=None):
+def grant(vault,i,*,adult_confirmed=False,subject_confirmed=False,scope_confirmed=False,today=None,expected=None):
     if adult_confirmed is not True or subject_confirmed is not True or scope_confirmed is not True:
         raise ValueError('Explicit adult subject permission for local case records required')
     today=today_value(today)
     def update(p):
+        if expected is not None and p!=expected:raise ValueError('Profile changed; refresh consent')
         if consent_state(p,today=today)!='local_only':raise ValueError('Current local history consent required first')
         old=p.get('case_consent')
         if old and today<date.fromisoformat(old['recorded']):raise ValueError('Stale consent')
-        c={'scope':SCOPE,'recorded':today.isoformat(),'expires':min(today+timedelta(days=90),date.fromisoformat(p['local_consent']['expires'])).isoformat()}
+        c={'scope':SCOPE,'generation':uuid.uuid4().hex,'parent_generation':p['local_consent'].get('generation'),'recorded':today.isoformat(),'expires':min(today+timedelta(days=90),date.fromisoformat(p['local_consent']['expires'])).isoformat()}
         p['case_consent']=c
         return dict(c)
     return vault._update_local_profile(i,update)
 
-def withdraw(vault,i,*,confirmed=False):
+def withdraw(vault,i,*,confirmed=False,expected=None):
     if confirmed is not True:raise ValueError('Explicit withdrawal required')
     def update(p):
+        if expected is not None and p!=expected:raise ValueError('Profile changed; refresh consent')
         p.pop('case_consent',None)
     return vault._update_local_profile(i,update)
 
@@ -57,10 +61,11 @@ def cases(vault,i,*,today=None):
     if not current(p,today):raise ValueError('Current adult case consent required')
     return [dict(row,domain=d) for d,row in sorted(p.get('subject_cases',{}).items())]
 
-def record(vault,i,domain,state,*,attested=False,today=None):
+def record(vault,i,domain,state,*,attested=False,today=None,expected=None):
     if attested is not True or state not in STATES:raise ValueError('Explicit subject-reported status required')
     today=today_value(today)
     def update(p):
+        if expected is not None and p!=expected:raise ValueError('Profile changed; refresh cases')
         if not current(p,today):raise ValueError('Current adult case consent required')
         store=p.setdefault('subject_cases',{})
         prior=store.get(domain)
@@ -83,12 +88,13 @@ def record(vault,i,domain,state,*,attested=False,today=None):
     return vault._update_local_profile(i,update)
 
 
-def record_check(vault,i,domain,outcome,*,attested=False,subject_confirmed=False,today=None):
+def record_check(vault,i,domain,outcome,*,attested=False,subject_confirmed=False,today=None,expected=None):
     """Record the adult's own reported inspection, not independent evidence."""
     if attested is not True or subject_confirmed is not True or outcome not in CHECK_OUTCOMES:
         raise ValueError('Explicit subject-reported inspection and permission required')
     today=today_value(today)
     def update(p):
+        if expected is not None and p!=expected:raise ValueError('Profile changed; refresh cases')
         if not current(p,today):raise ValueError('Current adult case consent required')
         row=p.get('subject_cases',{}).get(domain)
         if not row or row['state']!='subject_reported_completed':
