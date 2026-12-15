@@ -1,0 +1,94 @@
+name: Historical Windows vault compatibility
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-historical-vault.yml'
+      - 'scripts/historical_vault_fixture.py'
+      - 'privacy_guardian/vault.py'
+      - 'privacy_guardian/local_keys.py'
+      - 'privacy_guardian/local_storage.py'
+      - 'requirements-lock-windows.txt'
+      - 'requirements.txt'
+      - 'requirements-constraints.txt'
+permissions:
+  contents: read
+jobs:
+  compatibility:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: current
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          ref: 9a7d3ade9fd2d72b911e6a41aacfaee74abd438c
+          path: historical
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.12.10'
+          architecture: x64
+      - name: Prepare historical hash-verified runtime
+        shell: pwsh
+        working-directory: historical
+        run: |
+          python -m venv .compat-env
+          if ($LASTEXITCODE -ne 0) { throw 'Historical venv failed' }
+          $py = ".\.compat-env\Scripts\python.exe"
+          & $py -m pip download --only-binary=:all: --no-deps --require-hashes -r requirements-lock-windows.txt --dest .verified-wheels
+          if ($LASTEXITCODE -ne 0) { throw 'Historical wheel verification failed' }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: 'pip==26.3.1'
+          if ($LASTEXITCODE -ne 0) { throw 'Historical pip install failed' }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Historical runtime install failed' }
+          & $py -m pip check
+          if ($LASTEXITCODE -ne 0) { throw 'Historical runtime check failed' }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
+        with:
+          python-version: '3.14.11'
+          architecture: x64
+      - name: Prepare current hash-verified runtime
+        shell: pwsh
+        working-directory: current
+        run: |
+          python -m venv .compat-env
+          if ($LASTEXITCODE -ne 0) { throw 'Current venv failed' }
+          $py = ".\.compat-env\Scripts\python.exe"
+          & $py -m pip download --only-binary=:all: --no-deps --require-hashes -r requirements-lock-windows.txt --dest .verified-wheels
+          if ($LASTEXITCODE -ne 0) { throw 'Current wheel verification failed' }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: 'pip==26.3.1'
+          if ($LASTEXITCODE -ne 0) { throw 'Current pip install failed' }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Current runtime install failed' }
+          & $py -m pip check
+          if ($LASTEXITCODE -ne 0) { throw 'Current runtime check failed' }
+      - name: Exercise real historical and current vault implementations
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $old = (Resolve-Path historical).Path
+          $new = (Resolve-Path current).Path
+          if ((git -C $old rev-parse HEAD) -cne '9a7d3ade9fd2d72b911e6a41aacfaee74abd438c' -or (git -C $new rev-parse HEAD) -cne $env:GITHUB_SHA) { throw 'Source mismatch' }
+          $helper = Join-Path $new 'scripts/historical_vault_fixture.py'
+          $root = Join-Path $env:RUNNER_TEMP ('pg-cross-runtime-'+[Guid]::NewGuid().ToString('N'))
+          [void](New-Item -ItemType Directory -Path $root)
+          function Invoke-Phase([string]$source,[string]$phase,[string]$runtime) {
+              Push-Location $source
+              try {
+                  & (Join-Path $source '.compat-env/Scripts/python.exe') -I $helper $root $phase $runtime
+                  if ($LASTEXITCODE -ne 0) { throw "Compatibility phase failed: $phase" }
+              } finally { Pop-Location }
+          }
+          try {
+              Invoke-Phase $old 'create' '3.12.10'
+              Invoke-Phase $new 'upgrade' '3.14.11'
+              Invoke-Phase $old 'rollback' '3.12.10'
+              Invoke-Phase $new 'verify' '3.14.11'
+              'Historical and current synthetic vault round-trip passed.' | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
+          } finally {
+              Remove-Item -LiteralPath $root -Recurse -Force
+          }
