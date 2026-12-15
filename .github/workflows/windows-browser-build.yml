@@ -10,6 +10,8 @@ on:
       - 'deploy/windows/manage-install.ps1'
       - 'scripts/benchmark-windows-executable.ps1'
       - 'scripts/inventory-windows-native.ps1'
+      - 'scripts/test-windows-install-lifecycle.ps1'
+      - 'scripts/install_lifecycle_fixture.py'
       - 'requirements-browser.txt'
       - 'requirements-build.txt'
       - 'requirements-oauth.txt'
@@ -129,6 +131,10 @@ jobs:
           } finally {
             Remove-Item -LiteralPath $sentinel -ErrorAction SilentlyContinue
           }
+      - name: Test side-by-side upgrade and rollback with encrypted fixture
+        shell: pwsh
+        run: |
+          ./scripts/test-windows-install-lifecycle.ps1 -Bundle installer-bundle -SourceCommit $env:GITHUB_SHA
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: PrivacyGuardian-Windows-x64-browser-install-bundle
