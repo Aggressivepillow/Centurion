@@ -35,9 +35,17 @@ def queue(root,vault,now=None):
         rows.append({'kind':'email_review' if active else 'authorization_review',
                      'id':item['id'],'state':item['state'] if active else 'authorization_unavailable','due':item['next_review'] if active else None})
     if (root/'exposures.vault').exists():
-        for item in ExposureLedger(root/'exposures.vault',vault.key).list(vault,now):
+        ledger=ExposureLedger(root/'exposures.vault',vault.key)
+        from .verification_enrollment import due_entry
+        from .registry import Registry
+        brokers={b.id:b for b in Registry(root/'registry.db').list()} if (root/'registry.db').is_file() else {}
+        for item in ledger.list(vault,now):
             if item['due']:
                 rows.append({'kind':'listing_review','id':item['id'],'state':item['state'],'due':item['next_review']})
+                data=ledger.get(item['id'])
+                broker=brokers.get(data['broker_id'])
+                if broker is not None and due_entry(data['profile_id'],vault.get(data['profile_id']),item['id'],data,broker,now=now):
+                    rows.append({'kind':'enrolled_listing_review','id':item['id'],'state':'local_enrollment_due','due':item['next_review']})
         from .listing_verification import all_followup_rows
         from .registry import Registry
         if (root/'registry.db').is_file():

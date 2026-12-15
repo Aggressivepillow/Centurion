@@ -46,3 +46,31 @@ class EnrollmentTests(unittest.TestCase):
         other=self.l.add(self.v,self.p,self.c.broker('apollo'),'https://apollo.io/other',attrs,attested=True,now=self.now)
         self.assertFalse(e.status(*self.args[:-1],other,now=self.now)['current'])
         self.assertFalse(e.status(*self.args[:-1],other,now=self.now)['external_authorized'])
+
+    def test_due_queue_and_background_parity(self):
+        from privacy_guardian.review_queue import queue
+        from privacy_guardian.service_review import review
+        from privacy_guardian.backup_set import digest
+        from privacy_guardian.review_desk import Desk
+        self.l.record(self.v,self.i,'blocked',attested=True,now=self.now)
+        self.grant()
+        now=self.now+timedelta(days=7)
+        paths=('identity.vault','exposures.vault','registry.db','operations.db','delivery.db')
+        def check(at,expected):
+            rows=[r for r in queue(self.root,self.v,at) if r['kind']=='enrolled_listing_review']
+            self.assertEqual(len(rows),expected)
+            before={p:digest(self.root/p) for p in paths}
+            counts,actions=review(self.root,self.v.key,at,detailed=True)
+            self.assertEqual(counts['enrolled_listing_review'],expected)
+            self.assertEqual(actions['enrolled_listing_review'],expected)
+            self.assertEqual(before,{p:digest(self.root/p) for p in paths})
+            self.assertNotIn('apollo.io/fictional',str(counts))
+        check(self.now,0)
+        check(now,1)
+        desk=Desk(self.root,self.v,self.c.registry,self.c.delivery,self.c.operations)
+        snap=desk.snapshot('enrolled_listing_review',self.i,now=now)
+        self.assertEqual(snap['actions'],())
+        self.assertEqual(snap['visit'],('listing',))
+        check(self.now+timedelta(days=30),0)
+        e.withdraw(self.v,self.p,self.i,confirmed=True)
+        check(now,0)

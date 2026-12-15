@@ -4,6 +4,7 @@ This is a local planning control only. No network access or worker integration.
 """
 from datetime import datetime,timezone,timedelta
 from .listing_verification import context
+from .exposure import listing_url
 from .removal import stamp
 
 SCOPE='scheduled_head_hint_only'
@@ -43,16 +44,37 @@ def withdraw(vault,profile_id,i,*,confirmed=False):
         return p.get('verification_enrollments',{}).pop(i,None) is not None
     return vault._update_local_profile(profile_id,update)
 
+def current_entry(profile_id,profile,i,data,broker,*,now):
+    """Pure snapshot validation shared by unlocked and read-only review paths."""
+    t=stamp(now)
+    if profile.get('authorization')!='self' or data['profile_id']!=profile_id:
+        return None
+    entry=profile.get('verification_enrollments',{}).get(i)
+    if not entry or entry.get('scope')!=SCOPE or data['confidence']!='high_confidence':
+        return None
+    try:
+        broker.validate()
+        if broker.id!=data['broker_id'] or listing_url(data['url'],broker)!=data['url']:
+            return None
+        if not all(entry.get(k)==v for k,v in _binding(data,broker).items()):
+            return None
+        if not entry['recorded']<=t<entry['expires'] or data['updated']>t:
+            return None
+    except (KeyError,ValueError,TypeError):return None
+    return entry
+
+def due_entry(profile_id,profile,i,data,broker,*,now):
+    """Local reminder only, not permission to issue an external request."""
+    entry=current_entry(profile_id,profile,i,data,broker,now=now)
+    return bool(entry and data.get('next_review') and data['next_review']<=stamp(now))
+
 def status(root,vault,registry,delivery,i,*,now=None):
     now=_now(now);t=stamp(now)
     _,data,broker=context(root,vault,registry,delivery,i)
     p=vault.get(data['profile_id'])
     if p['authorization']!='self':raise ValueError('Active self profile required')
-    entry=p.get('verification_enrollments',{}).get(i)
-    current=bool(entry and entry.get('scope')==SCOPE
-                 and all(entry.get(k)==v for k,v in _binding(data,broker).items())
-                 and entry['recorded']<=t<entry['expires']
-                 and data['confidence']=='high_confidence')
+    entry=current_entry(data['profile_id'],p,i,data,broker,now=now)
+    current=entry is not None
     from .controls import require_running
     try:require_running(root);running=True
     except ValueError:running=False

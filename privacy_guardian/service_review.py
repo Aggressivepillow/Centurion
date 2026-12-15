@@ -15,8 +15,8 @@ from .controls import require_running
 from .service_credentials import load,available,NAME,MAX_BYTES
 from . import dpapi
 
-DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review','post_claim_followup')
-REVIEW_KINDS=('legacy_request_review','authorization_review','uncertain_delivery_review','confirmation_or_followup_review','post_claim_review','listing_verification','recurrence_review','identity_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review','post_claim_followup')
+DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review','post_claim_followup','enrolled_listing_review')
+REVIEW_KINDS=('legacy_request_review','authorization_review','uncertain_delivery_review','confirmation_or_followup_review','post_claim_review','listing_verification','recurrence_review','identity_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review','post_claim_followup','enrolled_listing_review')
 
 def credential_stamp(root):
     root=Path(root);require_running(root)
@@ -25,7 +25,7 @@ def credential_stamp(root):
     return (digest(root/NAME),digest(root/'identity.key'))
 
 def review(root,key,now,*,detailed=False):
-    root=Path(root);t=stamp(now);active=set();phone_due=0;adult_due=Counter()
+    root=Path(root);t=stamp(now);active=set();phone_due=0;adult_due=Counter();enrolled={}
     from .phone_privacy import profile_rows
     from .representative_cases import reminder_rows
     with closing(read_db(root/'identity.vault')) as db:
@@ -36,6 +36,7 @@ def review(root,key,now,*,detailed=False):
             adult_due.update(row['kind'] for row in reminder_rows(p,today=now.date()))
             if p['authorization']=='self':
                 active.add(i)
+                if p.get('verification_enrollments'):enrolled[i]=p
                 phone_due+=sum(row['due'] for row in profile_rows(p,now=now))
     counts=Counter(adult_due);actions=Counter(adult_due)
     counts['phone_privacy_review']=phone_due;actions['phone_privacy_review']=phone_due
@@ -61,6 +62,7 @@ def review(root,key,now,*,detailed=False):
             if not row or _open(k,row[0],b'pg-exposure-keycheck-v1')!=b'ready':raise ValueError('Invalid exposure key')
             tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
             # Separate derived post-claim reminders, not new ledger writes.
+            from .verification_enrollment import due_entry
             from .registry import Broker
             from .listing_verification import classify_snapshot,ClaimIndex
             with closing(read_db(root/'registry.db')) as reg:
@@ -89,6 +91,10 @@ def review(root,key,now,*,detailed=False):
                     if data['profile_id'] in active and data['next_review'] and data['next_review']<=t:
                         counts[kind]+=1
                         if kind=='listing_review':
+                            broker=brokers.get(data['broker_id'])
+                            profile=enrolled.get(data['profile_id'])
+                            if broker is not None and profile is not None and due_entry(data['profile_id'],profile,i,data,broker,now=now):
+                                counts['enrolled_listing_review']+=1;actions['enrolled_listing_review']+=1
                             if data['confidence']!='high_confidence':actions['identity_review']+=1
                             elif data['state'] in ('operator_observed_absent','observed_recurrence'):actions['recurrence_review']+=1
                             else:actions['listing_verification']+=1

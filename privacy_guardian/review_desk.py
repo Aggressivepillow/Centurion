@@ -50,6 +50,11 @@ class Desk:
             broker=next(b for b in self.registry.list() if b.id==data['broker_id'])
             listing_url(data['url'],broker);label=broker.name
             actions=('blocked','uncertain');visit=('listing',)
+        elif kind=='enrolled_listing_review':
+            from .listing_verification import context
+            _,data,broker=context(self.root,self.vault,self.registry,self.delivery,i)
+            label=broker.name+' — enrolled local reminder; scheduled network checks disabled'
+            visit=('listing',)
         elif kind=='post_claim_followup':
             from .listing_verification import context
             _,data,broker=context(self.root,self.vault,self.registry,self.delivery,i)
