@@ -2447,6 +2447,10 @@ def main():
         ui_window=tk.Tk();ui_window.withdraw()
         try:recovery_ui_smoke(ui_window,App)
         finally:ui_window.destroy()
+        from .packaged_private_ui_smoke import run as private_ui_smoke
+        private_window=tk.Tk();private_window.withdraw()
+        try:private_ui_smoke(private_window,App)
+        finally:private_window.destroy()
         return
     window=tk.Tk()
     App(window,DesktopCore(a.root))
