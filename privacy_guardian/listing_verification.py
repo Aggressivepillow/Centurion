@@ -99,7 +99,7 @@ def classify_snapshot(i,data,broker,requests,cases,observations,*,now):
         if data['confidence']!='high_confidence':status='identity_review_required'
         elif data['state'] in ('observed_recurrence','observed_present') and claim<data['updated']<=t:status='presence_observed_after_claim'
         elif data['state']=='operator_observed_absent' and last==data['updated'] and first:
-            if last<stamp(now-timedelta(days=30)):status='absence_recheck_due'
+            if last<=stamp(now-timedelta(days=30)):status='absence_recheck_due'
             elif datetime.fromisoformat(last)-datetime.fromisoformat(first)>=timedelta(days=1):status='repeated_operator_observed_absence'
             else:status='single_operator_observed_absence'
         else:status='post_claim_listing_review_required'

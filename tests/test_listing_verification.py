@@ -35,6 +35,10 @@ class VerificationTests(unittest.TestCase):
         r=self.status(2)
         self.assertEqual(r['status'],'repeated_operator_observed_absence')
         self.assertFalse(r['backend_deletion_verified'])
+        self.assertEqual(self.status(31)['status'],'repeated_operator_observed_absence')
+        boundary=self.status(32)
+        self.assertEqual(boundary['status'],'absence_recheck_due')
+        self.assertTrue(boundary['followup_is_due'])
         self.assertEqual(self.status(33)['status'],'absence_recheck_due')
     def test_blocked_resets_and_legacy_not_counted(self):
         self.claim();self.record(1);self.record(2,'access_blocked')
