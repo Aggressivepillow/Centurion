@@ -7,6 +7,7 @@ from .operations import PROCEDURES
 # Separate exact-host allowlist for outbound browser handoffs. Third-party
 # portals are deliberately permitted only for their reviewed procedure.
 FORM_HOSTS={
+    'syncme-remove-info':'sync.me',
     'adstra-privacy':'privacy.adstradata.com',
     "datonics-privacy":"www.datonics.com",
     "lotame-privacy":"legal.epsilon.com",

@@ -4,6 +4,20 @@ from pathlib import Path
 from .exposure import ExposureLedger,active_self,listing_url
 
 LEADS={
+ "peoplewhiz.com":{
+    "form":"https://www.peoplewhiz.com/remove-my-info",
+    "source":"https://databrokerfiles.com/people-search-opt-out-list",
+    "secondary":"https://support.norton.com/sp/en/us/home/current/solutions/v2023040613553951",
+    "note":"Independent November 2026 review and Norton guidance identify a record-selection route; identity verification may be required. Direct official form retrieval failed December 15. Check current requirements and scope manually, never upload identity documents into Privacy Guardian. No automated submission.",
+    "research_date":"2026-12-15","evidence_level":"secondary_corroborated","official_policy_access":"unavailable","live_form_verified":False
+ },
+ "usa-people-search.com":{
+    "form":"https://www.usa-people-search.com/removal",
+    "source":"https://github.com/cvs0/data-brokers-list/blob/main/opt-outs.csv",
+    "secondary":"https://www.pa.gov/content/dam/copapwp-pagov/en/pccd/documents/victim-services/documents/2023-stop-conference/digital_exhaust_guide-law_enforcement_partners_version_2.0_final.pdf",
+    "note":"October 29 secondary review reports the older manage page redirects to this removal page. Historical Pennsylvania guidance lists the manage route. Current direct retrieval failed December 15; current form, eligibility and scope remain unverified. Do not confuse similarly named domains. No automated submission.",
+    "research_date":"2026-12-15","evidence_level":"secondary_corroborated","official_policy_access":"unavailable","live_form_verified":False
+ },
  "radaris.com":{
     "form":"https://radaris.com/control-privacy",
     "source":"https://databrokerfiles.com/radaris-opt-out",

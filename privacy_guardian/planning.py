@@ -9,6 +9,7 @@ from .request_reconciliation import listing_cases,related_cases
 
 # Exact explicitly mapped domains only; no fuzzy brand matching or imported URLs.
 ROUTES={
+    'sync.me':('form','syncme-remove-info'),
     'adstradata.com':('form','adstra-privacy'),
     "datonics.com":('form',"datonics-privacy"),
     "lotame.com":('form',"lotame-privacy"),
