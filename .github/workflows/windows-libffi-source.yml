@@ -7,6 +7,7 @@ on:
       - '.github/workflows/windows-libffi-source.yml'
       - 'scripts/libffi_source_candidate.py'
       - 'scripts/build-libffi-source.sh'
+      - '.gitattributes'
 permissions:
   contents: read
 jobs:
@@ -50,6 +51,19 @@ jobs:
           Invoke-WebRequest -Uri 'https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz' -OutFile libffi-source.tar.gz
       - name: Verify and extract pinned source
         run: python -m scripts.libffi_source_candidate extract libffi-source.tar.gz libffi-rebuild
+      - name: Retrieve pinned upstream test helpers
+        uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          repository: libffi/libffi
+          ref: 0051b11c99779f8aa9ea912919c8421dea3e7a24
+          path: libffi-upstream-ci
+          sparse-checkout: .ci
+          persist-credentials: false
+      - name: Verify upstream helper identities and shell line endings
+        shell: pwsh
+        run: |
+          python -m scripts.libffi_source_candidate helpers libffi-upstream-ci scripts/build-libffi-source.sh
+          if ($LASTEXITCODE -ne 0) { throw 'Helper preflight failed' }
       - uses: egor-tensin/setup-cygwin@9d87facad6e2e0dc56614ec6edf86dbc60dcda39
         with:
           platform: x64
@@ -59,7 +73,7 @@ jobs:
           arch: amd64
       - name: Compile from source and run upstream tests
         shell: C:\tools\cygwin\bin\bash.exe --login --norc -eo pipefail -o igncr '{0}'
-        run: bash "$(cygpath "$GITHUB_WORKSPACE")/scripts/build-libffi-source.sh"
+        run: bash -o igncr "$(cygpath "$GITHUB_WORKSPACE")/scripts/build-libffi-source.sh"
       - name: Record exact source-build identity
         run: python -m scripts.libffi_source_candidate evidence libffi-rebuild libffi-rebuild/libffi-8.dll libffi-rebuild/build-proof.json
       - name: Qualify rebuilt DLL in isolated application and interpreter

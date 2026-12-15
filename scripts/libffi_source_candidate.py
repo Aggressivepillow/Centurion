@@ -6,6 +6,8 @@ from pathlib import Path,PurePosixPath
 import re
 import shutil
 import sys
+import hashlib
+import subprocess
 import tarfile
 from scripts.libffi_candidate import SOURCE_SHA,SOURCE_COMMIT,digest,verify_input
 
@@ -50,12 +52,26 @@ def evidence(root,dll,output):
         'production_approved':False,'reproducible_build_verified':False}
     with output.open('x',encoding='utf-8') as f:json.dump(proof,f,indent=2)
 
+def helpers(root,script):
+    actual=subprocess.check_output(['git','-C',str(root),'rev-parse','HEAD'],text=True).strip()
+    if actual!=SOURCE_COMMIT:raise ValueError('Upstream helper commit mismatch')
+    pins={'.ci/ar-lib':'0baa4f607608a8e07a0e2be8ae0735791a9b1a68','.ci/site.exp':'2e3f7660b5fad643fc090e7807707e44856eaad6'}
+    for name,expected in pins.items():
+        p=root/name
+        raw=p.read_bytes().replace(b'\r\n',b'\n')
+        blob=hashlib.sha1(('blob '+str(len(raw))+'\0').encode('ascii')+raw).hexdigest()
+        if blob!=expected:raise ValueError('Upstream helper blob mismatch')
+        p.write_bytes(raw)
+    if b'\r' in script.read_bytes():raise ValueError('Source build script must use LF line endings')
+
 def main():
     p=argparse.ArgumentParser();sub=p.add_subparsers(dest='action',required=True)
     e=sub.add_parser('extract');e.add_argument('archive',type=Path);e.add_argument('dest',type=Path)
+    h=sub.add_parser('helpers');h.add_argument('root',type=Path);h.add_argument('script',type=Path)
     q=sub.add_parser('evidence')
     for x in ('root','dll','output'):q.add_argument(x,type=Path)
     a=p.parse_args()
     if a.action=='extract':extract(a.archive,a.dest)
+    elif a.action=='helpers':helpers(a.root,a.script)
     else:evidence(a.root,a.dll,a.output)
 if __name__=='__main__':main()

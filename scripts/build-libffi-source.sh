@@ -10,10 +10,13 @@ export PATH="$vc:$PATH"
 test -f "$vc/cl.exe"
 test -f "$vc/link.exe"
 test -f "$vc/ml64.exe"
-chmod +x configure msvcc.sh
-arwrapper="$PWD/ar-lib"
-if test -f .ci/ar-lib; then arwrapper="$PWD/.ci/ar-lib"; fi
+find . -type f \( -name '*.sh' -o -name configure -o -name config.guess -o -name config.sub -o -name install-sh -o -name missing -o -name compile -o -name depcomp -o -name ltmain.sh -o -name ar-lib \) -exec chmod +x {} +
+ci="$(cygpath "$GITHUB_WORKSPACE")/libffi-upstream-ci/.ci"
+# The distribution tarball need not include upstream CI helper files.
+# The companion checkout is pinned and validated before this script runs.
+arwrapper="$ci/ar-lib"
 test -f "$arwrapper"
+test -f "$ci/site.exp"
 chmod +x "$arwrapper"
 {
   uname -a
@@ -24,6 +27,7 @@ chmod +x "$arwrapper"
   make --version
   command -v cl
   command -v link
+  sha256sum "$arwrapper" "$ci/site.exp"
 } > "$root/toolchain.txt"
 ./configure --enable-shared --build=x86_64-w64-mingw32 --host=x86_64-w64-mingw32 \
   --disable-docs CC="$PWD/msvcc.sh -m64" CXX="$PWD/msvcc.sh -m64" \
@@ -36,7 +40,7 @@ test "${#dlls[@]}" -eq 1
 cp "${dlls[0]}" "$root/libffi-8.dll"
 # Match upstream testsuite setup. Require the actual make check exit status.
 cp "${dlls[0]}" x86_64-w64-mingw32/testsuite/
-TERM=none DEJAGNU="$PWD/.ci/site.exp" BOARDSDIR="$PWD/.ci" GCC_COLORS= make check 2>&1 | tee "$root/check.log"
+TERM=none DEJAGNU="$ci/site.exp" BOARDSDIR="$ci" GCC_COLORS= make check 2>&1 | tee "$root/check.log"
 # Check the summary explicitly: do not pass on a silent or empty suite.
 mapfile -t summaries < <(find . -name libffi.sum -type f)
 test "${#summaries[@]}" -eq 1
