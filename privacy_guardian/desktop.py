@@ -259,6 +259,7 @@ class App:
         if not profile:return messagebox.showinfo('Privacy service','Select an active self profile first.')
         item=service(self.service_choice.get())
         if not messagebox.askyesno('Privacy service',item.instruction+'\n\nConfirm this concerns your own information/account and you reviewed the consequences?'):return
+        if item.id=='california-drop' and not messagebox.askyesno('California eligibility','Confirm you are currently an eligible California resident and will complete verification only on the official state site. If unsure, cancel and review CalPrivacy guidance separately.'):return
         from .service_cases import FIXED_TARGETS
         url=FIXED_TARGETS.get(item.id) or self.ask_secret('Provider or source HTTPS URL (no query, fragment, credentials or secret links)')
         if not url:return

@@ -13,6 +13,10 @@ class Service:
     verification: str
 
 CATALOG=(
+    Service('california-drop','California DROP — eligible California residents only','centralized_deletion_request',
+            'https://privacy.ca.gov/drop/',
+            'Free official California service for eligible California residents only. Personally confirm your current eligibility; complete residency verification and any request directly with CalPrivacy. Never enter government verification answers or documents into Privacy Guardian.',
+            'Review the actual status in your own DROP account. Different broker outcomes and exemptions apply; no claim of universal or backend deletion.'),
     Service("freeze-equifax","Equifax security freeze","credit_freeze","https://www.equifax.com/personal/credit-report-services/credit-freeze","Review the free security freeze, not a paid credit lock. Place or lift it yourself; a freeze can affect your own new credit applications. Record only after checking actual status.","Confirm this bureau shows a freeze in place. If lifted, record review_required and recheck promptly."),
     Service("freeze-experian","Experian security freeze","credit_freeze","https://www.experian.com/help/credit-freeze/","Use the free security freeze option, not paid credit monitoring or CreditLock. Review consequences before acting.","Confirm this bureau shows a freeze in place; if lifted record review_required."),
     Service("freeze-transunion","TransUnion security freeze","credit_freeze","https://www.transunion.com/credit-freeze","Review the free security freeze and temporary lift choices. No paid subscription needed.","Confirm this bureau shows a freeze in place; if lifted record review_required."),
@@ -68,10 +72,11 @@ def service(service_id):
 
 def draft(service_id,*,authorized=False,confirmed=False):
     item=service(service_id)
-    if not authorized: raise ValueError('Subject authorization required')
-    if item.scope=='account_closure' and not confirmed:
-        raise ValueError('Explicit review of account closure consequences required')
+    if authorized is not True: raise ValueError('Subject authorization required')
+    if item.scope in ('account_closure','centralized_deletion_request') and confirmed is not True:
+        raise ValueError('Explicit consequence or eligibility review required')
     messages={
+        'centralized_deletion_request':'Eligible California residents may review the official DROP service and submit their own request manually.',
         'credit_freeze':'Review and manage your own free security freeze directly with the credit bureau.',
         'credit_report_review':'Inspect your own free credit report directly through the authorized service.',
         'identity_recovery_review':'Review official identity theft recovery guidance and act personally as appropriate.',
