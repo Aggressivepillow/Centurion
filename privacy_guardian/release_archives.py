@@ -66,6 +66,18 @@ def inspect_archive(path,role,commit,expected_digest,manifest_digest):
             if name!=item.filename or name.casefold() in seen or item.is_dir() or item.flag_bits&1 or stat.S_IFMT(item.external_attr>>16) not in (0,stat.S_IFREG) or item.external_attr&0x400:
                 raise ValueError('Unsafe or duplicate archive member')
             seen.add(name.casefold());names[name]=item
+        # The ZIP contains files only. Check all implicit directories as well:
+        # a file must never be an ancestor of another file, even on a
+        # case-insensitive filesystem. Reject inconsistent directory casing.
+        directories={}
+        for name in names:
+            parts=name.split('/')
+            for i in range(1,len(parts)):
+                parent='/'.join(parts[:i])
+                folded=parent.casefold()
+                if folded in seen or (folded in directories and directories[folded]!=parent):
+                    raise ValueError('Conflicting archive directory path')
+                directories[folded]=parent
         manifest_name=prefix+MANIFEST
         if manifest_name not in names or names[manifest_name].file_size>integrity.MAX_MANIFEST:raise ValueError('Missing or oversized manifest')
         raw=z.read(manifest_name)
