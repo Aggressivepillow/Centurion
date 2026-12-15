@@ -24,3 +24,35 @@ class PrivateResearchExpansionTests(unittest.TestCase):
     def test_peekyou_not_promoted_from_stale_guides(self):
         self.assertIsNone(lead('peekyou.com'))
         self.assertNotIn('peekyou.com',ROUTES)
+
+    def test_dec15_research_expansion_remains_unmapped_and_time_bounded(self):
+        from tempfile import TemporaryDirectory
+        from pathlib import Path
+        from privacy_guardian.registry import Registry
+        from privacy_guardian.discovery_workbench import routes
+        from privacy_guardian.procedure_queue import catalog
+        from privacy_guardian.verification_policy import POLICIES
+        with TemporaryDirectory() as t:
+            root=Path(t);registry=Registry(root/'registry.db');registry.seed()
+            selected={'radaris.com','peoplelooker.com'}
+            for domain in selected:
+                row=lead(domain)
+                self.assertEqual(row['classification'],'unverified_research_lead')
+                self.assertFalse(row['submission_enabled'])
+                self.assertFalse(row['live_form_verified'])
+                self.assertEqual(row['official_policy_access'],'unavailable')
+                self.assertEqual(public_url(domain,row['form']),row['form'])
+                self.assertNotIn(domain,ROUTES)
+                self.assertNotIn(domain,FORM_HOSTS.values())
+            def domains(today,include=False):
+                return {b.domain for b in routes(registry,today=today,include_research=include)}
+            self.assertFalse(selected & domains(date(2026,12,14),True))
+            self.assertFalse(selected & domains(date(2026,12,15)))
+            self.assertTrue(selected <= domains(date(2026,12,15),True))
+            self.assertFalse(selected & domains(date(2027,3,16),True))
+            records=[r for r in catalog(root,registry,today=date(2026,12,15))['rows'] if r['domain'] in selected]
+            self.assertEqual(len(records),2)
+            self.assertTrue(all(r['mapped_status']=='unmapped' and r['action']=='research_candidate' for r in records))
+            self.assertFalse(POLICIES)
+        self.assertIsNone(lead('clustrmaps.com'))
+        self.assertNotIn('clustrmaps.com',ROUTES)

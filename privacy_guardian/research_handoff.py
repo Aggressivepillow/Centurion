@@ -4,6 +4,26 @@ from pathlib import Path
 from .exposure import ExposureLedger,active_self,listing_url
 
 LEADS={
+ "radaris.com":{
+    "form":"https://radaris.com/control-privacy",
+    "source":"https://databrokerfiles.com/radaris-opt-out",
+    "secondary":"https://redact.dev/data-brokers/radaris-com",
+    "note":"Independent November 29 and December 5, 2026 browser reviews corroborate the Remove My Info route for the .com people-search site. Direct retrieval failed December 15. Confirm the current site operator, record selection, scope and identity verification; do not confuse the separate .net paid removal service with the .com listing opt-out. No automated submission or verified deletion.",
+    "research_date":"2026-12-15",
+    "evidence_level":"secondary_corroborated",
+    "official_policy_access":"unavailable",
+    "live_form_verified":False
+ },
+ "peoplelooker.com":{
+    "form":"https://www.peoplelooker.com/svc/optout/search/optouts",
+    "source":"https://databrokerfiles.com/peoplelooker-opt-out",
+    "secondary":"https://footprintfacts.com/brokers/peoplelooker",
+    "note":"Independent November 29 and December 13, 2026 browser reviews corroborate a free single-record opt-out with email confirmation. Direct retrieval failed December 15. Confirm the current official scope, record and verification; additional records and property listings may need separate review. Do not infer completion for affiliated brands. No automated submission.",
+    "research_date":"2026-12-15",
+    "evidence_level":"secondary_corroborated",
+    "official_policy_access":"unavailable",
+    "live_form_verified":False
+ },
  "socialcatfish.com":{
     "form":"https://socialcatfish.com/opt-out/",
     "source":"https://databrokertracker.com/opt-out/social-catfish/",
