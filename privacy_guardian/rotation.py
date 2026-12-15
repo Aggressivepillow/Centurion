@@ -76,6 +76,8 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,inclu
         raise ValueError('Separate new destination outside the source required')
     if any((root/n).exists() or (root/n).is_symlink() for n in ('RECOVERY_REVIEW_REQUIRED','identity.key.rewrap-lock','MIGRATION_RETIRED')):
         raise ValueError('Resolve recovery or key maintenance first')
+    from .verification_attempts import require_rotation_safe
+    require_rotation_safe(root)
     old=unlock(regular(root/'identity.key'),old_passphrase)
     names=['identity.key','identity.vault']
     if (root/'exposures.vault').exists() or (root/'exposures.vault').is_symlink():names.append('exposures.vault')
@@ -86,6 +88,7 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,inclu
         if (root/'search-budget.db').exists() or (root/'search-budget.db').is_symlink():ledger_names.append('search-budget.db')
         names.extend(ledger_names)
     def source_state():
+        require_rotation_safe(root)
         for optional in ('exposures.vault',*(['search-budget.db'] if include_operations else [])):
             if ((root/optional).exists() or (root/optional).is_symlink())!=(optional in names):raise ValueError('Source membership changed')
         result={n:digest(root/n) for n in names}

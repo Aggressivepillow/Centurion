@@ -65,3 +65,15 @@ class CutoverTests(unittest.TestCase):
         for r in (self.root,self.dest):
             with self.assertRaises(ValueError):require_running(r)
             with self.assertRaises(ValueError):set_paused(r,False,confirmed=True)
+
+    def test_attempt_ledger_blocks_cutover_before_pending(self):
+        from privacy_guardian.verification_attempts import Attempts
+        from datetime import datetime,timezone
+        a=Attempts(self.root)
+        a.reserve('a'*64,'b'*64,now=datetime(2026,12,14,tzinfo=timezone.utc),interval_days=7)
+        before=digest(self.root/'verification-attempts.db')
+        with self.assertRaisesRegex(ValueError,'attempt history'):self.run_cutover()
+        self.assertFalse(self.dest.exists())
+        self.assertFalse(paused(self.root))
+        self.assertFalse((self.root/PENDING).exists())
+        self.assertEqual(before,digest(self.root/'verification-attempts.db'))

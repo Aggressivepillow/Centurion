@@ -29,6 +29,8 @@ def marker(root,name,text,*,existing_ok=False):
     sync_dir(root)
 
 def fingerprint(root):
+    from .verification_attempts import require_rotation_safe
+    require_rotation_safe(root)
     names=REQUIRED|{n for n in OPTIONAL if present(root,n)}
     values={n:digest(root/n) for n in sorted(names)}
     for n in names-{'identity.key'}:

@@ -71,3 +71,21 @@ class RotationTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.rotate()
         self.assertFalse(self.dest.exists())
         self.assertEqual(digest(self.root/'exposures.vault'),before)
+
+    def test_attempt_history_prevents_rotation(self):
+        from privacy_guardian.verification_attempts import Attempts
+        a=Attempts(self.root)
+        a.reserve('a'*64,'b'*64,now=datetime(2026,12,14,tzinfo=timezone.utc),interval_days=7)
+        names=('identity.key','identity.vault','verification-attempts.db')
+        before={n:digest(self.root/n) for n in names}
+        with self.assertRaisesRegex(ValueError,'attempt history'):
+            self.rotate()
+        with self.assertRaisesRegex(ValueError,'attempt history'):
+            self.v.rotate(b'x'*32)
+        self.assertFalse(self.dest.exists())
+        self.assertEqual(before,{n:digest(self.root/n) for n in names})
+
+    def test_orphan_attempt_sidecar_blocks_rotation(self):
+        (self.root/'verification-attempts.db-wal').touch()
+        with self.assertRaisesRegex(ValueError,'attempt history'):self.rotate()
+        self.assertFalse(self.dest.exists())

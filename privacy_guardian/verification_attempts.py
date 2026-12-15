@@ -23,6 +23,12 @@ def opaque(value):
         raise ValueError('Opaque keyed digest required')
     return value
 
+def require_rotation_safe(root):
+    """Opaque prior-key attempt digests cannot be reconstructed for rotation."""
+    from .controls import present
+    if any(present(root,'verification-attempts.db'+suffix) for suffix in ('','-wal','-shm','-journal')):
+        raise ValueError('Verification attempt history requires migration support before data-key rotation; retain the ledger')
+
 class Attempts:
     def __init__(self,root):
         self.path=Path(root)/'verification-attempts.db'
