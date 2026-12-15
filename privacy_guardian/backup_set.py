@@ -63,7 +63,10 @@ def check_db(path,key,exposure=False):
                         observation_data(k,i,parent,blob)
                 else:
                     for i,blob in db.execute('SELECT id,payload FROM '+table):
-                        json.loads(_open(k,blob,aad(i)))
+                        data=json.loads(_open(k,blob,aad(i)))
+                        if table=='service_cases':
+                            from .breach_remediation import validate_payload
+                            validate_payload(data)
         else:
             row=db.execute("SELECT value FROM metadata WHERE name='key_check'").fetchone()
             if not row or _open(key,row[0],CHECK_AAD)!=b'vault-ready':raise ValueError('Identity key mismatch')

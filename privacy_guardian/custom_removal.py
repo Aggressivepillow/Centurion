@@ -41,13 +41,13 @@ def _records(root,vault,profile_id,now):
     rows=[]
     for row in ledger.list(vault,now,profile_id=profile_id):
         d=ledger.get(row['id'])
-        if d['profile_id']!=profile_id:raise ValueError('Exposure scope changed')
+        if (d['profile_id'],d['broker_id'],d['state'],d['next_review'])!=(profile_id,row['broker_id'],row['state'],row['next_review']):raise ValueError('Exposure changed; refresh')
         rows.append((d['url'],'exposure',row['id'],row['state'],row['next_review'],row['due']))
     cases=ServiceCases(root,vault)
     for row in cases.list(now,profile_id=profile_id):
         if row['service_id'] not in KINDS:continue
         d=cases.get(row['id'])
-        if d['profile_id']!=profile_id or d['service_id']!=row['service_id']:raise ValueError('Case scope changed')
+        if (d['profile_id'],d['service_id'],d['state'],d['next_review'])!=(profile_id,row['service_id'],row['state'],row['next_review']):raise ValueError('Case changed; refresh')
         rows.append((d['target'],'service_case',row['id'],row['state'],row['next_review'],row['due']))
     return rows
 

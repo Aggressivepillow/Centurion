@@ -57,3 +57,38 @@ class BreachRemediationTests(unittest.TestCase):
     def test_host_validation(self):
         for host in ('example.invalid/path','user@example.invalid','example.invalid?x=1','example.invalid:443'):
             with self.subTest(host=host),self.assertRaises(ValueError):self.add(host)
+
+    def test_authenticated_malformed_remediation_rejected_by_diagnostics_and_backup(self):
+        from privacy_guardian.maintenance import authenticated_diagnostics
+        from privacy_guardian.backup_set import check_db
+        a=self.add()
+        store=ServiceCases(self.root,self.v)
+        original=store.get(a['id'])
+        path=self.root/'exposures.vault'
+        for invalid in (
+            {'notice_review':None},
+            {'notice_review':{'status':'completed','at':'2026-12-15'}},
+            {'notice_review':{'status':'completed','at':'2026-12-15T01:00:00.000000+01:00'}},
+            {'notice_review':{'status':'completed','at':None}},
+            {'unknown_step':{'status':'completed','at':'2026-12-15T00:00:00.000000+00:00'}},
+            {'notice_review':{'status':'password123','at':'2026-12-15T00:00:00.000000+00:00'}},
+        ):
+            with self.subTest(invalid=invalid):
+                data=dict(original,remediation=invalid)
+                with store.ledger.db() as db:
+                    db.execute('UPDATE service_cases SET payload=? WHERE id=?',(store.ledger.seal(a['id'],data),a['id']))
+                with self.assertRaises(ValueError):check_db(path,self.v.key,True)
+                with self.assertRaises(ValueError):authenticated_diagnostics(self.root,self.v.key)
+                with self.assertRaises(ValueError):self.view()
+        dest=self.root.parent/'invalid-backup'
+        with self.assertRaises(ValueError):self.core.backup_identity(dest,self.secret,include_operations=True)
+        self.assertFalse(dest.exists())
+        with store.ledger.db() as db:
+            db.execute('UPDATE service_cases SET payload=? WHERE id=?',(store.ledger.seal(a['id'],original),a['id']))
+        check_db(path,self.v.key,True)
+        self.assertEqual(self.view()['rows'][0]['pending'],len(STEPS))
+
+    def test_remediation_not_allowed_on_other_service_cases(self):
+        from privacy_guardian.breach_remediation import validate_payload
+        with self.assertRaises(ValueError):validate_payload({'service_id':'account','remediation':{}})
+        validate_payload({'service_id':'account'})

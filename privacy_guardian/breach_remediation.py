@@ -23,17 +23,30 @@ def _context(root,vault,profile_id):
     return root,active_self(vault,profile_id)
 
 def _progress(data):
+    if not isinstance(data,dict):raise ValueError('Invalid service payload')
+    if 'remediation' in data and data.get('service_id')!='breach':
+        raise ValueError('Remediation belongs to a breach case only')
     raw=data.get('remediation',{})
     if not isinstance(raw,dict) or not set(raw)<=STEPS.keys():raise ValueError('Invalid remediation record')
     result={}
     for step in STEPS:
-        value=raw.get(step)
-        if value is None:result[step]={'status':'pending','at':None};continue
-        if not isinstance(value,dict) or set(value)!={'status','at'} or value['status'] not in STATUSES:raise ValueError('Invalid remediation record')
-        at=datetime.fromisoformat(value['at'])
-        stamp(at)
+        if step not in raw:
+            result[step]={'status':'pending','at':None}
+            continue
+        value=raw[step]
+        if not isinstance(value,dict) or set(value)!={'status','at'} or value['status'] not in STATUSES or not isinstance(value['at'],str):
+            raise ValueError('Invalid remediation record')
+        try:
+            at=datetime.fromisoformat(value['at'])
+            if stamp(at)!=value['at']:raise ValueError('Noncanonical timestamp')
+        except (ValueError,OverflowError,TypeError):
+            raise ValueError('Invalid remediation timestamp') from None
         result[step]=dict(value)
     return result
+
+def validate_payload(data):
+    """Validate optional remediation extension, without requiring a live profile."""
+    _progress(data)
 
 def _cases(root,vault,profile_id,now):
     path=root/'exposures.vault'
