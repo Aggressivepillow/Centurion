@@ -30,3 +30,7 @@ See docs/verification-permission-review-batch-2-2026-12-14.md for indexed offici
 ## Third scheduled verification permission review
 
 See docs/verification-permission-review-batch-3-2026-12-14.md. Preliminary survey coverage reaches 28/28 mapped domains; Spokeo is separately pending direct revalidation. This is route-level research, not a complete applicable terms review. No affirmative unattended HEAD authorization was established. Keep the production catalog empty; prioritize synthetic integration validation and assisted privacy workflows while the live pilot remains blocked.
+
+## Cross-component lifecycle regression coverage
+
+Added synthetic regression scenarios spanning enrollment, authenticated rehearsal, attempt history, backup/inspection recovery, staged cutover, fresh activation and duplicate throttling after rekey. Activation checkpoints are intentionally excluded from copies. Also exercise revocation during rehearsal and reject adult case state transitions dated before the latest listing inspection. CI results are required to validate these tests; they are not evidence of native Windows operation or live removal.

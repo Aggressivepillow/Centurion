@@ -66,7 +66,11 @@ def record(vault,i,domain,state,*,attested=False,today=None):
         prior=store.get(domain)
         if prior is None and (domain not in eligible(today=today) or len(store)>=MAX_CASES or state!='planned'):
             raise ValueError('Plan a currently documented domain first')
-        if prior and today<date.fromisoformat(prior['updated']):raise ValueError('Stale observation')
+        if prior:
+            latest=date.fromisoformat(prior['updated'])
+            if prior.get('listing_check'):
+                latest=max(latest,date.fromisoformat(prior['listing_check']['at']))
+            if today<latest:raise ValueError('Stale observation')
         allowed={'planned':{'subject_reported_submitted','needs_review'},
                  'subject_reported_submitted':{'subject_reported_acknowledged','subject_reported_completed','subject_reported_denied','needs_review'},
                  'subject_reported_acknowledged':{'subject_reported_completed','subject_reported_denied','needs_review'},

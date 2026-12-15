@@ -131,3 +131,65 @@ class WorkerTests(unittest.TestCase):
         with patch('privacy_guardian.verification_deadline.run_fixture') as child:
             with self.assertRaises(ValueError):run_rehearsal(*self.args,clock=lambda:self.now)
             child.assert_not_called()
+
+    def test_lifecycle_backup_recovery_and_cutover(self):
+        from privacy_guardian.verification_worker import run_rehearsal,keys
+        from privacy_guardian.backup_set import create_backup,recover_inspection,digest
+        from privacy_guardian.cutover import cutover
+        from privacy_guardian.controls import require_running,set_paused
+        from privacy_guardian import verification_readiness as readiness
+        from tempfile import TemporaryDirectory
+        e=self.prepare_rehearsal()
+        self.assertEqual(run_rehearsal(*self.args,timeout=10,clock=lambda:self.now)['hint'],'not_found_status_hint')
+        original=self.l.get(self.i)
+        history=self.l.history(self.v,self.i)
+        old='synthetic-rehearsal-passphrase';new='synthetic-rotated-passphrase'
+        listing_key,_=keys(self.v.key,self.p,self.i,self.b)
+        before=digest(self.root/'verification-attempts.db')
+        with TemporaryDirectory() as folder:
+            base=Path(folder);backup=base/'backup';restored=base/'restored';target=base/'target'
+            self.assertTrue(create_backup(self.root,backup,old)['manifest_authenticated'])
+            recover_inspection(backup,restored,old)
+            self.assertEqual(Attempts(restored).last_attempt(listing_key),self.now)
+            for name in (e.NAME,readiness.NAME):
+                self.assertFalse((restored/name).exists())
+            with self.assertRaises(ValueError):require_running(restored)
+            result=cutover(self.root,target,old,new,confirmed=True,reconciled=True)
+            self.assertTrue(result['source_retired'])
+            self.assertTrue(result['destination_paused'])
+            c=DesktopCore(target);v=c.unlock_vault(new)
+            l=c.exposure_ledger(v)
+            self.assertEqual(l.get(self.i),original)
+            self.assertEqual(l.history(v,self.i),history)
+            args=(target,v,c.registry,c.delivery,self.i)
+            with self.assertRaises(ValueError):run_rehearsal(*args,clock=lambda:self.now)
+            for name in (e.NAME,readiness.NAME):
+                self.assertFalse((target/name).exists())
+            self.assertEqual(digest(self.root/'verification-attempts.db'),before)
+            new_key,_=keys(v.key,self.p,self.i,self.b)
+            self.assertNotEqual(new_key,listing_key)
+            self.assertEqual(Attempts(target).last_attempt(new_key),self.now)
+            set_paused(target,False,confirmed=True)
+            with self.assertRaises(ValueError):run_rehearsal(*args,clock=lambda:self.now)
+            readiness.prepare(target,new,['fixture'],confirmed=True,now=self.now)
+            e.prepare(target,new,['fixture'],confirmed=True,now=self.now)
+            self.assertEqual(run_rehearsal(*args,clock=lambda:self.now)['reason'],'interval_not_elapsed')
+            self.assertEqual(e.status(target,v.key,now=self.now)['sequence'],0)
+            with self.assertRaises(ValueError):require_running(self.root)
+
+    def test_revoke_during_authenticated_rehearsal(self):
+        from unittest.mock import patch
+        from privacy_guardian.verification_worker import run_rehearsal
+        e=self.prepare_rehearsal()
+        before=self.l.get(self.i)
+        def child(*args,guard,**kwargs):
+            self.v.revoke(self.p)
+            guard()
+            self.fail('Revoked authorization accepted')
+        with patch('privacy_guardian.verification_deadline.run_fixture',side_effect=child):
+            r=run_rehearsal(*self.args,clock=lambda:self.now)
+        self.assertIsNone(r['hint'])
+        self.assertEqual(r['external_actions'],0)
+        self.assertEqual(self.l.get(self.i),before)
+        self.assertEqual(Attempts(self.root).summary(),{'cancelled':1})
+        self.assertEqual(e.status(self.root,self.v.key,now=self.now)['sequence'],2)
