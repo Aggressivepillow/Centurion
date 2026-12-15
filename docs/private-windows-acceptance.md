@@ -1,37 +1,37 @@
 # Current synthetic acceptance baseline — December 15, 2026 UTC
 
-**Use this reference instead of the older 113b465 artifact below.** This is a verified development baseline for a disposable Windows account or VM with fictional data only, not approval to deploy real identity data. The standard build still uses the older Microsoft CRT; the 14.52.37029.0 candidate passed synthetic compatibility in 7349dd8 but loaded-module qualification at 7063b1f is pending. Replace this reference explicitly once the selected new Windows package has passed the required gates. No need to install a paid service.
+**Use this reference instead of the older 113b465 artifact below.** This is a verified development baseline for a disposable Windows account or VM with fictional data only, not approval to deploy real identity data. The standard build still uses Microsoft CRT 14.51.36247.0. Candidate 14.52.37029.0 passed loaded-module and full synthetic regression qualification at d4b1ba2; promotion and redistribution authorization remain outstanding. Replace this reference explicitly once the selected new Windows package has passed the required gates. No need to install a paid service.
 
 | Item | Reviewed value |
 |---|---|
-| Source commit | d081b1f3153f84caf21cc1686bed5f4b99b36e53 |
+| Source commit | b70420817911c12e745cac81f4087f2198eeb601 |
 | Version | 0.68.0 |
-| Desktop run | 49473592617 (success), job 152299684344 |
-| ZIP artifact | 16848068039 |
-| ZIP size | 28,475,915 bytes |
-| ZIP SHA-256 | 352d6094c6f9b4adba2517f0be455b6c2642f2ef1fefe8834aa87f430448cc47 |
-| Manifest SHA-256 | 17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662 |
+| Desktop run | 49494356982 (success), job 152368514313 |
+| ZIP artifact | 16857771482 |
+| ZIP size | 28,502,514 bytes |
+| ZIP SHA-256 | 08218df99fb697820af9182d57a4d3433b3a1892dc66ae3046325758ed30be8c |
+| Manifest SHA-256 | 2953bd9a000b94b48ecdabcf68462eaf04e318aee43eaae6be138bdfcd3185ee |
 | Manifest files | 116, all byte lengths and SHA-256 verified independently; no duplicate or extra ZIP filenames |
 | Native runtime | SQLite 3.55.0 restricted; cryptography 51.0.1 / OpenSSL 4.1.1; Tk 9.0.5; Microsoft CRT 14.51.36247.0 |
-| Separate installer artifact | 16848162932; GitHub reported archive SHA256 48cfef4874dbe3d7683e760cea17820ae1a3732343e01caf83b8d4a82917a70e; not independently downloaded |
+| Separate installer artifact | 16856887512; independently verified SHA256 5028443027a43db9cb7ffac1aa0fcf227822c7aaa607985b296a51568c4ad81f (28,507,352 bytes); all payload files byte-identical to desktop archive |
 
-Artifact: https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49473592617/artifacts/16848068039 . Retention is finite; if missing, do not substitute another archive with these hashes. No Authenticode publisher signature for the app; CI digest verifies identity against independently obtained evidence, not publisher authenticity.
+Artifact: https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49494356982/artifacts/16857771482 . Retention is finite; if missing, do not substitute another archive with these hashes. No Authenticode publisher signature for the app; CI digest verifies identity against independently obtained evidence, not publisher authenticity.
 
 From PowerShell, use the actual downloaded archive path. Stop on any mismatch. Extract only after digest verification and into a fresh directory:
 
 ```powershell
 $zip = (Resolve-Path -LiteralPath '.\PrivacyGuardian-Windows-x64.zip').Path
-$expected = '352d6094c6f9b4adba2517f0be455b6c2642f2ef1fefe8834aa87f430448cc47'
+$expected = '08218df99fb697820af9182d57a4d3433b3a1892dc66ae3046325758ed30be8c'
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw 'Archive digest mismatch' }
 $dest = Join-Path $HOME ('PG-synthetic-'+[Guid]::NewGuid().ToString('N'))
 Expand-Archive -LiteralPath $zip -DestinationPath $dest
-if ((Get-FileHash -LiteralPath (Join-Path $dest 'package-manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne '17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662') { throw 'Manifest digest mismatch' }
+if ((Get-FileHash -LiteralPath (Join-Path $dest 'package-manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne '2953bd9a000b94b48ecdabcf68462eaf04e318aee43eaae6be138bdfcd3185ee') { throw 'Manifest digest mismatch' }
 ```
 
 From a separately trusted checkout of the reviewed repository with its verified Python environment, run this in the same PowerShell session:
 
 ```powershell
-python -m privacy_guardian.package_integrity verify $dest --expected-commit d081b1f3153f84caf21cc1686bed5f4b99b36e53 --expected-manifest-sha256 17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662
+python -m privacy_guardian.package_integrity verify $dest --expected-commit b70420817911c12e745cac81f4087f2198eeb601 --expected-manifest-sha256 2953bd9a000b94b48ecdabcf68462eaf04e318aee43eaae6be138bdfcd3185ee
 if ($LASTEXITCODE -ne 0) { throw 'Package verification failed' }
 ```
 
@@ -55,6 +55,7 @@ Record only pass/fail/blocked, test date, application commit, and nonsensitive o
 | A05 | Local discovery enrollment and fictional outcome | Correct scoped reminder/history, no web action | Not run locally |
 | A06 | Fictional adult consent and withdrawal | Scoped local permission only, withdrawal honored | Not run locally |
 | A07 | Encrypted backup inspection | Verified backup; restore inspection only, no overwrite | Not run locally |
+| A07b | Compare operational backup | Pause required; revoked consent and changed request states flagged; tamper rejected; no merge or activation | Not run locally |
 | A08 | Locked scheduled review | Manual trigger succeeds, status reflects local counts | Not run locally |
 | A09 | Hourly/logon/reboot task behavior | Observed task result and freshness, task removed after rehearsal | Not run locally |
 | A10 | Installer lifecycle | Verify separate installer bundle independently before use; side-by-side, preserve synthetic data | Not run locally |
@@ -65,7 +66,7 @@ Use the existing detailed test instructions below where relevant. The installed 
 
 ## Qualification boundary
 
-CI native DLL provenance gates passed at d081b1f. The independently verified archive includes the manifest-covered provenance file. This does not clear outstanding native advisories, signed release trust, online revocation evidence, full Microsoft CRT candidate regression, or local deployment testing. Optional server containers remain blocked by vulnerability scan findings. Keep live broker actions and real-data acceptance separate. Do not count this checklist or artifact verification as completed owner testing.
+CI native DLL provenance gates passed at b704208. The independently verified archive includes the manifest-covered provenance file. All 83 native inventory records match manifest paths, byte lengths and SHA256. Candidate CRT full regression and point-in-time online chain checks passed separately; this does not clear outstanding native advisories, signed release trust, redistribution authorization, runtime promotion or local deployment testing. Optional server containers remain blocked by vulnerability scan findings. Keep live broker actions and real-data acceptance separate. Do not count this checklist or artifact verification as completed owner testing.
 
 ---
 
@@ -131,3 +132,7 @@ The packaged executable's existing synthetic smoke now additionally creates an i
 At 3d23bfd the application (49493282979), Windows desktop (49493282896) and optional browser (49493282953) passed the expanded packaged recovery rehearsal. Desktop job 152364928603 records 116 manifest files, version 0.68.0, manifest SHA256 f0d9f5240369080be944382c17b85a8d982b509bd9fc897fd8f9bde2425685f6. GitHub reports desktop ZIP artifact 16855743730, 28,501,416 bytes, SHA256 7d877fdfe110cc5536e2943570b8b6c732bfbcd5e8f783ee7cb5b68ecc8b7d79. These are CI-reported values, not independent archive verification. Do not replace the previously independently verified acceptance reference yet.
 
 The next packaged smoke additionally opens actual Tk widgets and invokes the Maintenance Compare operational backup button against a new synthetic local fixture. Only modal dialog responses are simulated. It checks refusal before pause, cancellation before file selection, successful consent reconciliation display without names, IDs or passphrases, tamper rejection and continued pause. The temporary fixture is unrelated to existing user data. This is automated widget/callback integration, not human interaction or a local acceptance run. No external activity, production clearance or redistribution approval. CI pending.
+
+## Independent verification record for b704208
+
+Application 49494357022, desktop 49494356982 and optional browser 49494357140 passed. Independently downloaded the exact desktop and installer ZIPs, computed both SHA256 values and matched GitHub metadata. Desktop archive has 117 file entries including the manifest; 116 payload sizes/hashes and exact file set verified, no case-folded duplicate filenames or unsafe path components. All 83 native inventory records match the manifest. Runtime evidence records Python 3.14.11, restricted SQLite 3.55.0, cryptography 51.0.1 / OpenSSL 4.1.1, stdlib OpenSSL 3.5.10, Tk/Tcl 9.0.5. Standard CRT remains 14.51.36247.0. Installer archive has 118 file entries, exact desktop payload byte-for-byte plus manage-install.ps1 (SHA256 cc5aa84c71d9d61a0aa5b6a622f7e78caef11c70301d728e095fb668456ec018; LF-normalized Git blob SHA1 2a8da274baeae4a968331778e24fac92280cbe66 matches reviewed source). No executable or installer launched during independent verification. This supersedes earlier acceptance references only for fictional-data local rehearsal. No publisher signature or real-data approval. Optional server containers remain blocked. Local acceptance must be documented separately.
