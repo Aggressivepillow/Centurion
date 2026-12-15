@@ -5,6 +5,8 @@ on:
     branches: [main]
     paths:
       - 'privacy_guardian/performance_benchmark.py'
+      - 'requirements-lock-windows.txt'
+      - 'requirements-lock-linux.txt'
       - '.github/workflows/performance-benchmark.yml'
 permissions:
   contents: read
@@ -13,7 +15,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        include:
+          - os: ubuntu-latest
+            python: '3.12'
+          - os: windows-latest
+            python: '3.14.11'
     runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
@@ -22,7 +28,8 @@ jobs:
           persist-credentials: false
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
-          python-version: '3.12'
+          python-version: ${{ matrix.python }}
+          architecture: x64
       - name: Install from verified platform wheel baseline
         shell: bash
         run: |

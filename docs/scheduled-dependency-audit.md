@@ -5,3 +5,5 @@ Dependency vulnerability audit runs on requirement changes, manual dispatch and 
 ## Cross-platform evidence upgrade
 
 The audit now runs separate Linux and Windows jobs (including weekly and requirements-triggered scans), using isolated Python 3.12 environments and interpreter-derived package paths. Each retains its own pip list, freeze, SBOM and vulnerability report. The summary requires exact normalized package/version coverage of the installed inventory and fails on skipped records, missing evidence, mismatches or known advisories. This is additional CI usage, not a paid audit service. Results remain pending the first matrix run. The audit still does not cover the OS, native browser binaries, final executable contents, hash-locked dependency artifacts or publisher signing. Never infer Windows vulnerability coverage from Linux-only results.
+
+The Windows audit now runs on Python 3.14.11 x64 with the matching reviewed hash baseline from candidate run 49448717504. Linux continues to run on Python 3.12. The platform-specific coverage and hash comparison requirements are unchanged.
