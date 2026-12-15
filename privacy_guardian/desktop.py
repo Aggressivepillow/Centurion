@@ -1174,7 +1174,45 @@ class App:
         checks=ttk.Frame(self.planning);checks.pack(fill='x',pady=4)
         ttk.Button(checks,text='Verify original listing',command=self.verify_original_listing).pack(side='left',padx=4)
         ttk.Button(checks,text='Post-claim follow-ups',command=self.show_post_claim_followups).pack(side='left',padx=4)
+        ttk.Button(checks,text='Scheduled verification enrollment',command=self.manage_verification_enrollment).pack(side='left',padx=4)
         self.refresh_pause_status()
+    def manage_verification_enrollment(self):
+        i=self.selected(self.plan_tree)
+        if not i:return messagebox.showinfo('Verification enrollment','Select an existing listing in the Removal Plan first.')
+        def run(v):
+            from . import verification_enrollment as enrollment
+            from .listing_verification import context
+            args=(self.core.root,v,self.core.registry,self.core.delivery,i)
+            _,data,broker=context(*args)
+            profile_id=data['profile_id']
+            dialog=tk.Toplevel(self.w);dialog.title('Scheduled verification enrollment');dialog.geometry('690x345')
+            ttk.Label(dialog,text='Broker: '+broker.name,wraplength=640).pack(anchor='w',padx=12,pady=8)
+            ttk.Label(dialog,text='Local enrollment only. No automatic external requests are enabled in this version. The enrollment covers only this saved listing, expires after 30 days and can be withdrawn at any time.',wraplength=640).pack(anchor='w',padx=12,pady=8)
+            status=tk.StringVar()
+            ttk.Label(dialog,textvariable=status,wraplength=640).pack(anchor='w',padx=12,pady=8)
+            def refresh():
+                r=enrollment.status(*args)
+                status.set(('Current enrollment until '+r['expires'] if r['current'] else 'No current enrollment')+' | '+('External actions paused' if r['paused'] else 'Scheduled network checks disabled'))
+            def grant():
+                if not messagebox.askyesno('Record local enrollment','Confirm this is your own corroborated listing and that the broker permits scheduled HTTPS HEAD status checks. Record or renew a 30-day local enrollment? This does not enable any network requests.',parent=dialog):return
+                try:
+                    _,latest,current_broker=context(*args)
+                    if latest!=data or current_broker!=broker:raise ValueError('Listing changed')
+                    enrollment.grant(*args,confirmed=True,terms_permit=True)
+                    refresh()
+                except Exception:messagebox.showerror('Verification enrollment','Enrollment rejected or unavailable. Review the listing and pause status.',parent=dialog)
+            def withdraw():
+                if not messagebox.askyesno('Withdraw enrollment','Remove the stored enrollment for this listing? Existing observations are retained.',parent=dialog):return
+                try:
+                    enrollment.withdraw(v,profile_id,i,confirmed=True)
+                    refresh()
+                except Exception:messagebox.showerror('Verification enrollment','Withdrawal or status refresh unavailable.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',padx=8,pady=10)
+            ttk.Button(bar,text='Enroll or renew',command=grant).pack(side='left',padx=4)
+            ttk.Button(bar,text='Withdraw',command=withdraw).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
+            refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(run)
     def show_post_claim_followups(self):
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Follow-ups','Select your active self profile in Identity vault first.')
