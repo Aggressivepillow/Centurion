@@ -2164,6 +2164,10 @@ def main():
             w.destroy()
         from .packaged_recovery_smoke import run as recovery_smoke
         recovery_smoke()
+        from .packaged_recovery_ui_smoke import run as recovery_ui_smoke
+        ui_window=tk.Tk();ui_window.withdraw()
+        try:recovery_ui_smoke(ui_window,App)
+        finally:ui_window.destroy()
         return
     window=tk.Tk()
     App(window,DesktopCore(a.root))
