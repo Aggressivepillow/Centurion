@@ -32,3 +32,36 @@ class ProactiveServicesTests(unittest.TestCase):
                     self.assertEqual(datetime.fromisoformat(ledger.get(i)['next_review']),now+timedelta(days=1))
             v.revoke(p)
             self.assertTrue(all(row['state']=='authorization_unavailable' for row in ledger.list()))
+
+    def test_expanded_prevention_scope_and_guides(self):
+        from privacy_guardian.controls import set_paused
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp);v=Vault(root/'identity.vault',generate_key())
+            p=v.put({'legal_name':'Synthetic Owner'},'self')
+            other=v.put({'legal_name':'Other Synthetic'},'explicit_subject_consent')
+            ledger=ServiceCases(root,v);now=datetime(2026,12,15,tzinfo=timezone.utc)
+            for sid in ["freeze-chexsystems","freeze-nctue","google-security-check","online-tracking-review"]:
+                url=FIXED_TARGETS[sid]
+                with self.assertRaises(ValueError):ledger.add(other,sid,url,confirmed=True,consequences_reviewed=True,now=now)
+                with self.assertRaises(ValueError):ledger.add(p,sid,'https://example.invalid/',confirmed=True,consequences_reviewed=True,now=now)
+                if sid.startswith('freeze-'):
+                    with self.assertRaises(ValueError):ledger.add(p,sid,url,confirmed=True,now=now)
+                i=ledger.add(p,sid,url,confirmed=True,consequences_reviewed=True,now=now)
+                self.assertEqual(i,ledger.add(p,sid,url,confirmed=True,consequences_reviewed=True,now=now))
+                outcome=OUTCOMES[service(sid).scope]
+                self.assertEqual(outcome,'specialty_report_freeze_observed' if sid.startswith('freeze-') else 'device_privacy_reviewed')
+                with self.assertRaises(ValueError):ledger.record(i,'credit_freeze_observed',attested=True,now=now)
+                ledger.record(i,outcome,attested=True,now=now)
+                self.assertEqual(datetime.fromisoformat(ledger.get(i)['next_review']),now+timedelta(days=30))
+                if sid.startswith('freeze-'):
+                    ledger.record(i,'review_required',attested=True,now=now)
+                    self.assertEqual(datetime.fromisoformat(ledger.get(i)['next_review']),now+timedelta(days=1))
+                seen=[]
+                set_paused(root,True,confirmed=True)
+                with self.assertRaises(ValueError):ledger.guide(i,confirmed=True,today=now.date(),opener=lambda u:self.fail())
+                set_paused(root,False,confirmed=True)
+                self.assertTrue(ledger.guide(i,confirmed=True,today=now.date(),opener=lambda u:seen.append(u) or True))
+                self.assertEqual(seen,[url])
+                with self.assertRaises(ValueError):ledger.guide(i,confirmed=True,today=now.date()+timedelta(days=91),opener=lambda u:self.fail())
+            v.revoke(p)
+            with self.assertRaises(ValueError):ledger.guide(i,confirmed=True,today=now.date(),opener=lambda u:self.fail())

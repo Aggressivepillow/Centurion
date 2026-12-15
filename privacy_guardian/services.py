@@ -13,6 +13,10 @@ class Service:
     verification: str
 
 CATALOG=(
+    Service("freeze-chexsystems","ChexSystems consumer-report freeze","specialty_report_freeze","https://www.consumerfinance.gov/consumer-tools/credit-reports-and-scores/consumer-reporting-companies/companies-list/chex-systems/","Review CFPB guidance and follow the official company contact for your own report or security freeze. A freeze may affect new bank account applications. Never store verification answers, report contents or freeze credentials here.","Record only the observed freeze status for this specialty report, not a nationwide credit freeze or deletion."),
+    Service("freeze-nctue","NCTUE telecom and utility report freeze","specialty_report_freeze","https://www.consumerfinance.gov/consumer-tools/credit-reports-and-scores/consumer-reporting-companies/companies-list/national-consumer-telecom-utilities-exchange/","Review CFPB guidance for your own telecom and utility report and security freeze. A freeze may affect new phone or utility applications. Follow the official contact; never import report data or verification answers.","Record only the observed freeze status for this specialty report. This does not guarantee prevention of fraud."),
+    Service("google-security-check","Google account security checkup","device_privacy_review","https://support.google.com/accounts/answer/12629482","Review security recommendations for your own Google account, including recovery and signed-in devices. Do not enter passwords or recovery codes into Privacy Guardian.","Record the actual review, not proof that the account is uncompromised."),
+    Service("online-tracking-review","Online tracking and browser privacy review","device_privacy_review","https://consumer.ftc.gov/articles/how-websites-and-apps-collect-and-use-your-information","Review tracking, cookies, location and permissions for your own browsers and apps. Review the effects before clearing history or changing settings. Private browsing does not prevent all tracking.","Record the actual settings review; no claim of anonymous browsing or universal tracking prevention."),
     Service('california-drop','California DROP — eligible California residents only','centralized_deletion_request',
             'https://privacy.ca.gov/drop/',
             'Free official California service for eligible California residents only. Personally confirm your current eligibility; complete residency verification and any request directly with CalPrivacy. Never enter government verification answers or documents into Privacy Guardian.',
@@ -73,9 +77,10 @@ def service(service_id):
 def draft(service_id,*,authorized=False,confirmed=False):
     item=service(service_id)
     if authorized is not True: raise ValueError('Subject authorization required')
-    if item.scope in ('account_closure','centralized_deletion_request') and confirmed is not True:
+    if item.scope in ('account_closure','centralized_deletion_request','specialty_report_freeze') and confirmed is not True:
         raise ValueError('Explicit consequence or eligibility review required')
     messages={
+        'specialty_report_freeze':'Review and manage your own specialty consumer-report freeze through the official company contact.',
         'centralized_deletion_request':'Eligible California residents may review the official DROP service and submit their own request manually.',
         'credit_freeze':'Review and manage your own free security freeze directly with the credit bureau.',
         'credit_report_review':'Inspect your own free credit report directly through the authorized service.',
