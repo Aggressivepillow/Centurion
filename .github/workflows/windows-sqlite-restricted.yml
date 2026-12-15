@@ -93,7 +93,7 @@ jobs:
           $before = (Get-FileHash -LiteralPath $original[0].FullName -Algorithm SHA256).Hash
           $candidateHash = (Get-FileHash -LiteralPath $dll[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
           $expectedHash = (Get-Content -LiteralPath sqlite-candidate-evidence/dll-sha256.txt -Raw).Trim()
-          if ($expectedHash -cnotmatch '^[a-f0-9]{64}
+          if ($expectedHash -cnotmatch '^[a-f0-9]{64}$' -or $candidateHash -cne $expectedHash) { throw 'Unexpected candidate DLL hash' }
           $isolated = Join-Path $env:RUNNER_TEMP ('pg-sqlite-python-'+[Guid]::NewGuid().ToString('N'))
           $venv = Join-Path $env:RUNNER_TEMP ('pg-sqlite-venv-'+[Guid]::NewGuid().ToString('N'))
           try {
@@ -132,48 +132,6 @@ jobs:
         if: always()
         with:
           name: SQLite-restricted-diagnostic-evidence
-          path: sqlite-candidate-evidence/
-          retention-days: 14
-          if-no-files-found: warn
- -or $candidateHash -cne $expectedHash) { throw 'Unexpected candidate DLL hash' }
-          $isolated = Join-Path $env:RUNNER_TEMP ('pg-sqlite-python-'+[Guid]::NewGuid().ToString('N'))
-          $venv = Join-Path $env:RUNNER_TEMP ('pg-sqlite-venv-'+[Guid]::NewGuid().ToString('N'))
-          try {
-            Copy-Item -LiteralPath $source -Destination $isolated -Recurse
-            $relative = [IO.Path]::GetRelativePath($source,$original[0].FullName)
-            $replacement = Join-Path $isolated $relative
-            if ((Get-FileHash -LiteralPath $replacement -Algorithm SHA256).Hash -cne $before) { throw 'Copied baseline DLL differs' }
-            Copy-Item -LiteralPath $dll[0].FullName -Destination $replacement -Force
-            $basepy = Join-Path $isolated 'python.exe'
-            & $basepy -I -c "import sqlite3,sys; assert sqlite3.sqlite_version=='3.55.0'; print(sys.base_prefix)"
-            if ($LASTEXITCODE -ne 0) { throw 'Isolated interpreter did not load candidate SQLite' }
-            & $basepy -I -m venv $venv
-            if ($LASTEXITCODE -ne 0) { throw 'Candidate venv failed' }
-            $py = Join-Path $venv 'Scripts/python.exe'
-            & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: --upgrade 'pip==26.3.1'
-            if ($LASTEXITCODE -ne 0) { throw 'Candidate pip failed' }
-            & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-build.txt -r requirements-dev.txt -r requirements-browser.txt -r requirements-postgres.txt
-            if ($LASTEXITCODE -ne 0) { throw 'Candidate dependencies failed' }
-            & $py -m pip check
-            if ($LASTEXITCODE -ne 0) { throw 'Candidate dependencies inconsistent' }
-            & $py -m privacy_guardian.runtime_evidence write sqlite-candidate-evidence/source-candidate.json
-            if ($LASTEXITCODE -ne 0) { throw 'Candidate runtime evidence failed' }
-            & $py -m privacy_guardian.runtime_evidence compare sqlite-candidate-evidence/source-candidate.json sqlite-candidate-evidence/candidate.json
-            if ($LASTEXITCODE -ne 0) { throw 'Candidate test interpreter differs from frozen candidate' }
-            & $py -m unittest discover -s tests -v 2>&1 | Tee-Object -FilePath sqlite-candidate-evidence/regression.txt
-            if ($LASTEXITCODE -ne 0) { throw 'Full candidate regression failed' }
-            & $py -m compileall -q privacy_guardian
-            if ($LASTEXITCODE -ne 0) { throw 'Candidate compile check failed' }
-            'Full synthetic Windows regression passed under measured SQLite candidate; no production approval.' | Set-Content sqlite-candidate-evidence/regression-result.txt
-          } finally {
-            if ((Get-FileHash -LiteralPath $original[0].FullName -Algorithm SHA256).Hash -cne $before) { throw 'Original interpreter was modified' }
-            if (Test-Path -LiteralPath $venv) { Remove-Item -LiteralPath $venv -Recurse -Force }
-            if (Test-Path -LiteralPath $isolated) { Remove-Item -LiteralPath $isolated -Recurse -Force }
-          }
-      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
-        if: always()
-        with:
-          name: SQLite-candidate-diagnostic-evidence
           path: sqlite-candidate-evidence/
           retention-days: 14
           if-no-files-found: warn
