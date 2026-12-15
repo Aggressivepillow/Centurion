@@ -8,6 +8,7 @@ on:
     paths:
       - 'Dockerfile'
       - 'deploy/postgres/Dockerfile.security-candidate'
+      - 'scripts/build-gosu-candidate.sh'
       - '.dockerignore'
       - 'requirements*.txt'
       - 'privacy_guardian/web.py'
@@ -40,7 +41,12 @@ jobs:
           if [ "$TARGET" = dashboard ]; then
             docker build --tag pg-audit:local .
           elif [ "$TARGET" = postgres-candidate ]; then
-            docker build --file deploy/postgres/Dockerfile.security-candidate --tag pg-audit:local .
+            context=$(mktemp -d)
+            trap 'rm -rf "$context"' EXIT
+            bash scripts/build-gosu-candidate.sh "$context" container-audit
+            docker build --file deploy/postgres/Dockerfile.security-candidate --tag pg-audit:local "$context"
+            actual=$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sha256sum pg-audit:local /usr/local/bin/gosu | awk '{print $1}')
+            test "$actual" = "$(cat container-audit/gosu-sha256.txt)"
           elif [ "$TARGET" = postgres ]; then
             # Read the pinned CI service reference without evaluating YAML as code.
             image=$(python - <<'PY'

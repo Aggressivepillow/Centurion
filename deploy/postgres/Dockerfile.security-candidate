@@ -6,3 +6,7 @@ RUN apt-get update && \
     for pkg in libssl3t64 openssl openssl-provider-legacy; do dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge '3.5.10-1~deb13u1' || exit 1; done && \
     for pkg in libzstd1 zstd; do dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge '1.5.7+dfsg-1+deb13u1' || exit 1; done && \
     rm -rf /var/lib/apt/lists/*
+
+# Replace only the synthetic candidate's gosu with the CI-built exact-source binary.
+COPY --chmod=0755 gosu /usr/local/bin/gosu
+RUN test "$(dpkg --print-architecture)" = amd64 && gosu --version && gosu nobody true && test "$(gosu nobody id -u)" = 65534
