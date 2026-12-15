@@ -89,17 +89,23 @@ jobs:
           os_results=[r for r in results if r.get('Class')=='os-pkgs' and r.get('Packages')]
           if not os_results:raise SystemExit('No OS package inventory: scan incomplete')
           findings=Counter()
+          remediation=Counter()
           for result in results:
               for v in result.get('Vulnerabilities') or []:
                   severity=v.get('Severity')
                   if severity not in ('UNKNOWN','LOW','MEDIUM','HIGH','CRITICAL'):
                       raise SystemExit('Invalid vulnerability severity')
                   findings[severity]+=1
+                  if severity in ('HIGH','CRITICAL'):
+                      remediation['fixed_version_listed' if v.get('FixedVersion') else 'no_fixed_version_listed']+=1
+                      print(json.dumps({k:v.get(k) for k in ('VulnerabilityID','Severity','PkgName','InstalledVersion','FixedVersion','Status')},ensure_ascii=True))
           with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a',encoding='utf-8') as out:
               out.write('## Container vulnerability audit\n\n')
               out.write(f'- OS package records: {sum(len(r["Packages"]) for r in os_results)}\n')
               for severity in ('UNKNOWN','LOW','MEDIUM','HIGH','CRITICAL'):
                   out.write(f'- {severity}: {findings[severity]}\n')
+              out.write(f'- High/critical entries with listed fix: {remediation["fixed_version_listed"]}\n')
+              out.write(f'- High/critical entries without listed fix: {remediation["no_fixed_version_listed"]}\n')
               out.write('\nHigh and critical findings require remediation and review, including unfixed advisories.\n')
           if findings['HIGH'] or findings['CRITICAL']:
               raise SystemExit('High/critical container vulnerability findings')

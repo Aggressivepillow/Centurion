@@ -7,3 +7,18 @@ New container audit runs manually, weekly and on relevant changes. Separate Linu
 JSON reports include all severity levels, including unfixed advisories. The gate requires matching local image ID and nonempty OS package inventory; high/critical findings fail the scan job, not the independent functional test workflow. Reports and image identities retained for 14 days. No suppression list or automatic acceptance. Any findings must be investigated, fixed or explicitly documented as release blockers. Missing report or scanner failure is not a clean result. First execution pending CI. Additional Actions minutes and external vulnerability database availability are required.
 
 Limits: OS package and library detection is database-dependent and not a complete native binary analysis. Windows bundled DLLs, executable manifests, Chromium binaries and native extensions not recognized by scanner remain separate validation tasks. Image digests do not provide publisher signing or permanent security freshness. The PostgreSQL service remains synthetic-only. No live deployment or release approval.
+
+## First scan triage and targeted remediation
+
+Run 49444673601 on c675a9f completed scanning and failed both security gates because of actual HIGH/CRITICAL entries. Application and PostgreSQL functional tests passed. Downloaded and SHA-256 verified the retained dashboard archive (16834133435, 6f75a3f39fff76f7e4c74727c37b1c5aa7f73d17e779ac1092778daf99043fb1) and PostgreSQL archive (16834814436, 66e19a8ae8a47cb0bb1ccbf6264e724353a89d5055bda6e2cc4db9000c318022).
+
+| Image | Critical | High | Medium | Low | Unknown | High/critical with listed fix | High/critical without listed fix |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Dashboard | 0 | 57 | 95 | 91 | 16 | 10 | 47 |
+| PostgreSQL | 2 | 102 | 181 | 176 | 35 | 38 | 66 |
+
+Counts are scanner package/advisory entries, not unique CVEs. Dashboard OS reports 56 high entries, 9 with listed fixes; its Python inventory reports one high setuptools finding (70.3.0). PostgreSQL OS reports 78 high/critical entries, 12 with listed fixes; the remaining 26 concern Go stdlib v1.24.6 in /usr/local/bin/gosu and list fixes. PostgreSQL critical entries are CVE-2026-6653 (libxml2, no listed fix) and CVE-2025-68121 (Go stdlib in gosu, listed fixes). A newer Go toolchain alone does not patch the existing embedded binary. No package was removed solely to silence a finding.
+
+Dashboard remediation: preserve the base digest and apply targeted Debian repository updates with minimum versions from the actual report (glibc 2.41-12+deb13u6, OpenSSL 3.5.10-1~deb13u1, libzstd1 1.5.7+dfsg-1+deb13u1). Upgrade base interpreter setuptools to the already verified wheel version 84.2.1. These changes are pending build/scan and may not resolve every occurrence. Debian package updates use the base image's configured signed repositories; unlike the wheel baseline they are not exact hash-locked snapshots, so this is a deliberate security freshness versus reproducibility tradeoff. Missing minimum versions fail build. Scan logs now show bounded advisory fields and fix-availability counts to facilitate review. Security gate unchanged, no exceptions.
+
+PostgreSQL remains pinned and blocked for production; investigate an updated official image with a verified digest and rebuilt gosu, then rescan the exact candidate and repeat integration tests. No known remediation for unfixed entries was inferred, and no live data is authorized. Windows native inventory deferred until the first container remediation is assessed. The current audit is not a reachability or exploitability assessment; full reports remain in CI artifacts.
