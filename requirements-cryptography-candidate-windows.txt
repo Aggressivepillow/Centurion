@@ -1,0 +1,2 @@
+# PyPI 51.0.1 CPython 3.11 abi3 Windows x64 wheel, reviewed 2026-12-15 UTC.
+cryptography==51.0.1 --hash=sha256:4cff43c6fde29acf0466adca952a9be5832e08fc4486d2e2bc500578b15c4854
