@@ -673,14 +673,14 @@ class App:
             session=Session(self.core.root,v,self.core.registry,profile,confirmed=True)
             dialog=tk.Toplevel(self.w);dialog.title('Guided broker review');dialog.geometry('1050x550')
             ttk.Label(dialog,text='Review one broker at a time. Open an approved search or homepage, inspect your own results, then record the actual outcome. No results is not proof of absence. Potential matches require separate evidence review.',wraplength=990).pack(anchor='w',padx=10,pady=8)
-            tree=self.tree(dialog,[('Broker',220),('Domain',230),('Due / new',230),('Visit opened',100),('Outcome',150)])
+            tree=self.tree(dialog,[('Broker',160),('Domain',170),('Due / new',180),('Priority reason',275),('Visit opened',85),('Outcome',120)])
             summary=tk.StringVar()
             ttk.Label(dialog,textvariable=summary).pack(anchor='w',padx=10)
             def refresh():
                 current=self.selected(tree)
                 tree.delete(*tree.get_children());items=session.items()
                 for x in items:
-                    tree.insert('','end',iid=x['id'],values=(x['name'],x['domain'],x['due'] or 'New',str(x['launched']),x['outcome'] or 'Pending'))
+                    tree.insert('','end',iid=x['id'],values=(x['name'],x['domain'],x['due'] or 'New',x['reason'],str(x['launched']),x['outcome'] or 'Pending'))
                 pending=[x['id'] for x in items if x['outcome'] is None]
                 if pending:
                     selected=current if current in pending else pending[0]

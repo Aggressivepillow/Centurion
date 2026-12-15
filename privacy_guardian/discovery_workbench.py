@@ -152,12 +152,18 @@ def due_group(root,vault,registry,profile_id,*,now=None,include_research=False):
     active_self(vault,profile_id)
     now=now or datetime.now(timezone.utc)
     if not (root/'exposures.vault').is_file():return []
+    from .discovery_priority import listing_hints,priority
     allowed={b.id:b for b in routes(registry,today=now.date(),include_research=include_research)}
     watch=DiscoveryWatch(root,vault)
+    records=[(row,watch.get(row['id'])) for row in watch.list(now,profile_id=profile_id)]
+    if any(data['profile_id']!=profile_id for _,data in records):raise ValueError('Watch scope changed')
+    hints=listing_hints(root,vault,profile_id,allowed.values(),now=now)
     eligible=[]
-    for row in watch.list(now):
+    for row,data in records:
         if not row['due']:continue
-        data=watch.get(row['id']);b=allowed.get(data['broker_id'])
-        if b and data['profile_id']==profile_id and data['domain']==b.domain:
-            eligible.append((watch.review_priority(data),data['next_review'],b.priority!='high',b.id))
+        b=allowed.get(data['broker_id'])
+        if b and b.domain==data['domain'] and enrollment_state(b,[d for _,d in records])=='already_enrolled':
+            rank,_=priority(data,hints.get(b.id))
+            eligible.append((rank,data['next_review'],b.priority!='high',b.id))
+    active_self(vault,profile_id)
     return [bid for _,_,_,bid in sorted(set(eligible))[:MAX_GROUP]]

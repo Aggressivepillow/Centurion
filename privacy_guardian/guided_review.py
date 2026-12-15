@@ -16,18 +16,23 @@ class Session:
         self.started=now or datetime.now(timezone.utc)
         if self.started.tzinfo is None:raise ValueError('Timezone required')
         self.watch=DiscoveryWatch(self.root,vault)
-        existing={}
-        for row in self.watch.list(self.started):
-            data=self.watch.get(row['id'])
-            if data['profile_id']==profile_id:existing.setdefault(data['domain'],[]).append((row,data))
+        from .discovery_priority import listing_hints,priority
+        records=[(row,self.watch.get(row['id'])) for row in self.watch.list(self.started,profile_id=profile_id)]
+        if any(data['profile_id']!=profile_id for _,data in records):raise ValueError('Watch scope changed')
+        brokers=work.routes(registry,today=self.started.date(),include_research=True)
+        hints=listing_hints(self.root,vault,profile_id,brokers,now=self.started)
         candidates=[]
-        for b in work.routes(registry,today=self.started.date(),include_research=True):
-            prior=existing.get(b.domain,[])
-            if not prior:candidates.append(((1,4,'',b.priority!='high',b.name.casefold(),b.id),b,None,None))
-            elif len(prior)==1:
-                row,data=prior[0]
-                if row['due'] and data['broker_id']==b.id:candidates.append(((0,DiscoveryWatch.review_priority(data),row['next_review'],b.priority!='high',b.name.casefold(),b.id),b,row['id'],data))
-        self.entries={b.id:{'broker':b,'watch_id':wid,'prior':prior,'result':None,'launched':False} for _,b,wid,prior in sorted(candidates,key=lambda x:x[0])[:work.MAX_GROUP]}
+        for b in brokers:
+            state=work.enrollment_state(b,[d for _,d in records])
+            if state=='not_enrolled':
+                rank,reason=priority(None,hints.get(b.id))
+                candidates.append(((1,rank,'',b.priority!='high',b.name.casefold(),b.id),b,None,None,reason))
+            elif state=='already_enrolled':
+                row,data=next((r,d) for r,d in records if d['broker_id']==b.id)
+                if row['due']:
+                    rank,reason=priority(data,hints.get(b.id))
+                    candidates.append(((0,rank,row['next_review'],b.priority!='high',b.name.casefold(),b.id),b,row['id'],data,reason))
+        self.entries={b.id:{'broker':b,'watch_id':wid,'prior':prior,'result':None,'launched':False,'reason':reason} for _,b,wid,prior,reason in sorted(candidates,key=lambda x:x[0])[:work.MAX_GROUP]}
 
     def guard(self,bid,now):
         if now.tzinfo is None or now<self.started:raise ValueError('Invalid session time')
@@ -39,14 +44,14 @@ class Session:
         matches=[]
         for row in self.watch.list(now):
             data=self.watch.get(row['id'])
-            if data['profile_id']==self.profile_id and data['domain']==e['broker'].domain:matches.append((row['id'],data))
+            if data['profile_id']==self.profile_id and (data['domain']==e['broker'].domain or data['broker_id']==bid):matches.append((row['id'],data))
         expected=[] if e['watch_id'] is None else [(e['watch_id'],e['prior'])]
         if matches!=expected:raise ValueError('Watch changed; reopen session')
         return e
 
     def items(self):
         active_self(self.vault,self.profile_id)
-        return [{'id':bid,'name':e['broker'].name,'domain':e['broker'].domain,'due':e['prior']['next_review'] if e['prior'] else None,'launched':e['launched'],'outcome':e['result']} for bid,e in self.entries.items()]
+        return [{'id':bid,'name':e['broker'].name,'domain':e['broker'].domain,'due':e['prior']['next_review'] if e['prior'] else None,'launched':e['launched'],'outcome':e['result'],'reason':e['reason']} for bid,e in self.entries.items()]
 
     def launch(self,bid,engine,*,confirmed=False,now=None,opener=None,approved_names=None,approved_addresses=None,address_confirmed=False):
         if confirmed is not True:raise ValueError('Individual visit approval required')
