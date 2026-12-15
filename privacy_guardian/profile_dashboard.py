@@ -21,6 +21,8 @@ def snapshot(root,vault,registry,delivery,profile_id,*,now=None):
         c=coverage(root,vault,registry,profile_id,now=now)
         details['discovery_coverage']=c['counts']
         details['discovery_outcomes']=c['outcomes']
+        details['directory_route_maturity']=c['maturity']
+        details['eligible_review_freshness']=c['freshness']
         metrics=[
             {'label':'Observed present / recurring','value':sum(details['exposures'].get(k,0) for k in ('observed_present','observed_recurrence'))},
             {'label':'Tracked email requests','value':details['email_review']['tracked']},

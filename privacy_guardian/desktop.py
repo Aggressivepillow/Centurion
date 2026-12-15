@@ -577,6 +577,9 @@ class App:
             dialog=tk.Toplevel(self.w);dialog.title('Discovery coverage — selected profile');dialog.geometry('1100x600')
             counts=data['counts']
             ttk.Label(dialog,text=str(counts['eligible_domains'])+' current search domains / '+str(counts['directory_domains'])+' directory domains; '+str(counts['reviewed_domains'])+' with a recorded review outcome; '+str(counts['due_domains'])+' due domains.',wraplength=1040).pack(anchor='w',padx=10,pady=8)
+            maturity=data['maturity'];fresh=data['freshness']
+            ttk.Label(dialog,text=f"Directory routes: {maturity['current_documented_route']} currently documented | {maturity['stale_documented_route']} stale | {maturity['missing_mapped_procedure']} missing procedure | {maturity['current_research_only']} research only | {maturity['directory_only']} directory only",wraplength=1040).pack(anchor='w',padx=10,pady=4)
+            ttk.Label(dialog,text=f"Eligible reviews: {fresh['current_recorded_review']} within reminder interval | {fresh['due_recorded_review']} due after review | {fresh['inconclusive_or_deferred']} inconclusive/deferred | {fresh['invalid_or_future_review']} invalid/future | {fresh['enrolled_no_outcome']} no outcome | {fresh['not_enrolled']} not enrolled | {fresh['alias_conflict']} conflicts",wraplength=1040).pack(anchor='w',padx=10,pady=4)
             ttk.Label(dialog,text='Directory presence is not search eligibility. Recorded outcomes include deferred and inconclusive reviews. No results does not establish absence. Old or duplicate watches require review; this screen does not enroll or launch anything.',wraplength=1040).pack(anchor='w',padx=10,pady=6)
             tree=self.tree(dialog,[('Domain',220),('Route',145),('Watch state',125),('Last outcome',135),('Pattern',225),('Events',65),('Next review UTC',200)])
             indexed={}

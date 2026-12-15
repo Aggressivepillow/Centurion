@@ -54,3 +54,12 @@ class DashboardTests(unittest.TestCase):
         self.assertNotIn('due_email_reviews',{r['code'] for r in self.dashboard(self.j)['priorities']})
         self.assertNotIn('discovery_alias_conflicts',{r['code'] for r in self.dashboard(self.j)['priorities']})
         self.assertFalse(d['verified_deletion_inferred'])
+
+    def test_route_maturity_is_visible_without_claiming_removals(self):
+        d=self.dashboard(self.i)
+        maturity=d['details']['directory_route_maturity']
+        freshness=d['details']['eligible_review_freshness']
+        self.assertEqual(sum(maturity.values()),d['details']['discovery_coverage']['directory_domains'])
+        self.assertEqual(sum(freshness.values()),d['details']['discovery_coverage']['eligible_domains'])
+        self.assertEqual(freshness['current_recorded_review'],0)
+        self.assertFalse(d['verified_deletion_inferred'])
