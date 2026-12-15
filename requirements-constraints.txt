@@ -1,3 +1,4 @@
+# Cryptography 51.0.1 Windows candidate qualified at 77ec710; Linux and standard builds pending CI.
 # Python 3.12 tested version constraints, 2026-12-14.
 # Sources: CI runs 49416343412, 49416343189, 49416343255, 49416343187.
 # These constrain installed dependencies; they do not force optional packages
@@ -10,7 +11,7 @@ certifi==2026.11.20
 cffi==2.1.1
 charset-normalizer==3.5.3
 click==8.5.1
-cryptography==50.0.2
+cryptography==51.0.1
 fastapi==0.168.1
 google-auth==2.63.6
 google-auth-oauthlib==1.5.0
