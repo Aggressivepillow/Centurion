@@ -14,6 +14,8 @@ RULES=(
     ('delivery_uncertain','email_request_states',('delivery_uncertain','manual_review','recurrence'),'High',4,'Unresolved request delivery or response','Reconcile existing request before sending another.'),
     ('identity_review','exposures',('identity_review_required','review_required'),'Medium',3,'Listing needs review','Corroborate identity and current listing before disclosure.'),
     ('pending_requests','email_request_states',('reserved','followup_reserved','smtp_accepted','acknowledged'),'Medium',2,'Request awaiting resolution','Check due reviews and provider response.'),
+    ('due_email_reviews','email_review',('due',),'Medium',3,'Due email request reviews','Inspect the existing request and provider response before any repeat submission.'),
+    ('discovery_alias_conflicts','discovery_coverage',('alias_conflict_domains',),'Medium',3,'Conflicting discovery broker identities','Resolve the existing broker ID and domain conflict before enrolling another watch.'),
     ('listing_reviews','exposures',('due',),'Medium',2,'Due listing reviews','Open the existing exposure review queue.'),
     ('discovery_reviews','discovery',('due',),'Medium',2,'Due discovery watches','Run an approved guided review.'),
     ('phone_reviews','phone_privacy',('due',),'Medium',2,'Due phone privacy checks','Review registration or confirmation status.'),

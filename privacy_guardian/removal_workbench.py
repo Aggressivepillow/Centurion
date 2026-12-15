@@ -33,7 +33,8 @@ def snapshot(root,vault,registry,delivery,profile_id,*,now=None):
         for item in cases.list(now,profile_id=profile_id):
             if item['service_id']!='broker-form':continue
             d=cases.get(item['id'])
-            if d['profile_id']!=profile_id:raise ValueError('Case scope changed')
+            if (d['profile_id'],d['service_id'],d['state'],d['next_review'])!=(profile_id,item['service_id'],item['state'],item['next_review']):
+                raise ValueError('Case changed during review; refresh workbench')
             from urllib.parse import urlsplit
             state=item['state']
             rows.append({'kind':'broker_form','id':item['id'],'label':urlsplit(d['target']).hostname or 'Unknown',

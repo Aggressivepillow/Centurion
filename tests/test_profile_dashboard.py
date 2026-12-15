@@ -42,3 +42,15 @@ class DashboardTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as other:
             c=DesktopCore(Path(other))
             with self.assertRaises(ValueError):snapshot(self.root,self.v,c.registry,self.core.delivery,self.j,now=self.now)
+
+    def test_due_email_and_discovery_conflicts_are_prioritized(self):
+        from privacy_guardian.registry import Broker
+        self.core.delivery.reserve(self.i,'apollo-privacy',now=self.now)
+        self.core.discovery_watch(self.v).add(self.i,Broker('apollo','Synthetic changed','example.invalid','professional'),confirmed=True,now=self.now)
+        d=self.dashboard(self.i)
+        priorities={row['code']:row for row in d['priorities']}
+        self.assertEqual(priorities['due_email_reviews']['count'],1)
+        self.assertGreaterEqual(priorities['discovery_alias_conflicts']['count'],1)
+        self.assertNotIn('due_email_reviews',{r['code'] for r in self.dashboard(self.j)['priorities']})
+        self.assertNotIn('discovery_alias_conflicts',{r['code'] for r in self.dashboard(self.j)['priorities']})
+        self.assertFalse(d['verified_deletion_inferred'])

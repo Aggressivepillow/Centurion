@@ -50,3 +50,17 @@ class RemovalWorkbenchTests(unittest.TestCase):
         self.assertEqual(self.read()['rows'],[])
         self.v.revoke(self.i)
         with self.assertRaises(ValueError):self.read()
+
+    def test_changed_case_snapshot_fails_closed(self):
+        from unittest.mock import patch
+        cases=ServiceCases(self.root,self.v)
+        k=cases.add(self.i,'broker-form','https://example.invalid/synthetic',confirmed=True,now=self.now)
+        original=ServiceCases.get
+        def changed(instance,case_id):
+            row=original(instance,case_id)
+            if case_id==k:return dict(row,state='submitted')
+            return row
+        with patch.object(ServiceCases,'get',changed):
+            with self.assertRaisesRegex(ValueError,'Case changed'):
+                self.read()
+        self.assertEqual(self.read()['rows'][0]['state'],'planned')

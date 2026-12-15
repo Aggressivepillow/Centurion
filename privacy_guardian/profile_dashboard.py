@@ -14,7 +14,6 @@ def snapshot(root,vault,registry,delivery,profile_id,*,now=None):
     initial=vault.get(profile_id)
     authorization=consent_state(initial,today=now.date())
     details=report(root,vault,profile_id,delivery,now=now)
-    triage=prioritize(details)
     if authorization=='self':
         from .discovery_coverage import report as coverage
         due_email=sum(r['profile_id']==profile_id for r in delivery.due(now))
@@ -36,6 +35,7 @@ def snapshot(root,vault,registry,delivery,profile_id,*,now=None):
             {'label':'Discovery coverage','value':'Unknown'},
         ]
     else:raise ValueError('Current local authorization required')
+    triage=prioritize(details)
     if vault.get(profile_id)!=initial:raise ValueError('Profile changed; refresh dashboard')
     return {'as_of':now.isoformat(),'headline':triage['headline'],'metrics':metrics,
             'priorities':triage['items'],'details':details,'verified_deletion_inferred':False,
