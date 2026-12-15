@@ -6,6 +6,7 @@ on:
     paths:
       - '.github/workflows/windows-libffi-candidate.yml'
       - 'scripts/libffi_candidate*.py'
+      - 'tests/test_first_run.py'
 permissions:
   contents: read
 jobs:

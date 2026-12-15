@@ -55,8 +55,14 @@ class FirstRunTests(unittest.TestCase):
         import sqlite3
         from privacy_guardian.local_keys import create
         create(self.core.keyfile,self.password)
-        with sqlite3.connect(self.core.vaultfile) as db:
+        # sqlite3.Connection's context manager commits/rolls back but does not
+        # close the handle. Windows requires explicit closure before cleanup.
+        from contextlib import closing
+        with closing(sqlite3.connect(self.core.vaultfile)) as db, db:
             db.execute('CREATE TABLE unrelated (id INTEGER)')
         before=self.core.vaultfile.read_bytes()
         with self.assertRaises((ValueError,sqlite3.Error)):self.core.unlock_vault(self.password)
         self.assertEqual(self.core.vaultfile.read_bytes(),before)
+        # Also prove that the rejected unlock left no open handle on this fixture.
+        self.core.vaultfile.unlink()
+        self.assertFalse(self.core.vaultfile.exists())
