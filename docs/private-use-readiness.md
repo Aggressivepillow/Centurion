@@ -50,3 +50,7 @@ Supersede the earlier workflow references for the desktop acceptance baseline wi
 ## Updated verified synthetic desktop candidate
 
 Use 51a23cc, desktop run 49502260321; exact archive and installer bytes independently verified as documented in private-windows-acceptance.md. All 599 application tests passed. Refreshed strict platform dependency audit 49547190553 and application run 49547190568 passed at 111195b (comment/documentation only). Synthetic offline local acceptance is the next gate; no real-data release, native clearance, CRT license approval, publisher signing or optional server clearance implied.
+
+## Integrated libffi 3.8.3 qualification status
+
+At 872a083 all application (622 tests), desktop and browser workflows passed. Independent source candidate passed 890 upstream tests (54 unsupported), 620 application tests, measured frozen/DPAPI compatibility; selected exact qualified upstream binary now in standard development builds. Current CI artifact identities in native-advisory-review-2026-12-15.md are reported, not independently verified yet. Refresh strict Python dependency audit. Before selecting a new synthetic owner acceptance artifact independently verify exact archives, manifest, native identities and license/provenance evidence. Outstanding: native advisory/redistribution review, private offline signing key, signed release authenticity, local disposable Windows acceptance. No real-data approval or server deployment; no requirement to purchase signing certificates for private use.

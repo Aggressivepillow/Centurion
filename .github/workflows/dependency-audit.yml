@@ -1,6 +1,6 @@
 name: Dependency vulnerability audit
 # Qualification refresh: retain exact platform hash-lock checks and fail on any advisory or incomplete evidence.
-# Audit requested for the 51a23cc functional baseline; this comment-only change triggers the existing push workflow.
+# Refresh audit for the integrated libffi 3.8.3 baseline 872a083; native evidence is separate.
 on:
   workflow_dispatch:
   schedule:
