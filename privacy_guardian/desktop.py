@@ -528,6 +528,7 @@ class App:
         ttk.Button(row,text='Clear display',command=lambda:self.xt.delete(*self.xt.get_children())).pack(side='left',padx=4)
         watchbar=ttk.Frame(self.exposures);watchbar.pack(fill='x',pady=4)
         ttk.Button(watchbar,text='Watch selected broker',command=self.add_watch).pack(side='left',padx=4)
+        ttk.Button(watchbar,text='Bulk watches',command=self.add_watch_batch).pack(side='left',padx=4)
         ttk.Button(watchbar,text='Recurring discovery watchlist',command=self.show_watchlist).pack(side='left',padx=4)
         ttk.Button(watchbar,text='Assess listing excerpt',command=self.assess_listing_excerpt).pack(side='left',padx=4)
         ttk.Button(watchbar,text='Free discovery workbench',command=self.discovery_workbench).pack(side='left',padx=4)
@@ -902,6 +903,51 @@ class App:
             bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
             for label,kind in [('Google','google'),('Bing','bing'),('Reviewed','reviewed'),('No results','no_results'),('Potential match','potential_match'),('Blocked','blocked'),('Paywalled','paywalled'),('Defer','deferred'),('History','history'),('Remove','remove')]:
                 ttk.Button(bar,text=label,command=lambda k=kind:action(k)).pack(side='left',padx=2)
+            refresh()
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
+    def add_watch_batch(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Bulk watches','Select an active self profile in Identity vault first.')
+        def show(v):
+            from .exposure import active_self
+            from .discovery_workbench import routes
+            active_self(v,profile)
+            watch=self.core.discovery_watch(v)
+            dialog=tk.Toplevel(self.w);dialog.title('Bulk local discovery reminders');dialog.geometry('1050x620')
+            ttk.Label(dialog,text='Select up to 25 current curated search domains. Each selection creates a local reminder due now, not an automatic search or removal. Existing reminders and review history are preserved.',wraplength=980).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('Broker',230),('Domain',260),('Category',170),('Interval days',100),('Enrollment',180)])
+            tree.configure(selectmode='extended')
+            indexed={}
+            def refresh():
+                active_self(v,profile)
+                prior={}
+                for r in watch.list(profile_id=profile):
+                    d=watch.get(r['id'])
+                    if d['profile_id']!=profile:raise ValueError('Watch changed')
+                    prior.setdefault(d['domain'],[]).append(d['broker_id'])
+                indexed.clear();tree.delete(*tree.get_children())
+                for b in routes(self.core.registry,include_research=True):
+                    ids=prior.get(b.domain,[])
+                    status='Not enrolled' if not ids else 'Already enrolled' if ids==[b.id] else 'Resolve alias manually'
+                    if status=='Not enrolled':indexed[b.id]=(b.id,b.domain,b.interval_days)
+                    tree.insert('','end',iid=b.id,values=(b.name,b.domain,b.category,b.interval_days,status))
+            def enroll():
+                selection=tree.selection()
+                if not 1<=len(selection)<=25 or any(i not in indexed for i in selection):
+                    return messagebox.showinfo('Bulk watches','Select one to 25 not-enrolled rows only.',parent=dialog)
+                preview=[indexed[i] for i in selection]
+                if not messagebox.askyesno('Confirm local reminders',f'Create {len(preview)} recurring local reminders for the selected profile? No external requests will be made.',parent=dialog):return
+                try:
+                    result=watch.add_batch(profile,self.core.registry,preview,confirmed=True)
+                    refresh()
+                    messagebox.showinfo('Bulk watches',f"{result['added']} added; {result['existing']} already enrolled. No external requests.",parent=dialog)
+                except Exception:messagebox.showerror('Bulk watches','Batch rejected; no partial enrollment. Refresh and resolve any changed or conflicting records.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
+            ttk.Button(bar,text='Select first 25 available',command=lambda:tree.selection_set(tuple(indexed)[:25])).pack(side='left',padx=4)
+            ttk.Button(bar,text='Enroll selected',command=enroll).pack(side='left',padx=4)
+            ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
             refresh()
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)

@@ -36,6 +36,54 @@ class DiscoveryWatch:
                 return row['id']
             db.execute('INSERT INTO discovery_watch VALUES (?,?,?)',(i,fingerprint,self.ledger.seal(i,data)))
         return i
+    def add_batch(self,profile_id,registry,selection,*,confirmed=False,now=None):
+        """Enroll an explicitly previewed set of current search-only routes atomically."""
+        from .discovery_workbench import routes
+        if confirmed is not True:raise ValueError('Explicit batch enrollment required')
+        if registry.path.parent.resolve()!=self.vault.path.parent.resolve():raise ValueError('Registry directory mismatch')
+        if not isinstance(selection,(list,tuple)) or not 1<=len(selection)<=25:
+            raise ValueError('Select one to 25 brokers')
+        if any(not isinstance(b,(list,tuple)) or len(b)!=3 or not isinstance(b[0],str) or not isinstance(b[1],str) or type(b[2]) is not int for b in selection):
+            raise ValueError('Expected broker ID, domain and interval preview')
+        if len({b[0] for b in selection})!=len(selection) or len({b[1] for b in selection})!=len(selection):
+            raise ValueError('Duplicate broker or domain')
+        now=now or datetime.now(timezone.utc)
+        current=stamp(now)
+        profile=active_self(self.vault,profile_id)
+        allowed={b.id:b for b in routes(registry,today=now.date(),include_research=True)}
+        chosen=[]
+        for bid,domain,interval in selection:
+            b=allowed.get(bid)
+            if b is None or (b.domain,b.interval_days)!=(domain,interval):
+                raise ValueError('Broker route or interval changed; refresh preview')
+            chosen.append(b)
+        added=[];existing=[]
+        with self.ledger.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            by_id={};by_domain={}
+            for row in db.execute('SELECT id,payload FROM discovery_watch'):
+                data=self.ledger.decode(row['id'],row['payload'])
+                if data['profile_id']==profile_id:
+                    by_id.setdefault(data['broker_id'],[]).append((row['id'],data))
+                    by_domain.setdefault(data['domain'],[]).append((row['id'],data))
+            for b in chosen:
+                matches=by_id.get(b.id,[])
+                domains=by_domain.get(b.domain,[])
+                if matches or domains:
+                    if len(matches)!=1 or matches!=domains or matches[0][1]['domain']!=b.domain:
+                        raise ValueError('Existing alias or changed domain; resolve manually')
+                    existing.append(matches[0][0]);continue
+                i=str(uuid.uuid4())
+                fingerprint=hmac.new(self.ledger.index,json.dumps(['discovery-watch',profile_id,b.id],separators=(',',':')).encode(),hashlib.sha256).hexdigest()
+                data={'profile_id':profile_id,'broker_id':b.id,'domain':b.domain,
+                      'interval_days':b.interval_days,'next_review':current,'last_outcome':None,'last_review':None}
+                db.execute('INSERT INTO discovery_watch VALUES (?,?,?)',(i,fingerprint,self.ledger.seal(i,data)))
+                added.append(i)
+            if active_self(self.vault,profile_id)!=profile:raise ValueError('Profile changed')
+            fresh={b.id:b for b in routes(registry,today=now.date(),include_research=True)}
+            if any(fresh.get(b.id)!=b for b in chosen):raise ValueError('Broker registry changed')
+        return {'added':len(added),'existing':len(existing),'watch_ids':added+existing,'external_requests':0}
+
     def get(self,i):
         with self.ledger.db() as db:
             row=db.execute('SELECT payload FROM discovery_watch WHERE id=?',(i,)).fetchone()

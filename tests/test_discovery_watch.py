@@ -133,3 +133,42 @@ class WatchTests(unittest.TestCase):
         row=self.w.list(profile_id=self.i)[0]
         self.assertIsNone(row['pattern']);self.assertIsNone(row['review_priority'])
         self.assertFalse(row['due'])
+
+    def batch_selection(self):
+        from privacy_guardian.discovery_workbench import routes
+        brokers=routes(self.c.registry,today=self.now.date(),include_research=True)
+        self.assertGreaterEqual(len(brokers),2)
+        return [(b.id,b.domain,b.interval_days) for b in brokers[:2]]
+
+    def test_batch_enroll_idempotent_and_profile_isolation(self):
+        selection=self.batch_selection()
+        r=self.w.add_batch(self.i,self.c.registry,selection,confirmed=True,now=self.now)
+        self.assertEqual((r['added'],r['existing'],r['external_requests']),(2,0,0))
+        i=r['watch_ids'][0]
+        self.w.record(i,'potential_match',attested=True,now=self.now)
+        before=self.w.get(i)
+        r=self.w.add_batch(self.i,self.c.registry,selection,confirmed=True,now=self.now)
+        self.assertEqual((r['added'],r['existing']),(0,2))
+        self.assertEqual(self.w.get(i),before)
+        other=self.v.put({'legal_name':'Other Synthetic'},'self')
+        self.w.add_batch(other,self.c.registry,selection,confirmed=True,now=self.now)
+        self.assertEqual(len(self.w.list(profile_id=other)),2)
+        self.assertEqual(len(self.w.list(profile_id=self.i)),2)
+
+    def test_batch_rejects_stale_duplicate_and_unauthorized(self):
+        selection=self.batch_selection()
+        with self.assertRaises(ValueError):self.w.add_batch(self.i,self.c.registry,selection,now=self.now)
+        with self.assertRaises(ValueError):self.w.add_batch(self.i,self.c.registry,[selection[0],selection[0]],confirmed=True,now=self.now)
+        bad=[selection[0],(selection[1][0],selection[1][1],999)]
+        with self.assertRaises(ValueError):self.w.add_batch(self.i,self.c.registry,bad,confirmed=True,now=self.now)
+        self.assertEqual(self.w.list(),[])
+        self.v.revoke(self.i)
+        with self.assertRaises(ValueError):self.w.add_batch(self.i,self.c.registry,selection,confirmed=True,now=self.now)
+
+    def test_batch_conflict_rolls_back_prior_insert(self):
+        selection=self.batch_selection()
+        alias=Broker('synthetic-alias','Synthetic Alias',selection[1][1],'people_search')
+        self.w.add(self.i,alias,confirmed=True,now=self.now)
+        before=self.w.list()
+        with self.assertRaises(ValueError):self.w.add_batch(self.i,self.c.registry,selection,confirmed=True,now=self.now)
+        self.assertEqual(self.w.list(),before)
