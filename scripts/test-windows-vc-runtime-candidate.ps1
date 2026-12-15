@@ -1,0 +1,98 @@
+# CI-only synthetic qualification; never install a redistributable or publish a candidate executable.
+[CmdletBinding()]
+param([Parameter(Mandatory)][string]$PackageRoot,[Parameter(Mandatory)][string]$EvidenceRoot)
+$ErrorActionPreference='Stop'
+Set-StrictMode -Version Latest
+if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') { throw 'Windows CI only' }
+$root=(Resolve-Path -LiteralPath $PackageRoot).Path
+if (Test-Path -LiteralPath $EvidenceRoot) { throw 'Fresh evidence directory required' }
+$null=New-Item -ItemType Directory -Path $EvidenceRoot
+$evidence=(Resolve-Path -LiteralPath $EvidenceRoot).Path
+$inventory=Get-Content -LiteralPath (Join-Path $root 'native-inventory.json') -Raw | ConvertFrom-Json
+$minimum=[version]'14.52.37025.0'
+$vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
+$vs=(& $vswhere -latest -products '*' -requires Microsoft.VisualStudio.Component.VC.Tools.x86.x64 -property installationPath | Select-Object -First 1)
+if (-not $vs) { throw 'Visual Studio toolchain unavailable' }
+$redist=Join-Path $vs 'VC/Redist/MSVC'
+function Read-Version([string]$p) {
+    $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($p)
+    return [version]::new($v.FileMajorPart,$v.FileMinorPart,$v.FileBuildPart,$v.FilePrivatePart)
+}
+function Read-Verified([string]$p) {
+    $s=Get-AuthenticodeSignature -LiteralPath $p
+    if ($s.Status -ne 'Valid' -or $null -eq $s.SignerCertificate) { throw "Untrusted runtime: $p" }
+    $n=$s.SignerCertificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false)
+    if ($n -cnotin @('Microsoft Corporation','Microsoft Windows')) { throw 'Unexpected runtime signer' }
+    $stream=[IO.File]::OpenRead($p)
+    try {
+        $reader=[IO.BinaryReader]::new($stream)
+        if ($reader.ReadUInt16() -ne 0x5A4D) { throw 'Invalid MZ' }
+        $stream.Position=60
+        $off=$reader.ReadUInt32()
+        if ($off -lt 64 -or $off -gt ($stream.Length-6)) { throw 'Invalid PE offset' }
+        $stream.Position=$off
+        if ($reader.ReadUInt32() -ne 0x4550 -or $reader.ReadUInt16() -ne 0x8664) { throw 'Expected x64 PE' }
+    } finally { $stream.Dispose() }
+    return [ordered]@{version=[string](Read-Version $p);sha256=(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant();signer=$n;thumbprint=$s.SignerCertificate.Thumbprint}
+}
+$dirs=@(Get-ChildItem -LiteralPath $redist -Directory | Where-Object { $_.Name -match '^14\.[0-9]+\.[0-9]+$' } | Sort-Object { [version]$_.Name } -Descending)
+$selected=$null
+foreach ($dir in $dirs) {
+    $arch=Join-Path $dir.FullName 'x64'
+    if (-not (Test-Path -LiteralPath $arch)) { continue }
+    foreach ($crt in @(Get-ChildItem -LiteralPath $arch -Directory | Where-Object { $_.Name -like 'Microsoft.VC*.CRT' })) {
+        $a=Join-Path $crt.FullName 'vcruntime140.dll'
+        $b=Join-Path $crt.FullName 'vcruntime140_1.dll'
+        if ((Test-Path -LiteralPath $a) -and (Test-Path -LiteralPath $b) -and (Read-Version $a) -ge $minimum -and (Read-Version $a) -eq (Read-Version $b)) {
+            $selected=$crt.FullName;break
+        }
+    }
+    if ($selected) { break }
+}
+if (-not $selected) { throw 'Matching current app-local CRT pair unavailable; do not use System32 or arbitrary downloads' }
+$candidate=Join-Path $env:RUNNER_TEMP ('pg-vc-candidate-'+[Guid]::NewGuid().ToString('N'))
+$fixture=Join-Path $env:RUNNER_TEMP ('pg-sqlite-fixture-'+[Guid]::NewGuid().ToString('N'))
+function Run-Checked([string]$exe,[string[]]$arguments) {
+    $p=Start-Process -FilePath $exe -ArgumentList $arguments -Wait -PassThru
+    if ($p.ExitCode -ne 0) { throw "Synthetic executable check failed: $($p.ExitCode)" }
+}
+try {
+    Copy-Item -LiteralPath $root -Destination $candidate -Recurse
+    $rows=@()
+    foreach ($name in @('vcruntime140.dll','vcruntime140_1.dll')) {
+        $matches=@($inventory.components | Where-Object { [IO.Path]::GetFileName($_.path) -ieq $name })
+        if ($matches.Count -ne 1) { throw 'Unexpected baseline runtime set' }
+        $row=$matches[0]
+        $old=Join-Path $root $row.path
+        $new=Join-Path $selected $name
+        $target=Join-Path $candidate $row.path
+        $before=Read-Verified $old
+        $after=Read-Verified $new
+        if ($before.sha256 -cne $row.sha256 -or [version]$after.version -lt $minimum) { throw 'Runtime identity/version mismatch' }
+        Copy-Item -LiteralPath $new -Destination $target -Force
+        if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant() -cne $after.sha256) { throw 'Copy mismatch' }
+        $rows+=[ordered]@{path=$row.path;baseline=$before;candidate=$after}
+    }
+    $baseExe=Join-Path $root 'PrivacyGuardian.exe'
+    $candidateExe=Join-Path $candidate 'PrivacyGuardian.exe'
+    $baseEvidence=Join-Path $evidence 'baseline-runtime.json'
+    $candidateEvidence=Join-Path $evidence 'candidate-runtime.json'
+    Run-Checked $baseExe @('--runtime-evidence',('"'+$baseEvidence+'"'))
+    Run-Checked $candidateExe @('--runtime-evidence',('"'+$candidateEvidence+'"'))
+    python -c "import json,sys; assert json.load(open(sys.argv[1],encoding='utf-8'))==json.load(open(sys.argv[2],encoding='utf-8'))" $baseEvidence $candidateEvidence
+    if ($LASTEXITCODE -ne 0) { throw 'Unexpected measured runtime difference' }
+    Run-Checked $candidateExe @('--smoke-test')
+    Run-Checked $candidateExe @('--dpapi-smoke-test')
+    Run-Checked $baseExe @('--sqlite-candidate-fixture','create','--root',('"'+$fixture+'"'))
+    Run-Checked $candidateExe @('--sqlite-candidate-fixture','upgrade','--root',('"'+$fixture+'"'))
+    Run-Checked $baseExe @('--sqlite-candidate-fixture','rollback','--root',('"'+$fixture+'"'))
+    Run-Checked $candidateExe @('--sqlite-candidate-fixture','verify','--root',('"'+$fixture+'"'))
+    python -m privacy_guardian.package_integrity verify $root --expected-commit d081b1f3153f84caf21cc1686bed5f4b99b36e53 --expected-manifest-sha256 17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662
+    if ($LASTEXITCODE -ne 0) { throw 'Baseline changed' }
+    $result=[ordered]@{format='PG-VC-CANDIDATE-1';minimum_version=[string]$minimum;source_directory=$selected;components=$rows;synthetic_roundtrip_passed=$true;installer_executed=$false;production_approved=$false;advisory_review_complete=$false;scope='Signed app-local toolchain DLLs, static file identities and synthetic smoke only; actual loaded module paths not measured.'}
+    $result | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $evidence 'result.json') -Encoding utf8
+    Get-Content -LiteralPath (Join-Path $evidence 'result.json')
+} finally {
+    if (Test-Path -LiteralPath $fixture) { Remove-Item -LiteralPath $fixture -Recurse -Force }
+    if (Test-Path -LiteralPath $candidate) { Remove-Item -LiteralPath $candidate -Recurse -Force }
+}
