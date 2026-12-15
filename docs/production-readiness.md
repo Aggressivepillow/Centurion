@@ -26,3 +26,7 @@ See docs/verification-permission-review-2026-12-14.md. Four provider groups cove
 ## Second scheduled verification permission review
 
 See docs/verification-permission-review-batch-2-2026-12-14.md for indexed official source references on 12 additional mapped domains. Combined preliminary coverage is 19 of 28 mapped domains; no live HEAD policy is approved. LiveRamp documents a customer privacy API, not an established free consumer monitoring API. Full terms and specific permission remain prerequisites. No executable change or live request was made.
+
+## Third scheduled verification permission review
+
+See docs/verification-permission-review-batch-3-2026-12-14.md. Preliminary survey coverage reaches 28/28 mapped domains; Spokeo is separately pending direct revalidation. This is route-level research, not a complete applicable terms review. No affirmative unattended HEAD authorization was established. Keep the production catalog empty; prioritize synthetic integration validation and assisted privacy workflows while the live pilot remains blocked.
