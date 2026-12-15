@@ -14,6 +14,7 @@ on:
       - 'scripts/benchmark-windows-executable.ps1'
       - 'scripts/inventory-windows-native.ps1'
       - 'scripts/native_pe_imports.py'
+      - 'scripts/native_provenance.py'
       - 'scripts/test-windows-install-lifecycle.ps1'
       - 'scripts/install_lifecycle_fixture.py'
       - 'requirements-browser.txt'
@@ -82,6 +83,8 @@ jobs:
           ./scripts/inventory-windows-native.ps1 -PackageRoot dist/PrivacyGuardian -SourceCommit $env:GITHUB_SHA
           python -m scripts.native_pe_imports dist/PrivacyGuardian $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw 'Native import inventory failed' }
+          python -m scripts.native_provenance dist/PrivacyGuardian $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Native provenance verification failed' }
           python -m privacy_guardian.package_integrity create dist/PrivacyGuardian $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw "Manifest generation failed" }
           python -m privacy_guardian.package_integrity verify dist/PrivacyGuardian --expected-commit $env:GITHUB_SHA
