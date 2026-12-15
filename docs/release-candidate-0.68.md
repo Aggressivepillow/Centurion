@@ -1,4 +1,6 @@
-# Privacy Guardian 0.68 — release-candidate pilot checklist
+# Privacy Guardian 0.68 — historical release-candidate pilot checklist
+
+For current scope, see [private-use-readiness.md](private-use-readiness.md). The standalone Windows desktop pilot is now a separate qualification track from experimental Docker/PostgreSQL; the checks below describe earlier broader release criteria. This does not approve real-data use.
 
 ## Implemented in source
 - 18 reviewed assisted form procedures and 3 email procedures; 4 email prefill adapters and optional PDL full-name assistance. Directory candidates are not verified integrations.

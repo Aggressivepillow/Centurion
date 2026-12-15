@@ -1,4 +1,6 @@
-# Production readiness gates — v0.44
+# Readiness gates — private desktop and separate experimental server tracks
+
+**Scope decision (2026-12-14):** The maintainer confirmed personal use and close friends/family only. The controlling desktop qualification checklist is [private-use-readiness.md](private-use-readiness.md). Earlier production gates below are retained as historical context and as requirements for any future hosted or commercial deployment, not blanket prerequisites for a Windows-only synthetic rehearsal. No existing security gate, broker permission control or vulnerability finding is waived.
 
 Implemented in the local development pilot: encrypted self profile/exposure storage, assisted reviewed procedures, supervised browser handoff/prefill, individually approved email submissions (including saved Gmail), duplicate prevention, read-only mail correlation, recurrence and follow-up rules, local scheduled reminders, opt-in OS-protected credentials, encrypted backup/rotation and offline cutover, local reports, search/advertising/account assistance, optional password range checks. Mandatory subscription cost is zero; optional API/provider access may have charges. Source and CI must contain only fictional data.
 

@@ -1,14 +1,29 @@
-# Privacy Guardian — v0.68 release-candidate pilot
+# Privacy Guardian — private-use desktop pilot
 
 Self-hosted, local-first personal privacy management pilot. Includes a 1,002-record research source directory, 18 documented assisted form procedures, three email procedures, four supervised email prefill routes (one with optional separately approved full-name assistance), encrypted profiles and exposure review, recurring discovery watches, approved follow-ups, optional renewable mailbox authorization, local monitoring sessions, aggregate reporting, locked scheduled reminders, and backup and maintenance tools. **Zero fully automated live broker integrations.** Synthetic tests are not proof of real removals.
+
+## Project scope
+Private personal use for the maintainer and individually consenting close friends and family. No commercial distribution, subscription, public hosted service or unattended broker access is in scope. The standalone Windows desktop is the primary deployment target. See [private-use readiness and testing plan](docs/private-use-readiness.md). The Docker and PostgreSQL laboratories remain synthetic and separately blocked from real-data deployment.
 
 ## Windows desktop
 Use the successful **Windows desktop build** GitHub Actions artifact (unsigned onedir build; extract all files). Verify the package manifest before running. See docs/release-integrity.md. Or run from source:
 ```powershell
-py -3 -m venv .venv
-.venv\Scripts\python.exe -m pip install --upgrade 'pip>=26.2,<27'
-.venv\Scripts\python.exe -m pip install -r requirements-oauth.txt
-.venv\Scripts\python.exe -m privacy_guardian.desktop
+# Install Python 3.14.11 x64 from a trusted source first.
+py -3.14 -c "import sys,struct; assert sys.version_info[:3]==(3,14,11) and struct.calcsize('P')==8"
+if ($LASTEXITCODE -ne 0) { throw 'Expected Python 3.14.11 x64' }
+if ((Test-Path .venv) -or (Test-Path .verified-wheels)) { throw 'Use a fresh checkout and wheelhouse' }
+py -3.14 -m venv .venv
+if ($LASTEXITCODE -ne 0) { throw 'Venv creation failed' }
+$py = ".\.venv\Scripts\python.exe"
+& $py -m pip download --only-binary=:all: --no-deps --require-hashes -r requirements-lock-windows.txt --dest .verified-wheels
+if ($LASTEXITCODE -ne 0) { throw 'Wheel verification failed' }
+& $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: 'pip==26.3.1'
+if ($LASTEXITCODE -ne 0) { throw 'Pip installation failed' }
+& $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-oauth.txt
+if ($LASTEXITCODE -ne 0) { throw 'Offline dependency installation failed' }
+& $py -m pip check
+if ($LASTEXITCODE -ne 0) { throw 'Dependency check failed' }
+& $py -m privacy_guardian.desktop
 ```
 The desktop defaults to ~/.privacy-guardian. Use fictional identities for development testing. Do not upload profile data, keys, tokens or databases to the repository.
 
@@ -25,4 +40,4 @@ Maintenance includes an opt-in published-release version check; it does not down
 Optional synthetic transactional queue and dedicated PostgreSQL integration workflow; see docs/postgres-lab.md. No live records are migrated. The isolated subject laboratory now has a local authenticated dashboard and launcher; see docs/lab-dashboard.md.
 
 ## Tests
-Install requirements-dev.txt, then run python -m unittest discover -s tests -v. Dependencies are development ranges; lock and audit before production. See docs/desktop.md, docs/oauth-cache.md, docs/backup-and-exposure-desktop.md, docs/local-integrations.md and docs/architecture.md for remaining gates and limitations.
+Install requirements-dev.txt, then run python -m unittest discover -s tests -v. Use the reviewed platform wheel hash baseline and check current audit evidence before private use. See docs/desktop.md, docs/oauth-cache.md, docs/backup-and-exposure-desktop.md, docs/local-integrations.md and docs/architecture.md for remaining gates and limitations.

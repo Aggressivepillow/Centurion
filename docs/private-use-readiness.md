@@ -1,0 +1,44 @@
+# Private-use desktop qualification and next development priorities
+
+Scope confirmed by the maintainer on 2026-12-14: personal use and individually consenting close friends and family, zero mandatory subscription cost. No public signup, hosted real-data service, billing, commercial SLA, automatic updater, paid Authenticode or enterprise release infrastructure. The Windows desktop is the priority; optional browser automation is separately qualified. Local-only operation does not eliminate privacy, vulnerability, consent or legal obligations.
+
+## Evidence and remaining gates
+
+| Gate | Evidence / current state |
+|---|---|
+| Windows desktop and browser packaging | Passed 1900c13241ad4417399dd4fe0d2fbb9921348a6e, runs 49451974634 and 49451974519 |
+| Application tests including detached signature negative cases | Passed same commit, run 49451974636 |
+| Python 3.14.11 Windows locked wheel baseline and audit | Passed at 94fde54, audit 49450050925; reassess current dependencies and audit freshness before use |
+| Per-user install, tamper refusal, side-by-side rollback and encrypted fixture preservation | CI passed both editions at d5f2bf1 |
+| Historical identity vault source/runtime compatibility | CI passed 609cd57, run 49451546603; not arbitrary schema downgrade or all stores |
+| Native DLL/PE inventory | Implemented and validated; complete advisory review still open |
+| Package authenticity | Offline Ed25519 implemented/tested; no actual publisher key or signed distribution |
+| Real Windows host | Unverified: disposable local install, restart, schedule, backup/restore, consent and error handling |
+| Live broker procedures | Unverified individually; independently check current terms, eligible rights, exact official endpoint, disclosure and approval before any request |
+| Scheduled live discovery/verification | Not authorized; production verification policy catalog remains empty. Local reminders are not external checks |
+| Friends/family | Existing adult representative consent and case tooling is local-only; verify scope, consent, revocation and deletion; no assumed authority or cross-subject disclosure |
+
+Container audit has reported unresolved high/critical findings in dashboard and PostgreSQL images. Those components remain blocked for real data, network exposure and distribution. Their failed gates must not be marked green or ignored; they are simply outside a standalone Windows qualification that neither installs nor runs those images. Any common dependency finding must still be assessed for the selected Windows edition. No change to the existing container workflow or release signature logic.
+
+## Owner-only qualification sequence
+
+1. Obtain the exact desktop artifact for a reviewed passing commit from the official GitHub Actions run. Check artifact digest and extracted manifest against independently obtained CI evidence using trusted source; do not launch if mismatched. Start with the smaller desktop edition, no optional browser or mail credential.
+2. Use a disposable Windows account/VM, supported patched OS, disk encryption and restrictive data-directory ACLs. Install without administrator rights. Keep the previous build separate. Use only fictional profile attributes in this rehearsal.
+3. Exercise identity creation/unlock, direct broker directory search, manual listing evidence, request tracking, review queue, pause, revocation, local reporting and no-network refusal cases. No live broker action or real listing data in this phase.
+4. Make and authenticate an encrypted backup into a new directory. Restore into inspection-only storage, verify the expected records and recovery guard. Understand backup-set omissions: request/operational history and OAuth credentials are not all included. Do not resume requests from an old backup or assume full disaster recovery.
+5. Register the locked local review task from reviewed source only after selecting the intended verified executable. Verify manual invocation, hourly/logon behavior, freshness, reboot and unregister on the disposable account. Task is not always-on discovery. Leave the optional full-key DPAPI service credential disabled by default.
+6. Resolve native advisory review for the chosen edition, document actual local test results and explicit acceptance of remaining risks. The first real-data pilot must be separately approved by the owner: use only the owner's own profile, minimum necessary attributes and one revalidated manual provider route. Review actual response; do not equate absence or claims with backend deletion. No real information, screenshots, secrets or logs in GitHub.
+7. Expand one route at a time, keeping all external actions explicitly approved. Only add OAuth or browser assistance if needed and after its dedicated synthetic/authorized test. No unattended external activity without affirmative scoped permission and independent execution validation.
+
+## Close friends and family
+
+Prefer separate Windows accounts or their own installations and independent passphrases/keys. Do not share your unlocked vault, wrapped key, credentials or backups. If an adult explicitly asks for assistance, use the representative local consent/case workflow with scoped, time-bounded authorization, and verify that the provider accepts the requested representative role. Have the subject complete identity verification and submissions when required. Revocation stops future assisted actions; no assumption of authorization from relationship, residence or access to data. No child profile pilot or sensitive document collection without a separate reviewed lawful process. Private package sharing uses offline signed manifest and independently conveyed public fingerprint; never transmit the private key, and verify installer source separately. No public distribution or automatic update.
+
+## Ordered next work
+
+A. Practical Windows first-run and local maintenance usability; native dependency review and an owner-operated synthetic acceptance checklist.
+B. Expand useful manual broker routes from independently revalidated public official sources and improve review queue, recurrence and local discovery reminders. Directory record count is not integration coverage.
+C. Test actual Windows scheduling, backup, recovery and owner-only assisted workflow on a disposable account; record evidence without private data.
+D. Only after qualification and explicit approval, a single owner manual request; later extend adult representative workflow. Keep server architecture, commercial signing and public release work deferred unless scope changes.
+
+This is a scope and qualification decision, not a statement that live removal, unattended monitoring, or actual personal deployment is approved. No provider account, paid service, data collection or external action was initiated.
