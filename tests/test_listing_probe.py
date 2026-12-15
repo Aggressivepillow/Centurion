@@ -38,6 +38,19 @@ class ProbeTests(unittest.TestCase):
     def test_revocation_during_request(self):
         def transport(u):self.v.revoke(self.profile);return 404
         with self.assertRaises(ValueError):probe(*self.args,confirmed=True,today=self.today,transport=transport)
+    def test_malformed_http_response_is_inconclusive(self):
+        from http.client import BadStatusLine, RemoteDisconnected, IncompleteRead
+        for error in (BadStatusLine('invalid'), RemoteDisconnected(), IncompleteRead(b'')):
+            with self.subTest(error=type(error).__name__):
+                opener=MagicMock()
+                opener.open.side_effect=error
+                with patch('privacy_guardian.listing_probe.build_opener',return_value=opener):
+                    result=probe(*self.args,confirmed=True,today=self.today)
+                self.assertEqual(result['classification'],'network_unavailable')
+                self.assertFalse(result['absence_established'])
+                self.assertFalse(result['state_changed'])
+                self.assertTrue(result['manual_inspection_required'])
+
     def test_head_transport(self):
         opener=MagicMock()
         response=opener.open.return_value.__enter__.return_value

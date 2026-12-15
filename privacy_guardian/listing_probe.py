@@ -1,5 +1,6 @@
 """Explicit one-shot HTTPS HEAD status hint. No redirect, body, retry or removal inference."""
 import ssl
+from http.client import HTTPException
 from datetime import date
 from urllib.parse import urlsplit
 from urllib.request import Request,build_opener,ProxyHandler,HTTPSHandler,HTTPRedirectHandler
@@ -21,7 +22,7 @@ def head(url):
     except HTTPError as exc:
         try:return exc.code
         finally:exc.close()
-    except (URLError,OSError,ValueError):return None
+    except (URLError,OSError,ValueError,HTTPException):return None
 
 def classify(status):
     if status is None:hint='network_unavailable'
