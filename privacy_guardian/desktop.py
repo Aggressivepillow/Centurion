@@ -81,7 +81,58 @@ class App:
         phonebar=ttk.Frame(self.privacy_services);phonebar.pack(fill='x',pady=5)
         ttk.Button(phonebar,text='Phone privacy / Do Not Call',command=self.phone_privacy).pack(side='left',padx=4)
         ttk.Button(phonebar,text='Account cleanup',command=self.account_cleanup).pack(side='left',padx=4)
+        ttk.Button(phonebar,text='Prevention checklist',command=self.prevention_checklist).pack(side='left',padx=4)
         self.st=self.tree(self.privacy_services,[('Service',180),('State',280),('Next review',240),('Due',80)])
+    def prevention_checklist(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Prevention checklist','Select your active self profile first.')
+        def show(v):
+            from . import prevention_checklist as prevention
+            from .services import service
+            dialog=tk.Toplevel(self.w);dialog.title('Privacy prevention checklist');dialog.geometry('1100x660')
+            ttk.Label(dialog,text='Choose applicable items for yourself. Not tracked does not mean unprotected; recorded review does not establish safety. These are local reminders, not automatic settings changes. Phone privacy, account cleanup and eligibility-limited services have separate workbenches.',wraplength=1040).pack(anchor='w',padx=10,pady=8)
+            summary=tk.StringVar();ttk.Label(dialog,textvariable=summary).pack(anchor='w',padx=10)
+            tree=self.tree(dialog,[('Category',170),('Review item',320),('Status',170),('Next review UTC',220),('Guide',90)])
+            indexed={};detail=tk.StringVar(value='Select a review item.')
+            ttk.Label(dialog,textvariable=detail,wraplength=1040).pack(anchor='w',padx=10,pady=8)
+            def refresh():
+                current=self.selected(tree);indexed.clear();tree.delete(*tree.get_children());summary.set('Unavailable');detail.set('Select a review item.')
+                try:
+                    result=prevention.snapshot(self.core.root,v,profile)
+                    for r in result['rows']:
+                        k=r['service_id'];indexed[k]=r
+                        tree.insert('','end',iid=k,values=(r['group'],r['name'],r['status'].replace('_',' '),r['next_review'] or '—','Current' if r['guide_current'] else 'Revalidate'))
+                    if current in indexed:tree.selection_set(current);select()
+                    summary.set(' | '.join(k.replace('_',' ')+': '+str(n) for k,n in result['counts'].items()))
+                except Exception:messagebox.showerror('Prevention checklist','Local records or authorization unavailable.',parent=dialog)
+            def select(event=None):
+                r=indexed.get(self.selected(tree))
+                if not r:return
+                item=service(r['service_id']);detail.set(item.instruction+'\n'+item.verification)
+            tree.bind('<<TreeviewSelect>>',select)
+            def act(kind):
+                r=indexed.get(self.selected(tree))
+                if not r:return
+                item=service(r['service_id'])
+                try:
+                    if kind=='enroll':
+                        if not messagebox.askyesno('Track review',item.instruction+'\n\nConfirm this concerns your own information and you reviewed applicable consequences?',parent=dialog):return
+                        prevention.enroll(self.core.root,v,profile,r,confirmed=True,consequences_reviewed=True)
+                    elif kind=='guide':
+                        if not messagebox.askyesno('Official guide','Open the fixed reviewed public guide? No personal profile fields included.',parent=dialog):return
+                        prevention.guide(self.core.root,v,profile,r,confirmed=True)
+                    else:
+                        if not messagebox.askyesno('Record actual review',item.verification+'\n\n'+('Confirm you actually observed the described outcome?' if kind=='observed' else 'Confirm this item needs further review?'),parent=dialog):return
+                        prevention.record(self.core.root,v,profile,r,observed=kind=='observed',attested=True)
+                    refresh()
+                except Exception:messagebox.showerror('Prevention checklist','Action unavailable or case changed; refresh.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=5)
+            for label,kind in [('Track item','enroll'),('Official guide','guide'),('Record actual review','observed'),('Needs review','required')]:
+                ttk.Button(bar,text=label,command=lambda k=kind:act(k)).pack(side='left',padx=4)
+            ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
+            refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
     def breach_remediation(self):
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Breach remediation','Select your active self profile first.')

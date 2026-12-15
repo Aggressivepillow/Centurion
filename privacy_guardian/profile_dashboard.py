@@ -27,6 +27,9 @@ def snapshot(root,vault,registry,delivery,profile_id,*,now=None):
         custom=custom_snapshot(root,vault,registry,profile_id,now=now)
         details['custom_removal']={'tracked':len(custom['rows']),'due_rows':custom['due_rows'],
             'overlap_rows':sum(r['overlap'] for r in custom['rows'])}
+        from .prevention_checklist import snapshot as prevention_snapshot
+        prevention=prevention_snapshot(root,vault,profile_id,now=now)
+        details['prevention']={**prevention['counts'],'total_items':prevention['total_items'],'due_items':prevention['due_items']}
         metrics=[
             {'label':'Observed present / recurring','value':sum(details['exposures'].get(k,0) for k in ('observed_present','observed_recurrence'))},
             {'label':'Tracked email requests','value':details['email_review']['tracked']},

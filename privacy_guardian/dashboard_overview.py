@@ -31,5 +31,9 @@ def overview(details,*,local_only=False):
         data=details[section]
         for key,label in fields:
             add(area,label,_count(data,key),_count(data,'tracked'),'Local cases or tracker rows; not independent verification')
+    if 'prevention' in details:
+        p=details['prevention']
+        add('Prevention','Recorded reviews within interval',_count(p,'review_recorded'),_count(p,'total_items'),'Optional catalog items, not a protection score')
+        add('Prevention','Due tracked items',_count(p,'due_items'),_count(p,'total_items'),'Local reminders only; not tracked is unknown')
     add('Verification','Independently verified backend deletions',_count(details['verification'],'independently_verified_backend_deletions'),None,'Actual total unknown; no verified deletion inferred')
     return rows
