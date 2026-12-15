@@ -1,4 +1,6 @@
 name: Dependency vulnerability audit
+# Qualification refresh: retain exact platform hash-lock checks and fail on any advisory or incomplete evidence.
+# Audit requested for the 51a23cc functional baseline; this comment-only change triggers the existing push workflow.
 on:
   workflow_dispatch:
   schedule:
