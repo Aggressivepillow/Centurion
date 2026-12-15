@@ -1,0 +1,68 @@
+import tempfile
+import unittest
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
+from privacy_guardian.desktop_core import DesktopCore
+from privacy_guardian.vault import Vault,generate_key
+from privacy_guardian.registry import Broker
+from privacy_guardian.verification_policy import VerificationPolicy
+from privacy_guardian.verification_enrollment import grant,withdraw
+from privacy_guardian.verification_worker import run_fixture
+from privacy_guardian.verification_attempts import Attempts
+
+class WorkerTests(unittest.TestCase):
+    def setUp(self):
+        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
+        self.root=Path(t.name);self.c=DesktopCore(self.root)
+        self.v=Vault(self.root/'identity.vault',generate_key())
+        self.attrs={'legal_name':'Synthetic Person','emails':'test@example.invalid','phones':'5555550100'}
+        self.p=self.v.put(self.attrs,'self')
+        self.now=datetime(2026,12,14,tzinfo=timezone.utc)
+        self.b=Broker('fixture','Synthetic','fixture.invalid','people_search')
+        self.c.registry.save(self.b)
+        self.l=self.c.exposure_ledger(self.v)
+        self.i=self.l.add(self.v,self.p,self.b,'https://fixture.invalid/record',self.attrs,attested=True,now=self.now)
+        self.l.record(self.v,self.i,'blocked',attested=True,now=self.now)
+        self.args=(self.root,self.v,self.c.registry,self.c.delivery,self.i)
+        grant(*self.args,confirmed=True,terms_permit=True,now=self.now)
+        self.now+=timedelta(days=7)
+        self.policies={'fixture':VerificationPolicy('fixture','fixture.invalid',('fixture.invalid',),'https://fixture.invalid/terms',self.now.date(),self.now.date()+timedelta(days=30))}
+    def run_worker(self,transport,**kwargs):
+        return run_fixture(*self.args,**({'policies':self.policies,'transport':transport,'clock':lambda:self.now}|kwargs))
+    def test_completed_hint_and_duplicate(self):
+        before=self.l.get(self.i);history=self.l.history(self.v,self.i)
+        def fake(url,broker,hosts,*,guard):
+            guard();self.assertEqual(url,'https://fixture.invalid/record');return 404
+        r=self.run_worker(fake)
+        self.assertEqual(r['hint'],'not_found_status_hint')
+        self.assertFalse(r['backend_deletion_verified'])
+        self.assertEqual(self.l.get(self.i),before)
+        self.assertEqual(self.l.history(self.v,self.i),history)
+        self.assertEqual(self.run_worker(lambda *a,**k:self.fail())['reason'],'interval_not_elapsed')
+        self.assertEqual(Attempts(self.root).summary(),{'not_found_status_hint':1})
+    def test_withdrawal_during_attempt(self):
+        def fake(*args,guard):
+            withdraw(self.v,self.p,self.i,confirmed=True)
+            guard()
+            self.fail('Guard accepted withdrawn consent')
+        r=self.run_worker(fake)
+        self.assertEqual(r['reason'],'fixture_cancelled_or_interrupted')
+        self.assertIsNone(r['hint'])
+        self.assertEqual(Attempts(self.root).summary(),{'cancelled':1})
+    def test_expired_lease(self):
+        def fake(*args,guard):
+            self.now+=timedelta(minutes=2)
+            guard()
+            self.fail('Expired reservation accepted')
+        r=self.run_worker(fake)
+        self.assertEqual(r['reason'],'fixture_cancelled_or_interrupted')
+        self.assertEqual(Attempts(self.root).summary(),{'interrupted':1})
+    def test_denied_policy_and_pause(self):
+        self.assertEqual(self.run_worker(lambda *a,**k:self.fail(),policies={})['reason'],'no_reviewed_policy')
+        self.assertFalse((self.root/'verification-attempts.db').exists())
+        self.c.set_paused(True,confirmed=True)
+        with self.assertRaises(ValueError):self.run_worker(lambda *a,**k:self.fail())
+    def test_real_broker_refused(self):
+        other=self.l.add(self.v,self.p,self.c.broker('apollo'),'https://apollo.io/fictional',self.attrs,attested=True,now=self.now)
+        with self.assertRaises(ValueError):
+            run_fixture(*self.args[:-1],other,policies={},transport=lambda *a,**k:self.fail(),clock=lambda:self.now)

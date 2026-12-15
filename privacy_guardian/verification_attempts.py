@@ -75,6 +75,16 @@ class Attempts:
         if changed!=1:raise ValueError('Expired or superseded reservation')
         return outcome
 
+    def require_active(self,i,listing_key,broker_key,*,now):
+        opaque(listing_key);opaque(broker_key)
+        t=stamp(now)
+        with self.db() as db:
+            row=db.execute('SELECT latest FROM attempt_clock WHERE id=1').fetchone()
+            if not row or t<row[0]:raise ValueError('Clock rollback or missing clock')
+            active=db.execute('SELECT 1 FROM attempts WHERE id=? AND listing_key=? AND broker_key=? AND outcome IS NULL AND started<=? AND expires>?',
+                              (i,listing_key,broker_key,t,t)).fetchone()
+            if not active:raise ValueError('Reservation unavailable')
+
     def last_attempt(self,listing_key):
         from datetime import datetime
         opaque(listing_key)
