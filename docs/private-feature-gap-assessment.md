@@ -36,3 +36,7 @@ The historical Incogni PDF benchmark has 417 unique normalized hosts represented
 - https://pentester.com/ — account cleanup and credit/identity protection claims
 
 Provider coverage, plans and terms can change. No comparison of independent removal success, dataset access, backend deletion, or legal compliance was conducted. Unknown competitor features remain unknown.
+
+## Implementation — custom URL intake
+
+Exposure Review / Custom URL removal now consolidates existing self-profile exact listing exposures and website/professional/broker-form service cases, with host-only display, due state, possible exact-URL overlaps and route maturity. New HTTPS specific-page intake reuses an existing exact URL where available, otherwise creates an encrypted planned website case, not a confirmed exposure. Unknown/ambiguous domains require manual research; known mapped routes are hints, not authorization. No network, auto-promotion, new database, automatic submission, or imported broker record. The intake does not resolve DNS or establish public reachability, site ownership, legal rights or actual exposure. Exact canonical URL matching is not full semantic deduplication; concurrent changes across stores may still create overlapping records. Existing trackers retain their own actual-event attestation and authorization checks. Synthetic CI pending.

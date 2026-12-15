@@ -567,7 +567,66 @@ class App:
         ttk.Button(extra,text='Direct broker discovery',command=self.direct_discovery).pack(side='left',padx=4)
         ttk.Button(extra,text='Guided review session',command=self.guided_review_session).pack(side='left',padx=4)
         ttk.Button(extra,text='Discovery coverage',command=self.discovery_coverage).pack(side='left',padx=4)
+        ttk.Button(extra,text='Custom URL removal',command=self.custom_url_removal).pack(side='left',padx=4)
         ttk.Label(self.exposures,text='Search candidates are not proof of exposure or deletion. Optional API results are transient. Record only independently inspected listings.',wraplength=920).pack(anchor='w')
+    def custom_url_removal(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Custom URL removal','Select an active self profile first.')
+        def show(v):
+            from .custom_removal import snapshot,intake
+            dialog=tk.Toplevel(self.w);dialog.title('Custom URL removal — selected profile');dialog.geometry('1120x600')
+            ttk.Label(dialog,text='Record a specific public page concerning your own information. New URLs create planned website cases, not confirmed exposures. Nothing is fetched, visited or submitted here. Only hosts are shown; review official scope and reconcile existing requests before acting.',wraplength=1060).pack(anchor='w',padx=10,pady=8)
+            summary=tk.StringVar()
+            ttk.Label(dialog,textvariable=summary).pack(anchor='w',padx=10,pady=5)
+            tree=self.tree(dialog,[('Host',220),('Tracker',125),('State',180),('Route review',245),('Review UTC',215),('Overlap',75)])
+            indexed={}
+            def refresh():
+                indexed.clear();tree.delete(*tree.get_children());summary.set('Unavailable')
+                try:
+                    report=snapshot(self.core.root,v,self.core.registry,profile)
+                    for n,row in enumerate(report['rows']):
+                        key=str(n);indexed[key]=row
+                        tree.insert('','end',iid=key,values=(row['host'],row['kind'].replace('_',' '),row['state'].replace('_',' '),row['route'].replace('_',' '),row['next_review'] or '—','Yes' if row['overlap'] else 'No'))
+                    summary.set(f"{len(report['rows'])} tracked rows / {report['due_rows']} due; rows may overlap. No verified deletion inferred.")
+                except Exception:messagebox.showerror('Custom URL removal','Local records or authorization unavailable.',parent=dialog)
+            def add():
+                url=simpledialog.askstring('Custom URL','Exact HTTPS public page for your own information (no query, fragment or secret link). Stored encrypted; no visit.',show='*',parent=dialog)
+                if not url:return
+                if not messagebox.askyesno('Local intake','Confirm this concerns only your own information. Create or locate a planned local record? No request will be submitted.',parent=dialog):return
+                try:
+                    result=intake(self.core.root,v,self.core.registry,profile,url,confirmed=True)
+                    refresh()
+                    messagebox.showinfo('Custom URL removal',result['status'].replace('_',' ')+' — '+result['route'].replace('_',' ')+'. No external action.',parent=dialog)
+                except Exception:messagebox.showerror('Custom URL removal','Intake rejected. Check exact public page syntax and profile authorization.',parent=dialog)
+            def select_tracker():
+                row=indexed.get(self.selected(tree))
+                if not row:return
+                try:
+                    if row not in snapshot(self.core.root,v,self.core.registry,profile)['rows']:raise ValueError('Record changed')
+                    if row['kind']=='exposure':
+                        self.navigate('exposures')
+                        self.xt.delete(*self.xt.get_children())
+                        for item in self.core.exposure_ledger(v).list(v,profile_id=profile):
+                            self.xt.insert('','end',iid=item['id'],values=(item['broker_id'],item['state'],item['confidence'],item['next_review'] or '—','Yes' if item['due'] else 'No'))
+                        target=self.xt
+                    else:
+                        from .service_cases import ServiceCases
+                        self.navigate('privacy_services')
+                        self.st.delete(*self.st.get_children())
+                        for item in ServiceCases(self.core.root,v).list(profile_id=profile):
+                            self.st.insert('','end',iid=item['id'],values=(item['service_id'],item['state'],item['next_review'] or '—','Yes' if item['due'] else 'No'))
+                        target=self.st
+                    if not target.exists(row['id']):raise ValueError('Record unavailable')
+                    target.selection_set(row['id']);target.see(row['id'])
+                    dialog.destroy()
+                except Exception:messagebox.showerror('Custom URL removal','Tracker unavailable or changed; refresh.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=6)
+            ttk.Button(bar,text='Add specific URL',command=add).pack(side='left',padx=6)
+            ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=6)
+            ttk.Button(bar,text='Select original tracker',command=select_tracker).pack(side='left',padx=6)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=6)
+            dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)
+        self.with_vault(show)
     def discovery_coverage(self):
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Discovery coverage','Select your active self profile first.')
