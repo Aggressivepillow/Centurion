@@ -1,0 +1,80 @@
+name: libffi source rebuild (synthetic only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-libffi-source.yml'
+      - 'scripts/libffi_source_candidate.py'
+      - 'scripts/build-libffi-source.sh'
+permissions:
+  contents: read
+jobs:
+  qualification:
+    runs-on: windows-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14.11'
+          architecture: x64
+      - name: Install hash-locked baseline
+        shell: pwsh
+        run: |
+          python -m venv .build-env
+          $py = ".\.build-env\Scripts\python.exe"
+          & $py -m pip download --only-binary=:all: --no-deps --require-hashes -r requirements-lock-windows.txt --dest .verified-wheels
+          if ($LASTEXITCODE -ne 0) { throw 'Wheel verification failed' }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: --upgrade 'pip==26.3.1'
+          if ($LASTEXITCODE -ne 0) { throw 'Pip installation failed' }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-build.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Offline installation failed' }
+          (Resolve-Path .build-env/Scripts).Path | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - run: python -m pip check
+      - name: Build diagnostic frozen baseline
+        run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name PrivacyGuardian --paths . --add-data "privacy_guardian/data:privacy_guardian/data" scripts/libffi_candidate_entry.py
+      - name: Package restricted SQLite and manifest
+        shell: pwsh
+        run: |
+          ./scripts/package-sqlite-restricted.ps1
+          ./scripts/inventory-windows-native.ps1 -PackageRoot dist/PrivacyGuardian -SourceCommit $env:GITHUB_SHA
+          python -m privacy_guardian.package_integrity create dist/PrivacyGuardian $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Manifest failed' }
+      - name: Fetch exact upstream source and x64 MSVC candidate
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri 'https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3-x86-64bit-msvc-binaries.zip' -OutFile libffi-candidate.zip
+          Invoke-WebRequest -Uri 'https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3.tar.gz' -OutFile libffi-source.tar.gz
+      - name: Verify and extract pinned source
+        run: python -m scripts.libffi_source_candidate extract libffi-source.tar.gz libffi-rebuild
+      - uses: egor-tensin/setup-cygwin@9d87facad6e2e0dc56614ec6edf86dbc60dcda39
+        with:
+          platform: x64
+          packages: make dejagnu automake autoconf libtool texinfo
+      - uses: ilammy/msvc-dev-cmd@0b201ec74fa43914dc39ae48a89fd1d8cb592756
+        with:
+          arch: amd64
+      - name: Compile from source and run upstream tests
+        shell: C:\tools\cygwin\bin\bash.exe --login --norc -eo pipefail -o igncr '{0}'
+        run: bash "$(cygpath "$GITHUB_WORKSPACE")/scripts/build-libffi-source.sh"
+      - name: Record exact source-build identity
+        run: python -m scripts.libffi_source_candidate evidence libffi-rebuild libffi-rebuild/libffi-8.dll libffi-rebuild/build-proof.json
+      - name: Qualify rebuilt DLL in isolated application and interpreter
+        run: python -m scripts.libffi_candidate qualify dist/PrivacyGuardian libffi-candidate.zip libffi-source.tar.gz libffi-candidate-evidence --rebuilt libffi-rebuild/libffi-8.dll --build-proof libffi-rebuild/build-proof.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: libffi-source-rebuild-evidence
+          path: |
+            libffi-candidate-evidence/*.json
+            libffi-rebuild/toolchain.txt
+            libffi-rebuild/configure.log
+            libffi-rebuild/build.log
+            libffi-rebuild/check.log
+            libffi-rebuild/upstream-tests.sum
+            libffi-rebuild/build-proof.json
+          retention-days: 14
+          if-no-files-found: warn

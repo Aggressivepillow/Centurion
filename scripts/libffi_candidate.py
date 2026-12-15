@@ -90,7 +90,7 @@ def regress():
     write(before,measure(),passed=passed,tests_run=result.testsRun,failures=len(result.failures),errors=len(result.errors),skipped=len(result.skipped))
     if not passed:raise SystemExit(1)
 
-def qualify(root,archive,source,evidence):
+def qualify(root,archive,source,evidence,*,rebuilt=None,build_proof=None):
     if sys.platform!='win32' or os.environ.get('GITHUB_ACTIONS')!='true':raise ValueError('Windows CI only')
     root=root.resolve(strict=True);evidence.mkdir()
     evidence=evidence.resolve()
@@ -104,9 +104,19 @@ def qualify(root,archive,source,evidence):
     verify(root,expected_commit=commit,expected_manifest_sha256=manifest_sha)
     with tempfile.TemporaryDirectory(prefix='pg-libffi-',dir=os.environ['RUNNER_TEMP']) as work:
         temp=Path(work);dll=temp/NAME
-        pre=extract_binary(archive,dll);candidate_sha=pre['dll_sha256']
+        pre=extract_binary(archive,dll)
+        upstream_sha=pre['dll_sha256']
+        if rebuilt is not None:
+            proof=json.loads(build_proof.read_text(encoding='utf-8'))
+            if proof.get('format')!='PG-LIBFFI-SOURCE-BUILD-1' or proof.get('source_archive_sha256')!=SOURCE_SHA or proof.get('upstream_tests_passed') is not True or proof.get('dll_sha256')!=digest(rebuilt):
+                raise ValueError('Source build proof mismatch')
+            shutil.copyfile(rebuilt,dll)
+            pre['upstream_dll_sha256']=upstream_sha
+            pre['dll_sha256']=digest(dll)
+            pre['build_proof']=proof
+        candidate_sha=pre['dll_sha256']
         pre.update(pe_review(dll,original,unique(root,'_ctypes.pyd')))
-        pre.update(source_commit=SOURCE_COMMIT,archive_sha256=ZIP_SHA,source_archive_sha256=SOURCE_SHA,production_approved=False,source_rebuilt=False)
+        pre.update(source_commit=SOURCE_COMMIT,archive_sha256=ZIP_SHA,source_archive_sha256=SOURCE_SHA,production_approved=False,source_rebuilt=rebuilt is not None)
         (evidence/'preflight.json').write_text(json.dumps(pre,indent=2),encoding='utf-8')
         # Baseline and candidate use the same diagnostic executable; only one DLL differs.
         staged=temp/'frozen';shutil.copytree(root,staged)
@@ -133,7 +143,7 @@ def qualify(root,archive,source,evidence):
             run([py,'-m','pip','check'])
             measured([py,'-m','scripts.libffi_candidate','regress'],source_dll,candidate_sha,evidence/'full-regression.json')
             if digest(old)!=OLD or digest(old_sql)!=old_sql_sha:raise ValueError('Original interpreter changed')
-            (evidence/'result.json').write_text(json.dumps({'passed':True,'candidate_sha256':candidate_sha,'source_rebuilt':False,'production_approved':False},indent=2),encoding='utf-8')
+            (evidence/'result.json').write_text(json.dumps({'passed':True,'candidate_sha256':candidate_sha,'source_rebuilt':rebuilt is not None,'production_approved':False},indent=2),encoding='utf-8')
         finally:
             verify(root,expected_commit=commit,expected_manifest_sha256=manifest_sha)
 
@@ -141,8 +151,11 @@ def main():
     p=argparse.ArgumentParser();sub=p.add_subparsers(dest='action',required=True)
     q=sub.add_parser('qualify')
     for name in ('root','archive','source','evidence'):q.add_argument(name,type=Path)
+    q.add_argument('--rebuilt',type=Path);q.add_argument('--build-proof',type=Path)
     sub.add_parser('regress')
     a=p.parse_args()
     if a.action=='regress':regress()
-    else:qualify(a.root,a.archive,a.source,a.evidence)
+    else:
+        if (a.rebuilt is None)!=(a.build_proof is None):raise ValueError('Both source-build arguments required')
+        qualify(a.root,a.archive,a.source,a.evidence,rebuilt=a.rebuilt,build_proof=a.build_proof)
 if __name__=='__main__':main()
