@@ -14,6 +14,7 @@ from . import dpapi,secret_service
 from .controls import require_running
 from .backup_set import regular,check_db,digest
 from .local_keys import unlock
+from .local_storage import checked_directory,checked_file
 
 NAME='service-credential.vault'
 MAX_BYTES=16384
@@ -28,8 +29,22 @@ def utc(now):
     return now.astimezone(timezone.utc)
 
 def available(root):
-    p=Path(root)/NAME
-    return p.is_file() and not p.is_symlink()
+    try:return checked_file(Path(root)/NAME,missing_ok=True) is not None
+    except (OSError,ValueError):return False
+
+def _root(root):
+    root=Path(root)
+    checked_directory(root)
+    return root.resolve()
+
+def _credential(path):
+    info=checked_file(path)
+    if not 1<=info.st_size<=MAX_BYTES:raise ValueError('Invalid credential')
+    with path.open('rb') as f:blob=f.read(MAX_BYTES+1)
+    after=checked_file(path)
+    if len(blob)!=info.st_size or (info.st_dev,info.st_ino,info.st_size,info.st_mtime_ns)!=(after.st_dev,after.st_ino,after.st_size,after.st_mtime_ns):
+        raise ValueError('Credential changed')
+    return blob
 
 def select_backend():
     if sys.platform=='win32':return dpapi
@@ -38,7 +53,7 @@ def select_backend():
 
 def enroll(root,passphrase,*,confirmed=False,now=None,backend=None):
     if confirmed is not True:raise ValueError('Explicit service key enrollment required')
-    root=Path(root).resolve();require_running(root)
+    root=_root(root);require_running(root)
     backend=backend if backend is not None else select_backend()
     now=utc(now)
     wrapped=regular(root/'identity.key')
@@ -67,13 +82,17 @@ def enroll(root,passphrase,*,confirmed=False,now=None,backend=None):
     return {'enrolled':True,'expires':(now+LIFETIME).isoformat(),'scope':'local_review_only'}
 
 def load(root,*,now=None,backend=None):
-    root=Path(root).resolve();require_running(root)
+    root=_root(root);require_running(root)
     backend=backend if backend is not None else select_backend()
-    now=utc(now);p=regular(root/NAME)
-    with p.open('rb') as f:blob=f.read(MAX_BYTES+1)
-    if not 1<=len(blob)<=MAX_BYTES:raise ValueError('Invalid credential')
-    data=json.loads(backend.unprotect(blob,context(root)))
-    if data.get('format')!='PG-LOCAL-REVIEW-1':raise ValueError('Invalid credential')
+    now=utc(now);p=root/NAME
+    blob=_credential(p)
+    raw=backend.unprotect(blob,context(root))
+    if not isinstance(raw,bytes) or not 1<=len(raw)<=MAX_BYTES:raise ValueError('Invalid credential payload')
+    data=json.loads(raw)
+    if not isinstance(data,dict) or set(data)!={'format','key','wrapped_digest','issued','expires'} or data['format']!='PG-LOCAL-REVIEW-1':
+        raise ValueError('Invalid credential')
+    if not all(isinstance(data[k],str) for k in ('key','wrapped_digest','issued','expires')):
+        raise ValueError('Invalid credential fields')
     issued=datetime.fromisoformat(data['issued']);expires=datetime.fromisoformat(data['expires'])
     if issued.tzinfo is None or expires.tzinfo is None or expires-issued!=LIFETIME or not issued<=now<expires:
         raise ValueError('Credential expired or clock changed')
@@ -82,12 +101,13 @@ def load(root,*,now=None,backend=None):
     if len(key)!=32:raise ValueError('Invalid service key')
     check_db(root/'identity.vault',key)
     require_running(root)
-    if not available(root) or p.read_bytes()!=blob:raise ValueError('Credential changed or revoked')
+    if not hmac.compare_digest(data['wrapped_digest'],digest(root/'identity.key')) or not hmac.compare_digest(_credential(p),blob):raise ValueError('Credential or wrapped key changed or revoked')
+    require_running(root)
     return key
 
 def revoke(root,*,confirmed=False,backend=None):
     if confirmed is not True:raise ValueError('Explicit revocation required')
-    root=Path(root).resolve();p=root/NAME
+    root=_root(root);p=root/NAME
     blob=None
     if available(root):
         with p.open('rb') as f:blob=f.read(MAX_BYTES+1)

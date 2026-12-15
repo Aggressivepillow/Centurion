@@ -43,3 +43,16 @@ class BreachTests(unittest.TestCase):
         with patch('privacy_guardian.breach.build_opener') as op:
             with self.assertRaises(ValueError):request_range('invalid')
             op.assert_not_called()
+
+    def test_missing_root_blocks_external_handoffs(self):
+        missing=self.root/'not-created'
+        with self.assertRaises(ValueError):open_guide(missing,'notifications',confirmed=True,opener=lambda u:self.fail())
+        from privacy_guardian.release_check import check
+        with self.assertRaises(ValueError):check(missing,confirmed=True,transport=lambda:self.fail())
+        self.assertFalse(missing.exists())
+    def test_linked_root_blocks_external_handoffs(self):
+        target=self.root/'real';target.mkdir()
+        link=self.root/'alias'
+        try:link.symlink_to(target,target_is_directory=True)
+        except (OSError,NotImplementedError):self.skipTest('Directory links unavailable')
+        with self.assertRaises(ValueError):open_guide(link,'notifications',confirmed=True,opener=lambda u:self.fail())

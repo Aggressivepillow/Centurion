@@ -121,3 +121,18 @@ class ServiceReviewTests(unittest.TestCase):
         health=publication_status(self.root,now=self.now)['verification_health']
         self.assertEqual(health,{'readiness':'not_configured','rehearsal':'not_configured','external_authorized':False})
         self.assertEqual(publication_status(self.root,now=self.now+timedelta(hours=2)),{'publication':'stale'})
+
+    def test_final_wrapped_key_generation_recheck(self):
+        from unittest.mock import patch
+        from privacy_guardian.service_credentials import check_db as original
+        self.enroll()
+        def changed(*args,**kwargs):
+            original(*args,**kwargs)
+            change_passphrase(self.root/'identity.key',self.secret,'new-synthetic-passphrase',confirmed=True)
+        with patch('privacy_guardian.service_credentials.check_db',side_effect=changed):
+            with self.assertRaises(ValueError):load(self.root,now=self.now,backend=Fake)
+    def test_oversized_protected_payload_refused(self):
+        from unittest.mock import patch
+        self.enroll()
+        with patch.object(Fake,'unprotect',return_value=b'x'*16385):
+            with self.assertRaises(ValueError):load(self.root,now=self.now,backend=Fake)

@@ -1,6 +1,7 @@
 """Persistent local pause for new application-managed external operations."""
 import os
 from pathlib import Path
+from .local_storage import checked_directory
 
 MARKER='EXTERNAL_ACTIONS_PAUSED'
 RETIRED='MIGRATION_RETIRED'
@@ -9,24 +10,25 @@ RECOVERY='RECOVERY_REVIEW_REQUIRED'
 
 def present(root,name):
     p=Path(root)/name
-    return p.exists() or p.is_symlink()
+    try:p.lstat()
+    except FileNotFoundError:return False
+    return True
 
 def migration_blocked(root):
     return any(present(root,n) for n in (RETIRED,PENDING))
 
 def paused(root):
-    p=Path(root)/MARKER
-    return p.exists() or p.is_symlink() or migration_blocked(root)
+    return present(root,MARKER) or migration_blocked(root)
 
 def require_running(root):
+    checked_directory(root)
     if paused(root):raise ValueError('External operations are paused')
-    p=Path(root)/'RECOVERY_REVIEW_REQUIRED'
-    if p.exists() or p.is_symlink():raise ValueError('Inspection recovery: external actions disabled')
+    if present(root,RECOVERY):raise ValueError('Inspection recovery: external actions disabled')
 
 def set_paused(root,value,*,confirmed=False):
     if type(value) is not bool or confirmed is not True:raise ValueError('Explicit control confirmation required')
     root=Path(root)
-    if not root.is_dir():raise ValueError('Local data directory required')
+    checked_directory(root)
     p=root/MARKER
     if value:
         try:
