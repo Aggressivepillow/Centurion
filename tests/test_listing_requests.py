@@ -37,14 +37,17 @@ class ListingRequestTests(unittest.TestCase):
         self.assertTrue(any(r['kind']=='privacy_service_review' and r['id']==second for r in queue(self.root,self.v,self.now)))
     def test_lead_handoff_no_disclosure(self):
         i=self.exposure('fictional')
-        r=selected(*self.args,i,today=self.today)
+        from privacy_guardian.research_handoff import lead
+        reviewed=date.fromisoformat(lead('spokeo.com')['research_date'])
+        with self.assertRaises(ValueError):selected(*self.args,i,today=reviewed-timedelta(days=1))
+        r=selected(*self.args,i,today=reviewed)
         self.assertFalse(r['submission_enabled'])
         self.assertEqual(r['classification'],'unverified_research_lead')
         urls=[]
-        self.assertTrue(open_lead(*self.args,i,'form',confirmed=True,today=self.today,opener=lambda u:urls.append(u) or True))
+        self.assertTrue(open_lead(*self.args,i,'form',confirmed=True,today=reviewed,opener=lambda u:urls.append(u) or True))
         self.assertEqual(urls,['https://www.spokeo.com/optout'])
         self.assertNotIn('spokeo.com',str(self.c.delivery.list()))
-        with self.assertRaises(ValueError):open_lead(*self.args,i,'form',confirmed=True,today=date(2027,4,1),opener=lambda u:self.fail())
+        with self.assertRaises(ValueError):open_lead(*self.args,i,'form',confirmed=True,today=reviewed+timedelta(days=91),opener=lambda u:self.fail())
     def test_refusal(self):
         i=self.exposure('fictional',attrs={'legal_name':'Synthetic Person'})
         with self.assertRaises(ValueError):start(*self.args,i,confirmed=True,now=self.now)

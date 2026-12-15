@@ -1,0 +1,5 @@
+# Broker coverage research phase 2 — date regression correction
+
+Parent b092d1f5aec9ec2063730a44a43d2e25e1709445: both Windows builds passed; Linux application suite ran 465 tests with one failure and one error (run 49425359246). Both tests assumed Spokeo's old December 13 research date after the catalog record advanced to December 14. Corrected test dates and added explicit future-date and expired-lead rejection checks; expanded workbench expected membership derives from registered, currently eligible research domains, rather than a frozen list. No production code or 90-day gate changed.
+
+Official-domain search attempts for Whitepages, BeenVerified, Nuwber, FastPeopleSearch and TruePeopleSearch returned no results in this environment on December 14, 2026. That does not establish that any provider lacks a privacy policy or functioning route. No new source verification, catalog promotion, or submission occurred. Existing research-only status retained. Further first-party policy review required. CI pending.

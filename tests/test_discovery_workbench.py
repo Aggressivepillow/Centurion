@@ -78,13 +78,20 @@ class WorkbenchTests(unittest.TestCase):
         with self.assertRaises(ValueError):w.record_candidate(*args,confirmed=True,today=self.today)
 
     def test_research_scope_is_separate_and_corroborated(self):
+        self.today=date(2026,12,14)
         from privacy_guardian.planning import ROUTES
         from privacy_guardian.discovery_session import Session
         from privacy_guardian.discovery_workbench import routes
         from datetime import datetime,timezone
         default={b.domain for b in routes(self.c.registry,today=self.today)}
         expanded={b.domain for b in routes(self.c.registry,today=self.today,include_research=True)}
-        self.assertEqual(expanded-default,{'spokeo.com','nuwber.com','beenverified.com'}|w.SEARCH_ONLY)
+        from privacy_guardian.research_handoff import LEADS,lead,RESEARCH_DATE
+        registered={b.domain for b in self.c.registry.list()}
+        permitted={d for d in LEADS if 0<=(self.today-date.fromisoformat(lead(d)['research_date'])).days<=90}
+        if 0<=(self.today-RESEARCH_DATE).days<=90:permitted.update(w.SEARCH_ONLY)
+        self.assertEqual(expanded-default,(permitted & registered)-default)
+        self.assertIn('spokeo.com',expanded-default)
+        self.assertNotIn('spokeo.com',{b.domain for b in routes(self.c.registry,today=date(2026,12,13),include_research=True)})
         self.assertNotIn('spokeo.com',ROUTES)
         with self.assertRaises(ValueError):w.group_search(*self.args,['spokeo'],confirmed=True,today=self.today,opener=lambda u:self.fail())
         seen=[]
