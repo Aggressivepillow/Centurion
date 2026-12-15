@@ -9,10 +9,27 @@ import zlib
 from contextlib import closing
 from pathlib import Path
 
+def parser_versions():
+    import pyexpat
+    expat=list(pyexpat.version_info)
+    zstd=None
+    if sys.version_info >= (3,14):
+        from compression.zstd import zstd_version_info
+        zstd=list(zstd_version_info)
+    return {'expat':expat,'zstd':zstd}
+
+def require_windows_parsers(versions):
+    # Enforce the explicitly reviewed 3.14.11 Windows build baseline.
+    if versions!={'expat':[2,11,0],'zstd':[1,6,0]}:
+        raise ValueError('Unreviewed Windows Expat or Zstandard runtime')
+
 def collect():
     from cryptography import __version__ as crypto_version
     from cryptography.hazmat.backends.openssl.backend import backend
     import tkinter
+    parsers=parser_versions()
+    if sys.platform=='win32' and platform.python_version()=='3.14.11':
+        require_windows_parsers(parsers)
     with closing(sqlite3.connect(':memory:')) as db:
         version,source=db.execute('SELECT sqlite_version(), sqlite_source_id()').fetchone()
         options=sorted(row[0] for row in db.execute('PRAGMA compile_options'))
@@ -35,6 +52,7 @@ def collect():
         finally:window.destroy()
     return {'format':'PG-RUNTIME-EVIDENCE-1','frozen':bool(getattr(sys,'frozen',False)),
             'python':platform.python_version(),'machine':platform.machine(),
+            'parser_versions':parsers,
             'sqlite':{'version':version,'source_id':source,'compile_options':options,
                       'trusted_schema_off_supported':True,'secure_delete_on_supported':True},
             'stdlib_openssl':ssl.OPENSSL_VERSION,'cryptography_version':crypto_version,
