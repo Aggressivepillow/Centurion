@@ -2162,6 +2162,8 @@ def main():
             app.toggle_theme();assert app.theme_mode=='light'
             app.toggle_theme();assert app.theme_mode=='dark'
             w.destroy()
+        from .packaged_recovery_smoke import run as recovery_smoke
+        recovery_smoke()
         return
     window=tk.Tk()
     App(window,DesktopCore(a.root))

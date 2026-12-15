@@ -119,3 +119,9 @@ Compare the full hash above. From separately trusted reviewed source with approp
     python -m privacy_guardian.package_integrity verify PATH_TO_EXTRACTED_PAYLOAD --expected-commit 113b4652fac9be441fe3faf01f6d61d6683ce49e --expected-manifest-sha256 797860ff3547131a8b3876a4869cfb20c755c899a484c49e77bfe67545d49df1
 
 CI is not local acceptance. Real-data pilot remains blocked pending native advisory qualification, actual local rehearsal, and individual official procedure validation. No production release or live broker action authorized.
+
+## New recovery qualification coverage
+
+The most recent passing desktop source at this review is 8f4262ab520426af3a952cf422193b695d202365, run 49490522963 job 152355812072. GitHub reports desktop archive 16856156452 SHA256 592970cb20e4d517563cdb028cc240a8f10bf7e7f14a1fe3b8615a32b8250ec2 (28,498,402 bytes); successful CI logs record manifest SHA256 d3f75fdf69cf8778bc3edcbb07f5ff13895645386b50765f2ae164e4fdcef8ac. These are reported values, not independently downloaded or verified; do not silently substitute them for the independently inspected historical baseline above. The standard runtime promotion and publisher trust gates remain open.
+
+The packaged executable's existing synthetic smoke now additionally creates an independent temporary vault with fictional owner/adult profiles, local-only consent and reserved request; creates and verifies PG-BACKUP-3; withdraws case consent, revokes the owner, updates the simulated delivery; compares aggregate consent/request changes and checks both source and backup file digests; restores inspection-only, verifies external action refusal, and tests tamper rejection. No selected user root, external contact, real data or credential access. Runs in both standard and browser executable smoke invocations. New CI pending. It exercises packaged backend operations, not real user clicking, actual third-party delivery, or local Windows acceptance.
