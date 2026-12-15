@@ -38,3 +38,26 @@ class UsernameDiscoveryTests(unittest.TestCase):
                 return result
             with patch.object(direct,'validate',side_effect=changed):
                 with self.assertRaises(ValueError):contact_search(*args,confirmed=True,contact_confirmed=True,today=day,opener=lambda _:self.fail())
+
+    def test_local_username_edit(self):
+        with TemporaryDirectory() as tmp:
+            root=Path(tmp);v=Vault(root/'identity.vault',generate_key())
+            attrs={'legal_name':'Fictional Person','emails':'private@example.invalid'}
+            i=v.put(attrs,'self')
+            before=v.get(i)
+            for value in ('synthetic.user',['bad@host'],['a'],['-bad'],['a b'],['x'*65],['a'+str(n) for n in range(9)]):
+                with self.assertRaises(ValueError):v.set_usernames(i,value,confirmed=True,expected=before)
+            with self.assertRaises(ValueError):v.set_usernames(i,['synthetic.user'],expected=before)
+            self.assertEqual(v.get(i),before)
+            v.set_usernames(i,['synthetic.user','synthetic.user','other_1'],confirmed=True,expected=before)
+            current=v.get(i)
+            self.assertEqual(identifiers(current,'usernames'),('synthetic.user','other_1'))
+            self.assertEqual(current['attributes']['emails'],attrs['emails'])
+            self.assertNotIn(b'synthetic.user',(root/'identity.vault').read_bytes())
+            with self.assertRaises(ValueError):v.set_usernames(i,[],confirmed=True,expected=before)
+            v.set_usernames(i,[],confirmed=True,expected=current)
+            self.assertEqual(v.get(i),before)
+            adult=v.put(attrs,'explicit_subject_consent')
+            with self.assertRaises(ValueError):v.set_usernames(adult,['synthetic.user'],confirmed=True,expected=v.get(adult))
+            v.revoke(i)
+            with self.assertRaises(ValueError):v.set_usernames(i,['synthetic.user'],confirmed=True,expected=before)

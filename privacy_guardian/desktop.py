@@ -2003,6 +2003,7 @@ class App:
         for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Identify profiles',self.identify_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Edit addresses',self.edit_addresses),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
             ttk.Button(bar,text=name,command=cmd).pack(side='left',padx=3)
         extra=ttk.Frame(self.profiles);extra.pack(fill='x',pady=4)
+        ttk.Button(extra,text='Edit usernames',command=self.edit_usernames).pack(side='left',padx=4)
         ttk.Button(extra,text='First-run setup',command=self.show_first_run).pack(side='left',padx=4)
         ttk.Button(extra,text='Consent overview',command=self.show_consent_overview).pack(side='left',padx=4)
         ttk.Button(extra,text='Adult consent / status',command=self.local_consent).pack(side='left',padx=4)
@@ -2348,6 +2349,20 @@ class App:
             if value is None:return
             v.set_addresses(profile_id,[a.strip() for a in value.split(';') if a.strip()],confirmed=True)
             messagebox.showinfo('Addresses','Encrypted addresses updated; profile ID unchanged.')
+        self.with_vault(run)
+
+    def edit_usernames(self):
+        profile_id=self.selected(self.pt)
+        if not profile_id:return messagebox.showinfo('Usernames','Select an active self profile first.')
+        def run(v):
+            from .exposure import active_self
+            profile=active_self(v,profile_id)
+            old=profile['attributes'].get('usernames',[])
+            if isinstance(old,str):old=[old]
+            value=simpledialog.askstring('Search usernames','Enter up to eight of your own usernames separated by semicolons. Use 2–64 ASCII letters, digits, underscores, periods or hyphens; start with a letter, digit or underscore. Blank clears. Saved locally; separate approval required for search.',initialvalue='; '.join(old),show='*',parent=self.w)
+            if value is None:return
+            v.set_usernames(profile_id,[u.strip() for u in value.split(';') if u.strip()],confirmed=True,expected=profile)
+            messagebox.showinfo('Usernames','Encrypted search usernames updated. No external disclosure.')
         self.with_vault(run)
 
     def change_profile(self,action):

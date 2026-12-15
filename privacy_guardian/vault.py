@@ -183,6 +183,27 @@ class Vault:
             _validate(data['attributes'],data['authorization'])
             db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(self.key,json.dumps(data,ensure_ascii=False).encode(),_aad(profile_id)),profile_id))
 
+    def set_usernames(self,profile_id,usernames,*,confirmed=False,expected=None):
+        """Replace only the active owner's local search usernames; reject stale edits."""
+        import re
+        if confirmed is not True or not isinstance(expected,dict) or not isinstance(usernames,list) or len(usernames)>8:
+            raise ValueError('Explicit bounded username edit and current profile required')
+        if any(not isinstance(u,str) or not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]{1,63}',u) for u in usernames):
+            raise ValueError('Invalid search username')
+        usernames=list(dict.fromkeys(usernames))
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            row=db.execute('SELECT ciphertext FROM profiles WHERE id=?',(profile_id,)).fetchone()
+            if row is None:raise KeyError(profile_id)
+            data=json.loads(_open(self.key,row[0],_aad(profile_id)))
+            if data['authorization']!='self' or data!=expected:
+                raise ValueError('Active self profile changed; review again')
+            if usernames:data['attributes']['usernames']=usernames
+            else:data['attributes'].pop('usernames',None)
+            _validate(data['attributes'],data['authorization'])
+            db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(self.key,json.dumps(data,ensure_ascii=False).encode(),_aad(profile_id)),profile_id))
+
     def revoke(self,profile_id):
         """Retain encrypted data for local review, but prevent future authorized use."""
         with self._db() as db:
