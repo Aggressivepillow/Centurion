@@ -2394,9 +2394,17 @@ def main():
     parser.add_argument('--dpapi-smoke-test',action='store_true')
     parser.add_argument('--runtime-evidence',type=Path)
     parser.add_argument('--loaded-native-evidence',type=Path)
+    parser.add_argument('--libffi-evidence',type=Path)
     parser.add_argument('--sqlite-candidate-fixture',choices=['create','upgrade','rollback','verify'])
     parser.add_argument('--version',action='version',version=__version__)
     a=parser.parse_args()
+    if a.libffi_evidence is not None:
+        if sum((a.smoke_test,a.dpapi_smoke_test,a.browser_smoke_test))!=1 or any((a.root,a.sqlite_candidate_fixture,a.loaded_native_evidence,a.runtime_evidence,a.review_once,a.service_review_once)):
+            parser.error('libffi evidence requires one isolated synthetic smoke mode')
+        from .libffi_release import measure as measure_ffi,write as write_ffi
+        ffi_before=measure_ffi()
+    def finish_ffi():
+        if a.libffi_evidence is not None:write_ffi(a.libffi_evidence,ffi_before,measure_ffi())
     if a.sqlite_candidate_fixture is not None:
         from .sqlite_candidate import fixture
         fixture(a.root,a.sqlite_candidate_fixture)
@@ -2411,11 +2419,11 @@ def main():
         return
     if a.browser_smoke_test:
         from .browser_smoke import run
-        run()
+        run();finish_ffi()
         return
     if a.dpapi_smoke_test:
         from .service_review import smoke
-        smoke();return
+        smoke();finish_ffi();return
     if a.service_review_once:
         from .service_runs import scheduled as run
         if run(a.root or Path.home()/'.privacy-guardian')['status']!='ok':raise SystemExit(2)
@@ -2451,6 +2459,7 @@ def main():
         private_window=tk.Tk();private_window.withdraw()
         try:private_ui_smoke(private_window,App)
         finally:private_window.destroy()
+        finish_ffi()
         return
     window=tk.Tk()
     App(window,DesktopCore(a.root))

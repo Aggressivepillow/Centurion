@@ -15,6 +15,7 @@ on:
       - 'scripts/inventory-windows-native.ps1'
       - 'scripts/native_pe_imports.py'
       - 'scripts/native_provenance.py'
+      - 'scripts/package_libffi.py'
       - 'scripts/test-windows-install-lifecycle.ps1'
       - 'scripts/install_lifecycle_fixture.py'
       - 'requirements-browser.txt'
@@ -56,11 +57,18 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/package-sqlite-restricted.ps1
+      - name: Stage exact qualified libffi 3.8.3
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri 'https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3-x86-64bit-msvc-binaries.zip' -OutFile libffi-release.zip
+          python -m scripts.package_libffi dist/PrivacyGuardian libffi-release.zip $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Libffi staging failed' }
       - name: Executable smoke tests
         shell: pwsh
         run: |
           foreach ($arg in @('--smoke-test','--browser-smoke-test','--dpapi-smoke-test')) {
-            $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList $arg -Wait -PassThru
+            $evidence = "dist/PrivacyGuardian/libffi-"+$arg.TrimStart("-")+".json"
+            $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList @($arg,"--libffi-evidence",$evidence) -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw "Smoke test failed: $arg / $($p.ExitCode)" }
           }
       - name: Measure packaged executable performance
@@ -83,7 +91,7 @@ jobs:
           ./scripts/inventory-windows-native.ps1 -PackageRoot dist/PrivacyGuardian -SourceCommit $env:GITHUB_SHA
           python -m scripts.native_pe_imports dist/PrivacyGuardian $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw 'Native import inventory failed' }
-          python -m scripts.native_provenance dist/PrivacyGuardian $env:GITHUB_SHA
+          python -m scripts.native_provenance dist/PrivacyGuardian $env:GITHUB_SHA --require-upgraded-libffi
           if ($LASTEXITCODE -ne 0) { throw 'Native provenance verification failed' }
           python -m privacy_guardian.package_integrity create dist/PrivacyGuardian $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw "Manifest generation failed" }

@@ -31,7 +31,7 @@ PINS = [
   ]
 ]
 
-def collect(root,commit):
+def collect(root,commit,*,require_upgraded_libffi=False):
     root=Path(root)
     inv=json.loads((root/'native-inventory.json').read_text(encoding='utf-8-sig'))
     if inv.get('format')!='PG-NATIVE-INVENTORY-1' or inv.get('source_commit')!=commit:
@@ -45,6 +45,12 @@ def collect(root,commit):
         if p.is_symlink() or not p.is_file() or not 0<p.stat().st_size<=10*1024*1024:
             raise ValueError('Invalid native file')
         raw=p.read_bytes()
+        if name=='libffi-8.dll' and require_upgraded_libffi:
+            from privacy_guardian.libffi_release import verify_package,proof,DLL_SHA,VERSION
+            if row['sha256']!=DLL_SHA or len(raw)!=row['bytes']:raise ValueError('Unexpected upgraded libffi inventory')
+            verify_package(root,commit,p)
+            rows.append({'path':row['path'],'version_source_baseline':VERSION,'sha256':DLL_SHA,'upstream_repository':'libffi/libffi','release_evidence':proof(commit)})
+            continue
         if len(raw)!=row['bytes'] or row['sha256']!=sha or hashlib.sha256(raw).hexdigest()!=sha:
             raise ValueError('Unreviewed binary change: '+name)
         if hashlib.sha1(('blob '+str(len(raw))+'\0').encode('ascii')+raw).hexdigest()!=blob:
@@ -53,8 +59,8 @@ def collect(root,commit):
     return {'format':'PG-NATIVE-PROVENANCE-1','source_commit':commit,'components':rows,'scope':'Reviewed binary identities and associated upstream source versions; not reproducible build attestation or vulnerability clearance.','advisory_review_complete':False}
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('commit');a=p.parse_args()
-    evidence=collect(a.root,a.commit)
+    p=argparse.ArgumentParser();p.add_argument('root',type=Path);p.add_argument('commit');p.add_argument('--require-upgraded-libffi',action='store_true');a=p.parse_args()
+    evidence=collect(a.root,a.commit,require_upgraded_libffi=a.require_upgraded_libffi)
     with (a.root/'native-provenance.json').open('x',encoding='utf-8') as out:
         json.dump(evidence,out,indent=2,sort_keys=True);out.write('\n')
 if __name__=='__main__':main()
