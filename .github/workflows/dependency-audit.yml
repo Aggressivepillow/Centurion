@@ -17,7 +17,11 @@ concurrency:
   cancel-in-progress: false
 jobs:
   audit:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
@@ -27,25 +31,37 @@ jobs:
         with:
           python-version: '3.12'
       - name: Resolve project dependency sets in clean environment
+        shell: bash
         run: |
           python -m venv .audit-env
-          .audit-env/bin/python -m pip install --upgrade 'pip==26.3.1'
-          .audit-env/bin/python -m pip install -r requirements-dev.txt -r requirements-build.txt -r requirements-browser.txt -r requirements-postgres.txt
-          .audit-env/bin/python -m pip check
+          if [ "$RUNNER_OS" = Windows ]; then
+            audit_python=.audit-env/Scripts/python.exe
+          else
+            audit_python=.audit-env/bin/python
+          fi
+          echo "AUDIT_PYTHON=$audit_python" >> "$GITHUB_ENV"
+          "$audit_python" -m pip install --upgrade 'pip==26.3.1'
+          "$audit_python" -m pip install -r requirements-dev.txt -r requirements-build.txt -r requirements-browser.txt -r requirements-postgres.txt
+          "$audit_python" -m pip check
           mkdir -p audit-results
-          .audit-env/bin/python -m pip freeze --all > audit-results/resolved.txt
-          .audit-env/bin/python -m privacy_guardian.build_sbom audit-results/environment.cdx.json --commit "$GITHUB_SHA"
+          "$audit_python" -m pip freeze --all > audit-results/resolved.txt
+          "$audit_python" -m pip list --format=json > audit-results/installed.json
+          "$audit_python" -m privacy_guardian.build_sbom audit-results/environment.cdx.json --commit "$GITHUB_SHA"
       - name: Audit resolved environment
+        shell: bash
         run: |
           python -m pip install --upgrade 'pip==26.3.1'
           python -m pip install 'pip-audit==2.10.1'
-          python -m pip_audit --strict --path .audit-env/lib/python3.12/site-packages --format json --output audit-results/vulnerabilities.json
+          site_packages=$("$AUDIT_PYTHON" -c 'import sysconfig; print(sysconfig.get_path("purelib"))')
+          python -m pip_audit --strict --path "$site_packages" --format json --output audit-results/vulnerabilities.json
       - name: Summarize affected packages and fixed versions
         if: always()
+        shell: bash
         run: |
           python - <<'PY'
           import json
           import os
+          import re
           from pathlib import Path
           p = Path("audit-results/vulnerabilities.json")
           summary = Path(os.environ["GITHUB_STEP_SUMMARY"])
@@ -64,19 +80,26 @@ jobs:
               out.write(f"- Reported advisory entries: {len(findings)}\n")
               out.write(f"- Skipped dependency records: {len(skipped)}\n")
               out.write("\nReview the audit step result and retained JSON evidence. No reported findings is not proof of security.\n")
-          if skipped or not dependencies:
-              raise SystemExit("Incomplete dependency audit evidence")
+          installed = json.loads(Path("audit-results/installed.json").read_text(encoding="utf-8"))
+          def identity(record):
+              return (re.sub(r"[-_.]+", "-", record["name"]).lower(), record["version"])
+          expected = {identity(dep) for dep in installed}
+          observed = {identity(dep) for dep in dependencies if not dep.get("skip_reason")}
+          if skipped or not dependencies or not expected or expected != observed or len(observed) != len(dependencies):
+              raise SystemExit("Incomplete or mismatched dependency audit evidence")
           for dep in report.get("dependencies", []):
               for finding in dep.get("vulns", []):
                   fixed = ", ".join(finding.get("fix_versions", [])) or "no fixed version listed"
                   aliases = ", ".join(finding.get("aliases", []))
                   print(f"{dep['name']}=={dep['version']}: {finding['id']} ({aliases}); fixed: {fixed}")
+          if findings:
+              raise SystemExit("Known vulnerability advisory entries require review")
           PY
       - name: Preserve audit evidence
         if: always()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
-          name: PrivacyGuardian-dependency-audit
+          name: PrivacyGuardian-dependency-audit-${{ matrix.os }}
           path: audit-results/
           retention-days: 14
           if-no-files-found: warn
