@@ -23,3 +23,13 @@ Keep the private key offline, never commit it or upload it to CI, and record its
 ## Private distribution scope
 
 At 1900c13 application tests (49451974636), Windows desktop (49451974634) and browser (49451974519) passed, including the synthetic signature tests in the application suite. Offline Ed25519 authentication remains available for direct private sharing; commercial Authenticode and a public release channel are deferred. No real publisher key or signed release exists. For owner-only local installation use the independently verified official CI artifact and manifest digest; for direct sharing require independently verified signing fingerprint and signed manifest, plus a trusted installer source or manual extraction. The signature is not an approval or a substitute for native advisory review. See private-use-readiness.md.
+
+
+## Signed exact desktop and installer archives
+
+The optional release_archives CLI binds both ZIP digests and sizes, their common payload manifest digest, full source commit, version and installer script digest in one Ed25519-authenticated descriptor. It independently inspects both archives without extracting or executing them: exact manifest file set and per-member hashes, bounded total size, Windows-safe names, no duplicate/case-colliding members, links or encrypted ZIP entries. Sign only after independently obtaining the reviewed exact ZIP and manifest digests; sign refuses mismatches. Existing offline key generator is reused. The envelope is a separate file, not an input to the installer. No key creation in CI or repository.
+
+    python -m privacy_guardian.release_archives sign DESKTOP.zip INSTALL.zip FULL_COMMIT OFFLINE_PRIVATE.pem RELEASE.json --desktop-sha256 REVIEWED_DESKTOP_SHA --installer-sha256 REVIEWED_INSTALL_SHA --manifest-sha256 REVIEWED_MANIFEST_SHA
+    python -m privacy_guardian.release_archives verify DESKTOP.zip INSTALL.zip FULL_COMMIT PUBLIC.key RELEASE.json --expected-fingerprint TRUSTED_FINGERPRINT
+
+Run from separately trusted reviewed source and dependencies. Both ZIPs are required for verification; authenticate before extraction, then verify the extracted payload with package_integrity and compare the extracted installer script digest to the signed descriptor. Keep all verified files in protected local storage. Explicitly pin the expected commit and convey the public fingerprint through a separate trusted channel. This supplements the older manifest-only signature format. It is not Authenticode, does not establish legal redistribution rights, native advisory clearance or release approval, and does not protect against same-account changes after verification. No real publisher key, signed distribution or public release created. Synthetic tests pending CI.
