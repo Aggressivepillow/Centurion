@@ -42,3 +42,30 @@ Run from separately trusted reviewed source and dependencies. Both ZIPs are requ
 4. If compromise is suspected, stop sharing and instruct every recipient to stop trusting the affected fingerprint; record revocation through the independent channel. Generate a new key on a clean system, review package provenance, then sign only a newly approved candidate. A compromised key cannot safely authenticate its own replacement. This offline process has no automatic revocation service, expiry enforcement, or trusted timestamping; users must obtain current trusted fingerprints independently. Keep encrypted key backups offline or destroy retired private copies when retention is no longer required.
 
 No real keys generated, no user secrets requested, no actual distribution approved. Mandatory installer pins complement the signed archive descriptor; they are not a substitute for independently verifying the installer itself. CI pending.
+
+## Prepared offline signing record — 872a083 synthetic candidate
+
+The exact desktop and installer archives have been independently inspected. This is a prepared record, not signing authorization. Do not use an actual publisher key to sign until owner approval and relevant remaining native/redistribution gates are resolved. The following commands are for the owner on a trusted offline computer, with reviewed source and its verified dependencies, using the actual downloaded ZIP filenames and a protected key directory outside the repository and packages. The key does not yet exist. For practice use a separate throwaway key and clearly mark the output synthetic; do not convey that fingerprint as production trust.
+
+```powershell
+$commit = '872a0839745ab978faa98670eb63e357936c49ad'
+$desktop = 'PrivacyGuardian-Windows-x64.zip'
+$installer = 'PrivacyGuardian-Windows-x64-install-bundle.zip'
+$desktopSha = '4e8b1fc93157fa9e3e11f1d4347b4953ba6c14fbfc1fb3840a7cdbf192721a28'
+$installerSha = '3b53e336b906414de44cfe812e5049b6ec6bc70fa7fd87925ba069d725cf38a6'
+$manifestSha = 'e1b8d5bf8cc88a3b88140feb568d603b1405d63a51626586d7f3b36f8dcee852'
+# Choose an existing protected offline directory. Never use the repository or cloud sync folder.
+$keydir = Read-Host 'Protected offline key directory'
+$private = Join-Path $keydir 'pg-private.pem'
+$public = Join-Path $keydir 'pg-public.key'
+python -m privacy_guardian.release_signature generate-key $private $public
+if ($LASTEXITCODE -ne 0) { throw 'Key generation failed; do not continue' }
+# Retain fingerprint independently. Never transmit private PEM or password.
+$fingerprint = Read-Host 'Independently recorded public fingerprint'
+python -m privacy_guardian.release_archives sign $desktop $installer $commit $private 'PG-872a083-release.json' --desktop-sha256 $desktopSha --installer-sha256 $installerSha --manifest-sha256 $manifestSha
+if ($LASTEXITCODE -ne 0) { throw 'Signing failed' }
+python -m privacy_guardian.release_archives verify $desktop $installer $commit $public 'PG-872a083-release.json' --expected-fingerprint $fingerprint
+if ($LASTEXITCODE -ne 0) { throw 'Verification failed; do not extract' }
+```
+
+Generate only once for a chosen publisher identity; on subsequent approved releases reuse the securely retained key, never overwrite it. The trusted installer script digest for this specific candidate is e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8. Verify extracted payload and installer separately against signed identities before execution. The release envelope covers both exact ZIPs, so both must be present during verification. No actual key created, no signature issued, no Authenticode, no change to local device and no production release. Owner-operated signing and synthetic acceptance remain manual gates; no paid certificate required for this detached private authentication mechanism.

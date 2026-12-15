@@ -17,3 +17,5 @@ Audit refresh 49547190553 at 111195b completed successfully: Windows job 1525514
 ## Integrated libffi baseline refresh
 
 At 872a083, application run 49586374254 passed 622 tests; desktop 49586374343 and optional browser 49586374257 passed with the exact qualified libffi 3.8.3 runtime. Refresh both strict Python dependency audits via existing push trigger; no change to pins, scanner, coverage or fail-closed criteria. Results pending. The audit covers resolved Python distributions, not the embedded native libffi DLL, Microsoft CRT, OS or optional container vulnerabilities.
+
+Refresh 49588908351 at 6fa830e passed both Linux (152700467339) and Windows (152700468087) jobs, each reporting no known vulnerabilities found; strict installed inventory and wheel hash gates passed. Application 49588908314 passed. Point-in-time Python distribution evidence, not comprehensive native security clearance.
