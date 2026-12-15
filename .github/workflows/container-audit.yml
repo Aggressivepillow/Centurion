@@ -9,6 +9,7 @@ on:
       - 'Dockerfile'
       - 'deploy/postgres/Dockerfile.security-candidate'
       - 'scripts/build-gosu-candidate.sh'
+      - 'scripts/container_setuptools_inventory.py'
       - '.dockerignore'
       - 'requirements*.txt'
       - 'privacy_guardian/web.py'
@@ -68,6 +69,15 @@ jobs:
             docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local /usr/local/bin/python -m pip list --format=json > container-audit/base-python-inventory.json
             docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local /opt/guardian-venv/bin/python -m pip list --format=json > container-audit/runtime-python-inventory.json
           fi
+      - name: Collect dashboard merged filesystem package evidence
+        if: matrix.target == 'dashboard'
+        shell: bash
+        run: |
+          set -euo pipefail
+          id=$(docker create --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local)
+          trap 'docker rm -v "$id" >/dev/null' EXIT
+          docker export "$id" | python scripts/container_setuptools_inventory.py > container-audit/setuptools-filesystem.json
+          cat container-audit/setuptools-filesystem.json
       - name: Scan OS and library vulnerability inventory
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
