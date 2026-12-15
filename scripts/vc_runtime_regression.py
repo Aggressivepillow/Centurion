@@ -5,6 +5,7 @@ from ctypes import wintypes
 import hashlib
 import json
 import os
+import re
 from pathlib import Path
 import sqlite3
 import sys
@@ -44,13 +45,29 @@ def measure(base,venv,expected):
         rows.append({'name':name,'sha256':actual,'isolated':True})
     return rows
 
+def expected_modules(rows):
+    names={'vcruntime140.dll','vcruntime140_1.dll','sqlite3.dll'}
+    if not isinstance(rows,list) or len(rows)!=len(names):
+        raise ValueError('Incomplete expected native set')
+    expected={}
+    for row in rows:
+        if not isinstance(row,dict) or set(row)!={'name','sha256'}:
+            raise ValueError('Invalid expected native row')
+        name,digest=row['name'],row['sha256']
+        if not isinstance(name,str) or name not in names or name in expected:
+            raise ValueError('Invalid or duplicate module name')
+        if not isinstance(digest,str) or not re.fullmatch('[a-f0-9]{64}',digest):
+            raise ValueError('Invalid module digest')
+        expected[name]=digest
+    if set(expected)!=names:raise ValueError('Incomplete expected native set')
+    return expected
+
 def main():
     p=argparse.ArgumentParser()
     for name in ('base','venv','evidence'):p.add_argument('--'+name,type=Path,required=True)
     a=p.parse_args()
     base=a.base.resolve(strict=True);venv=a.venv.resolve(strict=True)
-    expected={r['name']:r['sha256'] for r in json.loads((a.evidence/'regression-expected.json').read_text(encoding='utf-8-sig'))}
-    if set(expected)!={'vcruntime140.dll','vcruntime140_1.dll','sqlite3.dll'}:raise ValueError('Incomplete expected native set')
+    expected=expected_modules(json.loads((a.evidence/'regression-expected.json').read_text(encoding='utf-8-sig')))
     def write(name,data):
         with (a.evidence/name).open('x',encoding='utf-8') as out:json.dump(data,out,indent=2)
     before=measure(base,venv,expected)

@@ -76,7 +76,14 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Candidate dependencies failed' }
     & $py -m pip check
     if ($LASTEXITCODE -ne 0) { throw 'Candidate dependencies inconsistent' }
-    $replacements | Select-Object name,sha256 | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence 'regression-expected.json') -Encoding utf8
+    $expectedRows=@(foreach ($row in $replacements) {
+        [pscustomobject]@{name=[string]$row['name'];sha256=[string]$row['sha256']}
+    })
+    if ($expectedRows.Count -ne 3) { throw 'Incomplete expected native set' }
+    foreach ($row in $expectedRows) {
+        if ($row.name -cnotin @('vcruntime140.dll','vcruntime140_1.dll','sqlite3.dll') -or $row.sha256 -cnotmatch '^[a-f0-9]{64}$') { throw 'Invalid expected native row' }
+    }
+    ConvertTo-Json -InputObject $expectedRows -Depth 4 | Set-Content -LiteralPath (Join-Path $evidence 'regression-expected.json') -Encoding utf8
     & $py -m scripts.vc_runtime_regression --base $isolated --venv $venv --evidence $evidence 2>&1 | Tee-Object -FilePath (Join-Path $evidence 'full-regression.txt')
     if ($LASTEXITCODE -ne 0) { throw 'Full candidate regression failed' }
     & $py -m compileall -q privacy_guardian
