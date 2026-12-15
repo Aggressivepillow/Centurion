@@ -164,6 +164,19 @@ class App:
                     result=cleanup.add(self.core.root,v,profile,host,confirmed=True,consequences_reviewed=True)
                     refresh();messagebox.showinfo('Account cleanup',result['status'].replace('_',' ')+'. No account action performed.',parent=dialog)
                 except Exception:messagebox.showerror('Account cleanup','Intake rejected; check hostname and authorization.',parent=dialog)
+            def add_many():
+                raw=simpledialog.askstring('Bulk provider intake','Enter up to 50 comma-separated provider hostnames only. No usernames, passwords, URLs or account identifiers.',parent=dialog)
+                if not raw:return
+                hosts=[h.strip() for h in raw.split(',')]
+                try:
+                    preview=cleanup.preview_batch(self.core.root,v,profile,hosts)
+                    lines='\n'.join(r['host']+' — '+r['status'].replace('_',' ') for r in preview['rows'])
+                    if not preview['new_count']:
+                        messagebox.showinfo('Bulk preview','No new providers. Existing cases unchanged.\n\n'+lines,parent=dialog);return
+                    if not messagebox.askyesno('Approve bulk intake',lines+'\n\nCreate '+str(preview['new_count'])+' planned local cases? Confirm each provider concerns your own account and you reviewed the closure consequences. No account action occurs.',parent=dialog):return
+                    result=cleanup.add_batch(self.core.root,v,profile,hosts,preview,confirmed=True,consequences_reviewed=True)
+                    refresh();messagebox.showinfo('Bulk intake',str(result['created'])+' planned cases created; existing cases unchanged.',parent=dialog)
+                except Exception:messagebox.showerror('Bulk intake','Batch rejected. Check hostnames and current authorization; refresh the preview.',parent=dialog)
             choice=tk.StringVar(value='')
             bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
             box=ttk.Combobox(bar,textvariable=choice,state='readonly',width=28);box.pack(side='left',padx=5)
@@ -182,6 +195,7 @@ class App:
                 except Exception:messagebox.showerror('Account cleanup','Outcome rejected or record changed; refresh.',parent=dialog)
             ttk.Button(bar,text='Record actual outcome',command=record).pack(side='left',padx=5)
             ttk.Button(bar,text='Add provider',command=add).pack(side='left',padx=5)
+            ttk.Button(bar,text='Bulk add',command=add_many).pack(side='left',padx=5)
             ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=5)
             ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=5)
             dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)

@@ -57,3 +57,41 @@ class AccountCleanupTests(unittest.TestCase):
     def test_invalid_host(self):
         for host in ('https://example.invalid','user@example.invalid','example.invalid/path','example.invalid?x=1','example.invalid:443','127.0.0.1','host.local','example.invalid#secret'):
             with self.subTest(host=host),self.assertRaises(ValueError):host_target(host)
+
+    def test_bulk_preview_confirmation_scope_and_duplicates(self):
+        from privacy_guardian.account_cleanup import preview_batch,add_batch
+        self.core.set_paused(True,confirmed=True)
+        self.add('old.invalid',confirmed=True,consequences_reviewed=True)
+        hosts=['OLD.invalid','new.invalid','NEW.invalid','other.invalid']
+        p=preview_batch(self.root,self.v,self.i,hosts,now=self.now)
+        self.assertEqual(p['new_count'],2)
+        self.assertEqual(len(self.view()['rows']),1)
+        with self.assertRaises(ValueError):add_batch(self.root,self.v,self.i,hosts,p,confirmed=True,now=self.now)
+        with self.assertRaises(ValueError):add_batch(self.root,self.v,self.j,hosts,p,confirmed=True,consequences_reviewed=True,now=self.now)
+        r=add_batch(self.root,self.v,self.i,hosts,p,confirmed=True,consequences_reviewed=True,now=self.now)
+        self.assertEqual(r['created'],2)
+        self.assertEqual(r['external_actions'],0)
+        self.assertEqual(len(self.view()['rows']),3)
+        self.assertEqual(self.view(self.j)['rows'],[])
+        with self.assertRaises(ValueError):add_batch(self.root,self.v,self.i,hosts,p,confirmed=True,consequences_reviewed=True,now=self.now)
+        self.assertNotIn(b'new.invalid',(self.root/'exposures.vault').read_bytes())
+
+    def test_bulk_rejects_invalid_and_rolls_back(self):
+        from unittest.mock import patch
+        from privacy_guardian.account_cleanup import preview_batch,add_batch
+        from privacy_guardian.exposure import ExposureLedger
+        with self.assertRaises(ValueError):preview_batch(self.root,self.v,self.i,['good.invalid','user@example.invalid'],now=self.now)
+        self.assertEqual(self.view()['rows'],[])
+        hosts=['first.invalid','second.invalid']
+        p=preview_batch(self.root,self.v,self.i,hosts,now=self.now)
+        original=ExposureLedger.seal
+        calls=[]
+        def fail_second(ledger,i,data):
+            calls.append(i)
+            if len(calls)==2:raise ValueError('Synthetic failure')
+            return original(ledger,i,data)
+        with patch.object(ExposureLedger,'seal',fail_second):
+            with self.assertRaises(ValueError):add_batch(self.root,self.v,self.i,hosts,p,confirmed=True,consequences_reviewed=True,now=self.now)
+        self.assertEqual(self.view()['rows'],[])
+        self.v.revoke(self.i)
+        with self.assertRaises(ValueError):add_batch(self.root,self.v,self.i,hosts,p,confirmed=True,consequences_reviewed=True,now=self.now)

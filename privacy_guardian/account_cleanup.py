@@ -1,5 +1,9 @@
 """Local self-account cleanup using the existing encrypted service case tracker."""
 import re
+import hashlib
+import hmac
+import json
+import uuid
 from pathlib import Path
 from datetime import datetime,timezone
 from urllib.parse import urlsplit
@@ -101,3 +105,57 @@ def record(root,vault,profile_id,selected,state,*,attested=False,consequences_re
         raise ValueError('Account case changed')
     if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed')
     return store.record(selected['id'],state,attested=True,now=now,expected=data)
+
+MAX_BATCH=50
+
+def _hosts(hosts):
+    if not isinstance(hosts,(list,tuple)) or not 1<=len(hosts)<=MAX_BATCH:
+        raise ValueError('Enter 1–50 provider hostnames')
+    return sorted({urlsplit(host_target(host)).hostname for host in hosts})
+
+def _batch_view(vault,profile_id,profile,hosts,cases):
+    matches={h:[] for h in hosts}
+    for ident,data in cases:
+        if data['profile_id']!=profile_id or data['service_id']!='account':continue
+        host=urlsplit(data['target']).hostname
+        if host in matches:matches[host].append(ident)
+    rows=[]
+    for host,ids in matches.items():
+        rows.append({'host':host,'status':'new' if not ids else 'existing' if len(ids)==1 else 'multiple_cases_review_required','existing_cases':len(ids)})
+    # Bind the preview to current profile content and exact existing case identities,
+    # without exposing these identities or personal attributes in the preview.
+    token=hmac.new(vault.key,json.dumps(['account-batch-v1',profile_id,profile,[(h,sorted(ids)) for h,ids in matches.items()]],sort_keys=True,separators=(',',':')).encode(),hashlib.sha256).hexdigest()
+    return {'rows':rows,'preview_token':token,'new_count':sum(r['status']=='new' for r in rows),'external_actions':0}
+
+def preview_batch(root,vault,profile_id,hosts,*,now=None):
+    root,profile=_context(root,vault,profile_id)
+    hosts=_hosts(hosts)
+    now=now or datetime.now(timezone.utc);stamp(now)
+    cases=[(row['id'],data) for row,data in _cases(root,vault,profile_id,now)]
+    if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed')
+    return _batch_view(vault,profile_id,profile,hosts,cases)
+
+def add_batch(root,vault,profile_id,hosts,preview,*,confirmed=False,consequences_reviewed=False,now=None):
+    if confirmed is not True or consequences_reviewed is not True:
+        raise ValueError('Explicit ownership and consequence review required')
+    root,profile=_context(root,vault,profile_id)
+    hosts=_hosts(hosts)
+    now=now or datetime.now(timezone.utc);t=stamp(now)
+    store=ServiceCases(root,vault)
+    created=[]
+    with store.ledger.db() as db:
+        db.execute('BEGIN IMMEDIATE')
+        cases=[(i,store.ledger.decode(i,blob)) for i,blob in db.execute('SELECT id,payload FROM service_cases')]
+        current=_batch_view(vault,profile_id,profile,hosts,cases)
+        if current!=preview or active_self(vault,profile_id)!=profile:
+            raise ValueError('Batch preview changed; refresh')
+        for row in current['rows']:
+            if row['status']!='new':continue
+            url=host_target(row['host'])
+            i=str(uuid.uuid4())
+            fp=hmac.new(store.ledger.index,json.dumps(['service-case',profile_id,'account',url],separators=(',',':')).encode(),hashlib.sha256).hexdigest()
+            data={'profile_id':profile_id,'service_id':'account','target':url,'state':'planned','updated':t,'next_review':t,'history':[{'state':'planned','at':t}]}
+            db.execute('INSERT INTO service_cases VALUES (?,?,?)',(i,fp,store.ledger.seal(i,data)))
+            created.append(i)
+        if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed during batch enrollment')
+    return {'created':len(created),'existing':len(hosts)-len(created),'external_actions':0,'backend_deletion_verified':False}
