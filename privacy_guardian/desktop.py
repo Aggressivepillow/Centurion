@@ -1623,6 +1623,14 @@ class App:
             rows.append(f"History consent changed: {counts['history_consent_changed']} | Case consent changed: {counts['case_consent_changed']}")
             rows.append(f"History permission lost: {counts['history_permission_lost']} | Case permission lost: {counts['case_permission_lost']}")
             rows.append(f"Current history expired: {counts['current_history_expired']} | Current case permission not current: {counts['current_case_not_current']}")
+            manual=report['requests']['manual'];delivery=report['requests']['delivery']
+            rows.append('Removal request comparison (aggregate):')
+            rows.append(f"Manual: matched {manual['matched']} | Backup only {manual['backup_only']} | Current only {manual['current_only']} | Changed {manual['changed']}")
+            rows.append(f"Manual state changed: {manual['state_changed']} | History changed: {manual['history_changed']}")
+            rows.append(f"Email: matched {delivery['matched']} | Backup only {delivery['backup_only']} | Current only {delivery['current_only']} | Changed {delivery['changed']}")
+            rows.append(f"Email request ID changed: {delivery['request_id_changed']} | State changed: {delivery['state_changed']}")
+            rows.append(f"Email history changed: {delivery['history_changed']} | Follow-up changed: {delivery['followup_changed']}")
+            rows.append(f"Uncertain email states: backup {delivery['backup_uncertain']} | Current {delivery['current_uncertain']} | Current review required {delivery['current_review_required']}")
             rows.extend(['','Current consent and request reconciliation are required even if every member is unchanged.','No activation, merge or external action authorized.'])
             self.health_text.set('\n'.join(rows))
         except Exception:

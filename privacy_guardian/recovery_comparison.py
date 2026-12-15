@@ -46,6 +46,8 @@ def compare_recovery(backup,current,backup_passphrase,current_passphrase):
     from .recovery_consent import compare as compare_consent
     backup_key=unlock(regular(backup/'identity.key'),backup_passphrase)
     consent=compare_consent(backup/'identity.vault',backup_key,current/'identity.vault',key)
+    from .recovery_requests import compare as compare_requests
+    requests=compare_requests(backup,current)
     if (verify_backup(backup,backup_passphrase)!=info or
         stable_members(backup,saved,include_operations=True)!=backup_before or
         stable_members(current,names,check_optional=True,include_operations=True)!=current_before):
@@ -53,4 +55,4 @@ def compare_recovery(backup,current,backup_passphrase,current_passphrase):
     _current_allowed(current)
     return {'mode':'inspection_only','activation_authorized':False,
             'current_consent_review_required':True,'request_reconciliation_required':True,
-            'members':comparisons,'consent':consent,'differences_detected':any(v!='unchanged' for v in comparisons.values())}
+            'members':comparisons,'consent':consent,'requests':requests,'differences_detected':any(v!='unchanged' for v in comparisons.values())}

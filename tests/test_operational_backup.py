@@ -136,3 +136,30 @@ class OperationalBackupTests(unittest.TestCase):
             self.assertNotIn(value,serialized)
         from privacy_guardian.recovery_comparison import compare_recovery
         self.assertIn('consent',compare_recovery(backup,self.root,self.secret,self.secret))
+
+    def test_request_comparison_detects_new_and_changed_requests(self):
+        from datetime import timedelta
+        from privacy_guardian.recovery_comparison import compare_recovery
+        import json
+        backup=self.base/'backup'
+        create_backup(self.root,backup,self.secret,include_operations=True)
+        before=compare_recovery(backup,self.root,self.secret,self.secret)['requests']
+        self.assertEqual(before['manual']['matched'],1)
+        self.assertEqual(before['delivery']['matched'],1)
+        self.assertEqual(before['delivery']['backup_uncertain'],1)
+        self.assertEqual(before['delivery']['current_uncertain'],1)
+        request=self.c.delivery.list()[0]['id']
+        self.c.delivery.finish(request,'smtp_accepted',now=self.now+timedelta(minutes=1))
+        other=self.v.put({'legal_name':'Second Synthetic Owner'},'self')
+        self.c.delivery.reserve(other,'apollo-privacy',now=self.now)
+        result=compare_recovery(backup,self.root,self.secret,self.secret)['requests']
+        self.assertEqual(result['delivery']['matched'],1)
+        self.assertEqual(result['delivery']['current_only'],1)
+        self.assertEqual(result['delivery']['changed'],1)
+        self.assertEqual(result['delivery']['state_changed'],1)
+        self.assertEqual(result['delivery']['history_changed'],2)
+        self.assertEqual(result['delivery']['current_uncertain'],1)
+        self.assertFalse(result['automatic_replay_authorized'])
+        self.assertEqual(result['verified_removals_inferred'],0)
+        for value in (request,other,self.i,'apollo-privacy','peopleconnect-suppression'):
+            self.assertNotIn(value,json.dumps(result))
