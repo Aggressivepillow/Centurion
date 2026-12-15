@@ -1,4 +1,5 @@
 """Local self-account cleanup using the existing encrypted service case tracker."""
+import re
 from pathlib import Path
 from datetime import datetime,timezone
 from urllib.parse import urlsplit
@@ -27,6 +28,7 @@ def host_target(host):
     if not isinstance(host,str) or not host.isascii() or not host or len(host)>253:
         raise ValueError('Enter a provider hostname only')
     host=host.lower()
+    if not re.fullmatch(r'[a-z0-9.-]+',host):raise ValueError('Enter a provider hostname only')
     validated=canonical('https://'+host+'/account')
     if validated!='https://'+host+'/account':
         raise ValueError('Enter a provider hostname only')

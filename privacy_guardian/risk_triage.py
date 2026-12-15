@@ -20,6 +20,7 @@ RULES=(
     ('listing_reviews','exposures',('due',),'Medium',2,'Due listing reviews','Open the existing exposure review queue.'),
     ('discovery_reviews','discovery',('due',),'Medium',2,'Due discovery watches','Run an approved guided review.'),
     ('phone_reviews','phone_privacy',('due',),'Medium',2,'Due phone privacy checks','Review registration or confirmation status.'),
+    ('pending_breach_remediation','breach_remediation',('pending_cases',),'High',4,'Reported exposure remediation pending','Review the selected self-profile breach checklist through trusted provider channels.'),
     ('service_reviews','privacy_services',('due',),'Medium',2,'Due privacy service checks','Review existing service cases.'),
     ('prior_failed','provider_reported_history',('reported_failed','reported_pending'),'Medium',1,'Historical provider issues','Check the latest provider report; historical records may overlap.'),
 )

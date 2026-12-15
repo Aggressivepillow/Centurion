@@ -85,5 +85,8 @@ def report(root,vault,profile_id,delivery,*,now=None):
     result['account_cleanup']={'tracked':len(accounts),'due':sum(x['due'] for x in accounts),
         'closure_claimed':sum(x['state']=='account_closure_claimed' for x in accounts),
         'submitted_or_provider_claimed':sum(x['state'] in ('submitted','provider_claimed') for x in accounts)}
+    from .breach_remediation import snapshot as breach_snapshot
+    breach=breach_snapshot(root,vault,profile_id,now=now)
+    result['breach_remediation']={'tracked':breach['tracked'],'pending_cases':breach['pending_cases'],'due_cases':breach['due_cases']}
     active_self(vault,profile_id)
     return result

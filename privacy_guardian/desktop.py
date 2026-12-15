@@ -77,10 +77,63 @@ class App:
         ttk.Button(breachbar,text='Free email breach check',command=lambda:self.open_breach_guide('email_check')).pack(side='left',padx=4)
         ttk.Button(breachbar,text='Free breach notifications',command=lambda:self.open_breach_guide('notifications')).pack(side='left',padx=4)
         ttk.Button(breachbar,text='Check one password',command=self.check_password_breach).pack(side='left',padx=4)
+        ttk.Button(breachbar,text='Breach remediation',command=self.breach_remediation).pack(side='left',padx=4)
         phonebar=ttk.Frame(self.privacy_services);phonebar.pack(fill='x',pady=5)
         ttk.Button(phonebar,text='Phone privacy / Do Not Call',command=self.phone_privacy).pack(side='left',padx=4)
         ttk.Button(phonebar,text='Account cleanup',command=self.account_cleanup).pack(side='left',padx=4)
         self.st=self.tree(self.privacy_services,[('Service',180),('State',280),('Next review',240),('Due',80)])
+    def breach_remediation(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Breach remediation','Select your active self profile first.')
+        def show(v):
+            from . import breach_remediation as remediation
+            dialog=tk.Toplevel(self.w);dialog.title('Breach remediation — selected profile');dialog.geometry('1100x660')
+            ttk.Label(dialog,text='Track reported exposure and remediation on your own accounts. Enter only a provider hostname; never paste a password, message, breach dataset, account ID or recovery link. Verify notices through independently trusted channels, not links in an unsolicited message. No provider contact or breach verification is performed here.',wraplength=1040).pack(anchor='w',padx=10,pady=8)
+            summary=tk.StringVar()
+            ttk.Label(dialog,textvariable=summary).pack(anchor='w',padx=10)
+            tree=self.tree(dialog,[('Provider host',240),('Case state',200),('Pending steps',120),('Review UTC',230),('Due',70)])
+            indexed={}
+            checklist=tk.StringVar(value='Select a case to review steps.')
+            ttk.Label(dialog,textvariable=checklist,wraplength=1040).pack(anchor='w',padx=10,pady=8)
+            def refresh():
+                indexed.clear();tree.delete(*tree.get_children());summary.set('Unavailable');checklist.set('Select a case to review steps.')
+                try:
+                    report=remediation.snapshot(self.core.root,v,profile)
+                    for n,row in enumerate(report['rows']):
+                        k=str(n);indexed[k]=row
+                        tree.insert('','end',iid=k,values=(row['host'],row['state'].replace('_',' '),row['pending'],row['next_review'] or '—','Yes' if row['due'] else 'No'))
+                    summary.set(f"{report['tracked']} reported cases | {report['pending_cases']} with pending steps | {report['due_cases']} due case reviews")
+                except Exception:messagebox.showerror('Breach remediation','Local records or authorization unavailable.',parent=dialog)
+            def select(event=None):
+                row=indexed.get(self.selected(tree))
+                checklist.set('\n'.join(remediation.STEPS[k]+': '+val['status'].replace('_',' ') for k,val in row['steps'].items()) if row else 'Select a case to review steps.')
+            tree.bind('<<TreeviewSelect>>',select)
+            def add():
+                host=simpledialog.askstring('Affected provider','Provider hostname only, e.g. example.com. Do not enter personal data.',parent=dialog)
+                if not host:return
+                if not messagebox.askyesno('Reported exposure','Confirm this is your own reported or suspected exposure. Create or locate a local case? This does not verify a breach.',parent=dialog):return
+                try:
+                    r=remediation.add(self.core.root,v,profile,host,confirmed=True)
+                    refresh();messagebox.showinfo('Breach remediation',r['status'].replace('_',' '),parent=dialog)
+                except Exception:messagebox.showerror('Breach remediation','Intake rejected.',parent=dialog)
+            step=tk.StringVar(value='notice_review');status=tk.StringVar(value='pending')
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=6)
+            ttk.Combobox(bar,textvariable=step,values=tuple(remediation.STEPS),state='readonly',width=20).pack(side='left',padx=4)
+            ttk.Combobox(bar,textvariable=status,values=remediation.STATUSES,state='readonly',width=16).pack(side='left',padx=4)
+            def record():
+                row=indexed.get(self.selected(tree))
+                if not row:return
+                if not messagebox.askyesno('Attest step',remediation.STEPS[step.get()]+'\n\nConfirm the selected status reflects your actual review. Not applicable requires your own assessment. Pending reopens the step.',parent=dialog):return
+                try:
+                    remediation.record(self.core.root,v,profile,row,step.get(),status.get(),attested=True)
+                    refresh();select()
+                except Exception:messagebox.showerror('Breach remediation','Step rejected or record changed; refresh.',parent=dialog)
+            ttk.Button(bar,text='Record step',command=record).pack(side='left',padx=4)
+            ttk.Button(bar,text='Add provider',command=add).pack(side='left',padx=4)
+            ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
+            refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
     def account_cleanup(self):
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Account cleanup','Select your active self profile first.')
