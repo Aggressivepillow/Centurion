@@ -137,23 +137,35 @@ jobs:
             $refused = $false
             try { & ./installer-bundle/manage-install.ps1 -Action Install -Confirmed -ExpectedCommit $env:GITHUB_SHA -ExpectedManifestSha256 $badDigest } catch { $refused = $true }
             if (-not $refused -or (Test-Path -LiteralPath $dest)) { throw 'Wrong manifest digest not refused.' }
+            $refused = $false
+            try { & ./installer-bundle/manage-install.ps1 -Action Install -Confirmed -ExpectedCommit $env:GITHUB_SHA } catch { $refused = $true }
+            if (-not $refused -or (Test-Path -LiteralPath $dest)) { throw 'Missing manifest digest not refused.' }
+            $refused = $false
+            try { & ./installer-bundle/manage-install.ps1 -Action Install -Confirmed -ExpectedManifestSha256 $expectedDigest } catch { $refused = $true }
+            if (-not $refused -or (Test-Path -LiteralPath $dest)) { throw 'Missing commit not refused.' }
             & ./installer-bundle/manage-install.ps1 -Action Install -Confirmed -ExpectedCommit $env:GITHUB_SHA -ExpectedManifestSha256 $expectedDigest
             python -m privacy_guardian.package_integrity verify "$dest" --expected-commit $env:GITHUB_SHA
             if ($LASTEXITCODE -ne 0) { throw 'Installed inventory failed.' }
             $p = Start-Process -FilePath (Join-Path $dest 'PrivacyGuardian.exe') -ArgumentList '--smoke-test' -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw 'Installed executable smoke failed.' }
             $refused = $false
-            try { & ./installer-bundle/manage-install.ps1 -Action Install -Confirmed -ExpectedCommit $env:GITHUB_SHA } catch { $refused = $true }
+            try { & ./installer-bundle/manage-install.ps1 -Action Install -Confirmed -ExpectedCommit $env:GITHUB_SHA -ExpectedManifestSha256 $expectedDigest } catch { $refused = $true }
             if (-not $refused) { throw 'Duplicate install not refused.' }
             $manifestPath = 'installer-bundle/payload/package-manifest.json'
             $original = [IO.File]::ReadAllBytes((Resolve-Path $manifestPath).Path)
             try {
               Add-Content -LiteralPath $manifestPath -Value ' '
               $refused = $false
-              try { & ./installer-bundle/manage-install.ps1 -Action Uninstall -Confirmed -ExpectedCommit $env:GITHUB_SHA } catch { $refused = $true }
+              try { & ./installer-bundle/manage-install.ps1 -Action Uninstall -Confirmed -ExpectedCommit $env:GITHUB_SHA -ExpectedManifestSha256 $expectedDigest } catch { $refused = $true }
               if (-not $refused -or -not (Test-Path -LiteralPath $dest)) { throw 'Different manifest uninstall not refused.' }
             } finally { [IO.File]::WriteAllBytes((Resolve-Path $manifestPath).Path,$original) }
-            & ./installer-bundle/manage-install.ps1 -Action Uninstall -Confirmed -ExpectedCommit $env:GITHUB_SHA
+            $refused = $false
+            try { & ./installer-bundle/manage-install.ps1 -Action Uninstall -Confirmed -ExpectedCommit $env:GITHUB_SHA } catch { $refused = $true }
+            if (-not $refused -or -not (Test-Path -LiteralPath $dest)) { throw 'Uninstall without digest not refused.' }
+            $refused = $false
+            try { & ./installer-bundle/manage-install.ps1 -Action Uninstall -Confirmed -ExpectedManifestSha256 $expectedDigest } catch { $refused = $true }
+            if (-not $refused -or -not (Test-Path -LiteralPath $dest)) { throw 'Uninstall without commit not refused.' }
+            & ./installer-bundle/manage-install.ps1 -Action Uninstall -Confirmed -ExpectedCommit $env:GITHUB_SHA -ExpectedManifestSha256 $expectedDigest
             if ((Test-Path -LiteralPath $dest) -or (Get-Content -LiteralPath $sentinel) -ne 'synthetic-only') { throw 'Uninstall preservation check failed.' }
           } finally {
             Remove-Item -LiteralPath $sentinel -ErrorAction SilentlyContinue

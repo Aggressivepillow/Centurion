@@ -10,8 +10,8 @@ param(
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 if (-not $Confirmed) { throw 'Review the unsigned package and use -Confirmed to proceed.' }
-if ($ExpectedCommit -and $ExpectedCommit -cnotmatch '^[a-f0-9]{40}$') { throw 'Use the full source commit SHA.' }
-if ($ExpectedManifestSha256 -and $ExpectedManifestSha256 -cnotmatch '^[a-f0-9]{64}$') { throw 'Use the full lowercase manifest SHA-256 from the trusted workflow summary.' }
+if ($ExpectedCommit -cnotmatch '^[a-f0-9]{40}$') { throw 'Use the full source commit SHA.' }
+if ($ExpectedManifestSha256 -cnotmatch '^[a-f0-9]{64}$') { throw 'Use the full lowercase manifest SHA-256 from the trusted workflow summary.' }
 
 function Assert-RegularTree([string]$Path) {
     $item = Get-Item -LiteralPath $Path -Force
@@ -38,15 +38,18 @@ function Verify-Payload([string]$Path) {
         throw 'Invalid package manifest.'
     }
     $initialHash = (Get-FileHash -LiteralPath $manifestPath -Algorithm SHA256).Hash.ToLowerInvariant()
-    if ($ExpectedManifestSha256 -and $initialHash -cne $ExpectedManifestSha256) { throw 'Unexpected package manifest digest.' }
+    if ($initialHash -cne $ExpectedManifestSha256) { throw 'Unexpected package manifest digest.' }
     $manifest = Get-Content -LiteralPath $manifestPath -Raw -Encoding UTF8 | ConvertFrom-Json
     if ($manifest.format -cne 'PG-PACKAGE-1' -or $manifest.version -cnotmatch '^[0-9]{1,6}\.[0-9]{1,6}\.[0-9]{1,6}$' -or $manifest.source_commit -cnotmatch '^[a-f0-9]{40}$') { throw 'Unsupported manifest.' }
-    if ($ExpectedCommit -and $manifest.source_commit -cne $ExpectedCommit) { throw 'Unexpected source commit.' }
+    if ($manifest.source_commit -cne $ExpectedCommit) { throw 'Unexpected source commit.' }
     $known = [Collections.Generic.Dictionary[string,object]]::new([StringComparer]::OrdinalIgnoreCase)
     foreach ($property in $manifest.files.PSObject.Properties) {
         $name = $property.Name
         if ($name -match '[\\:*?"<>|\x00-\x1f]' -or $name -match '(^|/)\.{1,2}(/|$)' -or $name.StartsWith('/') -or $name.EndsWith('/') -or $name.Contains('//') -or $name -match '(^|/)[^/]*[. ](/|$)' -or $name -ieq 'package-manifest.json') { throw 'Unsafe package path.' }
         if ($property.Value.sha256 -cnotmatch '^[a-f0-9]{64}$' -or $property.Value.bytes -lt 0) { throw 'Invalid file inventory.' }
+        foreach ($part in $name.Split('/')) {
+            if ($part -match '^(CON|PRN|AUX|NUL|COM[1-9¹²³]|LPT[1-9¹²³])(\.|$)') { throw 'Reserved Windows package name.' }
+        }
         $known.Add($name,$property.Value)
     }
     if ($known.Count -gt 20000 -or -not $known.ContainsKey('PrivacyGuardian.exe')) { throw 'Invalid package inventory.' }
