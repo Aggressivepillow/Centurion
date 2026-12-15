@@ -42,3 +42,7 @@ C. Test actual Windows scheduling, backup, recovery and owner-only assisted work
 D. Only after qualification and explicit approval, a single owner manual request; later extend adult representative workflow. Keep server architecture, commercial signing and public release work deferred unless scope changes.
 
 This is a scope and qualification decision, not a statement that live removal, unattended monitoring, or actual personal deployment is approved. No provider account, paid service, data collection or external action was initiated.
+
+## Current qualification evidence — 2026-12-15
+
+Supersede the earlier workflow references for the desktop acceptance baseline with b704208: application 49494357022, desktop 49494356982 and browser 49494357140 passed. See private-windows-acceptance.md for the independently verified desktop and installer artifacts and exact manifest. Application tests at documentation commit 0cca511 (49495530406) passed. Full operational backup inclusion is now optional; operational ledgers are sensitive plaintext metadata and require encrypted destination storage. Recovery comparison never activates or authorizes replay. The upgraded CRT candidate full regression passed separately, not promoted pending applicable redistribution authorization. Last cross-platform dependency audit passed at 9c0417c; it is not native binary clearance. Optional dashboard and PostgreSQL remain blocked. See private-feature-gap-assessment.md for the ordered private-scope backlog. Local Windows acceptance and publisher key setup are still outstanding.
