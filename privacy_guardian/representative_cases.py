@@ -8,6 +8,7 @@ from .outbound import PROCEDURES as EMAILS
 SCOPE='subject_reported_cases_only'
 STATES=('planned','subject_reported_submitted','subject_reported_acknowledged','subject_reported_completed','subject_reported_denied','needs_review')
 MAX_CASES=100
+CHECK_OUTCOMES=('subject_reported_not_found','subject_reported_possible_reappearance','subject_reported_inconclusive')
 def current(p,today):
     if consent_state(p,today=today)!='local_only':return False
     c=p.get('case_consent',{})
@@ -78,6 +79,33 @@ def record(vault,i,domain,state,*,attested=False,today=None):
     return vault._update_local_profile(i,update)
 
 
+def record_check(vault,i,domain,outcome,*,attested=False,subject_confirmed=False,today=None):
+    """Record the adult's own reported inspection, not independent evidence."""
+    if attested is not True or subject_confirmed is not True or outcome not in CHECK_OUTCOMES:
+        raise ValueError('Explicit subject-reported inspection and permission required')
+    today=today_value(today)
+    def update(p):
+        if not current(p,today):raise ValueError('Current adult case consent required')
+        row=p.get('subject_cases',{}).get(domain)
+        if not row or row['state']!='subject_reported_completed':
+            raise ValueError('Completed subject-reported case required')
+        prior=row.get('listing_check')
+        if today<date.fromisoformat(row['updated']) or (prior and today<date.fromisoformat(prior['at'])):
+            raise ValueError('Stale inspection')
+        row['listing_check']={'outcome':outcome,'at':today.isoformat()}
+        return dict(row['listing_check'],external_authorized=False,verified_removal=False,verified_recurrence=False)
+    return vault._update_local_profile(i,update)
+
+def case_due(row):
+    """Local reminder dates; status changes reset the current check."""
+    check=row.get('listing_check') if row['state']=='subject_reported_completed' else None
+    if check:
+        days={'subject_reported_not_found':30,'subject_reported_possible_reappearance':0,
+              'subject_reported_inconclusive':7}[check['outcome']]
+        return date.fromisoformat(check['at'])+timedelta(days=days)
+    days=30 if row['state']=='subject_reported_completed' else 7 if row['state'] in ('needs_review','subject_reported_denied','planned') else 14
+    return date.fromisoformat(row['updated'])+timedelta(days=days)
+
 def reminder_rows(p,*,today=None):
     """Local consent metadata and currently authorized case reviews only."""
     today=today_value(today)
@@ -92,8 +120,7 @@ def reminder_rows(p,*,today=None):
             result.append({'kind':'adult_consent_review','token':key,'state':'expired' if today>=expires else 'expiring','due':(expires-timedelta(days=14)).isoformat()})
     if current(p,today):
         for domain,row in p.get('subject_cases',{}).items():
-            days=30 if row['state']=='subject_reported_completed' else 7 if row['state'] in ('needs_review','subject_reported_denied','planned') else 14
-            due=date.fromisoformat(row['updated'])+timedelta(days=days)
+            due=case_due(row)
             if today>=due:result.append({'kind':'adult_case_review','token':domain,'state':row['state'],'due':due.isoformat()})
     return result
 

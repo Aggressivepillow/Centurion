@@ -45,3 +45,23 @@ class RepresentativeCaseTests(unittest.TestCase):
         self.grant()
         with self.assertRaises(ValueError):c.record(self.v,self.i,'unknown.invalid','planned',attested=True,today=self.day)
         with self.assertRaises(ValueError):c.record(self.v,self.i,'apollo.io','planned',today=self.day)
+
+    def test_subject_reported_check(self):
+        self.grant()
+        def check(outcome,**kw):
+            return c.record_check(self.v,self.i,'apollo.io',outcome,**({'attested':True,'subject_confirmed':True,'today':self.day}|kw))
+        self.record('planned')
+        with self.assertRaises(ValueError):check(c.CHECK_OUTCOMES[0])
+        self.record('subject_reported_submitted');self.record('subject_reported_completed')
+        with self.assertRaises(ValueError):check(c.CHECK_OUTCOMES[0],subject_confirmed=False)
+        r=check(c.CHECK_OUTCOMES[0])
+        self.assertFalse(r['verified_removal']);self.assertFalse(r['verified_recurrence'])
+        self.assertFalse(r['external_authorized'])
+        self.assertEqual(c.case_due(c.cases(self.v,self.i,today=self.day)[0]),self.day+timedelta(days=30))
+        check(c.CHECK_OUTCOMES[2],today=self.day+timedelta(days=1))
+        with self.assertRaises(ValueError):check(c.CHECK_OUTCOMES[0])
+        self.assertEqual(c.case_due(c.cases(self.v,self.i,today=self.day+timedelta(days=1))[0]),self.day+timedelta(days=8))
+        self.record('needs_review',self.day+timedelta(days=1))
+        self.assertNotIn('listing_check',c.cases(self.v,self.i,today=self.day+timedelta(days=1))[0])
+        c.withdraw(self.v,self.i,confirmed=True)
+        with self.assertRaises(ValueError):check(c.CHECK_OUTCOMES[0],today=self.day+timedelta(days=1))

@@ -1515,18 +1515,20 @@ class App:
         if not i:return messagebox.showinfo('Adult cases','Identify and select the adult subject profile first.')
         def show(v):
             from . import representative_cases as cases
-            dialog=tk.Toplevel(self.w);dialog.title('Adult subject cases — local only');dialog.geometry('1050x570')
+            dialog=tk.Toplevel(self.w);dialog.title('Adult subject cases — local only');dialog.geometry('1180x640')
             ttk.Label(dialog,text='Separate adult consent is required to keep subject-reported case records. The subject performs their own requests and reports the actual outcome. This screen cannot send searches, messages, forms or representative requests.',wraplength=990).pack(anchor='w',padx=10,pady=8)
             status=tk.StringVar()
             ttk.Label(dialog,textvariable=status).pack(anchor='w',padx=10)
-            tree=self.tree(dialog,[('Broker domain',310),('Reported state',330),('Updated',190)])
-            domain=tk.StringVar();state=tk.StringVar(value='planned')
+            tree=self.tree(dialog,[('Broker domain',220),('Reported state',260),('Updated',110),('Reported listing check',300),('Next review',120)])
+            domain=tk.StringVar();state=tk.StringVar(value='planned');check=tk.StringVar(value=cases.CHECK_OUTCOMES[-1])
             def refresh():
                 current=cases.status(v,i)
                 status.set('Case consent: '+('current until '+current['expires'] if current['current'] else 'not current')+' | history consent: '+current['history_consent']+' | external actions disabled')
                 tree.delete(*tree.get_children())
                 if current['current']:
-                    for row in cases.cases(v,i):tree.insert('','end',iid=row['domain'],values=(row['domain'],row['state'],row['updated']))
+                    for row in cases.cases(v,i):
+                        observed=row.get('listing_check',{})
+                        tree.insert('','end',iid=row['domain'],values=(row['domain'],row['state'],row['updated'],observed.get('outcome','Not reported'),cases.case_due(row).isoformat()))
             def grant():
                 if not messagebox.askyesno('Separate case permission','Confirm the adult subject explicitly agrees to local tracking of their own reported privacy requests, distinct from historical reports. Permission lasts at most 90 days and never beyond current history consent. No external authorization is granted.',parent=dialog):return
                 try:cases.grant(v,i,adult_confirmed=True,subject_confirmed=True,scope_confirmed=True);refresh()
@@ -1562,6 +1564,13 @@ class App:
             ttk.Combobox(bar2,textvariable=state,values=cases.STATES,state='readonly',width=30).pack(side='left',padx=4)
             ttk.Button(bar2,text='Record local status',command=record).pack(side='left',padx=4)
             ttk.Button(bar2,text='Close',command=dialog.destroy).pack(side='right',padx=4)
+            def record_check():
+                if not messagebox.askyesno('Subject-reported listing check','Confirm the selected adult personally inspected their own listing and explicitly permits storing this reported outcome locally. This is not independent verification or permission to contact the broker.',parent=dialog):return
+                try:cases.record_check(v,i,domain.get(),check.get(),attested=True,subject_confirmed=True);refresh()
+                except Exception:messagebox.showerror('Adult cases','Check rejected: current consent and a completed case are required.',parent=dialog)
+            bar3=ttk.Frame(dialog);bar3.pack(fill='x',pady=5)
+            ttk.Combobox(bar3,textvariable=check,values=cases.CHECK_OUTCOMES,state='readonly',width=42).pack(side='left',padx=4)
+            ttk.Button(bar3,text='Record subject-reported listing check',command=record_check).pack(side='left',padx=4)
             tree.bind('<<TreeviewSelect>>',select)
             refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)

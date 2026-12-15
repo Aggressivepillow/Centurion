@@ -48,3 +48,18 @@ class AdultReminderTests(unittest.TestCase):
         with self.assertRaises(ValueError):report(self.root,self.v,self.i,self.core.delivery,now=expired)
         self.v.revoke(self.i)
         self.assertEqual(self.d.items(expired),[])
+
+    def test_subject_check_reminder_parity(self):
+        day=self.now.date()
+        for state in ('subject_reported_submitted','subject_reported_completed'):
+            c.record(self.v,self.i,'apollo.io',state,attested=True,today=day)
+        c.record_check(self.v,self.i,'apollo.io','subject_reported_possible_reappearance',attested=True,subject_confirmed=True,today=day)
+        self.assertEqual(len(self.d.items(self.now)),1)
+        self.assertEqual(review(self.root,self.v.key,self.now)['adult_case_review'],1)
+        c.record_check(self.v,self.i,'apollo.io','subject_reported_not_found',attested=True,subject_confirmed=True,today=day)
+        self.assertEqual(self.d.items(self.now),[])
+        later=self.now+timedelta(days=30)
+        self.assertEqual(len(self.d.items(later)),1)
+        self.assertEqual(review(self.root,self.v.key,later)['adult_case_review'],1)
+        self.v.revoke(self.i)
+        self.assertEqual(self.d.items(later),[])
