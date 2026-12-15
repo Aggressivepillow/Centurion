@@ -1,0 +1,42 @@
+"""Read-only-in-intent local dashboard projection; no network or external actions."""
+from datetime import datetime,timezone
+from pathlib import Path
+from .profile_report import report
+from .risk_triage import prioritize
+from .provider_history import consent_state
+
+def snapshot(root,vault,registry,delivery,profile_id,*,now=None):
+    root=Path(root).resolve()
+    if any(p.resolve()!=root for p in (vault.path.parent,registry.path.parent,delivery.path.parent)):
+        raise ValueError('Directory mismatch')
+    now=now or datetime.now(timezone.utc)
+    if now.tzinfo is None:raise ValueError('Timezone required')
+    initial=vault.get(profile_id)
+    authorization=consent_state(initial,today=now.date())
+    details=report(root,vault,profile_id,delivery,now=now)
+    triage=prioritize(details)
+    if authorization=='self':
+        from .discovery_coverage import report as coverage
+        due_email=sum(r['profile_id']==profile_id for r in delivery.due(now))
+        details['email_review']={'due':due_email,'tracked':sum(details['email_request_states'].values())}
+        c=coverage(root,vault,registry,profile_id,now=now)
+        details['discovery_coverage']=c['counts']
+        details['discovery_outcomes']=c['outcomes']
+        metrics=[
+            {'label':'Observed present / recurring','value':sum(details['exposures'].get(k,0) for k in ('observed_present','observed_recurrence'))},
+            {'label':'Tracked email requests','value':details['email_review']['tracked']},
+            {'label':'Due discovery watches','value':details['discovery']['due']},
+            {'label':'Due email reviews','value':due_email},
+        ]
+    elif authorization=='local_only':
+        metrics=[
+            {'label':'Historical provider records','value':sum(details['provider_reported_history'].values())},
+            {'label':'Due adult case reviews','value':details.get('adult_subject_cases',{}).get('due','Unavailable')},
+            {'label':'Current exposure','value':'Unknown'},
+            {'label':'Discovery coverage','value':'Unknown'},
+        ]
+    else:raise ValueError('Current local authorization required')
+    if vault.get(profile_id)!=initial:raise ValueError('Profile changed; refresh dashboard')
+    return {'as_of':now.isoformat(),'headline':triage['headline'],'metrics':metrics,
+            'priorities':triage['items'],'details':details,'verified_deletion_inferred':False,
+            'coverage':'unknown','external_requests':0}

@@ -185,7 +185,7 @@ class App:
         ttk.Label(self.reports,text='Actual tracked records, not synthetic demo data. Operator observations and broker claims are not verified deletion. Unlock to view aggregate counts.',wraplength=930).pack(anchor='w',pady=8)
         bar=ttk.Frame(self.reports);bar.pack(fill='x',pady=6)
         ttk.Button(bar,text='Refresh report',command=self.refresh_report).pack(side='left',padx=4)
-        ttk.Button(bar,text='Selected profile report',command=self.selected_profile_report).pack(side='left',padx=4)
+        ttk.Button(bar,text='Profile dashboard',command=self.selected_profile_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Privacy priorities',command=self.show_privacy_priorities).pack(side='left',padx=4)
         ttk.Button(bar,text='Export aggregate JSON',command=self.export_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Clear report',command=self.clear_report).pack(side='left',padx=4)
@@ -209,20 +209,50 @@ class App:
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
     def selected_profile_report(self):
-        i=self.selected(self.pt)
-        if not i:return messagebox.showinfo('Profile report','Select a profile in Identity vault first.')
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Profile dashboard','Select a profile in Identity vault first.')
         def show(v):
-            from .profile_report import report
-            data=report(self.core.root,v,i,self.core.delivery)
-            dialog=tk.Toplevel(self.w);dialog.title('Selected profile — local statistics');dialog.geometry('850x540')
-            ttk.Label(dialog,text='Profile-scoped counts only. Provider claims and observed absence do not prove backend deletion. Representative profiles show only authorized local history; legacy manual cases cannot be attributed.',wraplength=790).pack(anchor='w',padx=10,pady=8)
-            tree=self.tree(dialog,[('Category',210),('Metric',400),('Count',100)])
-            for group,metrics in data.items():
-                if isinstance(metrics,dict):
-                    for key,value in metrics.items():
-                        if type(value) is int:tree.insert('','end',values=(group.replace('_',' '),key.replace('_',' '),value))
-            ttk.Button(dialog,text='Close',command=dialog.destroy).pack(pady=6)
-            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+            from .profile_dashboard import snapshot
+            dialog=tk.Toplevel(self.w);dialog.title('Privacy dashboard — selected profile');dialog.geometry('1100x690')
+            header=tk.StringVar(value='Loading local dashboard...')
+            ttk.Label(dialog,textvariable=header,font=('Segoe UI',13,'bold'),wraplength=1040).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Tracked records only. Counts may overlap. No independent backend deletion proof, overall privacy score or guarantee of coverage. Legacy unattributed requests are excluded.',wraplength=1040).pack(anchor='w',padx=10,pady=4)
+            cards=ttk.Frame(dialog);cards.pack(fill='x',padx=10,pady=6)
+            metrics=[]
+            for n in range(4):
+                cards.columnconfigure(n,weight=1)
+                panel=ttk.LabelFrame(cards,text='Not loaded',padding=10);panel.grid(row=0,column=n,sticky='nsew',padx=3)
+                value=tk.StringVar(value='—')
+                ttk.Label(panel,textvariable=value,font=('Segoe UI',22,'bold')).pack()
+                metrics.append((panel,value))
+            notebook=ttk.Notebook(dialog);notebook.pack(fill='both',expand=True,padx=10,pady=6)
+            actions=ttk.Frame(notebook);counts=ttk.Frame(notebook)
+            notebook.add(actions,text='What needs attention');notebook.add(counts,text='Detailed statistics')
+            tree=self.tree(actions,[('Priority',100),('Issue',330),('Count',70),('Suggested next action',530)])
+            detail=self.tree(counts,[('Category',280),('Metric',580),('Count',100)])
+            def clear():
+                for panel,value in metrics:panel.configure(text='Unavailable');value.set('—')
+                for t in (tree,detail):t.delete(*t.get_children())
+            def refresh():
+                clear()
+                try:
+                    data=snapshot(self.core.root,v,self.core.registry,self.core.delivery,profile)
+                    header.set(data['headline']+' • '+data['as_of'])
+                    for (panel,value),item in zip(metrics,data['metrics']):
+                        panel.configure(text=item['label']);value.set(str(item['value']))
+                    for row in data['priorities']:
+                        tree.insert('','end',values=(row['priority'],row['label'],row['count'],row['action']))
+                    for group,values in data['details'].items():
+                        if isinstance(values,dict):
+                            for key,value in values.items():
+                                if type(value) is int:detail.insert('','end',values=(group.replace('_',' '),key.replace('_',' '),value))
+                except Exception:
+                    clear();header.set('Dashboard unavailable — authorization or local records changed.')
+                    messagebox.showerror('Profile dashboard','Unable to refresh. No previous statistics retained.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',padx=10,pady=6)
+            ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
+            dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)
         self.with_vault(show)
     def clear_report(self):
         self.report_tree.delete(*self.report_tree.get_children())

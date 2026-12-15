@@ -1,0 +1,44 @@
+import tempfile
+import unittest
+from pathlib import Path
+from datetime import datetime,timezone
+from privacy_guardian.desktop_core import DesktopCore
+from privacy_guardian.vault import Vault,generate_key
+from privacy_guardian.profile_dashboard import snapshot
+
+class DashboardTests(unittest.TestCase):
+    def setUp(self):
+        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
+        self.root=Path(t.name);self.core=DesktopCore(self.root)
+        self.v=Vault(self.root/'identity.vault',generate_key())
+        self.i=self.v.put({'legal_name':'Synthetic Owner'},'self')
+        self.j=self.v.put({'legal_name':'Synthetic Other'},'self')
+        self.now=datetime(2026,12,13,tzinfo=timezone.utc)
+    def dashboard(self,i):
+        return snapshot(self.root,self.v,self.core.registry,self.core.delivery,i,now=self.now)
+    def test_no_records_does_not_imply_safety(self):
+        d=self.dashboard(self.i)
+        self.assertEqual(d['coverage'],'unknown')
+        self.assertFalse(d['verified_deletion_inferred'])
+        self.assertEqual(d['external_requests'],0)
+        self.assertEqual([m['value'] for m in d['metrics']],[0,0,0,0])
+        self.assertGreater(d['details']['discovery_coverage']['not_enrolled_domains'],0)
+    def test_profile_scoped_counts(self):
+        w=self.core.discovery_watch(self.v)
+        b=self.core.broker('apollo')
+        w.add(self.i,b,confirmed=True,now=self.now)
+        w.add(self.j,b,confirmed=True,now=self.now)
+        self.core.delivery.reserve(self.j,'apollo-privacy',now=self.now)
+        d=self.dashboard(self.i)
+        self.assertEqual([m['value'] for m in d['metrics']],[0,0,1,0])
+        self.assertEqual(d['details']['email_review']['due'],0)
+        self.assertEqual(d['details']['discovery_coverage']['due_domains'],1)
+        self.assertNotIn(self.i,str(d));self.assertNotIn(self.j,str(d))
+        self.assertNotIn('Synthetic Owner',str(d))
+        self.assertEqual(self.dashboard(self.j)['details']['email_review']['due'],1)
+    def test_revoked_and_directory_mismatch(self):
+        self.v.revoke(self.i)
+        with self.assertRaises(ValueError):self.dashboard(self.i)
+        with tempfile.TemporaryDirectory() as other:
+            c=DesktopCore(Path(other))
+            with self.assertRaises(ValueError):snapshot(self.root,self.v,c.registry,self.core.delivery,self.j,now=self.now)
