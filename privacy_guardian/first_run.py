@@ -3,6 +3,9 @@ from .local_storage import checked_directory,checked_file
 from .controls import present,RECOVERY,PENDING,RETIRED
 from .name_variants import clean
 
+# These stores or checkpoints may outlive a lost identity pair. Do not re-key them.
+RESIDUAL=('exposures.vault','oauth.vault','service-credential.vault','verification-attempts.db','identity.key.rewrap-lock')
+
 def status(core):
     try:
         checked_directory(core.root)
@@ -11,7 +14,17 @@ def status(core):
         key=checked_file(core.keyfile,missing_ok=True)
         vault=checked_file(core.vaultfile,missing_ok=True)
     except (OSError,ValueError):return 'invalid'
-    if key is None and vault is None:return 'fresh'
+    if key is None and vault is None:
+        try:
+            if any(present(core.root,n) for n in RESIDUAL):return 'recovery_required'
+            for name in ('identity.vault','exposures.vault','oauth.vault','verification-attempts.db'):
+                if any(present(core.root,name+s) for s in ('-journal','-wal','-shm')):
+                    return 'recovery_required'
+            # The constructor creates empty operational databases; only actual
+            # profile-linked email history is evidence of a previous identity.
+            if core.delivery.list():return 'recovery_required'
+        except Exception:return 'invalid'
+        return 'fresh'
     if key is not None and vault is not None:return 'existing'
     return 'recovery_required'
 

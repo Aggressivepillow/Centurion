@@ -29,3 +29,34 @@ class FirstRunTests(unittest.TestCase):
         self.core.keyfile.unlink()
         (self.core.root/'RECOVERY_REVIEW_REQUIRED').touch()
         self.assertEqual(status(self.core),'recovery_required')
+
+    def test_residual_data_blocks_both_initialization_paths(self):
+        for name in ('exposures.vault','oauth.vault','service-credential.vault','verification-attempts.db','identity.vault-wal','identity.key.rewrap-lock'):
+            p=self.core.root/name
+            p.write_bytes(b'synthetic-residual')
+            with self.subTest(name=name):
+                self.assertEqual(status(self.core),'recovery_required')
+                with self.assertRaises(ValueError):initialize(self.core,self.password,confirmed=True)
+                with self.assertRaises(ValueError):self.core.initialize_vault(self.password)
+                self.assertFalse(self.core.keyfile.exists())
+                self.assertFalse(self.core.vaultfile.exists())
+                self.assertEqual(p.read_bytes(),b'synthetic-residual')
+            p.unlink()
+        self.assertEqual(status(self.core),'fresh')
+
+    def test_residual_email_history_blocks_initialization(self):
+        from uuid import uuid4
+        self.core.delivery.reserve(str(uuid4()),'apollo-privacy')
+        self.assertEqual(status(self.core),'recovery_required')
+        with self.assertRaises(ValueError):self.core.initialize_vault(self.password)
+        self.assertFalse(self.core.keyfile.exists())
+
+    def test_unlock_does_not_initialize_missing_metadata(self):
+        import sqlite3
+        from privacy_guardian.local_keys import create
+        create(self.core.keyfile,self.password)
+        with sqlite3.connect(self.core.vaultfile) as db:
+            db.execute('CREATE TABLE unrelated (id INTEGER)')
+        before=self.core.vaultfile.read_bytes()
+        with self.assertRaises((ValueError,sqlite3.Error)):self.core.unlock_vault(self.password)
+        self.assertEqual(self.core.vaultfile.read_bytes(),before)

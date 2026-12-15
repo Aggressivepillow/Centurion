@@ -82,13 +82,18 @@ class DesktopCore:
         if vault.path.parent.resolve()!=self.root.resolve():raise ValueError('Vault directory mismatch')
         return session(vault,profile_id,procedure_id=procedure_id,**kwargs)
     def initialize_vault(self,passphrase):
-        if self.keyfile.exists() or self.keyfile.is_symlink() or self.vaultfile.exists() or self.vaultfile.is_symlink():
-            raise ValueError('Vault already exists or needs recovery')
+        from .first_run import status
+        if status(self)!='fresh':
+            raise ValueError('Vault already exists, residual data present or recovery required')
         return Vault(self.vaultfile,create(self.keyfile,passphrase))
     def unlock_vault(self,passphrase):
-        if not self.keyfile.is_file() or not self.vaultfile.is_file():
-            raise ValueError('Initialize or restore vault first')
-        return Vault(self.vaultfile,unlock(self.keyfile,passphrase))
+        from .backup_set import check_db
+        checked_file(self.keyfile);checked_file(self.vaultfile)
+        key=unlock(self.keyfile,passphrase)
+        # Authenticate existing metadata before opening a constructor that can
+        # initialize schema in an empty database. Never silently rebuild it.
+        check_db(self.vaultfile,key)
+        return Vault(self.vaultfile,key)
     def exposure_ledger(self,vault):
         return ExposureLedger(self.root/'exposures.vault',vault.key)
     def broker(self,broker_id):

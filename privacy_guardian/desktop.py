@@ -1718,7 +1718,7 @@ class App:
             state=status(self.core)
             info.set({'fresh':'Step 1: Create your encrypted vault. Setup pauses external actions by default.',
                       'existing':'Step 2: Unlock your existing vault. Add an initial self profile only if the vault is empty.',
-                      'recovery_required':'Setup blocked: incomplete key/vault pair or recovery/migration marker. Use Maintenance and restore guidance. Do not overwrite files.',
+                      'recovery_required':'Setup blocked: incomplete identity pair, surviving local records or recovery/migration marker. Use Maintenance and restore guidance. Do not overwrite files.',
                       'invalid':'Setup blocked: invalid local storage.'}[state])
             create_button.configure(state='normal' if state=='fresh' else 'disabled')
             profile_button.configure(state='normal' if state=='existing' else 'disabled')
