@@ -22,3 +22,7 @@ See docs/release-candidate-0.68.md for the consolidated evidence checklist. Opti
 ## First scheduled verification permission review
 
 See docs/verification-permission-review-2026-12-14.md. Four provider groups covering seven mapped domains were assessed, with no affirmative permission established for the exact scheduled HEAD worker. The production policy catalog remains empty. Free manual privacy procedures and scheduled local reminders remain distinct from unattended access. A live pilot is blocked pending provider-specific permission and production execution controls.
+
+## Second scheduled verification permission review
+
+See docs/verification-permission-review-batch-2-2026-12-14.md for indexed official source references on 12 additional mapped domains. Combined preliminary coverage is 19 of 28 mapped domains; no live HEAD policy is approved. LiveRamp documents a customer privacy API, not an established free consumer monitoring API. Full terms and specific permission remain prerequisites. No executable change or live request was made.
