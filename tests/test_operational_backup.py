@@ -99,3 +99,40 @@ class OperationalBackupTests(unittest.TestCase):
         self.assertTrue(self.c.is_paused())
         with patch('privacy_guardian.recovery_comparison.compare_recovery',return_value=result),patch.object(self.c,'is_paused',side_effect=[True,False]):
             with self.assertRaises(ValueError):compare(backup,self.secret,self.secret,confirmed=True)
+
+    def test_consent_comparison_detects_withdrawal_revocation_and_missing_profiles(self):
+        from datetime import date
+        from privacy_guardian.provider_history import record_consent
+        from privacy_guardian.representative_cases import grant,withdraw
+        from privacy_guardian.recovery_consent import compare
+        from privacy_guardian.local_keys import unlock
+        import json
+        today=date(2026,12,15)
+        person=self.v.put({'legal_name':'Synthetic Private Name'},'explicit_subject_consent')
+        deleted=self.v.put({'legal_name':'Deleted Synthetic'},'self')
+        record_consent(self.v,person,adult_confirmed=True,subject_confirmed=True,local_only_confirmed=True,today=today)
+        grant(self.v,person,adult_confirmed=True,subject_confirmed=True,scope_confirmed=True,today=today)
+        backup=self.base/'backup'
+        create_backup(self.root,backup,self.secret,include_operations=True)
+        withdraw(self.v,person,confirmed=True)
+        self.v.revoke(self.i)
+        self.v.delete(deleted)
+        added=self.v.put({'legal_name':'New Synthetic'},'self')
+        key=unlock(backup/'identity.key',self.secret)
+        result=compare(backup/'identity.vault',key,self.root/'identity.vault',self.v.key,today=today)
+        counts=result['counts']
+        self.assertEqual(counts['matched'],2)
+        self.assertEqual(counts['backup_only'],1)
+        self.assertEqual(counts['current_only'],1)
+        self.assertEqual(counts['authorization_changed'],1)
+        self.assertEqual(counts['currently_revoked'],1)
+        self.assertEqual(counts['case_permission_lost'],1)
+        self.assertEqual(counts['case_consent_changed'],1)
+        self.assertEqual(counts['history_permission_lost'],0)
+        self.assertTrue(result['manual_review_required'])
+        self.assertFalse(result['representative_external_authorized'])
+        serialized=json.dumps(result)
+        for value in (person,deleted,added,self.i,'Synthetic Private Name'):
+            self.assertNotIn(value,serialized)
+        from privacy_guardian.recovery_comparison import compare_recovery
+        self.assertIn('consent',compare_recovery(backup,self.root,self.secret,self.secret))

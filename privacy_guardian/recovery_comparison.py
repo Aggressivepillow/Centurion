@@ -13,7 +13,7 @@ def _current_allowed(root):
         raise ValueError('Current reference must not be a recovery or retired/pending migration')
 
 def compare_recovery(backup,current,backup_passphrase,current_passphrase):
-    """Report member-level differences only; never merge, clear barriers or authorize activation."""
+    """Report member-level differences and aggregate consent changes; never merge, clear barriers or authorize activation."""
     backup=Path(backup);current=Path(current)
     checked_directory(backup);_current_allowed(current)
     b,c=backup.resolve(),current.resolve()
@@ -43,6 +43,9 @@ def compare_recovery(backup,current,backup_passphrase,current_passphrase):
         elif n in operations:state='unchanged' if live_logical[n]==backup_logical[n] else 'different'
         else:state='unchanged' if current_before[n]==backup_before[n] else 'different'
         comparisons[n]=state
+    from .recovery_consent import compare as compare_consent
+    backup_key=unlock(regular(backup/'identity.key'),backup_passphrase)
+    consent=compare_consent(backup/'identity.vault',backup_key,current/'identity.vault',key)
     if (verify_backup(backup,backup_passphrase)!=info or
         stable_members(backup,saved,include_operations=True)!=backup_before or
         stable_members(current,names,check_optional=True,include_operations=True)!=current_before):
@@ -50,4 +53,4 @@ def compare_recovery(backup,current,backup_passphrase,current_passphrase):
     _current_allowed(current)
     return {'mode':'inspection_only','activation_authorized':False,
             'current_consent_review_required':True,'request_reconciliation_required':True,
-            'members':comparisons,'differences_detected':any(v!='unchanged' for v in comparisons.values())}
+            'members':comparisons,'consent':consent,'differences_detected':any(v!='unchanged' for v in comparisons.values())}

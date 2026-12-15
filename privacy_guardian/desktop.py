@@ -1616,6 +1616,13 @@ class App:
             labels={'unchanged':'Unchanged','different':'Different','backup_only':'Only in backup','current_only':'Only in current data'}
             rows=['Operational backup comparison — inspection only']
             rows.extend(f"{name}: {labels[state]}" for name,state in report['members'].items())
+            counts=report['consent']['counts']
+            rows.append('Consent comparison (aggregate; categories can overlap):')
+            rows.append(f"Matched profiles: {counts['matched']} | Backup only: {counts['backup_only']} | Current only: {counts['current_only']}")
+            rows.append(f"Authorization changed: {counts['authorization_changed']} | Currently revoked: {counts['currently_revoked']}")
+            rows.append(f"History consent changed: {counts['history_consent_changed']} | Case consent changed: {counts['case_consent_changed']}")
+            rows.append(f"History permission lost: {counts['history_permission_lost']} | Case permission lost: {counts['case_permission_lost']}")
+            rows.append(f"Current history expired: {counts['current_history_expired']} | Current case permission not current: {counts['current_case_not_current']}")
             rows.extend(['','Current consent and request reconciliation are required even if every member is unchanged.','No activation, merge or external action authorized.'])
             self.health_text.set('\n'.join(rows))
         except Exception:
