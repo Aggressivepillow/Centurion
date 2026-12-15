@@ -308,11 +308,38 @@ class App:
         ttk.Button(bar,text='Refresh report',command=self.refresh_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Profile dashboard',command=self.selected_profile_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Privacy priorities',command=self.show_privacy_priorities).pack(side='left',padx=4)
+        ttk.Button(bar,text='Exposure timeline',command=self.exposure_timeline).pack(side='left',padx=4)
         ttk.Button(bar,text='Export aggregate JSON',command=self.export_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Clear report',command=self.clear_report).pack(side='left',padx=4)
         self.report_summary=tk.StringVar(value='Locked — report not loaded.')
         ttk.Label(self.reports,textvariable=self.report_summary,wraplength=930).pack(anchor='w',pady=8)
         self.report_tree=self.tree(self.reports,[('Category',220),('Metric',510),('Count',100)])
+    def exposure_timeline(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Exposure timeline','Select your active self profile first.')
+        def show(v):
+            from .exposure_timeline import snapshot
+            dialog=tk.Toplevel(self.w);dialog.title('Personal exposure timeline');dialog.geometry('1080x620')
+            ttk.Label(dialog,text='Retained local evidence only. No results is not absence, and a provider completion claim is not verified deletion. Email history is local metadata, not independently authenticated evidence. No URLs, contact details or record IDs are displayed.',wraplength=1020).pack(anchor='w',padx=10,pady=8)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=5)
+            days=tk.StringVar(value='90')
+            ttk.Combobox(bar,textvariable=days,values=('30','90','365'),state='readonly',width=8).pack(side='left',padx=5)
+            ttk.Label(bar,text='Days of retained history').pack(side='left')
+            summary=tk.StringVar()
+            ttk.Label(dialog,textvariable=summary,wraplength=1020).pack(anchor='w',padx=10,pady=6)
+            tree=self.tree(dialog,[('UTC',255),('Event type',160),('Provider',225),('Outcome',240),('Source',180)])
+            def refresh():
+                tree.delete(*tree.get_children());summary.set('Unavailable')
+                try:
+                    data=snapshot(self.core.root,v,self.core.registry,self.core.delivery,profile,days=int(days.get()))
+                    for row in data['rows']:
+                        tree.insert('','end',values=(row['at'],row['kind'].replace('_',' '),row['provider'],row['outcome'].replace('_',' '),row['source']))
+                    summary.set(f"{data['total_events']} retained events in window; {data['display_omitted']} beyond display limit; {data['legacy_unbound_omitted']} legacy unbound omitted; {data['older_watch_events_dropped']} older watch events dropped; {data['future_events_omitted']} future events omitted. Coverage unknown.")
+                except Exception:messagebox.showerror('Exposure timeline','History unavailable or authorization changed.',parent=dialog)
+            ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=5)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=5)
+            refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
     def show_privacy_priorities(self):
         i=self.selected(self.pt)
         if not i:return messagebox.showinfo('Privacy priorities','Select your profile in Identity vault first.')
