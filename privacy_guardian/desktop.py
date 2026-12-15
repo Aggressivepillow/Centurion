@@ -2058,7 +2058,7 @@ def main():
         return
     if a.review_once:
         result=write_status(a.root or Path.home()/'.privacy-guardian')
-        if result['status']=='unavailable':raise SystemExit(2)
+        if result['status']!='ok':raise SystemExit(2)
         return
     if a.smoke_test:
         with TemporaryDirectory() as t:

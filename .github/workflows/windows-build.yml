@@ -13,6 +13,9 @@ on:
       - 'requirements-lock-windows.txt'
       - '.github/workflows/windows-build.yml'
       - 'deploy/windows/manage-install.ps1'
+      - 'deploy/windows/register-review.ps1'
+      - 'scripts/test-windows-scheduled-review.ps1'
+      - 'scripts/scheduled_review_fixture.py'
       - 'scripts/benchmark-windows-executable.ps1'
       - 'scripts/inventory-windows-native.ps1'
       - 'scripts/test-windows-install-lifecycle.ps1'
@@ -97,6 +100,10 @@ jobs:
           retention-days: 14
           if-no-files-found: error
 
+      - name: Exercise actual Windows locked review task
+        shell: pwsh
+        run: |
+          ./scripts/test-windows-scheduled-review.ps1 -Executable ./dist/PrivacyGuardian/PrivacyGuardian.exe
       - name: Assemble and exercise per-user installation bundle
         shell: pwsh
         run: |
