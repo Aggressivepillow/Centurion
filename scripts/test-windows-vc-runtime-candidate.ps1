@@ -18,6 +18,40 @@ function Read-Version([string]$p) {
     $v=[Diagnostics.FileVersionInfo]::GetVersionInfo($p)
     return [version]::new($v.FileMajorPart,$v.FileMinorPart,$v.FileBuildPart,$v.FilePrivatePart)
 }
+function Inspect-Signer([string]$Path,[string]$Role) {
+    $sig=Get-AuthenticodeSignature -LiteralPath $Path
+    $cert=$sig.SignerCertificate
+    $chainRows=@()
+    $chainStatus=@()
+    $chainBuilt=$false
+    $subject=$null
+    $issuer=$null
+    $simpleName=$null
+    $thumbprint=$null
+    if ($null -ne $cert) {
+        $subject=$cert.Subject
+        $issuer=$cert.Issuer
+        $simpleName=$cert.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false)
+        $thumbprint=$cert.Thumbprint
+        $chain=[Security.Cryptography.X509Certificates.X509Chain]::new()
+        try {
+            $chain.ChainPolicy.RevocationMode=[Security.Cryptography.X509Certificates.X509RevocationMode]::Offline
+            $chain.ChainPolicy.UrlRetrievalTimeout=[TimeSpan]::FromSeconds(5)
+            $chainBuilt=$chain.Build($cert)
+            $chainStatus=@($chain.ChainStatus | ForEach-Object { [string]$_.Status })
+            foreach ($element in $chain.ChainElements) {
+                $chainRows += [ordered]@{subject=$element.Certificate.Subject;issuer=$element.Certificate.Issuer;thumbprint=$element.Certificate.Thumbprint}
+            }
+        } finally { $chain.Dispose() }
+    }
+    return [ordered]@{
+        role=$Role; name=[IO.Path]::GetFileName($Path); file_version=[string](Read-Version $Path)
+        sha256=(Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant()
+        authenticode_status=[string]$sig.Status; signature_type=[string]$sig.SignatureType
+        simple_name=$simpleName; subject=$subject; issuer=$issuer; thumbprint=$thumbprint
+        offline_chain_built=$chainBuilt; offline_chain_status=$chainStatus; chain=$chainRows
+    }
+}
 function Read-Verified([string]$p) {
     $s=Get-AuthenticodeSignature -LiteralPath $p
     if ($s.Status -ne 'Valid' -or $null -eq $s.SignerCertificate) { throw "Untrusted runtime: $p" }
@@ -50,6 +84,19 @@ foreach ($dir in $dirs) {
     if ($selected) { break }
 }
 if (-not $selected) { throw 'Matching current app-local CRT pair unavailable; do not use System32 or arbitrary downloads' }
+# Inspect the complete selected pair and baseline before any candidate copy or execution.
+# This is diagnostic evidence, not an expanded trust policy.
+$observations=@()
+foreach ($name in @('vcruntime140.dll','vcruntime140_1.dll')) {
+    $matches=@($inventory.components | Where-Object { [IO.Path]::GetFileName($_.path) -ieq $name })
+    if ($matches.Count -ne 1) { throw 'Unexpected baseline runtime set' }
+    $observations+=Inspect-Signer (Join-Path $root $matches[0].path) 'baseline'
+    $observations+=Inspect-Signer (Join-Path $selected $name) 'candidate'
+}
+$report=[ordered]@{format='PG-VC-SIGNER-OBSERVATION-1';source_directory=$selected;observations=$observations;candidate_executed=$false;production_approved=$false;scope='Preflight observations only; offline chain status is not a substitute for Authenticode verification.'}
+$report | ConvertTo-Json -Depth 10 | Set-Content -LiteralPath (Join-Path $evidence 'signer-observations.json') -Encoding utf8
+Get-Content -LiteralPath (Join-Path $evidence 'signer-observations.json')
+
 $candidate=Join-Path $env:RUNNER_TEMP ('pg-vc-candidate-'+[Guid]::NewGuid().ToString('N'))
 $fixture=Join-Path $env:RUNNER_TEMP ('pg-sqlite-fixture-'+[Guid]::NewGuid().ToString('N'))
 function Run-Checked([string]$exe,[string[]]$arguments) {
