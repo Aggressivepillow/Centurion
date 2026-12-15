@@ -4,6 +4,16 @@ from pathlib import Path
 from .exposure import ExposureLedger,active_self,listing_url
 
 LEADS={
+ "socialcatfish.com":{
+    "form":"https://socialcatfish.com/opt-out/",
+    "source":"https://databrokertracker.com/opt-out/social-catfish/",
+    "secondary":"https://unlistguide.com/guides/social-catfish/",
+    "note":"Independent October and November 2026 reviews describe state selection, listing URLs and email confirmation. Direct form retrieval was unavailable on December 14. Confirm the current official form and applicable scope manually; avoid optional fields and paid offers. No automatic submission or verified removal.",
+    "research_date":"2026-12-14",
+    "evidence_level":"secondary_corroborated",
+    "official_policy_access":"unavailable",
+    "live_form_verified":False
+ },
  "cyberbackgroundchecks.com":{"form":"https://www.cyberbackgroundchecks.com/removal","source":"https://mydataprivate.com/blog/how-to-remove-yourself-from-people-search-sites","secondary":"https://golowprofile.com/tools/people-search-opt-out-tracker","note":"Secondary guides describe email confirmation and record removal. Direct retrieval failed; scope and current fields are unverified.","research_date":"2026-12-14"},
  "truepeoplesearch.com":{"form":"https://www.truepeoplesearch.com/removal","source":"https://github.com/cvs0/data-brokers-list","secondary":"https://mydataprivate.com/blog/how-to-remove-yourself-from-people-search-sites","note":"Secondary sources identify a removal page. Direct retrieval failed; confirm the provider's current scope and steps.","research_date":"2026-12-14"},
  "mylife.com":{"form":"https://www.mylife.com/privacyrequest","source":"https://github.com/cvs0/data-brokers-list","secondary":"https://databrokerfiles.com/people-search-opt-out-list","note":"Secondary sources identify a privacy request form. Direct retrieval failed; rights and eligibility may differ by state.","research_date":"2026-12-14"},
@@ -15,13 +25,13 @@ LEADS={
     "form":"https://www.whitepages.com/suppression-requests",
     "source":"https://databrokerfiles.com/people-search-opt-out-list",
     "secondary":"https://www.keepinfohome.com/p/how-to-stop-data-brokers-from-selling-your-information",
-    "note":"Secondary reports describe listing suppression and phone verification. Confirm the current official procedure and scope before entering information.",
+    "note":"Independent guides identify listing suppression and phone verification; the official Help Center article was inaccessible on December 14. Confirm current official procedure and scope before entering information.",
     "research_date":"2026-12-14"},
  "peoplefinders.com":{
     "form": "https://www.peoplefinders.com/opt-out",
     "source": "https://www.clearprivacylife.com/en/opt-out/peoplefinders",
     "secondary": "https://keepmehidden.com/remove/peoplefinders",
-    "note": "Recent independent reports corroborate display suppression and email verification; account deletion is separate. Provider policy could not be retrieved directly. Confirm the live form, eligibility and scope before disclosure.",
+    "note": "Independent reports corroborate opt-out and email verification; historical and current guides may describe different request routes. Official opt-out URL could not be retrieved directly on December 14. Confirm live form, eligibility and scope before disclosure.",
     "research_date": "2026-12-14",
     "evidence_level": "secondary_corroborated",
     "official_policy_access": "unavailable",
@@ -57,7 +67,7 @@ LEADS={
     "form": "https://www.spokeo.com/optout",
     "source": "https://databrokertracker.com/opt-out/spokeo/",
     "secondary": "https://databrokerfiles.com/spokeo-opt-out",
-    "note": "Recent independent reports corroborate per-listing URL and email confirmation, with recurrence possible. ThatsThem is a separate process. Provider policy could not be retrieved directly; confirm the live form and scope before disclosure.",
+    "note": "Independent recent reports corroborate per-listing URL and email confirmation. An older archived provider policy describes public-listing suppression with exceptions, not source deletion. Current official help and form were inaccessible on December 14; confirm current scope and fields before disclosure.",
     "research_date": "2026-12-14",
     "evidence_level": "secondary_corroborated",
     "official_policy_access": "unavailable",
@@ -67,12 +77,12 @@ LEADS={
     'form':'https://nuwber.com/removal/link',
     'source':'https://support.norton.com/sp/en/us/home/current/solutions/v2023040613553951',
     'secondary':'https://erase-yourself.com/guides/how-to-remove-yourself-from-nuwber/',
-    'note':'Independent guidance identifies a listing removal workflow. Direct policy/form not confirmed; verify the actual route on the provider site.'},
+    'note':'Norton and independent guides describe copying a specific profile URL and confirming by email. Direct removal form retrieval was unavailable on December 14. Verify actual route and scope on the provider site.'},
  'beenverified.com':{
     'form':'https://www.beenverified.com/svc/optout/search/comprehensive_optouts',
     'source':'https://databrokertracker.com/opt-out/beenverified/',
     'secondary':'https://erase-yourself.com/guides/how-to-remove-yourself-from-beenverified/',
-    'note':'Registry reporting and independent guidance identify this rights request URL. Direct retrieval unavailable; scope, eligibility and verification require manual review.'},
+    'note':'Independent guidance identifies several historical or alternative opt-out paths. Current authoritative destination, scope, eligibility and verification remain unresolved; verify through the provider before entering data.'},
 }
 RESEARCH_DATE=date(2026,12,13)
 
