@@ -8,6 +8,7 @@ import re
 # Known registry-associated homepages, NOT verified search forms.
 HOMES={
  'fastbackgroundcheck.com':'https://www.fastbackgroundcheck.com/',
+ 'sync.me':'https://sync.me/',
  'whitepages.com':'https://www.whitepages.com/',
  'fastpeoplesearch.com':'https://www.fastpeoplesearch.com/',
  'familytreenow.com':'https://www.familytreenow.com/',
@@ -27,11 +28,14 @@ def open_home(root,vault,registry,profile_id,broker_id,*,confirmed=False,opener=
     return bool((opener or webbrowser.open)(url))
 
 def identifiers(profile,kind):
-    if profile.get('authorization')!='self' or kind not in ('emails','phones'):raise ValueError('Active self profile and valid contact type required')
+    if profile.get('authorization')!='self' or kind not in ('emails','phones','usernames'):raise ValueError('Active self profile and valid contact type required')
     result=[]
     for v in values(profile['attributes'],kind):
         if kind=='emails':
             if not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_\x60{|}~-]{1,64}@[A-Za-z0-9.-]{1,189}",v) or len(v)>254:continue
+            item=v
+        elif kind=='usernames':
+            if not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]{1,63}',v):continue
             item=v
         else:
             item=phone(v)
@@ -50,6 +54,8 @@ def contact_search(root,vault,registry,profile_id,broker_ids,kind,identifier,eng
     else:forms=[identifier]
     clause='('+' OR '.join('"'+x+'"' for x in forms)+')'
     q=clause+' ('+' OR '.join('site:'+b.domain for b in brokers)+')'
+    latest,current_brokers=validate(root,vault,registry,profile_id,broker_ids,today=today,include_research=True)
+    if latest!=profile or current_brokers!=brokers:raise ValueError('Profile or broker changed; review again')
     import webbrowser
     return bool((opener or webbrowser.open)(ENGINES[engine]+'?'+urlencode({'q':q})))
 
