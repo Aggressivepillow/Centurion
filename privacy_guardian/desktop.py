@@ -2043,8 +2043,13 @@ def main():
     parser.add_argument('--review-once',action='store_true')
     parser.add_argument('--service-review-once',action='store_true')
     parser.add_argument('--dpapi-smoke-test',action='store_true')
+    parser.add_argument('--runtime-evidence',type=Path)
     parser.add_argument('--version',action='version',version=__version__)
     a=parser.parse_args()
+    if a.runtime_evidence is not None:
+        from .runtime_evidence import write
+        write(a.runtime_evidence)
+        return
     if a.browser_smoke_test:
         from .browser_smoke import run
         run()

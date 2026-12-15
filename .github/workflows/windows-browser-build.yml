@@ -54,6 +54,16 @@ jobs:
             $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList $arg -Wait -PassThru
             if ($p.ExitCode -ne 0) { throw "Smoke test failed: $arg / $($p.ExitCode)" }
           }
+      - name: Measure actual packaged dependency runtime
+        shell: pwsh
+        run: |
+          python -m privacy_guardian.runtime_evidence write source-runtime-evidence.json
+          if ($LASTEXITCODE -ne 0) { throw 'Source runtime probe failed' }
+          $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList '--runtime-evidence','dist/PrivacyGuardian/runtime-evidence.json' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw 'Frozen runtime probe failed' }
+          python -m privacy_guardian.runtime_evidence compare source-runtime-evidence.json dist/PrivacyGuardian/runtime-evidence.json
+          if ($LASTEXITCODE -ne 0) { throw 'Source/frozen runtime mismatch' }
+          Get-Content -LiteralPath dist/PrivacyGuardian/runtime-evidence.json
       - name: Measure packaged executable performance
         shell: pwsh
         run: |
