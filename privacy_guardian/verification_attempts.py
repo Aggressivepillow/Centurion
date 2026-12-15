@@ -29,6 +29,39 @@ def require_rotation_safe(root):
     if any(present(root,'verification-attempts.db'+suffix) for suffix in ('','-wal','-shm','-journal')):
         raise ValueError('Verification attempt history requires migration support before data-key rotation; retain the ledger')
 
+def validate_snapshot(path):
+    """Read-only structural and lifecycle validation, not proof of provenance."""
+    from contextlib import closing
+    from datetime import datetime
+    def checked_time(value):
+        t=datetime.fromisoformat(value)
+        if stamp(t)!=value:raise ValueError('Noncanonical attempt timestamp')
+        return t
+    with closing(connect_local(path,readonly=True)) as db:
+        if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]:
+            raise ValueError('Attempt ledger integrity failure')
+        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if tables!={'attempts','attempt_clock'}:raise ValueError('Unexpected attempt schema')
+        clocks=db.execute('SELECT id,latest FROM attempt_clock').fetchall()
+        if len(clocks)>1 or (clocks and clocks[0][0]!=1):raise ValueError('Invalid attempt clock')
+        latest=checked_time(clocks[0][1]) if clocks else None
+        count=0;active_listings=set();active_brokers=set()
+        for i,l,b,started,expires,finished,outcome in db.execute('SELECT id,listing_key,broker_key,started,expires,finished,outcome FROM attempts'):
+            count+=1
+            if count>100000 or str(uuid.UUID(i))!=i:raise ValueError('Invalid attempt record')
+            opaque(l);opaque(b)
+            s=checked_time(started);e=checked_time(expires)
+            if latest is None or s>latest or e!=s+timedelta(minutes=2):raise ValueError('Invalid attempt interval')
+            if outcome is None:
+                if finished is not None or l in active_listings or b in active_brokers:raise ValueError('Invalid active reservation')
+                active_listings.add(l);active_brokers.add(b)
+            else:
+                if outcome not in OUTCOMES|{'interrupted'}:raise ValueError('Invalid attempt outcome')
+                end=checked_time(finished)
+                if not s<=end<=latest or (outcome=='interrupted' and end<e) or (outcome!='interrupted' and end>=e):
+                    raise ValueError('Invalid attempt completion')
+        return count
+
 class Attempts:
     def __init__(self,root):
         self.path=Path(root)/'verification-attempts.db'

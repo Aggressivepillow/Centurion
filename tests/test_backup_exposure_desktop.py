@@ -109,3 +109,39 @@ class BackupExposureTests(unittest.TestCase):
         self.assertEqual(v.get(self.i)['authorization'],'revoked')
         from privacy_guardian.controls import set_paused
         with self.assertRaises(ValueError):set_paused(restored,False,confirmed=True)
+
+    def test_attempt_history_backup_and_inspection_recovery(self):
+        from datetime import datetime,timezone
+        from privacy_guardian.verification_attempts import Attempts
+        from privacy_guardian.backup_set import digest
+        from privacy_guardian.controls import require_running
+        a=Attempts(self.root);now=datetime(2026,12,14,tzinfo=timezone.utc)
+        i=a.reserve('a'*64,'b'*64,now=now,interval_days=7)
+        a.finish(i,'not_found_status_hint',now=now)
+        before=digest(self.root/'verification-attempts.db')
+        dest=self.base/'backup';info=create_backup(self.root,dest,self.secret)
+        self.assertTrue(info['manifest_authenticated'])
+        self.assertIn('verification-attempts.db',info['files'])
+        restored=self.base/'restored';recover_inspection(dest,restored,self.secret)
+        self.assertEqual(Attempts(restored).last_attempt('a'*64),now)
+        self.assertEqual(Attempts(restored).summary(),{'not_found_status_hint':1})
+        self.assertEqual(digest(self.root/'verification-attempts.db'),before)
+        with self.assertRaises(ValueError):require_running(restored)
+        import json
+        manifest=dest/'manifest.json';m=json.loads(manifest.read_text())
+        m['format']='PG-BACKUP-1';m.pop('authentication')
+        manifest.write_text(json.dumps(m))
+        with self.assertRaises(ValueError):verify_backup(dest,self.secret)
+
+    def test_attempt_history_backup_refuses_corruption_and_sidecar(self):
+        from privacy_guardian.verification_attempts import Attempts
+        from datetime import datetime,timezone
+        a=Attempts(self.root)
+        a.reserve('a'*64,'b'*64,now=datetime(2026,12,14,tzinfo=timezone.utc),interval_days=7)
+        dest=self.base/'backup';sidecar=self.root/'verification-attempts.db-wal'
+        sidecar.touch()
+        with self.assertRaises(ValueError):create_backup(self.root,dest,self.secret)
+        sidecar.unlink()
+        with a.db() as db:db.execute("UPDATE attempts SET listing_key='invalid'")
+        with self.assertRaises(ValueError):create_backup(self.root,dest,self.secret)
+        self.assertFalse(dest.exists())

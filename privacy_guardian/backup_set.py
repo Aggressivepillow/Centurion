@@ -17,7 +17,8 @@ from .local_storage import checked_file,checked_directory,connect_local
 from .vault import _open,_aad,CHECK_AAD
 from .exposure import aad,observation_data
 
-NAMES={'identity.key','identity.vault','exposures.vault'}
+ATTEMPTS='verification-attempts.db'
+NAMES={'identity.key','identity.vault','exposures.vault',ATTEMPTS}
 REQUIRED={'identity.key','identity.vault'}
 MAX_FILE=256*1024*1024
 
@@ -69,10 +70,12 @@ def stable_members(root,names,*,check_optional=False):
     """Require a quiescent source; digest comparisons are not a global lock."""
     root=Path(root)
     checked_directory(root)
-    if check_optional and ((root/'exposures.vault').exists() or (root/'exposures.vault').is_symlink())!=('exposures.vault' in names):
-        raise ValueError('Backup source membership changed')
-    for name in names:
-        if name.endswith('.vault'):
+    if check_optional:
+        for optional in ('exposures.vault',ATTEMPTS):
+            if ((root/optional).exists() or (root/optional).is_symlink())!=(optional in names):
+                raise ValueError('Backup source membership changed')
+    for name in names|{ATTEMPTS}:
+        if name.endswith('.vault') or name==ATTEMPTS:
             for suffix in ('-journal','-wal','-shm'):
                 p=root/(name+suffix)
                 if p.exists() or p.is_symlink():raise ValueError('Close other instances and resolve database sidecars')
@@ -99,12 +102,16 @@ def verify_backup(root,passphrase):
     if before!=m['files']:raise ValueError('Backup checksum mismatch')
     key=unlock(root/'identity.key',passphrase)
     authenticated=m['format']=='PG-BACKUP-2'
+    if ATTEMPTS in names and not authenticated:raise ValueError('Attempt history requires authenticated backup')
     if authenticated:
         mac=m.get('authentication')
         if not isinstance(mac,str) or not re.fullmatch('[0-9a-f]{64}',mac) or not hmac.compare_digest(mac,manifest_mac(key,m)):
             raise ValueError('Backup manifest authentication failed')
     check_db(root/'identity.vault',key)
     if 'exposures.vault' in names:check_db(root/'exposures.vault',key,True)
+    if ATTEMPTS in names:
+        from .verification_attempts import validate_snapshot
+        validate_snapshot(root/ATTEMPTS)
     if stable_members(root,names)!=before or json.loads(manifest_path.read_text(encoding='utf-8'))!=m:
         raise ValueError('Backup changed during verification')
     return {'format':m['format'],'files':sorted(names),'created':m.get('created'),'verified':True,'manifest_authenticated':authenticated}
@@ -113,11 +120,15 @@ def create_backup(root,destination,passphrase):
     if dest.resolve()==root or root in dest.resolve().parents or dest.resolve() in root.parents:
         raise ValueError('Backup must be outside active data directory')
     names=set(REQUIRED)
-    if (root/'exposures.vault').exists() or (root/'exposures.vault').is_symlink():names.add('exposures.vault')
+    for optional in ('exposures.vault',ATTEMPTS):
+        if (root/optional).exists() or (root/optional).is_symlink():names.add(optional)
     before=stable_members(root,names,check_optional=True)
     key=unlock(regular(root/'identity.key'),passphrase)
     check_db(root/'identity.vault',key)
     if 'exposures.vault' in names:check_db(root/'exposures.vault',key,True)
+    if ATTEMPTS in names:
+        from .verification_attempts import validate_snapshot
+        validate_snapshot(root/ATTEMPTS)
     dest.mkdir(mode=0o700,exist_ok=False)
     try:
         copy_file(root/'identity.key',dest/'identity.key')
@@ -154,6 +165,9 @@ def recover_inspection(backup,destination,passphrase):
         key=unlock(dest/'identity.key',passphrase)
         check_db(dest/'identity.vault',key)
         if 'exposures.vault' in info['files']:check_db(dest/'exposures.vault',key,True)
+        if ATTEMPTS in info['files']:
+            from .verification_attempts import validate_snapshot
+            validate_snapshot(dest/ATTEMPTS)
         return {'mode':'inspection_only','files':info['files'],'manifest_authenticated':info['manifest_authenticated']}
     except Exception:
         shutil.rmtree(dest);raise
