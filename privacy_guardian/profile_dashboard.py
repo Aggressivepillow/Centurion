@@ -23,6 +23,10 @@ def snapshot(root,vault,registry,delivery,profile_id,*,now=None):
         details['discovery_outcomes']=c['outcomes']
         details['directory_route_maturity']=c['maturity']
         details['eligible_review_freshness']=c['freshness']
+        from .custom_removal import snapshot as custom_snapshot
+        custom=custom_snapshot(root,vault,registry,profile_id,now=now)
+        details['custom_removal']={'tracked':len(custom['rows']),'due_rows':custom['due_rows'],
+            'overlap_rows':sum(r['overlap'] for r in custom['rows'])}
         metrics=[
             {'label':'Observed present / recurring','value':sum(details['exposures'].get(k,0) for k in ('observed_present','observed_recurrence'))},
             {'label':'Tracked email requests','value':details['email_review']['tracked']},
@@ -37,8 +41,10 @@ def snapshot(root,vault,registry,delivery,profile_id,*,now=None):
             {'label':'Discovery coverage','value':'Unknown'},
         ]
     else:raise ValueError('Current local authorization required')
+    from .dashboard_overview import overview
+    progress=overview(details,local_only=authorization=='local_only')
     triage=prioritize(details)
     if vault.get(profile_id)!=initial:raise ValueError('Profile changed; refresh dashboard')
     return {'as_of':now.isoformat(),'headline':triage['headline'],'metrics':metrics,
-            'priorities':triage['items'],'details':details,'verified_deletion_inferred':False,
+            'priorities':triage['items'],'overview':progress,'details':details,'verified_deletion_inferred':False,
             'coverage':'unknown','external_requests':0}

@@ -332,13 +332,15 @@ class App:
                 ttk.Label(panel,textvariable=value,font=('Segoe UI',22,'bold')).pack()
                 metrics.append((panel,value))
             notebook=ttk.Notebook(dialog);notebook.pack(fill='both',expand=True,padx=10,pady=6)
-            actions=ttk.Frame(notebook);counts=ttk.Frame(notebook)
-            notebook.add(actions,text='What needs attention');notebook.add(counts,text='Detailed statistics')
+            overview=ttk.Frame(notebook);actions=ttk.Frame(notebook);counts=ttk.Frame(notebook)
+            notebook.add(overview,text='Progress overview');notebook.add(actions,text='What needs attention');notebook.add(counts,text='Detailed statistics')
+            ttk.Label(overview,text='Each count has its own local denominator. Rows overlap across trackers; do not sum them or interpret them as a removal percentage.',wraplength=1010).pack(anchor='w',padx=6,pady=5)
+            progress=self.tree(overview,[('Area',155),('Tracked metric',260),('Count',70),('Local total',90),('Interpretation',460)])
             tree=self.tree(actions,[('Priority',100),('Issue',330),('Count',70),('Suggested next action',530)])
             detail=self.tree(counts,[('Category',280),('Metric',580),('Count',100)])
             def clear():
                 for panel,value in metrics:panel.configure(text='Unavailable');value.set('—')
-                for t in (tree,detail):t.delete(*t.get_children())
+                for t in (tree,detail,progress):t.delete(*t.get_children())
             def refresh():
                 clear()
                 try:
@@ -346,6 +348,8 @@ class App:
                     header.set(data['headline']+' • '+data['as_of'])
                     for (panel,value),item in zip(metrics,data['metrics']):
                         panel.configure(text=item['label']);value.set(str(item['value']))
+                    for row in data['overview']:
+                        progress.insert('','end',values=(row['area'],row['metric'],row['value'] if row['value'] is not None else 'Unknown',row['total'] if row['total'] is not None else '—',row['meaning']))
                     for row in data['priorities']:
                         tree.insert('','end',values=(row['priority'],row['label'],row['count'],row['action']))
                     for group,values in data['details'].items():

@@ -63,3 +63,27 @@ class DashboardTests(unittest.TestCase):
         self.assertEqual(sum(freshness.values()),d['details']['discovery_coverage']['eligible_domains'])
         self.assertEqual(freshness['current_recorded_review'],0)
         self.assertFalse(d['verified_deletion_inferred'])
+
+    def test_consolidated_overview_counts_and_scope(self):
+        from privacy_guardian.account_cleanup import add as account
+        from privacy_guardian.breach_remediation import add as breach
+        from privacy_guardian.custom_removal import intake
+        account(self.root,self.v,self.i,'account.example.invalid',confirmed=True,consequences_reviewed=True,now=self.now)
+        breach(self.root,self.v,self.i,'breach.example.invalid',confirmed=True,now=self.now)
+        intake(self.root,self.v,self.core.registry,self.i,'https://custom.example.invalid/synthetic',confirmed=True,now=self.now)
+        d=self.dashboard(self.i)
+        rows={(r['area'],r['metric']):r for r in d['overview']}
+        for key in (('Account cleanup','Due account cases'),('Breach remediation','Cases with pending steps'),('Custom removal','Due tracker rows')):
+            self.assertEqual((rows[key]['value'],rows[key]['total']),(1,1))
+        verified=rows['Verification','Independently verified backend deletions']
+        self.assertEqual(verified['value'],0);self.assertIsNone(verified['total'])
+        self.assertNotIn('example.invalid',str(d))
+        other={(r['area'],r['metric']):r for r in self.dashboard(self.j)['overview']}
+        self.assertEqual(other['Breach remediation','Cases with pending steps']['value'],0)
+        self.assertEqual(other['Custom removal','Due tracker rows']['total'],0)
+        self.assertFalse(d['verified_deletion_inferred'])
+    def test_overview_rejects_inconsistent_local_counts(self):
+        from privacy_guardian.dashboard_overview import overview
+        d=self.dashboard(self.i)['details']
+        d['account_cleanup']['due']=1
+        with self.assertRaises(ValueError):overview(d)
