@@ -102,17 +102,36 @@ def review(root,key,now,*,detailed=False):
     due={n:counts[n] for n in DUE_KINDS}
     return (due,{n:actions[n] for n in REVIEW_KINDS}) if detailed else due
 
+def verification_health(root,key,now):
+    """Read-only checkpoint health; no creation of state, attempts or locks."""
+    from . import verification_readiness as readiness,verification_execution_state as execution
+    from .controls import present
+    def health():
+        return {'readiness':'not_configured','rehearsal':'not_configured','external_authorized':False}
+    result=health()
+    if present(root,readiness.NAME):
+        result['readiness']='current' if readiness.check(root,key,now=now)['status']=='snapshot_current' else 'unavailable'
+    if present(root,execution.NAME) or present(root,execution.LOCK):
+        result['rehearsal']='unavailable'
+        try:
+            if present(root,execution.LOCK):return result
+            execution.read(root,key,now)
+            if not present(root,execution.LOCK):result['rehearsal']='current'
+        except Exception:pass
+    return result
+
 def calculate(root,*,now=None,backend=None):
     root=Path(root)
     if not root.is_dir():raise ValueError('Local data directory required')
     now=now or datetime.now(timezone.utc)
-    result={'format':'PG-SERVICE-REVIEW-1','checked_at':stamp(now),'status':'unavailable','due_counts':None,'review_counts':None}
+    result={'format':'PG-SERVICE-REVIEW-1','checked_at':stamp(now),'status':'unavailable','due_counts':None,'review_counts':None,'verification_health':None}
     try:
         generation=credential_stamp(root)
         key=load(root,now=now,backend=backend)
         counts,actions=review(root,key,now,detailed=True)
+        health=verification_health(root,key,now)
         if credential_stamp(root)!=generation:raise ValueError('Credential changed')
-        result.update(status='ok',due_counts=counts,review_counts=actions)
+        result.update(status='ok',due_counts=counts,review_counts=actions,verification_health=health)
     except Exception:
         # Never expose decryption or database exception text.
         pass

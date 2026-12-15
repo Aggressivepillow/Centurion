@@ -89,7 +89,15 @@ def publication_status(root,now=None):
         finished=datetime.fromisoformat(row[3])
         if now.tzinfo is None or finished.tzinfo is None or finished>now+timedelta(minutes=2):raise ValueError('Invalid publication time')
         if now-finished>timedelta(minutes=90):return {'publication':'stale'}
-        return {'publication':'committed','status':row[1],'finished_at':stamp(finished)}
+        result={'publication':'committed','status':row[1],'finished_at':stamp(finished)}
+        health=snapshot.get('verification_health')
+        if row[1]=='ok' and health is not None:
+            allowed=('not_configured','current','unavailable')
+            if (not isinstance(health,dict) or health.get('readiness') not in allowed
+                or health.get('rehearsal') not in allowed or health.get('external_authorized') is not False):
+                raise ValueError('Invalid verification health')
+            result['verification_health']={k:health[k] for k in ('readiness','rehearsal','external_authorized')}
+        return result
     except (OSError,ValueError,TypeError,KeyError,sqlite3.Error,OverflowError):
         return {'publication':'unverified'}
 
@@ -106,7 +114,7 @@ def scheduled(root,*,backend=None,clock=lambda:datetime.now(timezone.utc)):
             load(root,now=finished,backend=backend)
             if credential_stamp(root)!=generation:raise ValueError('Credential changed')
         except Exception:
-            result.update(status='unavailable',due_counts=None,review_counts=None)
+            result.update(status='unavailable',due_counts=None,review_counts=None,verification_health=None)
     def guard():
         if result['status']=='ok' and credential_stamp(root)!=generation:
             raise ValueError('Credential changed before publication')

@@ -9,5 +9,5 @@ $hourly = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -Repetitio
 $logon = New-ScheduledTaskTrigger -AtLogOn -User $user
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
 $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -StartWhenAvailable
-Register-ScheduledTask -TaskName 'PrivacyGuardian-AuthorizedLocalReview' -Action $action -Trigger @($hourly,$logon) -Principal $principal -Settings $settings -Description 'Optional DPAPI-authorized local due counts only; no mailbox, broker contact or submissions'
+Register-ScheduledTask -TaskName 'PrivacyGuardian-AuthorizedLocalReview' -Action $action -Trigger @($hourly,$logon) -Principal $principal -Settings $settings -Description 'Optional DPAPI-authorized local due counts and verification checkpoint health only; no mailbox, broker contact or submissions'
 Write-Host 'Remove with Unregister-ScheduledTask -TaskName PrivacyGuardian-AuthorizedLocalReview -Confirm:$true'

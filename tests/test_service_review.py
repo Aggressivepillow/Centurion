@@ -93,3 +93,31 @@ class ServiceReviewTests(unittest.TestCase):
             r=calculate(self.root,now=self.now,backend=Fake)
         self.assertEqual(r['status'],'unavailable')
         self.assertIsNone(r['review_counts'])
+
+    def test_verification_health_read_only_and_fail_closed(self):
+        from privacy_guardian import verification_readiness as r,verification_execution_state as e
+        self.enroll()
+        expected={'readiness':'not_configured','rehearsal':'not_configured','external_authorized':False}
+        self.assertEqual(self.run_review()['verification_health'],expected)
+        self.assertFalse((self.root/r.LEDGER).exists())
+        self.assertFalse((self.root/e.LOCK).exists())
+        (self.root/r.NAME).write_text('{}')
+        (self.root/e.NAME).write_text('{}')
+        before={name:digest(self.root/name) for name in (r.NAME,e.NAME)}
+        result=self.run_review()
+        self.assertEqual(result['status'],'ok')
+        self.assertEqual(result['verification_health'],{'readiness':'unavailable','rehearsal':'unavailable','external_authorized':False})
+        self.assertEqual(before,{name:digest(self.root/name) for name in before})
+        self.assertFalse((self.root/r.LEDGER).exists())
+        self.assertFalse((self.root/e.LOCK).exists())
+        revoke(self.root,confirmed=True)
+        self.assertIsNone(self.run_review()['verification_health'])
+
+    def test_scheduled_publication_health(self):
+        from privacy_guardian.service_runs import scheduled,publication_status
+        self.enroll()
+        r=scheduled(self.root,backend=Fake,clock=lambda:self.now)
+        self.assertEqual(r['status'],'ok')
+        health=publication_status(self.root,now=self.now)['verification_health']
+        self.assertEqual(health,{'readiness':'not_configured','rehearsal':'not_configured','external_authorized':False})
+        self.assertEqual(publication_status(self.root,now=self.now+timedelta(hours=2)),{'publication':'stale'})
