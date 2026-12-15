@@ -1,0 +1,14 @@
+# Scheduled verification permission review — 2026-12-14
+
+Scope: unattended exact-listing HTTP HEAD only. A privacy request form, robots.txt, public availability, provider-side automation or access to a commercial API does not by itself grant this permission. No provider was contacted, no personal listing queried, and no live pilot run.
+
+| Domain(s) | Source and retrieval | Assessment | Next permitted workflow |
+|---|---|---|---|
+| apollo.io | https://www.apollo.io/terms — official text retrieved; section 3 technical/access restrictions | Platform automated data access restricted to included or explicitly approved means. No permission established for this HEAD worker. | Existing reviewed privacy request route; seek specific written permission before pilot. |
+| fastbackgroundcheck.com | https://www.fastbackgroundcheck.com/terms — official indexed text retrieved; direct retrieval failed | Automated extraction of proprietary material restricted. HEAD-specific permission not established. | Existing reviewed privacy form; https://www.fastbackgroundcheck.com/privacy-rights |
+| peopledatalabs.com | https://www.peopledatalabs.com/do-not-sell-or-share and https://privacy.peopledatalabs.com/policies?name=services-subscription-agreement — official indexed text | Consumer privacy form and customer subject-request API serve different purposes. Neither establishes authorization for scheduled listing HEAD requests. | Existing reviewed consumer privacy request route; no paid API required for form. |
+| intelius.com, truthfinder.com, instantcheckmate.com, ussearch.com | https://suppression.peopleconnect.us/?brand=USSearch — official indexed FAQ; direct page has no readable text | Shared free name-search suppression tool, not a backend deletion guarantee or an automated monitoring permission. Individual brand terms still require review. | Subject-directed suppression via existing shared route. |
+
+Additional attempted reviews: https://www.spokeo.com/terms and https://www.truthfinder.com/terms-of-use/ were inaccessible through direct retrieval. Spokeo remains unverified; TruthFinder has shared suppression evidence only. Older third-party copies of terms were not accepted as current authority. No permission or numeric rate limit was inferred from silence.
+
+Decision: zero production HEAD policies approved. Keep POLICIES empty. Recheck these references within 90 days (2027-03-14), or sooner if changed. Before approving any future candidate, document official or written permission covering the specific host, path scope, HTTP method, request frequency, identity/consent scope, applicable terms, review expiry, contact and cost. Do not bypass CAPTCHA, access limits or authentication. Free user-directed removal and local reminders remain available subject to current procedure validation. Suppression and provider reports do not establish deletion. This is a limited technical permission review, not legal advice or a complete broker audit.

@@ -18,3 +18,7 @@ v0.47: synthetic PostgreSQL queue, schema migrations, restricted runtime role, o
 ## v0.68 release-candidate pilot
 
 See docs/release-candidate-0.68.md for the consolidated evidence checklist. Optional PDL full-name prefill requires a unique semantic name input and separate consent, with manual fallback. Inmar's official privacy portal is documented; dynamic fields are not verified. Browser and source tests remain synthetic. The release candidate is not approved for real data by version number alone. No production release, signing or public deployment is authorized by this update.
+
+## First scheduled verification permission review
+
+See docs/verification-permission-review-2026-12-14.md. Four provider groups covering seven mapped domains were assessed, with no affirmative permission established for the exact scheduled HEAD worker. The production policy catalog remains empty. Free manual privacy procedures and scheduled local reminders remain distinct from unattended access. A live pilot is blocked pending provider-specific permission and production execution controls.
