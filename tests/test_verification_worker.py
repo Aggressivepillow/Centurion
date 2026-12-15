@@ -66,3 +66,30 @@ class WorkerTests(unittest.TestCase):
         other=self.l.add(self.v,self.p,self.c.broker('apollo'),'https://apollo.io/fictional',self.attrs,attested=True,now=self.now)
         with self.assertRaises(ValueError):
             run_fixture(*self.args[:-1],other,policies={},transport=lambda *a,**k:self.fail(),clock=lambda:self.now)
+
+    def test_possible_reappearance_after_inconclusive_review(self):
+        self.l.record(self.v,self.i,'explicit_absence',attested=True,now=self.now-timedelta(days=7))
+        self.l.record(self.v,self.i,'blocked',attested=True,now=self.now-timedelta(days=7))
+        before=self.l.get(self.i);history=self.l.history(self.v,self.i)
+        r=self.run_worker(lambda *args,**kw:200)
+        self.assertEqual(r['recurrence_signal'],'possible_reappearance_review')
+        self.assertFalse(r['recurrence_verified'])
+        self.assertFalse(r['state_changed'])
+        self.assertEqual(self.l.get(self.i),before)
+        self.assertEqual(self.l.history(self.v,self.i),history)
+
+    def test_status_signal_matrix(self):
+        from privacy_guardian.verification_worker import recurrence_signal
+        from privacy_guardian.listing_probe import classify
+        for state,expected in (
+            ({'state':'operator_observed_absent'},'possible_reappearance_review'),
+            ({'state':'review_required','last_conclusive':'absent'},'possible_reappearance_review'),
+            ({'state':'review_required','last_conclusive':'present'},'reachable_listing_review'),
+            ({'state':'observed_recurrence'},'reachable_listing_review'),
+            ({'state':'observed_present'},'reachable_listing_review')):
+            self.assertEqual(recurrence_signal(state,classify(200)['classification']),expected)
+            for status in (404,410):
+                self.assertEqual(recurrence_signal(state,classify(status)['classification']),'not_found_manual_verification')
+            for status in (None,302,403,429,500):
+                self.assertEqual(recurrence_signal(state,classify(status)['classification']),'inconclusive_manual_review')
+            self.assertEqual(recurrence_signal(state,None),'no_usable_hint')

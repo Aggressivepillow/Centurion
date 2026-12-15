@@ -16,9 +16,21 @@ def keys(key,profile_id,i,broker):
     return (digest(['pg-verification-listing-v1',profile_id,i]),
             digest(['pg-verification-broker-v1',broker.domain]))
 
-def result(reason,*,attempted=False,hint=None):
+def recurrence_signal(data,hint):
+    """Status-only prioritization; never changes evidence or proves recurrence."""
+    if hint is None:return 'no_usable_hint'
+    if hint=='reachable_status_only':
+        prior_absence=(data.get('state')=='operator_observed_absent'
+                       or (data.get('state')=='review_required' and data.get('last_conclusive')=='absent'))
+        if prior_absence:return 'possible_reappearance_review'
+        return 'reachable_listing_review'
+    if hint=='not_found_status_hint':return 'not_found_manual_verification'
+    return 'inconclusive_manual_review'
+
+def result(reason,*,attempted=False,hint=None,signal='no_usable_hint'):
     return {'reason':reason,'attempted':attempted,'hint':hint,'synthetic':True,
-            'external_actions':0,'state_changed':False,'backend_deletion_verified':False}
+            'external_actions':0,'state_changed':False,'backend_deletion_verified':False,
+            'recurrence_signal':signal,'recurrence_verified':False}
 
 def run_fixture(root,vault,registry,delivery,i,*,policies,transport,clock=lambda:datetime.now(timezone.utc)):
     """Only .invalid fixture brokers and caller-supplied synthetic transport.
@@ -61,7 +73,7 @@ def run_fixture(root,vault,registry,delivery,i,*,policies,transport,clock=lambda
         guard()
         hint=classify(status)['classification']
         attempts.finish(reservation,hint,now=clock())
-        return result('fixture_completed',attempted=True,hint=hint)
+        return result('fixture_completed',attempted=True,hint=hint,signal=recurrence_signal(data,hint))
     except (ValueError,KeyError,OSError):
         try:attempts.finish(reservation,'cancelled',now=clock())
         except (ValueError,OSError):pass
