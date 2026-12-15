@@ -1,4 +1,77 @@
-# Private Windows synthetic acceptance — build 113b465
+# Current synthetic acceptance baseline — December 15, 2026 UTC
+
+**Use this reference instead of the older 113b465 artifact below.** This is a verified development baseline for a disposable Windows account or VM with fictional data only, not approval to deploy real identity data. The standard build still uses the older Microsoft CRT; the 14.52.37029.0 candidate passed synthetic compatibility in 7349dd8 but loaded-module qualification at 7063b1f is pending. Replace this reference explicitly once the selected new Windows package has passed the required gates. No need to install a paid service.
+
+| Item | Reviewed value |
+|---|---|
+| Source commit | d081b1f3153f84caf21cc1686bed5f4b99b36e53 |
+| Version | 0.68.0 |
+| Desktop run | 49473592617 (success), job 152299684344 |
+| ZIP artifact | 16848068039 |
+| ZIP size | 28,475,915 bytes |
+| ZIP SHA-256 | 352d6094c6f9b4adba2517f0be455b6c2642f2ef1fefe8834aa87f430448cc47 |
+| Manifest SHA-256 | 17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662 |
+| Manifest files | 116, all byte lengths and SHA-256 verified independently; no duplicate or extra ZIP filenames |
+| Native runtime | SQLite 3.55.0 restricted; cryptography 51.0.1 / OpenSSL 4.1.1; Tk 9.0.5; Microsoft CRT 14.51.36247.0 |
+| Separate installer artifact | 16848162932; GitHub reported archive SHA256 48cfef4874dbe3d7683e760cea17820ae1a3732343e01caf83b8d4a82917a70e; not independently downloaded |
+
+Artifact: https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49473592617/artifacts/16848068039 . Retention is finite; if missing, do not substitute another archive with these hashes. No Authenticode publisher signature for the app; CI digest verifies identity against independently obtained evidence, not publisher authenticity.
+
+From PowerShell, use the actual downloaded archive path. Stop on any mismatch. Extract only after digest verification and into a fresh directory:
+
+```powershell
+$zip = (Resolve-Path -LiteralPath '.\PrivacyGuardian-Windows-x64.zip').Path
+$expected = '352d6094c6f9b4adba2517f0be455b6c2642f2ef1fefe8834aa87f430448cc47'
+if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw 'Archive digest mismatch' }
+$dest = Join-Path $HOME ('PG-synthetic-'+[Guid]::NewGuid().ToString('N'))
+Expand-Archive -LiteralPath $zip -DestinationPath $dest
+if ((Get-FileHash -LiteralPath (Join-Path $dest 'package-manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne '17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662') { throw 'Manifest digest mismatch' }
+```
+
+From a separately trusted checkout of the reviewed repository with its verified Python environment, run this in the same PowerShell session:
+
+```powershell
+python -m privacy_guardian.package_integrity verify $dest --expected-commit d081b1f3153f84caf21cc1686bed5f4b99b36e53 --expected-manifest-sha256 17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662
+if ($LASTEXITCODE -ne 0) { throw 'Package verification failed' }
+```
+
+Do not bypass OS protection or use real identity information. For offline local acceptance, disconnect networking after obtaining and verifying the necessary files. Keep the fixture separate from any existing vault, use an explicit new root, and leave the optional DPAPI full-key credential disabled. After verification, in the disposable account:
+
+```powershell
+$testRoot = Join-Path $HOME ('PG-test-data-'+[Guid]::NewGuid().ToString('N'))
+Start-Process -FilePath (Join-Path $dest 'PrivacyGuardian.exe') -ArgumentList @('--root',('"' + $testRoot + '"'))
+```
+
+## Owner acceptance record (not yet executed)
+
+Record only pass/fail/blocked, test date, application commit, and nonsensitive observations. No real names, credentials, actual broker search queries or personal screenshots in issue trackers.
+
+| ID | Exercise | Expected result | Status |
+|---|---|---|---|
+| A01 | Archive and manifest verification | Exact hashes and file set | Not run locally |
+| A02 | Launch and navigate | Dark mode, all pages reachable, no crashes | Not run locally |
+| A03 | First run with fictional self profile | Encrypted vault, external activity paused | Not run locally |
+| A04 | Close, reopen, wrong passphrase | No unintended disclosure; correct passphrase unlocks | Not run locally |
+| A05 | Local discovery enrollment and fictional outcome | Correct scoped reminder/history, no web action | Not run locally |
+| A06 | Fictional adult consent and withdrawal | Scoped local permission only, withdrawal honored | Not run locally |
+| A07 | Encrypted backup inspection | Verified backup; restore inspection only, no overwrite | Not run locally |
+| A08 | Locked scheduled review | Manual trigger succeeds, status reflects local counts | Not run locally |
+| A09 | Hourly/logon/reboot task behavior | Observed task result and freshness, task removed after rehearsal | Not run locally |
+| A10 | Installer lifecycle | Verify separate installer bundle independently before use; side-by-side, preserve synthetic data | Not run locally |
+| A11 | Offline pause and external-action refusal | No submission, credentials, or network access | Not run locally |
+| A12 | Cleanup | Unregister test task; remove only explicitly identified test data and package after records are saved | Not run locally |
+
+Use the existing detailed test instructions below where relevant. The installed task's root/executable must match the disposable account's test data; do not target an existing real vault. If a task helper requires the default root, use a separate disposable Windows account with no real Privacy Guardian data rather than silently redirecting a live task.
+
+## Qualification boundary
+
+CI native DLL provenance gates passed at d081b1f. The independently verified archive includes the manifest-covered provenance file. This does not clear outstanding native advisories, signed release trust, online revocation evidence, full Microsoft CRT candidate regression, or local deployment testing. Optional server containers remain blocked by vulnerability scan findings. Keep live broker actions and real-data acceptance separate. Do not count this checklist or artifact verification as completed owner testing.
+
+---
+
+## Historical acceptance baseline (superseded artifact reference)
+
+### Private Windows synthetic acceptance — build 113b465
 
 CI evidence: application 49462230617, Windows desktop 49462230747, optional browser 49462230618 all successful. Desktop job 152261865741 explicitly passed actual Task Scheduler exercise, package integrity, per-user install and side-by-side rollback. Two manually triggered scheduled executions succeeded, not proof of actual hourly/logon/reboot firing.
 
