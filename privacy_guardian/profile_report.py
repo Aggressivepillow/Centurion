@@ -81,5 +81,9 @@ def report(root,vault,profile_id,delivery,*,now=None):
                   post_claim_followups={k:followups[k] for k in ('scheduled','due','upcoming')},
                   privacy_services={'tracked':len(services),'due':sum(x['due'] for x in services)},
                   phone_privacy={'registry_entries':len(phone),'registration_confirmed':sum(x['state']=='registration_confirmed' for x in phone),'due':sum(x['due'] for x in phone)})
+    accounts=[x for x in services if x['service_id']=='account']
+    result['account_cleanup']={'tracked':len(accounts),'due':sum(x['due'] for x in accounts),
+        'closure_claimed':sum(x['state']=='account_closure_claimed' for x in accounts),
+        'submitted_or_provider_claimed':sum(x['state'] in ('submitted','provider_claimed') for x in accounts)}
     active_self(vault,profile_id)
     return result

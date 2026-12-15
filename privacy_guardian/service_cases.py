@@ -33,7 +33,7 @@ class ServiceCases:
             db.execute('CREATE TABLE IF NOT EXISTS service_cases(id TEXT PRIMARY KEY,fingerprint TEXT UNIQUE NOT NULL,payload BLOB NOT NULL)')
     def add(self,profile_id,service_id,url,*,confirmed=False,consequences_reviewed=False,now=None):
         if confirmed is not True:raise ValueError('Explicit self-service enrollment required')
-        active_self(self.vault,profile_id)
+        profile=active_self(self.vault,profile_id)
         item=service(service_id);url=target(url)
         if service_id in FIXED_TARGETS and url!=FIXED_TARGETS[service_id]:raise ValueError('Use the fixed service target')
         draft(service_id,authorized=True,confirmed=consequences_reviewed)
@@ -43,6 +43,7 @@ class ServiceCases:
         data={'profile_id':profile_id,'service_id':service_id,'target':url,'state':'planned','updated':t,'next_review':t,'history':[{'state':'planned','at':t}]}
         with self.ledger.db() as db:
             db.execute('BEGIN IMMEDIATE')
+            if active_self(self.vault,profile_id)!=profile:raise ValueError('Profile changed during enrollment')
             row=db.execute('SELECT id FROM service_cases WHERE fingerprint=?',(fp,)).fetchone()
             if row:return row['id']
             db.execute('INSERT INTO service_cases VALUES (?,?,?)',(i,fp,self.ledger.seal(i,data)))

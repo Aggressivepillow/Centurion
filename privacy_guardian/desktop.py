@@ -79,7 +79,60 @@ class App:
         ttk.Button(breachbar,text='Check one password',command=self.check_password_breach).pack(side='left',padx=4)
         phonebar=ttk.Frame(self.privacy_services);phonebar.pack(fill='x',pady=5)
         ttk.Button(phonebar,text='Phone privacy / Do Not Call',command=self.phone_privacy).pack(side='left',padx=4)
+        ttk.Button(phonebar,text='Account cleanup',command=self.account_cleanup).pack(side='left',padx=4)
         self.st=self.tree(self.privacy_services,[('Service',180),('State',280),('Next review',240),('Due',80)])
+    def account_cleanup(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Account cleanup','Select your active self profile first.')
+        def show(v):
+            from . import account_cleanup as cleanup
+            dialog=tk.Toplevel(self.w);dialog.title('Account cleanup — selected profile');dialog.geometry('1040x630')
+            ttk.Label(dialog,text='Track accounts you no longer need. Review your saved logins, account settings or your own registration emails manually. Enter only a provider hostname, not usernames, passwords, account IDs, recovery links or message contents. No account detection, visits or closure requests are performed here.',wraplength=980).pack(anchor='w',padx=10,pady=8)
+            checklist='\n'.join('• '+x for x in cleanup.CHECKLIST)
+            ttk.Label(dialog,text=checklist,wraplength=980).pack(anchor='w',padx=10,pady=5)
+            status=tk.StringVar()
+            ttk.Label(dialog,textvariable=status).pack(anchor='w',padx=10,pady=5)
+            tree=self.tree(dialog,[('Provider host',260),('State',245),('Review UTC',230),('Due',60),('Same-host cases',130)])
+            indexed={}
+            def refresh():
+                indexed.clear();tree.delete(*tree.get_children());status.set('Unavailable')
+                try:
+                    data=cleanup.snapshot(self.core.root,v,profile)
+                    for n,row in enumerate(data['rows']):
+                        key=str(n);indexed[key]=row
+                        tree.insert('','end',iid=key,values=(row['host'],row['state'].replace('_',' '),row['next_review'] or '—','Yes' if row['due'] else 'No',row['same_host_cases']))
+                    status.set(f"{len(data['rows'])} tracked account cases / {data['due_rows']} due. Closure claims are not proof of deletion.")
+                except Exception:messagebox.showerror('Account cleanup','Local authorization or case data unavailable.',parent=dialog)
+            def add():
+                host=simpledialog.askstring('Provider hostname','Public hostname only, such as example.com. No account identifier or link.',parent=dialog)
+                if not host:return
+                if not messagebox.askyesno('Ownership and consequences','Confirm this is your own account and you reviewed each applicable checklist item. Create or locate a planned local case?',parent=dialog):return
+                try:
+                    result=cleanup.add(self.core.root,v,profile,host,confirmed=True,consequences_reviewed=True)
+                    refresh();messagebox.showinfo('Account cleanup',result['status'].replace('_',' ')+'. No account action performed.',parent=dialog)
+                except Exception:messagebox.showerror('Account cleanup','Intake rejected; check hostname and authorization.',parent=dialog)
+            choice=tk.StringVar(value='')
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
+            box=ttk.Combobox(bar,textvariable=choice,state='readonly',width=28);box.pack(side='left',padx=5)
+            def selected(event=None):
+                row=indexed.get(self.selected(tree))
+                box.configure(values=row['actions'] if row else ())
+                choice.set('')
+            tree.bind('<<TreeviewSelect>>',selected)
+            def record():
+                row=indexed.get(self.selected(tree));state=choice.get()
+                if not row or not state:return
+                if not messagebox.askyesno('Actual outcome','Confirm this outcome actually occurred for the selected account case and you reviewed the applicable consequences. A provider claim is not proof of backend deletion.',parent=dialog):return
+                try:
+                    cleanup.record(self.core.root,v,profile,row,state,attested=True,consequences_reviewed=True)
+                    refresh();selected()
+                except Exception:messagebox.showerror('Account cleanup','Outcome rejected or record changed; refresh.',parent=dialog)
+            ttk.Button(bar,text='Record actual outcome',command=record).pack(side='left',padx=5)
+            ttk.Button(bar,text='Add provider',command=add).pack(side='left',padx=5)
+            ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=5)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=5)
+            dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)
+        self.with_vault(show)
     def phone_privacy(self):
         from . import phone_privacy as phone
         profile=self.selected(self.pt)
