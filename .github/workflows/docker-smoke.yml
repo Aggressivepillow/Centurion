@@ -10,6 +10,7 @@ on:
       - '.dockerignore'
       - 'requirements.txt'
       - 'requirements-constraints.txt'
+      - 'requirements-lock-linux.txt'
       - 'privacy_guardian/web.py'
       - 'privacy_guardian/operations_web.py'
       - 'privacy_guardian/operations.py'

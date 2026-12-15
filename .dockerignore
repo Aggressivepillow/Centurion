@@ -11,3 +11,11 @@ backups
 *.key
 *.pem
 __pycache__
+
+.build-env
+.audit-env
+.verified-wheels
+.audit-wheelhouse
+audit-results
+dist
+build
