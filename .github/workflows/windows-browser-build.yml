@@ -14,6 +14,7 @@ on:
       - 'requirements-oauth.txt'
       - 'requirements.txt'
       - 'requirements-constraints.txt'
+      - 'requirements-lock-windows.txt'
 permissions:
   contents: read
 jobs:
@@ -27,8 +28,18 @@ jobs:
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5
         with:
           python-version: '3.12'
-      - run: python -m pip install --upgrade 'pip==26.3.1'
-      - run: python -m pip install -r requirements-build.txt -r requirements-browser.txt
+      - name: Install from verified Windows wheel baseline
+        shell: pwsh
+        run: |
+          python -m venv .build-env
+          $py = ".\.build-env\Scripts\python.exe"
+          & $py -m pip download --only-binary=:all: --no-deps --require-hashes -r requirements-lock-windows.txt --dest .verified-wheels
+          if ($LASTEXITCODE -ne 0) { throw 'Wheel verification failed' }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: --upgrade 'pip==26.3.1'
+          if ($LASTEXITCODE -ne 0) { throw 'Pip installation failed' }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-build.txt -r requirements-browser.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Offline installation failed' }
+          (Resolve-Path .build-env/Scripts).Path | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - run: python -m pip check
       - run: python -c "from privacy_guardian.browser_smoke import run; run()"
       - run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name PrivacyGuardian --collect-all playwright --add-data "privacy_guardian/data:privacy_guardian/data" desktop_entry.py

@@ -53,7 +53,13 @@ jobs:
         shell: bash
         run: |
           "$AUDIT_PYTHON" -m privacy_guardian.dependency_hashes audit-results/installed.json audit-results/candidate-hashes.txt audit-results/pip-install.json audit-results/project-install.json
-          "$AUDIT_PYTHON" -m pip download --only-binary=:all: --no-deps --require-hashes -r audit-results/candidate-hashes.txt --dest .audit-wheelhouse
+          if [ "$RUNNER_OS" = Windows ]; then
+            baseline=requirements-lock-windows.txt
+          else
+            baseline=requirements-lock-linux.txt
+          fi
+          python -c 'import sys; from pathlib import Path; lines=lambda p: sorted(x.strip() for x in Path(p).read_text().splitlines() if x.strip() and not x.startswith("#")); assert lines(sys.argv[1]) == lines(sys.argv[2]), "Dependency hash baseline changed; review before updating"' "$baseline" audit-results/candidate-hashes.txt
+          "$AUDIT_PYTHON" -m pip download --only-binary=:all: --no-deps --require-hashes -r "$baseline" --dest .audit-wheelhouse
           "$AUDIT_PYTHON" -m pip install --dry-run --ignore-installed --no-index --find-links .audit-wheelhouse --only-binary=:all: --no-deps --require-hashes -r audit-results/candidate-hashes.txt
       - name: Audit resolved environment
         shell: bash
