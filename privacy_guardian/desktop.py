@@ -923,7 +923,7 @@ class App:
                     elif kind=='remove':
                         if messagebox.askyesno('Remove watch','Remove only this recurring review schedule and its local history?',parent=dialog):
                             if watch.get(i)!=data:raise ValueError('Watch changed')
-                            active_self(v,profile);watch.remove(i,confirmed=True)
+                            active_self(v,profile);watch.remove(i,confirmed=True,expected=data,profile_id=profile)
                     elif messagebox.askyesno('Record review','Confirm this is the actual search review outcome: '+kind.replace('_',' ')+'. This does not establish verified presence or absence.',parent=dialog):
                         watch.record(i,kind,attested=True,expected=data)
                     refresh()
@@ -1022,19 +1022,36 @@ class App:
                     if r['actions']:action.set(r['actions'][0])
                     if r['visit']:visit.set(r['visit'][0])
                 except Exception:info.set('Task changed or unavailable. Refresh.')
+            def clear():
+                rows.clear();selected[0]=None;actionbox['values']=();visitbox['values']=()
+                action.set('');visit.set('');tree.delete(*tree.get_children())
             def refresh():
-                rows.clear();tree.delete(*tree.get_children());selected[0]=None
-                for n,item in enumerate(desk.items()):
-                    k=str(n);rows[k]=item;tree.insert('','end',iid=k,values=(item['kind'],item['state'],item['due'] or 'Needs review',item['id']))
-                info.set(str(len(rows))+' due reviews; select a task.');choose()
+                clear()
+                try:
+                    for n,item in enumerate(desk.items()):
+                        k=str(n);rows[k]=item;tree.insert('','end',iid=k,values=(item['kind'],item['state'],item['due'] or 'Needs review',item['id']))
+                    info.set(str(len(rows))+' due reviews; select a task.');choose()
+                    return True
+                except Exception:
+                    clear();info.set('Due reviews unavailable. Refresh before taking action.')
+                    return False
             def record():
                 r=selected[0]
                 if not r or not action.get():return
                 if not messagebox.askyesno('Actual event','Confirm this exact outcome actually occurred: '+action.get()+'. This is not verified deletion.',parent=dialog):return
                 try:
-                    desk.record(r,action.get(),attested=True);refresh()
+                    desk.record(r,action.get(),attested=True)
+                except Exception:
+                    clear();info.set('Outcome not confirmed. Refresh and inspect saved state before retrying.')
+                    messagebox.showerror('Due review','Outcome could not be confirmed. Refresh before retrying.',parent=dialog)
+                    return
+                clear()
+                try:
+                    refreshed=refresh()
                     self.refresh_due();self.refresh_delivery();self.render_exposures(v)
-                except Exception:messagebox.showerror('Due review','Operation rejected or task changed. Refresh before retry.',parent=dialog)
+                    if not refreshed:raise ValueError('Refresh unavailable')
+                except Exception:
+                    messagebox.showwarning('Due review','Outcome saved, but a display could not be refreshed. Refresh before any further action.',parent=dialog)
             def launch():
                 r=selected[0]
                 if not r or not visit.get():return

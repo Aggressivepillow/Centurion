@@ -172,3 +172,23 @@ class WatchTests(unittest.TestCase):
         before=self.w.list()
         with self.assertRaises(ValueError):self.w.add_batch(self.i,self.c.registry,selection,confirmed=True,now=self.now)
         self.assertEqual(self.w.list(),before)
+
+    def test_scoped_removal_rejects_stale_or_wrong_profile(self):
+        i=self.add()
+        previous=self.w.get(i)
+        self.w.record(i,'potential_match',attested=True,now=self.now)
+        current=self.w.get(i)
+        other=self.v.put({'legal_name':'Other Synthetic'},'self')
+        with self.assertRaises(ValueError):self.w.remove(i,confirmed=True,expected=previous,profile_id=self.i)
+        with self.assertRaises(ValueError):self.w.remove(i,confirmed=True,expected=current,profile_id=other)
+        with self.assertRaises(ValueError):self.w.remove(i,confirmed=True,profile_id=self.i)
+        self.assertEqual(self.w.get(i),current)
+        self.assertTrue(self.w.remove(i,confirmed=True,expected=current,profile_id=self.i))
+        with self.assertRaises(ValueError):self.w.remove(i,confirmed=True,expected=current,profile_id=self.i)
+
+    def test_scoped_removal_revocation_and_explicit_local_cleanup(self):
+        i=self.add();current=self.w.get(i)
+        self.v.revoke(self.i)
+        with self.assertRaises(ValueError):self.w.remove(i,confirmed=True,expected=current,profile_id=self.i)
+        # The existing explicit unscoped local cleanup remains available after revocation.
+        self.assertTrue(self.w.remove(i,confirmed=True))

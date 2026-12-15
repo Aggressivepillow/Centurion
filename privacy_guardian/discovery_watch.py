@@ -180,7 +180,20 @@ class DiscoveryWatch:
                         last_outcome=outcome,last_review=current,next_review=stamp(now+timedelta(days=delay)))
             db.execute('UPDATE discovery_watch SET payload=? WHERE id=?',(self.ledger.seal(i,data),i))
         return data['next_review']
-    def remove(self,i,*,confirmed=False):
+    def remove(self,i,*,confirmed=False,expected=None,profile_id=None):
         if confirmed is not True:raise ValueError('Explicit watch removal approval required')
+        if profile_id is not None and expected is None:
+            raise ValueError('Scoped removal requires reviewed watch')
         with self.ledger.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT payload FROM discovery_watch WHERE id=?',(i,)).fetchone()
+            if row is None:
+                if expected is not None:raise ValueError('Watch changed during review')
+                return False
+            if expected is not None or profile_id is not None:
+                data=self.ledger.decode(i,row['payload'])
+                if data!=expected:raise ValueError('Watch changed during review')
+                if profile_id is not None:
+                    if data['profile_id']!=profile_id:raise ValueError('Watch scope changed')
+                    active_self(self.vault,profile_id)
             return db.execute('DELETE FROM discovery_watch WHERE id=?',(i,)).rowcount==1
