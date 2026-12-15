@@ -1,4 +1,4 @@
-name: Microsoft app-local runtime candidate (synthetic only)
+name: Microsoft combined runtime integration (synthetic only)
 on:
   workflow_dispatch:
   push:
@@ -13,8 +13,12 @@ permissions:
   contents: read
 jobs:
   comparison:
+    strategy:
+      fail-fast: false
+      matrix:
+        edition: [desktop, browser]
     runs-on: windows-latest
-    timeout-minutes: 35
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -32,16 +36,30 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Wheel verification failed' }
           & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: --upgrade 'pip==26.3.1'
           if ($LASTEXITCODE -ne 0) { throw 'Pip installation failed' }
-          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-build.txt
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-build.txt -r requirements-browser.txt
           if ($LASTEXITCODE -ne 0) { throw 'Offline installation failed' }
           (Resolve-Path .build-env/Scripts).Path | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Check resolved dependencies
         run: python -m pip check
-      - run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name PrivacyGuardian --add-data "privacy_guardian/data:privacy_guardian/data" desktop_entry.py
+      - name: Build selected diagnostic edition
+        shell: pwsh
+        env:
+          PG_EDITION: ${{ matrix.edition }}
+        run: |
+          $extra=@()
+          if ($env:PG_EDITION -eq 'browser') { $extra=@('--collect-all','playwright') }
+          python -m PyInstaller --noconfirm --clean --onedir --windowed --name PrivacyGuardian --add-data "privacy_guardian/data:privacy_guardian/data" @extra desktop_entry.py
+          if ($LASTEXITCODE -ne 0) { throw 'Frozen build failed' }
       - name: Package verified restricted SQLite runtime
         shell: pwsh
         run: |
           ./scripts/package-sqlite-restricted.ps1
+      - name: Integrate exact qualified libffi before CRT experiment
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri 'https://github.com/libffi/libffi/releases/download/v3.8.3/libffi-3.8.3-x86-64bit-msvc-binaries.zip' -OutFile libffi-release.zip
+          python -m scripts.package_libffi dist/PrivacyGuardian libffi-release.zip $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Libffi staging failed' }
       - name: Prepare manifest-bound diagnostic baseline
         shell: pwsh
         run: |
@@ -49,15 +67,19 @@ jobs:
           python -m privacy_guardian.package_integrity create dist/PrivacyGuardian $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw 'Manifest failed' }
           $hash=(Get-FileHash -LiteralPath dist/PrivacyGuardian/package-manifest.json -Algorithm SHA256).Hash.ToLowerInvariant()
-          ./scripts/test-windows-vc-runtime-candidate.ps1 -PackageRoot dist/PrivacyGuardian -EvidenceRoot vc-candidate-evidence -ExpectedCommit $env:GITHUB_SHA -ExpectedManifest $hash -MeasureLoadedModules
+          $browser = '${{ matrix.edition }}' -eq 'browser'
+          ./scripts/test-windows-vc-runtime-candidate.ps1 -PackageRoot dist/PrivacyGuardian -EvidenceRoot vc-candidate-evidence -ExpectedCommit $env:GITHUB_SHA -ExpectedManifest $hash -MeasureLoadedModules -IntegratedQualification -BrowserEdition:$browser
       - name: Full Windows regression under measured candidate CRT and restricted SQLite
+        if: matrix.edition == 'desktop'
         shell: pwsh
         run: |
           ./scripts/test-windows-vc-full-regression.ps1 -PackageRoot dist/PrivacyGuardian -EvidenceRoot vc-candidate-evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
-          name: Microsoft-app-local-candidate-evidence
-          path: vc-candidate-evidence/
+          name: Microsoft-combined-runtime-evidence-${{ matrix.edition }}
+          path: |
+            vc-candidate-evidence/*.json
+            vc-candidate-evidence/full-regression.txt
           retention-days: 14
           if-no-files-found: warn

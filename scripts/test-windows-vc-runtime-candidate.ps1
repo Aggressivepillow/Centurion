@@ -3,11 +3,13 @@
 param([Parameter(Mandatory)][string]$PackageRoot,[Parameter(Mandatory)][string]$EvidenceRoot,
     [ValidatePattern('^[a-f0-9]{40}$')][string]$ExpectedCommit='d081b1f3153f84caf21cc1686bed5f4b99b36e53',
     [ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedManifest='17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662',
-    [switch]$MeasureLoadedModules)
+    [switch]$MeasureLoadedModules,[switch]$IntegratedQualification,[switch]$BrowserEdition)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') { throw 'Windows CI only' }
 $root=(Resolve-Path -LiteralPath $PackageRoot).Path
+if ($IntegratedQualification -and -not $MeasureLoadedModules) { throw 'Measured modules required for integration' }
+if ($BrowserEdition -and -not $IntegratedQualification) { throw 'Browser integration requires integrated qualification' }
 if (Test-Path -LiteralPath $EvidenceRoot) { throw 'Fresh evidence directory required' }
 $null=New-Item -ItemType Directory -Path $EvidenceRoot
 $evidence=(Resolve-Path -LiteralPath $EvidenceRoot).Path
@@ -169,6 +171,47 @@ try {
     }
     Run-Checked $candidateExe @('--smoke-test')
     Run-Checked $candidateExe @('--dpapi-smoke-test')
+    if ($IntegratedQualification) {
+        # Validate actual combined runtime in isolated frozen smoke processes.
+        $modes=@('--smoke-test','--dpapi-smoke-test')
+        if ($BrowserEdition) { $modes+= '--browser-smoke-test' }
+        foreach ($mode in $modes) {
+            $out=Join-Path $evidence ('combined-libffi-'+$mode.TrimStart('-')+'.json')
+            Run-Checked $candidateExe @($mode,'--libffi-evidence',('"'+$out+'"'))
+            $m=Get-Content -LiteralPath $out -Raw | ConvertFrom-Json
+            if ($m.format -cne 'PG-LIBFFI-PACKAGED-MEASURED-1' -or $m.before.sha256 -cne '8d2eb225d0daf7af3e59cfc53f57c7af0490020daf84d6770f39238ccb4d6297' -or $m.after.sha256 -cne $m.before.sha256 -or -not $m.before.app_local -or -not $m.after.app_local) { throw 'Combined libffi evidence mismatch' }
+        }
+        # Rebuild manifest and inventories for the actual modified candidate, not the baseline.
+        foreach ($metadata in @('package-manifest.json','native-inventory.json','native-imports.json','native-provenance.json')) {
+            $path=Join-Path $candidate $metadata
+            if (Test-Path -LiteralPath $path) { Remove-Item -LiteralPath $path -Force }
+        }
+        if ($BrowserEdition) { Set-Content -LiteralPath (Join-Path $candidate 'browser-edition.txt') -Value 'PG-BROWSER-EDITION-1' -Encoding ascii }
+        ./scripts/inventory-windows-native.ps1 -PackageRoot $candidate -SourceCommit $ExpectedCommit
+        python -m scripts.native_pe_imports $candidate $ExpectedCommit
+        if ($LASTEXITCODE -ne 0) { throw 'Candidate import inventory failed' }
+        python -m scripts.native_provenance $candidate $ExpectedCommit --require-upgraded-libffi
+        if ($LASTEXITCODE -ne 0) { throw 'Candidate provenance failed' }
+        python -m privacy_guardian.package_integrity create $candidate $ExpectedCommit
+        if ($LASTEXITCODE -ne 0) { throw 'Candidate manifest generation failed' }
+        $candidateHash=(Get-FileHash -LiteralPath (Join-Path $candidate 'package-manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant()
+        python -m privacy_guardian.package_integrity verify $candidate --expected-commit $ExpectedCommit --expected-manifest-sha256 $candidateHash
+        if ($LASTEXITCODE -ne 0) { throw 'Candidate manifest verification failed' }
+        $bundle=Join-Path $env:RUNNER_TEMP ('pg-combined-bundle-'+[Guid]::NewGuid().ToString('N'))
+        try {
+            New-Item -ItemType Directory -Path $bundle | Out-Null
+            Copy-Item -LiteralPath deploy/windows/manage-install.ps1 -Destination $bundle
+            Copy-Item -LiteralPath $candidate -Destination (Join-Path $bundle 'payload') -Recurse
+            ./scripts/test-windows-install-lifecycle.ps1 -Bundle $bundle -SourceCommit $ExpectedCommit
+            if (-not $BrowserEdition) { ./scripts/test-windows-scheduled-review.ps1 -Executable $candidateExe }
+            $edition=if ($BrowserEdition) { 'browser' } else { 'desktop' }
+            ./scripts/benchmark-windows-executable.ps1 -Executable $candidateExe -Edition $edition -SourceCommit $ExpectedCommit -OutputPath (Join-Path $evidence 'combined-performance.json')
+            Copy-Item -LiteralPath (Join-Path $candidate 'native-inventory.json') -Destination (Join-Path $evidence 'combined-native-inventory.json')
+            Copy-Item -LiteralPath (Join-Path $candidate 'native-imports.json') -Destination (Join-Path $evidence 'combined-native-imports.json')
+            Copy-Item -LiteralPath (Join-Path $candidate 'package-manifest.json') -Destination (Join-Path $evidence 'combined-package-manifest.json')
+            [ordered]@{format='PG-COMBINED-CRT-QUALIFICATION-1';edition=$edition;source_commit=$ExpectedCommit;manifest_sha256=$candidateHash;installer_lifecycle_passed=$true;scheduled_review_passed=(-not $BrowserEdition);production_approved=$false;redistribution_authorized=$false} | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $evidence 'combined-result.json') -Encoding utf8
+        } finally { if (Test-Path -LiteralPath $bundle) { Remove-Item -LiteralPath $bundle -Recurse -Force } }
+    }
     Run-Checked $baseExe @('--sqlite-candidate-fixture','create','--root',('"'+$fixture+'"'))
     Run-Checked $candidateExe @('--sqlite-candidate-fixture','upgrade','--root',('"'+$fixture+'"'))
     Run-Checked $baseExe @('--sqlite-candidate-fixture','rollback','--root',('"'+$fixture+'"'))
@@ -179,6 +222,8 @@ try {
     $result | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $evidence 'result.json') -Encoding utf8
     Get-Content -LiteralPath (Join-Path $evidence 'result.json')
 } finally {
+    python -m privacy_guardian.package_integrity verify $root --expected-commit $ExpectedCommit --expected-manifest-sha256 $ExpectedManifest
+    if ($LASTEXITCODE -ne 0) { throw 'Baseline changed during qualification' }
     if (Test-Path -LiteralPath $fixture) { Remove-Item -LiteralPath $fixture -Recurse -Force }
     if (Test-Path -LiteralPath $candidate) { Remove-Item -LiteralPath $candidate -Recurse -Force }
 }
