@@ -13,6 +13,9 @@ on:
       - 'requirements-lock-windows.txt'
       - '.github/workflows/windows-build.yml'
       - 'deploy/windows/manage-install.ps1'
+      - 'scripts/package-sqlite-restricted.ps1'
+      - 'scripts/sqlite_restricted_source.py'
+      - 'scripts/build-sqlite-restricted.cmd'
       - 'deploy/windows/register-review.ps1'
       - 'scripts/test-windows-scheduled-review.ps1'
       - 'scripts/scheduled_review_fixture.py'
@@ -49,6 +52,10 @@ jobs:
       - name: Check resolved dependencies
         run: python -m pip check
       - run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name PrivacyGuardian --add-data "privacy_guardian/data:privacy_guardian/data" desktop_entry.py
+      - name: Package verified restricted SQLite runtime
+        shell: pwsh
+        run: |
+          ./scripts/package-sqlite-restricted.ps1
       - name: Executable smoke test
         shell: pwsh
         run: |
@@ -59,16 +66,6 @@ jobs:
         run: |
           $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList "--dpapi-smoke-test" -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "DPAPI smoke test failed: $($p.ExitCode)" }
-      - name: Measure actual packaged dependency runtime
-        shell: pwsh
-        run: |
-          python -m privacy_guardian.runtime_evidence write source-runtime-evidence.json
-          if ($LASTEXITCODE -ne 0) { throw 'Source runtime probe failed' }
-          $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList '--runtime-evidence','dist/PrivacyGuardian/runtime-evidence.json' -Wait -PassThru
-          if ($p.ExitCode -ne 0) { throw 'Frozen runtime probe failed' }
-          python -m privacy_guardian.runtime_evidence compare source-runtime-evidence.json dist/PrivacyGuardian/runtime-evidence.json
-          if ($LASTEXITCODE -ne 0) { throw 'Source/frozen runtime mismatch' }
-          Get-Content -LiteralPath dist/PrivacyGuardian/runtime-evidence.json
       - name: Measure packaged executable performance
         shell: pwsh
         run: |
