@@ -69,3 +69,21 @@ if ($LASTEXITCODE -ne 0) { throw 'Verification failed; do not extract' }
 ```
 
 Generate only once for a chosen publisher identity; on subsequent approved releases reuse the securely retained key, never overwrite it. The trusted installer script digest for this specific candidate is e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8. Verify extracted payload and installer separately against signed identities before execution. The release envelope covers both exact ZIPs, so both must be present during verification. No actual key created, no signature issued, no Authenticode, no change to local device and no production release. Owner-operated signing and synthetic acceptance remain manual gates; no paid certificate required for this detached private authentication mechanism.
+
+## Current prepared signing reference — 502fa30 synthetic baseline
+
+This supersedes the 872a083 archive reference above for future owner-only preparation. The exact independently inspected desktop and installer archives are documented in private-windows-acceptance.md. Actual publisher signing remains unapproved and unperformed. Native advisory and redistribution review remain open; do not sign a production release merely because synthetic qualification passes.
+
+Use these exact values in the previously documented offline procedure, and stop on any mismatch or expired artifact:
+
+| Item | Expected value |
+|---|---|
+| Full source commit | 502fa30d8a785d1a171491d020eb5a67bf04a629 |
+| Desktop artifact | 16936485784 |
+| Desktop SHA256 | 5deee34511f8122ecb97ab17d22d38cc1dd52eebbf391b101648b8ed6c137543 |
+| Installer artifact | 16936951750 |
+| Installer SHA256 | d8ccd76a4c329df0251375c60ca5ef910a760a92076eed9c599d33939106bf28 |
+| Common manifest SHA256 | f825651cf7adefbb18367bfbd330e6480541e4b00d6a1fec5ca3d5ce6b9d3352 |
+| Installer script SHA256 | e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8 |
+
+A new separate CI workflow at 9dc32663d1e16fa20a38910a4e1268389b37e1b3 downloads the two exact pinned archives, checks their lengths, file inventory, hashes, shared manifest and installer script, rehearses signing and verification with a disposable encrypted random-passphrase key, requires rejection of unconfirmed signing, wrong fingerprint/commit, altered desktop and installer copies and altered descriptor, cleans up the temporary key material, revalidates original archives and uploads only nonsensitive JSON test evidence. It does not upload a public/private key, signature, envelope or executable; no genuine publisher identity or production signing approval is created. CI result pending. The owner-local system-CRT derivative is not covered by signatures for the original archives. A separately authenticated derivative would require distinct evidence and approval; do not reuse these archive pins.
