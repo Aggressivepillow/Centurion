@@ -2336,6 +2336,8 @@ def main():
             w.destroy()
         from .packaged_recovery_smoke import run as recovery_smoke
         recovery_smoke()
+        from .packaged_private_feature_smoke import run as private_feature_smoke
+        private_feature_smoke()
         from .packaged_recovery_ui_smoke import run as recovery_ui_smoke
         ui_window=tk.Tk();ui_window.withdraw()
         try:recovery_ui_smoke(ui_window,App)
