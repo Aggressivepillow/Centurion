@@ -1,0 +1,44 @@
+name: Microsoft runtime comparison (diagnostic only)
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/windows-vc-runtime-review.yml'
+      - 'scripts/review-windows-vc-runtime.ps1'
+permissions:
+  contents: read
+  actions: read
+jobs:
+  comparison:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14.11'
+          architecture: x64
+      - name: Retrieve exact previously qualified package
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 49473592617 --repo Aggressivepillow/privacy-guardian --name PrivacyGuardian-Windows-x64 --dir reviewed-payload
+          if ($LASTEXITCODE -ne 0) { throw 'Reviewed artifact unavailable' }
+          python -m privacy_guardian.package_integrity verify reviewed-payload --expected-commit d081b1f3153f84caf21cc1686bed5f4b99b36e53 --expected-manifest-sha256 17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662
+          if ($LASTEXITCODE -ne 0) { throw 'Reviewed artifact integrity failed' }
+      - name: Compare Microsoft-signed redistributable without execution
+        shell: pwsh
+        run: |
+          ./scripts/review-windows-vc-runtime.ps1 -PackageRoot reviewed-payload -OutputPath vc-runtime-review.json
+          Get-Content -LiteralPath vc-runtime-review.json
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        if: always()
+        with:
+          name: Microsoft-runtime-comparison-evidence
+          path: vc-runtime-review.json
+          retention-days: 14
+          if-no-files-found: warn
