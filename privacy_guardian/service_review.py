@@ -15,8 +15,8 @@ from .controls import require_running
 from .service_credentials import load,available,NAME,MAX_BYTES
 from . import dpapi
 
-DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review','post_claim_followup','enrolled_listing_review')
-REVIEW_KINDS=('legacy_request_review','authorization_review','uncertain_delivery_review','confirmation_or_followup_review','post_claim_review','listing_verification','recurrence_review','identity_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review','post_claim_followup','enrolled_listing_review')
+DUE_KINDS=('manual_request','email_review','authorization_review','listing_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review','post_claim_followup','enrolled_listing_review','orphaned_request_review')
+REVIEW_KINDS=('legacy_request_review','authorization_review','uncertain_delivery_review','confirmation_or_followup_review','post_claim_review','listing_verification','recurrence_review','identity_review','discovery_review','privacy_service_review','phone_privacy_review','adult_consent_review','adult_case_review','post_claim_followup','enrolled_listing_review','orphaned_request_review')
 
 def credential_stamp(root):
     root=Path(root);require_running(root)
@@ -45,6 +45,7 @@ def review(root,key,now,*,detailed=False):
         actions['legacy_request_review']=counts['manual_request']
     with closing(read_db(root/'delivery.db')) as db:
         columns={row[1] for row in db.execute('PRAGMA table_info(delivery)')}
+        linked=[dict(zip(('profile_id','exposure_id','updated'),row)) for row in db.execute("SELECT profile_id,exposure_id,updated FROM delivery WHERE exposure_id IS NOT NULL")] if 'exposure_id' in columns else []
         claims=[dict(zip(('profile_id','procedure_id','state','updated','exposure_id'),row)) for row in db.execute("SELECT profile_id,procedure_id,state,updated,exposure_id FROM delivery WHERE state='completion_claimed'")] if 'exposure_id' in columns else []
         for profile,state,due in db.execute('SELECT profile_id,state,next_review FROM delivery'):
             if state in ('reserved','followup_reserved','delivery_uncertain','manual_review','recurrence') or (due and due<=t):
@@ -54,6 +55,8 @@ def review(root,key,now,*,detailed=False):
                 elif state=='completion_claimed':actions['post_claim_review']+=1
                 elif state=='recurrence':actions['recurrence_review']+=1
                 else:actions['confirmation_or_followup_review']+=1
+    owned=set()
+    targets={(r['profile_id'],r['exposure_id']) for r in linked if r['profile_id'] in active}
     p=root/'exposures.vault'
     if p.exists() or p.is_symlink():
         k=derive(key,b'pg-exposure-data-v1')
@@ -91,6 +94,7 @@ def review(root,key,now,*,detailed=False):
                 if table not in tables:continue
                 for i,blob in db.execute('SELECT id,payload FROM '+table):
                     data=json.loads(_open(k,blob,aad(i)))
+                    if table=='exposures' and (data['profile_id'],i) in targets:owned.add((data['profile_id'],i))
                     if data['profile_id'] in active and data['next_review'] and data['next_review']<=t:
                         counts[kind]+=1
                         if kind=='listing_review':
@@ -102,6 +106,9 @@ def review(root,key,now,*,detailed=False):
                             elif data['state'] in ('operator_observed_absent','observed_recurrence'):actions['recurrence_review']+=1
                             else:actions['listing_verification']+=1
                         else:actions[kind]+=1
+    from .request_reconciliation import orphaned_requests
+    counts['orphaned_request_review']=len(orphaned_requests(linked,owned,active,now=now))
+    actions['orphaned_request_review']=counts['orphaned_request_review']
     due={n:counts[n] for n in DUE_KINDS}
     return (due,{n:actions[n] for n in REVIEW_KINDS}) if detailed else due
 

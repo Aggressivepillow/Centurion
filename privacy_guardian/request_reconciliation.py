@@ -20,3 +20,34 @@ def related_cases(cases,data,broker,routes):
                      'directly_linked':case['target']==data['url'],
                      'possible_overlap':True,'needs_reconciliation':case['state']!='planned'})
     return sorted(rows,key=lambda r:(not r['directly_linked'],r['id']))
+
+
+def orphaned_requests(requests,owned,active,*,now):
+    """Only explicit email exposure links; no inference from unbound forms or emails."""
+    from .removal import stamp
+    t=stamp(now)
+    return [r for r in requests if r.get('exposure_id') and r['profile_id'] in active
+            and r['updated']<=t and (r['profile_id'],r['exposure_id']) not in owned]
+
+def linked_exposures(root,vault,requests,*,now,profile_id=None):
+    """Read existing authenticated exposure IDs, without creating an absent ledger."""
+    from pathlib import Path
+    from .exposure import ExposureLedger
+    from .local_storage import checked_file
+    root=Path(root)
+    if root.resolve()!=vault.path.parent.resolve():raise ValueError('Vault directory mismatch')
+    active=set(vault.active_self_ids())
+    if profile_id is not None:active=active & {profile_id}
+    targets={(r['profile_id'],r['exposure_id']) for r in requests
+             if r.get('exposure_id') and r['profile_id'] in active}
+    if not targets:return set()
+    p=root/'exposures.vault'
+    if not p.exists() and not p.is_symlink():return set()
+    checked_file(p)
+    ledger=ExposureLedger(p,vault.key)
+    owned=set()
+    for profile,i in targets:
+        try:data=ledger.get(i)
+        except KeyError:continue
+        if data['profile_id']==profile:owned.add((profile,i))
+    return owned

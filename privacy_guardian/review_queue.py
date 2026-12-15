@@ -9,6 +9,7 @@ def priority(row):
     """Local review order only; never changes due dates or authorizes actions."""
     kind,state=row['kind'],row['state']
     if kind in ('authorization_review','adult_consent_review'):return 0
+    if kind=='orphaned_request_review':return 1
     if kind=='email_review' and state in ('reserved','followup_reserved','delivery_uncertain'):return 1
     if state in ('observed_recurrence','recurrence'):return 2
     if kind=='post_claim_followup' and state=='presence_observed_after_claim':return 2
@@ -34,6 +35,11 @@ def queue(root,vault,now=None):
         active=item['profile_id'] in active_ids
         rows.append({'kind':'email_review' if active else 'authorization_review',
                      'id':item['id'],'state':item['state'] if active else 'authorization_unavailable','due':item['next_review'] if active else None})
+    from .request_reconciliation import orphaned_requests,linked_exposures
+    requests=delivery.list()
+    owned=linked_exposures(root,vault,requests,now=now)
+    for item in orphaned_requests(requests,owned,vault.active_self_ids(),now=now):
+        rows.append({'kind':'orphaned_request_review','id':item['id'],'state':'exposure_link_unavailable','due':item['updated']})
     if (root/'exposures.vault').exists():
         ledger=ExposureLedger(root/'exposures.vault',vault.key)
         from .verification_enrollment import due_entry

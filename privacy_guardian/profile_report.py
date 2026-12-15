@@ -68,10 +68,14 @@ def report(root,vault,profile_id,delivery,*,now=None):
         s=ServiceCases(root,vault)
         services=[x for x in s.list(now,profile_id=profile_id) if x['state']!='authorization_unavailable']
     e=Counter(x['state'] for x in exposures)
-    req=Counter(x['state'] for x in delivery.list() if x['profile_id']==profile_id)
+    requests=[x for x in delivery.list() if x['profile_id']==profile_id]
+    req=Counter(x['state'] for x in requests)
+    from .request_reconciliation import orphaned_requests
+    owned={(profile_id,x['id']) for x in exposures}
+    orphaned=len(orphaned_requests(requests,owned,{profile_id},now=now))
     phone=rows(vault,profile_id,now=now)
     result.update(exposures=dict(e,total=len(exposures),due=sum(x['due'] for x in exposures)),
-                  email_request_states=dict(req),discovery={'tracked':len(watches),'due':sum(x['due'] for x in watches)},
+                  email_request_states=dict(req),request_link_health={'unavailable':orphaned},discovery={'tracked':len(watches),'due':sum(x['due'] for x in watches)},
                   discovery_patterns=dict(patterns),
                   listing_verification=dict(verification),
                   post_claim_followups={k:followups[k] for k in ('scheduled','due','upcoming')},

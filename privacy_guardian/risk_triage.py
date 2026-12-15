@@ -11,6 +11,7 @@ RULES=(
     ('adult_case_reviews','adult_subject_cases',('due',),'Medium',2,'Due adult subject case reviews','Ask the adult subject for an update if permission is current; record locally.'),
     ('observed_recurrence','exposures',('observed_recurrence',),'High',5,'Reappeared listing','Inspect listing; review prior request and eligible follow-up.'),
     ('observed_present','exposures',('observed_present',),'High',4,'Observed listing present','Review evidence and official removal route.'),
+    ('orphaned_request_review','request_link_health',('unavailable',),'High',4,'Linked request exposure unavailable','Reconcile the original request locally; do not resend or assign a new exposure automatically.'),
     ('delivery_uncertain','email_request_states',('delivery_uncertain','manual_review','recurrence'),'High',4,'Unresolved request delivery or response','Reconcile existing request before sending another.'),
     ('identity_review','exposures',('identity_review_required','review_required'),'Medium',3,'Listing needs review','Corroborate identity and current listing before disclosure.'),
     ('pending_requests','email_request_states',('reserved','followup_reserved','smtp_accepted','acknowledged'),'Medium',2,'Request awaiting resolution','Check due reviews and provider response.'),

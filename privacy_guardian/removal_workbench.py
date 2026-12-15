@@ -15,12 +15,19 @@ def snapshot(root,vault,registry,delivery,profile_id,*,now=None):
     now=now or datetime.now(timezone.utc)
     t=stamp(now)
     profile=active_self(vault,profile_id)
+    from .request_reconciliation import orphaned_requests,linked_exposures
+    requests=[r for r in delivery.list() if r['profile_id']==profile_id]
+    owned=linked_exposures(root,vault,requests,now=now,profile_id=profile_id)
+    orphaned={r['id'] for r in orphaned_requests(requests,owned,{profile_id},now=now)}
     rows=[]
-    for r in delivery.list():
+    for r in requests:
         if r['profile_id']!=profile_id:continue
         state=r['state'];when=r['next_review']
         due=state in UNCERTAIN or bool(when and when<=t)
-        if state in UNCERTAIN:
+        if r['id'] in orphaned:
+            due=True;when=r['updated'];rank=0
+            action='Linked exposure unavailable; reconcile original request locally; do not resend'
+        elif state in UNCERTAIN:
             action='Reconcile original request; do not resend';rank=0
         elif state=='completion_claimed':
             action='Review linked listing and actual response';rank=2

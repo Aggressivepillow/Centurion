@@ -44,6 +44,8 @@ class Desk:
             active_self(self.vault,data['profile_id'])
             label=data['procedure_id']
             actions=EMAIL_ACTIONS.get(data['state'],())
+        elif kind=='orphaned_request_review':
+            label='Linked exposure unavailable — reconcile original email request locally; do not resend or reassign'
         elif kind=='listing_review':
             ledger=ExposureLedger(self.root/'exposures.vault',self.vault.key);data=ledger.get(i)
             active_self(self.vault,data['profile_id'])
