@@ -4,34 +4,34 @@
 
 | Item | Reviewed value |
 |---|---|
-| Source commit | b70420817911c12e745cac81f4087f2198eeb601 |
+| Source commit | 51a23cc16f50390cda93147284f682ee01955e8d |
 | Version | 0.68.0 |
-| Desktop run | 49494356982 (success), job 152368514313 |
-| ZIP artifact | 16857771482 |
-| ZIP size | 28,502,514 bytes |
-| ZIP SHA-256 | 08218df99fb697820af9182d57a4d3433b3a1892dc66ae3046325758ed30be8c |
-| Manifest SHA-256 | 2953bd9a000b94b48ecdabcf68462eaf04e318aee43eaae6be138bdfcd3185ee |
+| Desktop run | 49502260321 (success), job 152395423091 |
+| ZIP artifact | 16860792320 |
+| ZIP size | 28,545,141 bytes |
+| ZIP SHA-256 | de23d68431f628221841a5bc2f0515301093794bbdcadf290bca06cec03f3aef |
+| Manifest SHA-256 | 3ebc109fcdd05343ebd7f13841dff19e5df08a1e9b3b629f18bc01f5979510ad |
 | Manifest files | 116, all byte lengths and SHA-256 verified independently; no duplicate or extra ZIP filenames |
 | Native runtime | SQLite 3.55.0 restricted; cryptography 51.0.1 / OpenSSL 4.1.1; Tk 9.0.5; Microsoft CRT 14.51.36247.0 |
-| Separate installer artifact | 16856887512; independently verified SHA256 5028443027a43db9cb7ffac1aa0fcf227822c7aaa607985b296a51568c4ad81f (28,507,352 bytes); all payload files byte-identical to desktop archive |
+| Separate installer artifact | 16861331911; independently verified SHA256 d9f6dbacf9f9b9a5d3d45ba1a7bbc14ff9f6da00bfb98ba75a3f965c64e880db (28,549,979 bytes); all payload files byte-identical to desktop archive |
 
-Artifact: https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49494356982/artifacts/16857771482 . Retention is finite; if missing, do not substitute another archive with these hashes. No Authenticode publisher signature for the app; CI digest verifies identity against independently obtained evidence, not publisher authenticity.
+Artifact: https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49502260321/artifacts/16860792320 . Retention is finite; if missing, do not substitute another archive with these hashes. No Authenticode publisher signature for the app; CI digest verifies identity against independently obtained evidence, not publisher authenticity.
 
 From PowerShell, use the actual downloaded archive path. Stop on any mismatch. Extract only after digest verification and into a fresh directory:
 
 ```powershell
 $zip = (Resolve-Path -LiteralPath '.\PrivacyGuardian-Windows-x64.zip').Path
-$expected = '08218df99fb697820af9182d57a4d3433b3a1892dc66ae3046325758ed30be8c'
+$expected = 'de23d68431f628221841a5bc2f0515301093794bbdcadf290bca06cec03f3aef'
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw 'Archive digest mismatch' }
 $dest = Join-Path $HOME ('PG-synthetic-'+[Guid]::NewGuid().ToString('N'))
 Expand-Archive -LiteralPath $zip -DestinationPath $dest
-if ((Get-FileHash -LiteralPath (Join-Path $dest 'package-manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne '2953bd9a000b94b48ecdabcf68462eaf04e318aee43eaae6be138bdfcd3185ee') { throw 'Manifest digest mismatch' }
+if ((Get-FileHash -LiteralPath (Join-Path $dest 'package-manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne '3ebc109fcdd05343ebd7f13841dff19e5df08a1e9b3b629f18bc01f5979510ad') { throw 'Manifest digest mismatch' }
 ```
 
 From a separately trusted checkout of the reviewed repository with its verified Python environment, run this in the same PowerShell session:
 
 ```powershell
-python -m privacy_guardian.package_integrity verify $dest --expected-commit b70420817911c12e745cac81f4087f2198eeb601 --expected-manifest-sha256 2953bd9a000b94b48ecdabcf68462eaf04e318aee43eaae6be138bdfcd3185ee
+python -m privacy_guardian.package_integrity verify $dest --expected-commit 51a23cc16f50390cda93147284f682ee01955e8d --expected-manifest-sha256 3ebc109fcdd05343ebd7f13841dff19e5df08a1e9b3b629f18bc01f5979510ad
 if ($LASTEXITCODE -ne 0) { throw 'Package verification failed' }
 ```
 
@@ -41,6 +41,10 @@ Do not bypass OS protection or use real identity information. For offline local 
 $testRoot = Join-Path $HOME ('PG-test-data-'+[Guid]::NewGuid().ToString('N'))
 Start-Process -FilePath (Join-Path $dest 'PrivacyGuardian.exe') -ArgumentList @('--root',('"' + $testRoot + '"'))
 ```
+
+## Independent verification and latest audit
+
+Downloaded both exact ZIP artifacts into the review runtime and independently measured their lengths and SHA-256. Both match GitHub-reported digests. Manifest SHA-256 matches CI logs; full source commit matches. All 116 desktop payload hashes and lengths verified, all 83 selected native component records match the payload manifest and exact native extension set. Both archives passed CRC checks, duplicate/case-fold collision, path traversal and symlink checks; installer contains only the identical payload and manage-install.ps1. Installer script SHA-256 cc5aa84c71d9d61a0aa5b6a622f7e78caef11c70301d728e095fb668456ec018; normalized LF Git blob SHA-1 2a8da274baeae4a968331778e24fac92280cbe66 matches source tree deploy/windows/manage-install.ps1 at 51a23cc. Restricted SQLite DLL SHA-256 22b421230425f2b9f86ac7450c79c728bb77a5f83a4e2af228b4fb784222c421. Runtime evidence confirms CPython 3.14.11, stdlib OpenSSL 3.5.10, cryptography 51.0.1 / embedded OpenSSL 4.1.1, SQLite 3.55.0, Tcl/Tk 9.0.5. No binaries executed during independent archive review; native inventory is not independent certificate validation. Application run 49502260308 passed 599 tests; optional browser 49502260313 and synthetic PostgreSQL 49502260396 passed. At comment/documentation-only 111195b, fresh dependency audit 49547190553 passed both Windows and Linux, strict hash and coverage gates and no known vulnerabilities reported in logs; application run 49547190568 passed. This does not supersede the binary source commit or clear native findings.
 
 ## Owner acceptance record (not yet executed)
 
@@ -54,6 +58,7 @@ Record only pass/fail/blocked, test date, application commit, and nonsensitive o
 | A04 | Close, reopen, wrong passphrase | No unintended disclosure; correct passphrase unlocks | Not run locally |
 | A05 | Local discovery enrollment and fictional outcome | Correct scoped reminder/history, no web action | Not run locally |
 | A06 | Fictional adult consent and withdrawal | Scoped local permission only, withdrawal honored | Not run locally |
+| A06b | New private workbenches | Fictional custom URL, account and breach cases; dashboard counts and revocation enforced; no external action | Not run locally |
 | A07 | Encrypted backup inspection | Verified backup; restore inspection only, no overwrite | Not run locally |
 | A07b | Compare operational backup | Pause required; revoked consent and changed request states flagged; tamper rejected; no merge or activation | Not run locally |
 | A08 | Locked scheduled review | Manual trigger succeeds, status reflects local counts | Not run locally |
@@ -66,7 +71,7 @@ Use the existing detailed test instructions below where relevant. The installed 
 
 ## Qualification boundary
 
-CI native DLL provenance gates passed at b704208. The independently verified archive includes the manifest-covered provenance file. All 83 native inventory records match manifest paths, byte lengths and SHA256. Candidate CRT full regression and point-in-time online chain checks passed separately; this does not clear outstanding native advisories, signed release trust, redistribution authorization, runtime promotion or local deployment testing. Optional server containers remain blocked by vulnerability scan findings. Keep live broker actions and real-data acceptance separate. Do not count this checklist or artifact verification as completed owner testing.
+CI native DLL provenance gates passed at 51a23cc. The independently verified archive includes the manifest-covered provenance file. All 83 native inventory records match manifest paths, byte lengths and SHA256. Candidate CRT full regression and point-in-time online chain checks passed separately; this does not clear outstanding native advisories, signed release trust, redistribution authorization, runtime promotion or local deployment testing. Optional server containers remain blocked by vulnerability scan findings. Keep live broker actions and real-data acceptance separate. Do not count this checklist or artifact verification as completed owner testing.
 
 ---
 
