@@ -7,6 +7,7 @@ on:
     branches: [main]
     paths:
       - 'Dockerfile'
+      - 'deploy/postgres/Dockerfile.security-candidate'
       - '.dockerignore'
       - 'requirements*.txt'
       - 'privacy_guardian/web.py'
@@ -22,7 +23,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        target: [dashboard, postgres]
+        target: [dashboard, postgres, postgres-candidate]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -38,6 +39,8 @@ jobs:
           mkdir -p container-audit
           if [ "$TARGET" = dashboard ]; then
             docker build --tag pg-audit:local .
+          elif [ "$TARGET" = postgres-candidate ]; then
+            docker build --file deploy/postgres/Dockerfile.security-candidate --tag pg-audit:local .
           elif [ "$TARGET" = postgres ]; then
             # Read the pinned CI service reference without evaluating YAML as code.
             image=$(python - <<'PY'
@@ -54,6 +57,11 @@ jobs:
             exit 1
           fi
           docker image inspect pg-audit:local --format '{{.Id}}' > container-audit/image-id.txt
+          if [ "$TARGET" = dashboard ]; then
+            # Inspect the actual installed metadata without networking or writable image files.
+            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local /usr/local/bin/python -m pip list --format=json > container-audit/base-python-inventory.json
+            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local /opt/guardian-venv/bin/python -m pip list --format=json > container-audit/runtime-python-inventory.json
+          fi
       - name: Scan OS and library vulnerability inventory
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -88,6 +96,11 @@ jobs:
           results=report.get('Results',[])
           os_results=[r for r in results if r.get('Class')=='os-pkgs' and r.get('Packages')]
           if not os_results:raise SystemExit('No OS package inventory: scan incomplete')
+          # Keep embedded SBOM findings visible; record the provenance for reconciliation.
+          for result in results:
+              for package in result.get('Packages') or []:
+                  if package.get('Name')=='setuptools':
+                      print(json.dumps({'inventory_source':package.get('AnalyzedBy'),'name':package.get('Name'),'version':package.get('Version'),'file_path':package.get('FilePath')},ensure_ascii=True))
           findings=Counter()
           remediation=Counter()
           for result in results:
