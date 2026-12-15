@@ -82,6 +82,12 @@ jobs:
           "Unsigned development build; obtain the digest independently of the extracted bundle." | Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
+          name: PrivacyGuardian-native-inventory-browser
+          path: dist/PrivacyGuardian/native-inventory.json
+          retention-days: 14
+          if-no-files-found: error
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
           name: PrivacyGuardian-Windows-x64-browser
           path: dist/PrivacyGuardian/
           retention-days: 14
