@@ -1666,11 +1666,54 @@ class App:
         for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Identify profiles',self.identify_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Edit addresses',self.edit_addresses),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
             ttk.Button(bar,text=name,command=cmd).pack(side='left',padx=3)
         extra=ttk.Frame(self.profiles);extra.pack(fill='x',pady=4)
+        ttk.Button(extra,text='Consent overview',command=self.show_consent_overview).pack(side='left',padx=4)
         ttk.Button(extra,text='Adult consent / status',command=self.local_consent).pack(side='left',padx=4)
         ttk.Button(extra,text='Adult subject cases',command=self.adult_subject_cases).pack(side='left',padx=4)
         ttk.Button(extra,text='Previous removal history',command=self.provider_history).pack(side='left',padx=4)
         self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)])
         ttk.Label(self.profiles,text='Use fictional data during the pilot. Preserve the wrapped key and encrypted backup separately.').pack(anchor='w',pady=8)
+    def show_consent_overview(self):
+        def show(v):
+            from . import consent_overview as consent
+            dialog=tk.Toplevel(self.w);dialog.title('Friends and family — local consent');dialog.geometry('1160x570')
+            ttk.Label(dialog,text='Profile IDs only. Adult permissions are operator-recorded local attestations, not independently verified legal authority. History and case permissions are separate; no representative external action is enabled.',wraplength=1100).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('Profile ID',300),('Authorization',190),('History permission',155),('History expiry',120),('Case permission',185),('Case expiry',120)])
+            indexed={}
+            info=tk.StringVar()
+            ttk.Label(dialog,textvariable=info,wraplength=1100).pack(anchor='w',padx=10,pady=6)
+            def refresh():
+                indexed.clear();tree.delete(*tree.get_children());info.set('Consent status unavailable')
+                try:
+                    rows=consent.overview(v)
+                    for row in rows:
+                        i=row['id'];indexed[i]={k:val for k,val in row.items() if k!='id'}
+                        tree.insert('','end',iid=i,values=(i,row['authorization'],row['history'],row['history_expires'] or '—',row['cases'],row['cases_expires'] or '—'))
+                    info.set(f"{len(rows)} profiles. Expiring and incomplete adult permissions are shown first. Select an ID to manage it.")
+                except Exception:messagebox.showerror('Consent overview','Unable to load current consent.',parent=dialog)
+            def withdraw(scope):
+                i=self.selected(tree)
+                if i not in indexed:return
+                if not messagebox.askyesno('Withdraw local permission','Withdraw '+('both history and case permissions' if scope=='history_and_cases' else 'case permission only')+' for this selected adult? Stored encrypted records remain, but the withdrawn scopes cannot be read or updated until new consent is recorded. No provider records change.',parent=dialog):return
+                try:consent.withdraw(v,i,scope,expected=indexed[i],confirmed=True);refresh()
+                except Exception:messagebox.showerror('Consent overview','Withdrawal rejected; refresh and verify the selected profile.',parent=dialog)
+            def select_profile():
+                i=self.selected(tree)
+                if not i:return
+                try:
+                    if consent.status(v,i)!=indexed[i]:raise ValueError('Changed')
+                    self.render_profiles(v)
+                    if not self.pt.exists(i):raise ValueError('Unavailable')
+                    self.pt.selection_set(i);self.pt.see(i)
+                    dialog.destroy()
+                except Exception:messagebox.showerror('Consent overview','Profile changed; refresh.',parent=dialog)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
+            ttk.Button(bar,text='Select in identity vault',command=select_profile).pack(side='left',padx=4)
+            ttk.Button(bar,text='Withdraw history + cases',command=lambda:withdraw('history_and_cases')).pack(side='left',padx=4)
+            ttk.Button(bar,text='Withdraw cases only',command=lambda:withdraw('cases_only')).pack(side='left',padx=4)
+            ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
+            dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)
+        self.with_vault(show)
     def adult_subject_cases(self):
         i=self.selected(self.pt)
         if not i:return messagebox.showinfo('Adult cases','Identify and select the adult subject profile first.')

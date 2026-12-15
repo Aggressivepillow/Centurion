@@ -27,6 +27,8 @@ def record_consent(vault,profile_id,*,adult_confirmed=False,subject_confirmed=Fa
         if data['authorization']!='explicit_subject_consent':raise ValueError('Active adult representative profile required')
         prior=data.get('local_consent')
         if prior and today<date.fromisoformat(prior['recorded']):raise ValueError('Consent date predates previous record')
+        # Renewing expired or missing parent permission must not revive a child scope.
+        if consent_state(data,today=today)!='local_only':data.pop('case_consent',None)
         consent={'recorded':today.isoformat(),'expires':(today+timedelta(days=90)).isoformat(),'scope':'local_history_only','attestation':'operator_records_adult_subject_permission'}
         data['local_consent']=consent
         return dict(consent)
