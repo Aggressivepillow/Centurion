@@ -21,6 +21,7 @@ on:
       - 'scripts/scheduled_review_fixture.py'
       - 'scripts/benchmark-windows-executable.ps1'
       - 'scripts/inventory-windows-native.ps1'
+      - 'scripts/native_pe_imports.py'
       - 'scripts/test-windows-install-lifecycle.ps1'
       - 'scripts/install_lifecycle_fixture.py'
 permissions:
@@ -83,6 +84,8 @@ jobs:
           python -m privacy_guardian.build_sbom dist/PrivacyGuardian/build-sbom.cdx.json --commit $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw "SBOM generation failed" }
           ./scripts/inventory-windows-native.ps1 -PackageRoot dist/PrivacyGuardian -SourceCommit $env:GITHUB_SHA
+          python -m scripts.native_pe_imports dist/PrivacyGuardian $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Native import inventory failed' }
           python -m privacy_guardian.package_integrity create dist/PrivacyGuardian $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw "Manifest generation failed" }
           python -m privacy_guardian.package_integrity verify dist/PrivacyGuardian --expected-commit $env:GITHUB_SHA
