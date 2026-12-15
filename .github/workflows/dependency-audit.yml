@@ -9,6 +9,7 @@ on:
       - 'privacy_guardian/__init__.py'
       - 'requirements*.txt'
       - 'privacy_guardian/build_sbom.py'
+      - 'privacy_guardian/dependency_hashes.py'
       - '.github/workflows/dependency-audit.yml'
 permissions:
   contents: read
@@ -40,13 +41,20 @@ jobs:
             audit_python=.audit-env/bin/python
           fi
           echo "AUDIT_PYTHON=$audit_python" >> "$GITHUB_ENV"
-          "$audit_python" -m pip install --upgrade 'pip==26.3.1'
-          "$audit_python" -m pip install -r requirements-dev.txt -r requirements-build.txt -r requirements-browser.txt -r requirements-postgres.txt
+          mkdir -p audit-results
+          "$audit_python" -m pip install --only-binary=:all: --force-reinstall --report audit-results/pip-install.json 'pip==26.3.1'
+          "$audit_python" -m pip install --only-binary=:all: --report audit-results/project-install.json -r requirements-dev.txt -r requirements-build.txt -r requirements-browser.txt -r requirements-postgres.txt
           "$audit_python" -m pip check
           mkdir -p audit-results
           "$audit_python" -m pip freeze --all > audit-results/resolved.txt
           "$audit_python" -m pip list --format=json > audit-results/installed.json
           "$audit_python" -m privacy_guardian.build_sbom audit-results/environment.cdx.json --commit "$GITHUB_SHA"
+      - name: Generate and verify platform hash-lock candidate
+        shell: bash
+        run: |
+          "$AUDIT_PYTHON" -m privacy_guardian.dependency_hashes audit-results/installed.json audit-results/candidate-hashes.txt audit-results/pip-install.json audit-results/project-install.json
+          "$AUDIT_PYTHON" -m pip download --only-binary=:all: --no-deps --require-hashes -r audit-results/candidate-hashes.txt --dest .audit-wheelhouse
+          "$AUDIT_PYTHON" -m pip install --dry-run --ignore-installed --no-index --find-links .audit-wheelhouse --only-binary=:all: --no-deps --require-hashes -r audit-results/candidate-hashes.txt
       - name: Audit resolved environment
         shell: bash
         run: |
