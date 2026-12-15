@@ -7,12 +7,14 @@ on:
       - '.github/workflows/windows-vc-runtime-candidate.yml'
       - 'scripts/test-windows-vc-runtime-candidate.ps1'
       - 'privacy_guardian/loaded_native_evidence.py'
+      - 'scripts/test-windows-vc-full-regression.ps1'
+      - 'scripts/vc_runtime_regression.py'
 permissions:
   contents: read
 jobs:
   comparison:
     runs-on: windows-latest
-    timeout-minutes: 25
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -48,6 +50,10 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Manifest failed' }
           $hash=(Get-FileHash -LiteralPath dist/PrivacyGuardian/package-manifest.json -Algorithm SHA256).Hash.ToLowerInvariant()
           ./scripts/test-windows-vc-runtime-candidate.ps1 -PackageRoot dist/PrivacyGuardian -EvidenceRoot vc-candidate-evidence -ExpectedCommit $env:GITHUB_SHA -ExpectedManifest $hash -MeasureLoadedModules
+      - name: Full Windows regression under measured candidate CRT and restricted SQLite
+        shell: pwsh
+        run: |
+          ./scripts/test-windows-vc-full-regression.ps1 -PackageRoot dist/PrivacyGuardian -EvidenceRoot vc-candidate-evidence
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:
