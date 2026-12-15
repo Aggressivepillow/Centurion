@@ -23,6 +23,16 @@ def collect():
         if version!=sqlite3.sqlite_version or not source or not options or trusted!=(0,) or secure!=(1,):
             raise ValueError('SQLite runtime evidence or required controls unavailable')
     tcl=tkinter.Tcl()
+    tk_patchlevel=None
+    # Windows build qualification runs in an interactive runner session.
+    # Keep the Linux source regression headless.
+    if sys.platform=='win32':
+        window=tkinter.Tk()
+        try:
+            window.withdraw()
+            tk_patchlevel=str(window.tk.call('package','provide','Tk'))
+            if not tk_patchlevel:raise ValueError('Tk runtime version unavailable')
+        finally:window.destroy()
     return {'format':'PG-RUNTIME-EVIDENCE-1','frozen':bool(getattr(sys,'frozen',False)),
             'python':platform.python_version(),'machine':platform.machine(),
             'sqlite':{'version':version,'source_id':source,'compile_options':options,
@@ -31,6 +41,7 @@ def collect():
             'cryptography_openssl':backend.openssl_version_text(),
             'zlib_runtime':zlib.ZLIB_RUNTIME_VERSION,'zlib_compile':zlib.ZLIB_VERSION,
             'tcl_runtime':str(tcl.call('info','patchlevel')),'tk_compile_version':str(tkinter.TkVersion),
+            'tk_runtime_patchlevel':tk_patchlevel,
             'advisory_review_complete':False}
 
 def write(destination):
