@@ -1282,6 +1282,7 @@ class App:
         checks=ttk.Frame(self.planning);checks.pack(fill='x',pady=4)
         ttk.Button(checks,text='Verify original listing',command=self.verify_original_listing).pack(side='left',padx=4)
         ttk.Button(checks,text='Post-claim follow-ups',command=self.show_post_claim_followups).pack(side='left',padx=4)
+        ttk.Button(checks,text='Profile follow-ups',command=self.show_profile_followups).pack(side='left',padx=4)
         ttk.Button(checks,text='Scheduled verification enrollment',command=self.manage_verification_enrollment).pack(side='left',padx=4)
         self.refresh_pause_status()
     def manage_verification_enrollment(self):
@@ -1321,6 +1322,58 @@ class App:
             ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
             refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(run)
+    def show_profile_followups(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Profile follow-ups','Select an active self profile first.')
+        def show(v):
+            from .removal_workbench import snapshot
+            dialog=tk.Toplevel(self.w);dialog.title('Profile removal follow-ups');dialog.geometry('1160x610')
+            ttk.Label(dialog,text='Email requests, tracked broker forms and exact-listing checks for the selected self profile. Related rows can overlap. Local review dates are not legal deadlines or proof of removal. No sending or external visits from this screen.',wraplength=1100).pack(anchor='w',padx=10,pady=8)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',padx=10,pady=4)
+            due=tk.BooleanVar(value=True)
+            info=tk.StringVar()
+            ttk.Label(bar,textvariable=info).pack(side='right')
+            tree=self.tree(dialog,[('Type',160),('Target / procedure',220),('State',215),('Review UTC',220),('Suggested next action',330)])
+            indexed={}
+            def refresh():
+                indexed.clear();tree.delete(*tree.get_children());info.set('Unavailable')
+                try:
+                    data=snapshot(self.core.root,v,self.core.registry,self.core.delivery,profile)
+                    for n,row in enumerate(data['rows']):
+                        if due.get() and not row['due']:continue
+                        key=str(n);indexed[key]=row
+                        tree.insert('','end',iid=key,values=(row['kind'].replace('_',' '),row['label'],row['state'].replace('_',' '),row['review_at'] or ('Needs review' if row['due'] else '—'),row['next_action']))
+                    info.set(f"{data['due_rows']} due / {len(data['rows'])} tracked review rows")
+                except Exception:messagebox.showerror('Profile follow-ups','Local records or authorization unavailable.',parent=dialog)
+            ttk.Checkbutton(bar,text='Due only',variable=due,command=refresh).pack(side='left')
+            ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
+            def open_tracker():
+                row=indexed.get(self.selected(tree))
+                if not row:return
+                try:
+                    fresh=snapshot(self.core.root,v,self.core.registry,self.core.delivery,profile)
+                    if row not in fresh['rows']:raise ValueError('Task changed')
+                    if row['kind']=='email_request':
+                        self.navigate('delivery');self.refresh_delivery()
+                        if not self.dt.exists(row['id']):raise ValueError('Request unavailable')
+                        self.dt.selection_set(row['id']);self.dt.see(row['id'])
+                    elif row['kind']=='exact_listing':
+                        # No implicit visit or verification: only select the original tracker.
+                        self.navigate('planning');self.render_plan(v)
+                        if not self.plan_tree.exists(row['id']):raise ValueError('Listing unavailable')
+                        self.plan_tree.selection_set(row['id']);self.plan_tree.see(row['id'])
+                    else:
+                        self.navigate('privacy_services');self.render_service_cases(v)
+                        if not self.st.exists(row['id']):raise ValueError('Case unavailable')
+                        self.st.selection_set(row['id']);self.st.see(row['id'])
+                    dialog.destroy()
+                except Exception:
+                    messagebox.showerror('Profile follow-ups','Task changed or is unavailable. Refresh first.',parent=dialog)
+            footer=ttk.Frame(dialog);footer.pack(fill='x',pady=8)
+            ttk.Button(footer,text='Select in original tracker',command=open_tracker).pack(side='left',padx=8)
+            ttk.Button(footer,text='Close',command=dialog.destroy).pack(side='right',padx=8)
+            dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)
+        self.with_vault(show)
     def show_post_claim_followups(self):
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Follow-ups','Select your active self profile in Identity vault first.')
