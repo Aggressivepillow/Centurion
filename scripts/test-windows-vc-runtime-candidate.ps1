@@ -52,11 +52,36 @@ function Inspect-Signer([string]$Path,[string]$Role) {
         offline_chain_built=$chainBuilt; offline_chain_status=$chainStatus; chain=$chainRows
     }
 }
-function Read-Verified([string]$p) {
+# Exact observed candidate pair, restricted to this diagnostic. No general publisher expansion.
+$pins=@{
+    'vcruntime140.dll'='eb1ee979bf02324712346e5bdbfc59c785388bc50d18cc2688aae4b0734915a0'
+    'vcruntime140_1.dll'='a14b4a42a2c6df04d6d53a8340816023d953406f7f3d94996c7cab30c414ff63'
+}
+function Read-Verified([string]$p,[bool]$isCandidate=$false) {
     $s=Get-AuthenticodeSignature -LiteralPath $p
     if ($s.Status -ne 'Valid' -or $null -eq $s.SignerCertificate) { throw "Untrusted runtime: $p" }
     $n=$s.SignerCertificate.GetNameInfo([Security.Cryptography.X509Certificates.X509NameType]::SimpleName,$false)
-    if ($n -cnotin @('Microsoft Corporation','Microsoft Windows')) { throw 'Unexpected runtime signer' }
+    if ($isCandidate) {
+        $name=[IO.Path]::GetFileName($p).ToLowerInvariant()
+        $digest=(Get-FileHash -LiteralPath $p -Algorithm SHA256).Hash.ToLowerInvariant()
+        if (-not $pins.ContainsKey($name) -or $digest -cne $pins[$name] -or (Read-Version $p) -ne [version]'14.52.37029.0') { throw 'Unreviewed candidate binary' }
+        if ($n -cne 'Microsoft Windows Software Compatibility Publisher' -or $s.SignerCertificate.Thumbprint -cne 'FD696F80D310D74E24DCE1F5120B8C00C67DE42A' -or [string]$s.SignatureType -cne 'Authenticode') { throw 'Unexpected candidate certificate' }
+        if ($s.SignerCertificate.Issuer -cne 'CN=Microsoft Windows Third Party Component CA 2013, O=Microsoft Corporation, L=Redmond, S=Washington, C=US') { throw 'Unexpected candidate issuer' }
+        $chain=[Security.Cryptography.X509Certificates.X509Chain]::new()
+        try {
+            $chain.ChainPolicy.RevocationMode=[Security.Cryptography.X509Certificates.X509RevocationMode]::Offline
+            $chain.ChainPolicy.UrlRetrievalTimeout=[TimeSpan]::FromSeconds(5)
+            $built=$chain.Build($s.SignerCertificate)
+            $elements=@($chain.ChainElements | ForEach-Object { $_.Certificate.Thumbprint })
+            if ($elements.Count -ne 3 -or $elements[0] -cne 'FD696F80D310D74E24DCE1F5120B8C00C67DE42A' -or $elements[1] -cne '2F5540201B5799E6A3E2131C3D05753D23879FE0' -or $elements[2] -cne '8F43288AD272F3103B6FB1428485EA3014C0BCFE') { throw 'Unexpected candidate certificate chain' }
+            # The existing valid Windows Authenticode check is mandatory. Supplementary offline chain
+            # retrieval may lack revocation information; reject all other chain errors. No release approval.
+            $allowed=[Security.Cryptography.X509Certificates.X509ChainStatusFlags]::RevocationStatusUnknown -bor [Security.Cryptography.X509Certificates.X509ChainStatusFlags]::OfflineRevocation
+            foreach ($status in $chain.ChainStatus) {
+                if (($status.Status -band (-bnot $allowed)) -ne 0) { throw "Unexpected certificate chain error: $($status.Status)" }
+            }
+        } finally { $chain.Dispose() }
+    } elseif ($n -cnotin @('Microsoft Corporation','Microsoft Windows')) { throw 'Unexpected baseline runtime signer' }
     $stream=[IO.File]::OpenRead($p)
     try {
         $reader=[IO.BinaryReader]::new($stream)
@@ -114,7 +139,7 @@ try {
         $new=Join-Path $selected $name
         $target=Join-Path $candidate $row.path
         $before=Read-Verified $old
-        $after=Read-Verified $new
+        $after=Read-Verified $new $true
         if ($before.sha256 -cne $row.sha256 -or [version]$after.version -lt $minimum) { throw 'Runtime identity/version mismatch' }
         Copy-Item -LiteralPath $new -Destination $target -Force
         if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash.ToLowerInvariant() -cne $after.sha256) { throw 'Copy mismatch' }
