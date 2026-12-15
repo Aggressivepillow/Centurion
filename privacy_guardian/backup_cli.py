@@ -7,6 +7,8 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from .backup_set import create_backup,verify_backup,recover_inspection
 
+from .recovery_comparison import compare_recovery
+
 def main():
     p=argparse.ArgumentParser()
     sub=p.add_subparsers(dest='cmd',required=True)
@@ -14,6 +16,7 @@ def main():
     c.add_argument('--include-operations',action='store_true',help='Include sensitive, not separately encrypted operational metadata; use encrypted storage')
     v=sub.add_parser('verify');v.add_argument('backup',type=Path)
     r=sub.add_parser('recover');r.add_argument('backup',type=Path);r.add_argument('destination',type=Path)
+    q=sub.add_parser('compare');q.add_argument('backup',type=Path);q.add_argument('current',type=Path)
     a=p.parse_args()
     try:
         secret=getpass.getpass('Vault passphrase: ')
@@ -22,6 +25,10 @@ def main():
             if a.include_operations and input('Operational ledgers are not separately encrypted. Use encrypted storage. Type INCLUDE to confirm: ')!='INCLUDE':return
             result=create_backup(a.root,a.destination,secret,include_operations=a.include_operations)
         elif a.cmd=='verify':result=verify_backup(a.backup,secret)
+        elif a.cmd=='compare':
+            if input('Close all instances and stop scheduled reviews. Type COMPARE: ')!='COMPARE':return
+            current_secret=getpass.getpass('Current reference vault passphrase: ')
+            result=compare_recovery(a.backup,a.current,secret,current_secret)
         else:
             if input('Inspection-only recovery into a NEW folder. Type RECOVER: ')!='RECOVER':return
             result=recover_inspection(a.backup,a.destination,secret)

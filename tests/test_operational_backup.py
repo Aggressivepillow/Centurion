@@ -52,3 +52,35 @@ class OperationalBackupTests(unittest.TestCase):
         with (backup/'delivery.db').open('ab') as f:f.write(b'tampered')
         with self.assertRaises(ValueError):recover_inspection(backup,self.base/'inspection',self.secret)
         self.assertFalse((self.base/'inspection').exists())
+
+    def test_recovery_comparison_is_read_only_and_never_authorizes(self):
+        from privacy_guardian.recovery_comparison import compare_recovery
+        backup=self.base/'backup'
+        info=create_backup(self.root,backup,self.secret,include_operations=True)
+        before={n:digest(self.root/n) for n in info['files']}
+        saved={n:digest(backup/n) for n in info['files']}
+        result=compare_recovery(backup,self.root,self.secret,self.secret)
+        self.assertFalse(result['activation_authorized'])
+        self.assertTrue(result['current_consent_review_required'])
+        self.assertTrue(result['request_reconciliation_required'])
+        for n in self.names:self.assertEqual(result['members'][n],'unchanged')
+        self.assertEqual(before,{n:digest(self.root/n) for n in info['files']})
+        self.assertEqual(saved,{n:digest(backup/n) for n in info['files']})
+        self.v.put({'legal_name':'Second Synthetic Owner'},'self')
+        result=compare_recovery(backup,self.root,self.secret,self.secret)
+        self.assertTrue(result['differences_detected'])
+        self.assertEqual(result['members']['identity.vault'],'different')
+        self.assertFalse(result['activation_authorized'])
+    def test_comparison_rejects_legacy_and_inspection_reference(self):
+        from privacy_guardian.recovery_comparison import compare_recovery
+        legacy=self.base/'legacy'
+        create_backup(self.root,legacy,self.secret)
+        with self.assertRaises(ValueError):compare_recovery(legacy,self.root,self.secret,self.secret)
+        backup=self.base/'backup'
+        create_backup(self.root,backup,self.secret,include_operations=True)
+        recovered=self.base/'inspection'
+        recover_inspection(backup,recovered,self.secret)
+        with self.assertRaises(ValueError):compare_recovery(backup,recovered,self.secret,self.secret)
+        with self.assertRaises(ValueError):compare_recovery(backup,backup,self.secret,self.secret)
+        (self.root/'delivery.db-wal').touch()
+        with self.assertRaises(ValueError):compare_recovery(backup,self.root,self.secret,self.secret)
