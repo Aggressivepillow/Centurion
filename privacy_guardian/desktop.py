@@ -2044,12 +2044,17 @@ def main():
     parser.add_argument('--service-review-once',action='store_true')
     parser.add_argument('--dpapi-smoke-test',action='store_true')
     parser.add_argument('--runtime-evidence',type=Path)
+    parser.add_argument('--loaded-native-evidence',type=Path)
     parser.add_argument('--sqlite-candidate-fixture',choices=['create','upgrade','rollback','verify'])
     parser.add_argument('--version',action='version',version=__version__)
     a=parser.parse_args()
     if a.sqlite_candidate_fixture is not None:
         from .sqlite_candidate import fixture
         fixture(a.root,a.sqlite_candidate_fixture)
+        return
+    if a.loaded_native_evidence is not None:
+        from .loaded_native_evidence import write
+        write(a.loaded_native_evidence)
         return
     if a.runtime_evidence is not None:
         from .runtime_evidence import write

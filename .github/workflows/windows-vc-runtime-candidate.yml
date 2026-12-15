@@ -6,13 +6,13 @@ on:
     paths:
       - '.github/workflows/windows-vc-runtime-candidate.yml'
       - 'scripts/test-windows-vc-runtime-candidate.ps1'
+      - 'privacy_guardian/loaded_native_evidence.py'
 permissions:
   contents: read
-  actions: read
 jobs:
   comparison:
     runs-on: windows-latest
-    timeout-minutes: 15
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
@@ -21,19 +21,33 @@ jobs:
         with:
           python-version: '3.14.11'
           architecture: x64
-      - name: Retrieve exact previously qualified package
-        shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          gh run download 49473592617 --repo Aggressivepillow/privacy-guardian --name PrivacyGuardian-Windows-x64 --dir reviewed-payload
-          if ($LASTEXITCODE -ne 0) { throw 'Reviewed artifact unavailable' }
-          python -m privacy_guardian.package_integrity verify reviewed-payload --expected-commit d081b1f3153f84caf21cc1686bed5f4b99b36e53 --expected-manifest-sha256 17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662
-          if ($LASTEXITCODE -ne 0) { throw 'Reviewed artifact integrity failed' }
-      - name: Qualify separate app-local runtime candidate
+      - name: Install from verified Windows wheel baseline
         shell: pwsh
         run: |
-          ./scripts/test-windows-vc-runtime-candidate.ps1 -PackageRoot reviewed-payload -EvidenceRoot vc-candidate-evidence
+          python -m venv .build-env
+          $py = ".\.build-env\Scripts\python.exe"
+          & $py -m pip download --only-binary=:all: --no-deps --require-hashes -r requirements-lock-windows.txt --dest .verified-wheels
+          if ($LASTEXITCODE -ne 0) { throw 'Wheel verification failed' }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: --upgrade 'pip==26.3.1'
+          if ($LASTEXITCODE -ne 0) { throw 'Pip installation failed' }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-build.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Offline installation failed' }
+          (Resolve-Path .build-env/Scripts).Path | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Check resolved dependencies
+        run: python -m pip check
+      - run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name PrivacyGuardian --add-data "privacy_guardian/data:privacy_guardian/data" desktop_entry.py
+      - name: Package verified restricted SQLite runtime
+        shell: pwsh
+        run: |
+          ./scripts/package-sqlite-restricted.ps1
+      - name: Prepare manifest-bound diagnostic baseline
+        shell: pwsh
+        run: |
+          ./scripts/inventory-windows-native.ps1 -PackageRoot dist/PrivacyGuardian -SourceCommit $env:GITHUB_SHA
+          python -m privacy_guardian.package_integrity create dist/PrivacyGuardian $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Manifest failed' }
+          $hash=(Get-FileHash -LiteralPath dist/PrivacyGuardian/package-manifest.json -Algorithm SHA256).Hash.ToLowerInvariant()
+          ./scripts/test-windows-vc-runtime-candidate.ps1 -PackageRoot dist/PrivacyGuardian -EvidenceRoot vc-candidate-evidence -ExpectedCommit $env:GITHUB_SHA -ExpectedManifest $hash -MeasureLoadedModules
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         if: always()
         with:

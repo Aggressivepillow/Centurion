@@ -1,6 +1,9 @@
 # CI-only synthetic qualification; never install a redistributable or publish a candidate executable.
 [CmdletBinding()]
-param([Parameter(Mandatory)][string]$PackageRoot,[Parameter(Mandatory)][string]$EvidenceRoot)
+param([Parameter(Mandatory)][string]$PackageRoot,[Parameter(Mandatory)][string]$EvidenceRoot,
+    [ValidatePattern('^[a-f0-9]{40}$')][string]$ExpectedCommit='d081b1f3153f84caf21cc1686bed5f4b99b36e53',
+    [ValidatePattern('^[a-f0-9]{64}$')][string]$ExpectedManifest='17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662',
+    [switch]$MeasureLoadedModules)
 $ErrorActionPreference='Stop'
 Set-StrictMode -Version Latest
 if ($env:GITHUB_ACTIONS -ne 'true' -or $env:RUNNER_OS -ne 'Windows') { throw 'Windows CI only' }
@@ -8,6 +11,8 @@ $root=(Resolve-Path -LiteralPath $PackageRoot).Path
 if (Test-Path -LiteralPath $EvidenceRoot) { throw 'Fresh evidence directory required' }
 $null=New-Item -ItemType Directory -Path $EvidenceRoot
 $evidence=(Resolve-Path -LiteralPath $EvidenceRoot).Path
+python -m privacy_guardian.package_integrity verify $root --expected-commit $ExpectedCommit --expected-manifest-sha256 $ExpectedManifest
+if ($LASTEXITCODE -ne 0) { throw 'Baseline verification failed' }
 $inventory=Get-Content -LiteralPath (Join-Path $root 'native-inventory.json') -Raw | ConvertFrom-Json
 $minimum=[version]'14.52.37025.0'
 $vswhere=Join-Path ${env:ProgramFiles(x86)} 'Microsoft Visual Studio/Installer/vswhere.exe'
@@ -153,15 +158,24 @@ try {
     Run-Checked $candidateExe @('--runtime-evidence',('"'+$candidateEvidence+'"'))
     python -c "import json,sys; assert json.load(open(sys.argv[1],encoding='utf-8'))==json.load(open(sys.argv[2],encoding='utf-8'))" $baseEvidence $candidateEvidence
     if ($LASTEXITCODE -ne 0) { throw 'Unexpected measured runtime difference' }
+    if ($MeasureLoadedModules) {
+        foreach ($pair in @(@($baseExe,$root,'baseline'),@($candidateExe,$candidate,'candidate'))) {
+            $output=Join-Path $evidence ($pair[2]+'-loaded-native.json')
+            Run-Checked $pair[0] @('--loaded-native-evidence',('"'+$output+'"'))
+            Get-Content -LiteralPath $output
+            python -c "import json,sys,hashlib; from pathlib import Path; from privacy_guardian.loaded_native_evidence import NAMES,verify; root=Path(sys.argv[1])/'_internal'; verify(json.load(open(sys.argv[2],encoding='utf-8')),{name:hashlib.sha256((root/name).read_bytes()).hexdigest() for name in NAMES})" $pair[1] $output
+            if ($LASTEXITCODE -ne 0) { throw 'Actual loaded module verification failed' }
+        }
+    }
     Run-Checked $candidateExe @('--smoke-test')
     Run-Checked $candidateExe @('--dpapi-smoke-test')
     Run-Checked $baseExe @('--sqlite-candidate-fixture','create','--root',('"'+$fixture+'"'))
     Run-Checked $candidateExe @('--sqlite-candidate-fixture','upgrade','--root',('"'+$fixture+'"'))
     Run-Checked $baseExe @('--sqlite-candidate-fixture','rollback','--root',('"'+$fixture+'"'))
     Run-Checked $candidateExe @('--sqlite-candidate-fixture','verify','--root',('"'+$fixture+'"'))
-    python -m privacy_guardian.package_integrity verify $root --expected-commit d081b1f3153f84caf21cc1686bed5f4b99b36e53 --expected-manifest-sha256 17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662
+    python -m privacy_guardian.package_integrity verify $root --expected-commit $ExpectedCommit --expected-manifest-sha256 $ExpectedManifest
     if ($LASTEXITCODE -ne 0) { throw 'Baseline changed' }
-    $result=[ordered]@{format='PG-VC-CANDIDATE-1';minimum_version=[string]$minimum;source_directory=$selected;components=$rows;synthetic_roundtrip_passed=$true;installer_executed=$false;production_approved=$false;advisory_review_complete=$false;scope='Signed app-local toolchain DLLs, static file identities and synthetic smoke only; actual loaded module paths not measured.'}
+    $result=[ordered]@{format='PG-VC-CANDIDATE-1';minimum_version=[string]$minimum;source_directory=$selected;components=$rows;synthetic_roundtrip_passed=$true;installer_executed=$false;production_approved=$false;advisory_review_complete=$false;loaded_module_verification_passed=[bool]$MeasureLoadedModules;scope='Signed app-local toolchain DLLs and synthetic smoke; loaded module evidence only when explicitly requested.'}
     $result | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $evidence 'result.json') -Encoding utf8
     Get-Content -LiteralPath (Join-Path $evidence 'result.json')
 } finally {
