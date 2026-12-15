@@ -118,6 +118,10 @@ jobs:
           from collections import Counter
           from pathlib import Path
           root=Path('container-audit')
+          if not (root/'image-id.txt').is_file() or not (root/'report.json').is_file():
+              with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a',encoding='utf-8') as out:
+                  out.write('## Container vulnerability audit\n\nIncomplete build or scan evidence. No security clearance. Inspect earlier workflow steps.\n')
+              raise SystemExit('Container audit incomplete: missing image identity or scan report')
           image_id=(root/'image-id.txt').read_text().strip()
           if not re.fullmatch(r'sha256:[0-9a-f]{64}',image_id):
               raise SystemExit('Invalid image identity')

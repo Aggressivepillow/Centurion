@@ -8,7 +8,19 @@ fi
 context="$(realpath "$1")"
 evidence="$(realpath "$2")"
 work="$(mktemp -d)"
-trap 'rm -rf "$work"' EXIT
+# Go deliberately makes extracted module cache directories read-only.
+# Restore owner write permission only in this isolated cache, after compilation.
+cleanup() {
+    local status=$?
+    trap - EXIT
+    if [[ -d "$work/modules" ]]; then
+        chmod -R u+w "$work/modules" || exit 1
+    fi
+    cd /
+    rm -rf -- "$work" || exit 1
+    exit "$status"
+}
+trap cleanup EXIT
 commit=29b939aa5bd4dc588af765b8248f6e39150d2565
 go_sha=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91
 curl --fail --show-error --silent --location --proto '=https' --proto-redir '=https' --max-time 180 https://go.dev/dl/go1.27.5.linux-amd64.tar.gz -o "$work/go.tar.gz"
