@@ -14,6 +14,7 @@ on:
       - '.github/workflows/windows-build.yml'
       - 'deploy/windows/manage-install.ps1'
       - 'scripts/benchmark-windows-executable.ps1'
+      - 'scripts/inventory-windows-native.ps1'
 permissions:
   contents: read
 jobs:
@@ -68,6 +69,7 @@ jobs:
           python -m pip freeze | Set-Content -Encoding utf8 dist/PrivacyGuardian/build-dependencies.txt
           python -m privacy_guardian.build_sbom dist/PrivacyGuardian/build-sbom.cdx.json --commit $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw "SBOM generation failed" }
+          ./scripts/inventory-windows-native.ps1 -PackageRoot dist/PrivacyGuardian -SourceCommit $env:GITHUB_SHA
           python -m privacy_guardian.package_integrity create dist/PrivacyGuardian $env:GITHUB_SHA
           if ($LASTEXITCODE -ne 0) { throw "Manifest generation failed" }
           python -m privacy_guardian.package_integrity verify dist/PrivacyGuardian --expected-commit $env:GITHUB_SHA
