@@ -36,7 +36,9 @@ jobs:
           if ($LASTEXITCODE -ne 0) { throw 'Wheel verification failed' }
           & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: --upgrade 'pip==26.3.1'
           if ($LASTEXITCODE -ne 0) { throw 'Pip installation failed' }
-          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-build.txt -r requirements-browser.txt
+          $requirements=@('-r','requirements-build.txt')
+          if ('${{ matrix.edition }}' -eq 'browser') { $requirements+=@('-r','requirements-browser.txt') }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: @requirements
           if ($LASTEXITCODE -ne 0) { throw 'Offline installation failed' }
           (Resolve-Path .build-env/Scripts).Path | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - name: Check resolved dependencies

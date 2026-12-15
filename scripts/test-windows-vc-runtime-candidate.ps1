@@ -202,8 +202,26 @@ try {
             New-Item -ItemType Directory -Path $bundle | Out-Null
             Copy-Item -LiteralPath deploy/windows/manage-install.ps1 -Destination $bundle
             Copy-Item -LiteralPath $candidate -Destination (Join-Path $bundle 'payload') -Recurse
-            ./scripts/test-windows-install-lifecycle.ps1 -Bundle $bundle -SourceCommit $ExpectedCommit
+            # The scheduler fixture requires an absent default data root;
+            # the installer lifecycle fixture requires an existing empty root.
+            # Run the scheduler first, then create only a directory owned by this test.
+            $lifecycleRoot=Join-Path $HOME '.privacy-guardian'
+            if (Test-Path -LiteralPath $lifecycleRoot) { throw 'Expected absent disposable runner data root before lifecycle qualification' }
             if (-not $BrowserEdition) { ./scripts/test-windows-scheduled-review.ps1 -Executable $candidateExe }
+            if (Test-Path -LiteralPath $lifecycleRoot) { throw 'Scheduler did not leave fresh runner state' }
+            $createdLifecycleRoot=$false
+            try {
+                New-Item -ItemType Directory -Path $lifecycleRoot -ErrorAction Stop | Out-Null
+                $createdLifecycleRoot=$true
+                ./scripts/test-windows-install-lifecycle.ps1 -Bundle $bundle -SourceCommit $ExpectedCommit
+            } finally {
+                if ($createdLifecycleRoot) {
+                    # Do not recursively remove an unexpected or nonempty data root.
+                    $remaining=@(Get-ChildItem -LiteralPath $lifecycleRoot -Force)
+                    if ($remaining.Count -ne 0) { throw 'Installer lifecycle left unexpected fixture data' }
+                    Remove-Item -LiteralPath $lifecycleRoot -ErrorAction Stop
+                }
+            }
             $edition=if ($BrowserEdition) { 'browser' } else { 'desktop' }
             ./scripts/benchmark-windows-executable.ps1 -Executable $candidateExe -Edition $edition -SourceCommit $ExpectedCommit -OutputPath (Join-Path $evidence 'combined-performance.json')
             Copy-Item -LiteralPath (Join-Path $candidate 'native-inventory.json') -Destination (Join-Path $evidence 'combined-native-inventory.json')
@@ -218,7 +236,7 @@ try {
     Run-Checked $candidateExe @('--sqlite-candidate-fixture','verify','--root',('"'+$fixture+'"'))
     python -m privacy_guardian.package_integrity verify $root --expected-commit $ExpectedCommit --expected-manifest-sha256 $ExpectedManifest
     if ($LASTEXITCODE -ne 0) { throw 'Baseline changed' }
-    $result=[ordered]@{format='PG-VC-CANDIDATE-1';minimum_version=[string]$minimum;source_directory=$selected;components=$rows;synthetic_roundtrip_passed=$true;installer_executed=$false;production_approved=$false;advisory_review_complete=$false;loaded_module_verification_passed=[bool]$MeasureLoadedModules;scope='Signed app-local toolchain DLLs and synthetic smoke; loaded module evidence only when explicitly requested.'}
+    $result=[ordered]@{format='PG-VC-CANDIDATE-1';minimum_version=[string]$minimum;source_directory=$selected;components=$rows;synthetic_roundtrip_passed=$true;installer_executed=[bool]$IntegratedQualification;production_approved=$false;advisory_review_complete=$false;loaded_module_verification_passed=[bool]$MeasureLoadedModules;scope='Signed app-local toolchain DLLs and synthetic smoke; loaded module evidence only when explicitly requested.'}
     $result | ConvertTo-Json -Depth 8 | Set-Content -LiteralPath (Join-Path $evidence 'result.json') -Encoding utf8
     Get-Content -LiteralPath (Join-Path $evidence 'result.json')
 } finally {
