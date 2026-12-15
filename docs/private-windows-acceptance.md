@@ -1,37 +1,37 @@
 # Current synthetic acceptance baseline — December 15, 2026 UTC
 
-**Use this reference instead of the older 3aa37e2, 51a23cc and 113b465 references.** This is a verified development baseline for a disposable Windows account or VM with fictional data only, not approval to deploy real identity data. The standard build still uses Microsoft CRT 14.51.36247.0. Candidate 14.52.37029.0 passed loaded-module and full synthetic regression qualification at d4b1ba2; promotion and redistribution authorization remain outstanding. Replace this reference explicitly once the selected new Windows package has passed the required gates. No need to install a paid service.
+**Use this reference instead of the older 872a083, 3aa37e2, 51a23cc and 113b465 references.** This is a verified development baseline for a disposable Windows account or VM with fictional data only, not approval to deploy real identity data. The standard build still uses Microsoft CRT 14.51.36247.0. Candidate 14.52.37029.0 passed loaded-module and full synthetic regression qualification at d4b1ba2; promotion and redistribution authorization remain outstanding. Replace this reference explicitly once the selected new Windows package has passed the required gates. No need to install a paid service.
 
 | Item | Reviewed value |
 |---|---|
-| Source commit | 872a0839745ab978faa98670eb63e357936c49ad |
+| Source commit | 502fa30d8a785d1a171491d020eb5a67bf04a629 |
 | Version | 0.68.0 |
-| Desktop run | 49586374343 (success), job 152691359342 |
-| ZIP artifact | 16901114864 |
-| ZIP size | 28,631,921 bytes |
-| ZIP SHA-256 | 4e8b1fc93157fa9e3e11f1d4347b4953ba6c14fbfc1fb3840a7cdbf192721a28 |
-| Manifest SHA-256 | e1b8d5bf8cc88a3b88140feb568d603b1405d63a51626586d7f3b36f8dcee852 |
+| Desktop run | 49658860937 (success), job 152951671580 |
+| ZIP artifact | 16936485784 |
+| ZIP size | 28,636,366 bytes |
+| ZIP SHA-256 | 5deee34511f8122ecb97ab17d22d38cc1dd52eebbf391b101648b8ed6c137543 |
+| Manifest SHA-256 | f825651cf7adefbb18367bfbd330e6480541e4b00d6a1fec5ca3d5ce6b9d3352 |
 | Manifest files | 120, all byte lengths and SHA-256 verified independently; no duplicate or extra ZIP filenames |
 | Native runtime | SQLite 3.55.0 restricted; cryptography 51.0.1 / OpenSSL 4.1.1; Tk 9.0.5; libffi 3.8.3; Microsoft CRT 14.51.36247.0 |
-| Separate installer artifact | 16903965734; independently verified SHA256 3b53e336b906414de44cfe812e5049b6ec6bc70fa7fd87925ba069d725cf38a6 (28,636,908 bytes); all payload files byte-identical to desktop archive |
+| Separate installer artifact | 16936951750; independently verified SHA256 d8ccd76a4c329df0251375c60ca5ef910a760a92076eed9c599d33939106bf28 (28,641,353 bytes); all payload files byte-identical to desktop archive |
 
-Artifact: https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49586374343/artifacts/16901114864 . Retention is finite; if missing, do not substitute another archive with these hashes. No Authenticode publisher signature for the app; CI digest verifies identity against independently obtained evidence, not publisher authenticity.
+Artifact: https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49658860937/artifacts/16936485784 . Retention is finite; if missing, do not substitute another archive with these hashes. No Authenticode publisher signature for the app; CI digest verifies identity against independently obtained evidence, not publisher authenticity.
 
 From PowerShell, use the actual downloaded archive path. Stop on any mismatch. Extract only after digest verification and into a fresh directory:
 
 ```powershell
 $zip = (Resolve-Path -LiteralPath '.\PrivacyGuardian-Windows-x64.zip').Path
-$expected = '4e8b1fc93157fa9e3e11f1d4347b4953ba6c14fbfc1fb3840a7cdbf192721a28'
+$expected = '5deee34511f8122ecb97ab17d22d38cc1dd52eebbf391b101648b8ed6c137543'
 if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw 'Archive digest mismatch' }
 $dest = Join-Path $HOME ('PG-synthetic-'+[Guid]::NewGuid().ToString('N'))
 Expand-Archive -LiteralPath $zip -DestinationPath $dest
-if ((Get-FileHash -LiteralPath (Join-Path $dest 'package-manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'e1b8d5bf8cc88a3b88140feb568d603b1405d63a51626586d7f3b36f8dcee852') { throw 'Manifest digest mismatch' }
+if ((Get-FileHash -LiteralPath (Join-Path $dest 'package-manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'f825651cf7adefbb18367bfbd330e6480541e4b00d6a1fec5ca3d5ce6b9d3352') { throw 'Manifest digest mismatch' }
 ```
 
 From a separately trusted checkout of the reviewed repository with its verified Python environment, run this in the same PowerShell session:
 
 ```powershell
-python -m privacy_guardian.package_integrity verify $dest --expected-commit 872a0839745ab978faa98670eb63e357936c49ad --expected-manifest-sha256 e1b8d5bf8cc88a3b88140feb568d603b1405d63a51626586d7f3b36f8dcee852
+python -m privacy_guardian.package_integrity verify $dest --expected-commit 502fa30d8a785d1a171491d020eb5a67bf04a629 --expected-manifest-sha256 f825651cf7adefbb18367bfbd330e6480541e4b00d6a1fec5ca3d5ce6b9d3352
 if ($LASTEXITCODE -ne 0) { throw 'Package verification failed' }
 ```
 
@@ -44,7 +44,7 @@ Start-Process -FilePath (Join-Path $dest 'PrivacyGuardian.exe') -ArgumentList @(
 
 ## Independent verification and latest audit
 
-Application 49586374254 passed 622 tests, desktop 49586374343 and browser 49586374257 passed. Independently downloaded all three desktop evidence archives and compared their full SHA256 and byte lengths against GitHub metadata. All 120 manifest files verified, installer payload byte-identical, all 83 native inventory entries match the manifest and separate native inventory archive 16902752645 (5,351 bytes, SHA256 f86c98dfb3da16816976eb64fc0258dce0f1010e115853a0404829f84617d9ab). ZIP CRC, casefold filename uniqueness, file-as-parent collisions, unsafe Windows paths, symlinks, encrypted entries and reparse markers checked. Installer script SHA256 e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8, normalized Git blob 4cc770f190dc54f72242efae58444d6de9fb3b24 matches selected source tree. EXE SHA256 cdacff8a39eb1fdcf540cef8b0c23c7e405d3d3558ebaacc1825544b9b1987ea (9,262,062 bytes). Libffi 3.8.3 DLL SHA256 8d2eb225d0daf7af3e59cfc53f57c7af0490020daf84d6770f39238ccb4d6297 (144,384 bytes); manifest-covered license and provenance evidence present, both GUI and DPAPI before/after loaded DLL records report same expected hash. Separate audit run 49588908351 at 6fa830e, Linux job 152700467339 and Windows job 152700468087 passed with no known vulnerabilities reported, strict coverage/hash gates passed. No executable run independently, no new online native signature/advisory clearance. This is a synthetic owner-only candidate, not real-data approval.
+Application 49658860779, desktop 49658860937, browser 49658860948, historical Windows vault 49658860824 and synthetic PostgreSQL 49658860835 all passed at 502fa30. Independently downloaded desktop, installer and native inventory archives and verified their exact lengths and SHA256 against GitHub; all 120 manifest files match actual bytes and installer payload byte-for-byte, all 83 native entries match manifest and separate native inventory archive 16936056087 (5,353 bytes, SHA256 42d4140a3702686a0b5d714d5f60c8d84c383ca2c5e388d7d718a2a458d9d187). CRC, Windows path validation, case-folded duplicates, file-as-parent collisions, no links, encryption or reparse entries checked. Installer script SHA256 e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8; normalized Git blob 4cc770f190dc54f72242efae58444d6de9fb3b24 matches the previously reviewed unchanged script. EXE 9,264,480 bytes SHA256 bdf40bc92ff6853137e54bad67791ca13ff033c2b3fdbfd20a49df76799eef55. Packaged runtime evidence confirms Expat 2.11.0 and Zstandard 1.6.0; measured libffi 3.8.3 exact hash 8d2eb225d0daf7af3e59cfc53f57c7af0490020daf84d6770f39238ccb4d6297. Standard package still contains baseline Microsoft CRT pair. Latest strict Python dependency audit remains historical 49588908351 at 6fa830e; no dependency pin changes in later functional commits. No independent EXE execution, fresh native certificate review or complete vulnerability clearance in archive inspection. Optional system-runtime derivative is a separate path described in windows-runtime-promotion.md, not the official signed or distributable archive. No real-data approval.
 
 ## Owner acceptance record (not yet executed)
 
@@ -71,7 +71,7 @@ Use the existing detailed test instructions below where relevant. The installed 
 
 ## Qualification boundary
 
-CI native DLL provenance gates passed at 872a083. The independently verified archive includes the manifest-covered provenance file. All 83 native inventory records match manifest paths, byte lengths and SHA256. Candidate CRT full regression and point-in-time online chain checks passed separately; this does not clear outstanding native advisories, signed release trust, redistribution authorization, runtime promotion or local deployment testing. Optional server containers remain blocked by vulnerability scan findings. Keep live broker actions and real-data acceptance separate. Do not count this checklist or artifact verification as completed owner testing.
+CI native DLL provenance gates passed at 502fa30. The independently verified archive includes the manifest-covered provenance file. All 83 native inventory records match manifest paths, byte lengths and SHA256. Candidate CRT full regression and point-in-time online chain checks passed separately; this does not clear outstanding native advisories, signed release trust, redistribution authorization, runtime promotion or local deployment testing. Optional server containers remain blocked by vulnerability scan findings. Keep live broker actions and real-data acceptance separate. Do not count this checklist or artifact verification as completed owner testing.
 
 ---
 
@@ -167,4 +167,11 @@ Downloaded both exact ZIP artifacts into the review runtime and independently me
 ## Independent verification and latest audit
 
 Application run 49567973629 job 152625344823 ran 620 tests, OK. Desktop 49567973757 and optional browser 49567973882 passed, including actual Tk workbench callbacks and expanded packaged acceptance. Independently downloaded desktop, installer and native inventory archives; all exact sizes and SHA256 match GitHub metadata. 116 payload files match manifest and installer byte-for-byte, 83 selected native entries match manifest and separate native inventory (artifact 16893991326, 5,369 bytes, SHA256 0bc90d925c03cd037feb16994878c4181d86b4aac2b50e9b876441e06c07f24f). ZIP CRC, distinct case-folded filenames, no traversal/absolute/backslash paths, symlinks, encrypted entries or reparse markers checked. Installer script SHA256 e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8; normalized Git blob 4cc770f190dc54f72242efae58444d6de9fb3b24 matches exact source tree. EXE SHA256 a8671bb27f9a39dfae436123c596b29a68271f90c718c5e447b0c8c2e69b45fa (9,258,170 bytes); restricted SQLite SHA256 23a428a9073d3eb43d203a38e5107baa8ff9315ac40bd31a67202c7e60f07a3a. Exact CPython-tagged libffi, libtommath and zlib1 native provenance entries match both SHA256 and Git blob hashes. No executable run in independent archive review. No independent online Authenticode chain verification or comprehensive vulnerability clearance. Prior dependency audit evidence below remains historical.
+
+
+## Superseded 872a083 verification record
+
+## Independent verification and latest audit
+
+Application 49586374254 passed 622 tests, desktop 49586374343 and browser 49586374257 passed. Independently downloaded all three desktop evidence archives and compared their full SHA256 and byte lengths against GitHub metadata. All 120 manifest files verified, installer payload byte-identical, all 83 native inventory entries match the manifest and separate native inventory archive 16902752645 (5,351 bytes, SHA256 f86c98dfb3da16816976eb64fc0258dce0f1010e115853a0404829f84617d9ab). ZIP CRC, casefold filename uniqueness, file-as-parent collisions, unsafe Windows paths, symlinks, encrypted entries and reparse markers checked. Installer script SHA256 e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8, normalized Git blob 4cc770f190dc54f72242efae58444d6de9fb3b24 matches selected source tree. EXE SHA256 cdacff8a39eb1fdcf540cef8b0c23c7e405d3d3558ebaacc1825544b9b1987ea (9,262,062 bytes). Libffi 3.8.3 DLL SHA256 8d2eb225d0daf7af3e59cfc53f57c7af0490020daf84d6770f39238ccb4d6297 (144,384 bytes); manifest-covered license and provenance evidence present, both GUI and DPAPI before/after loaded DLL records report same expected hash. Separate audit run 49588908351 at 6fa830e, Linux job 152700467339 and Windows job 152700468087 passed with no known vulnerabilities reported, strict coverage/hash gates passed. No executable run independently, no new online native signature/advisory clearance. This is a synthetic owner-only candidate, not real-data approval.
 
