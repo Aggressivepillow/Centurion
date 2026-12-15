@@ -60,7 +60,10 @@ def compare(source,destination,old_passphrase,new_passphrase,*,confirmed=False):
     if x!=y:raise ValueError('Exposure or review history differs')
     checked=[]
     for name in sorted(set(before)&set(TABLES)):
-        if logical_digest(source/name)!=logical_digest(dest/name):raise ValueError('Operational ledger differs')
+        if name=='verification-attempts.db':
+            from .attempt_migration import compare as compare_attempts
+            compare_attempts(source,dest,old,new)
+        elif logical_digest(source/name)!=logical_digest(dest/name):raise ValueError('Operational ledger differs')
         checked.append(name)
     if fingerprint(source)!=before or fingerprint(dest)!=target_before or not paused(source) or not present(dest,RECOVERY):
         raise ValueError('Data or control changed during comparison')

@@ -8,3 +8,7 @@ The copy contains identity.key, identity.vault, optional exposures.vault and REC
 ## Verification attempt history safeguard
 
 Staged and direct data-key rotation and offline cutover now refuse to proceed when verification-attempts.db or an associated SQLite sidecar exists, including an empty ledger. These prior-key HMAC identifiers cannot be reconstructed from opaque digests alone. Cutover preflight rejects before writing pending markers; staging rechecks membership during source validation. Do not delete history to bypass this restriction. Encrypted identity backups remain inspection-only on recovery and do not include this separate operational database. Full attempt-ledger migration and authenticated recovery are outstanding; passphrase rewrap does not change the data key. No production verification is enabled.
+
+## Attributable attempt migration
+
+Full staged operational migration and offline cutover now support verification-attempts.db when every retained pair of opaque digests can be mapped to an authenticated exposure and current broker domain. Rekeyed rows preserve IDs, timestamps, outcomes and the clock; independent comparison verifies the transformation. Unknown or deleted listings and changed broker domains prevent migration before cutover markers are set. Inspection-only staging without operational stores and direct vault rotation still reject the ledger. No attempt is discarded, and live verification remains disabled. The operator must stop other writers; no atomic cross-store lock is provided.

@@ -77,3 +77,27 @@ class CutoverTests(unittest.TestCase):
         self.assertFalse(paused(self.root))
         self.assertFalse((self.root/PENDING).exists())
         self.assertEqual(before,digest(self.root/'verification-attempts.db'))
+
+    def test_attributable_attempt_history_rekey(self):
+        from privacy_guardian.verification_attempts import Attempts
+        from privacy_guardian.verification_worker import keys
+        from datetime import datetime,timezone
+        from privacy_guardian.local_keys import unlock
+        b=self.c.broker('apollo')
+        attrs={'legal_name':'Synthetic Person'}
+        i=self.c.exposure_ledger(self.v).add(self.v,self.i,b,'https://apollo.io/fictional',attrs,attested=True)
+        a=Attempts(self.root);now=datetime(2026,12,14,tzinfo=timezone.utc)
+        l,k=keys(self.v.key,self.i,i,b)
+        reservation=a.reserve(l,k,now=now,interval_days=7)
+        a.finish(reservation,'not_found_status_hint',now=now)
+        before=digest(self.root/'verification-attempts.db')
+        result=self.run_cutover()
+        self.assertTrue(result['destination_paused'])
+        new=unlock(self.dest/'identity.key',self.new)
+        nl,nk=keys(new,self.i,i,b)
+        self.assertNotEqual(nl,l)
+        restored=Attempts(self.dest)
+        self.assertEqual(restored.last_attempt(nl),now)
+        self.assertEqual(restored.summary(),{'not_found_status_hint':1})
+        self.assertIsNone(restored.reserve(nl,nk,now=now,interval_days=7))
+        self.assertEqual(digest(self.root/'verification-attempts.db'),before)

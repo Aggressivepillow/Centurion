@@ -10,7 +10,7 @@ from .local_keys import unlock
 from .rotation import derive
 
 REQUIRED={'identity.key','identity.vault','registry.db','operations.db','delivery.db'}
-OPTIONAL={'exposures.vault','search-budget.db'}
+OPTIONAL={'exposures.vault','search-budget.db','verification-attempts.db'}
 MARKER='RECOVERY_REVIEW_REQUIRED'
 MANIFEST='migration-manifest.json'
 TABLES={
@@ -18,10 +18,14 @@ TABLES={
     'operations.db':{'tracked','history'},
     'delivery.db':{'delivery','delivery_events','followup'},
     'search-budget.db':{'budget'},
+    'verification-attempts.db':{'attempts','attempt_clock'},
 }
 
 def validate_ledger(path):
     expected=TABLES[path.name]
+    if path.name=='verification-attempts.db':
+        from .verification_attempts import validate_snapshot
+        validate_snapshot(path)
     with closing(read_db(path)) as db:
         if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]:raise ValueError('Operational database integrity failure')
         tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}

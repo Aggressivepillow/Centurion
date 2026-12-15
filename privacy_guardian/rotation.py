@@ -77,7 +77,8 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,inclu
     if any((root/n).exists() or (root/n).is_symlink() for n in ('RECOVERY_REVIEW_REQUIRED','identity.key.rewrap-lock','MIGRATION_RETIRED')):
         raise ValueError('Resolve recovery or key maintenance first')
     from .verification_attempts import require_rotation_safe
-    require_rotation_safe(root)
+    from .attempt_migration import NAME as ATTEMPTS
+    if not include_operations:require_rotation_safe(root)
     old=unlock(regular(root/'identity.key'),old_passphrase)
     names=['identity.key','identity.vault']
     if (root/'exposures.vault').exists() or (root/'exposures.vault').is_symlink():names.append('exposures.vault')
@@ -87,9 +88,11 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,inclu
         ledger_names=['registry.db','operations.db','delivery.db']
         if (root/'search-budget.db').exists() or (root/'search-budget.db').is_symlink():ledger_names.append('search-budget.db')
         names.extend(ledger_names)
+        if (root/ATTEMPTS).exists() or (root/ATTEMPTS).is_symlink():names.append(ATTEMPTS)
     def source_state():
-        require_rotation_safe(root)
-        for optional in ('exposures.vault',*(['search-budget.db'] if include_operations else [])):
+        if not include_operations:require_rotation_safe(root)
+        if any((root/(ATTEMPTS+s)).exists() or (root/(ATTEMPTS+s)).is_symlink() for s in ('-wal','-shm','-journal')):raise ValueError('Resolve attempt history sidecars')
+        for optional in ('exposures.vault',*(['search-budget.db',ATTEMPTS] if include_operations else [])):
             if ((root/optional).exists() or (root/optional).is_symlink())!=(optional in names):raise ValueError('Source membership changed')
         result={n:digest(root/n) for n in names}
         for n in names[1:]:
@@ -115,6 +118,10 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,inclu
             expected=logical_digest(root/n)
             snapshot(root/n,dest/n)
             if logical_digest(dest/n)!=expected:raise ValueError('Operational snapshot mismatch')
+        if ATTEMPTS in names:
+            from .attempt_migration import rekey
+            snapshot(root/ATTEMPTS,dest/ATTEMPTS)
+            result['verification_attempts']=rekey(root,dest,old,new)
         if source_state()!=before:raise ValueError('Source changed during staging; close all other instances')
         if not hmac.compare_digest(unlock(dest/'identity.key',new_passphrase),new):raise ValueError('New wrapped key mismatch')
         check_db(dest/'identity.vault',new)

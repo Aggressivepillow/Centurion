@@ -29,8 +29,8 @@ def marker(root,name,text,*,existing_ok=False):
     sync_dir(root)
 
 def fingerprint(root):
-    from .verification_attempts import require_rotation_safe
-    require_rotation_safe(root)
+    from .attempt_migration import NAME
+    if any(present(root,NAME+s) for s in ('-wal','-shm','-journal')):raise ValueError('Resolve attempt history sidecars')
     names=REQUIRED|{n for n in OPTIONAL if present(root,n)}
     values={n:digest(root/n) for n in sorted(names)}
     for n in names-{'identity.key'}:
@@ -50,6 +50,8 @@ def cutover(root,destination,old_passphrase,new_passphrase,*,confirmed=False,rec
     old=unlock(regular(root/'identity.key'),old_passphrase)
     check_db(root/'identity.vault',old)
     before=fingerprint(root)
+    from .attempt_migration import NAME,mapped_rows
+    if NAME in before:mapped_rows(root,old,old)
     # Pending also blocks resume on new versions. The ordinary pause blocks older managed paths.
     marker(root,PENDING,'Cutover started; do not resume either directory until reviewed.\n')
     marker(root,MARKER,'Migration in progress.\n',existing_ok=True)
