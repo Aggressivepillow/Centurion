@@ -66,3 +66,17 @@ class CatalogSecurityTests(unittest.TestCase):
             with self.subTest(url=url),patch.dict(FORMS,{pid:dict(p,form=url)}):
                 with self.assertRaises(ValueError):browser.open_procedure(pid,confirmed=True,today=day,opener=lambda _:self.fail())
         self.assertNotIn(pid,SUPPORTED)
+
+    def test_corroborated_research_not_promoted(self):
+        from privacy_guardian.research_handoff import lead
+        for domain in ('spokeo.com','peoplefinders.com','familytreenow.com','rocketreach.co'):
+            row=lead(domain)
+            self.assertEqual(row['evidence_level'],'secondary_corroborated')
+            self.assertEqual(row['official_policy_access'],'unavailable')
+            self.assertFalse(row['live_form_verified'])
+            self.assertFalse(row['submission_enabled'])
+            self.assertEqual(row['classification'],'unverified_research_lead')
+            self.assertNotIn(domain,ROUTES)
+            self.assertEqual(urlsplit(row['form']).hostname.removeprefix('www.'),domain)
+            for field in ('source','secondary'):
+                self.assertEqual(urlsplit(row[field]).scheme,'https')
