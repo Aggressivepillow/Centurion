@@ -64,7 +64,7 @@ class Desk:
             watch=DiscoveryWatch(self.root,self.vault);data=watch.get(i)
             active_self(self.vault,data['profile_id'])
             broker=next(b for b in self.registry.list() if b.id==data['broker_id'] and b.domain==data['domain'])
-            label=broker.name;actions=('reviewed','blocked','deferred');visit=('google','bing')
+            label=broker.name+' — '+watch.pattern(data).replace('_',' ');actions=('reviewed','no_results','potential_match','blocked','paywalled','deferred');visit=('google','bing')
         elif kind=='privacy_service_review':
             data=ServiceCases(self.root,self.vault).get(i);s=service(data['service_id'])
             label=s.name;outcome=OUTCOMES[s.scope]

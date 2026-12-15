@@ -53,7 +53,9 @@ class DiscoveryWatch:
             result.append({'id':i,'broker_id':data['broker_id'],'state':'active' if active else 'authorization_unavailable',
                            'next_review':data['next_review'] if active else None,
                            'due':active and data['next_review']<=current,'last_outcome':data['last_outcome'] if active else None,
-                           'last_review':self.last_review(data) if active else None})
+                           'last_review':self.last_review(data) if active else None,
+                           'pattern':self.pattern(data) if active else None,
+                           'review_priority':self.review_priority(data) if active else None})
         return sorted(result,key=lambda x:(not x['due'],x['next_review'] or '',x['broker_id'] or '',x['id']))
     @staticmethod
     def last_review(data):

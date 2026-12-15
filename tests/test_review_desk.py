@@ -99,3 +99,20 @@ class DeskTests(unittest.TestCase):
             {'kind':'listing_review','state':'observed_present','due':'2026-12-12','id':'c'},
         ]
         self.assertEqual([r['id'] for r in sorted(rows,key=order_key)],['c','a','b'])
+
+    def test_discovery_outcomes_and_pattern_priority(self):
+        w=self.c.discovery_watch(self.v)
+        i=self.watch()
+        other=self.v.put({'legal_name':'Other Synthetic'},'self')
+        j=w.add(other,self.c.broker('apollo'),confirmed=True,now=self.now)
+        r=self.d.snapshot('discovery_review',i,now=self.now)
+        self.assertIn('no_results',r['actions'])
+        self.assertIn('paywalled',r['actions'])
+        self.assertIn('potential_match',r['actions'])
+        self.d.record(r,'no_results',attested=True,now=self.now)
+        w.record(i,'potential_match',attested=True,now=self.now+timedelta(days=1))
+        w.record(j,'potential_match',attested=True,now=self.now)
+        rows=self.d.items(self.now+timedelta(days=8))
+        self.assertEqual([r['id'] for r in rows],[i,j])
+        self.assertIn('potential match after no results',self.d.snapshot('discovery_review',i,now=self.now+timedelta(days=8))['label'])
+        self.assertEqual(self.c.delivery.list(),[])

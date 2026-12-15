@@ -842,35 +842,67 @@ class App:
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
     def show_watchlist(self):
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Watchlist','Select an active self profile in Identity vault first.')
         def show(v):
+            from .exposure import active_self
+            active_self(v,profile)
             watch=self.core.discovery_watch(v)
-            dialog=tk.Toplevel(self.w);dialog.title('Recurring discovery watchlist');dialog.geometry('920x420')
-            ttk.Label(dialog,text='No-account recurring review. Opening a search does not establish exposure or absence.',wraplength=880).pack(anchor='w',padx=8,pady=8)
-            tree=self.tree(dialog,[('Broker ID',250),('State',180),('Next review UTC',260),('Outcome',130)])
+            dialog=tk.Toplevel(self.w);dialog.title('Recurring discovery — selected profile');dialog.geometry('1100x600')
+            ttk.Label(dialog,text='Local review reminders for the selected self profile. Search outcomes are operator observations, not verified exposure, absence or deletion.',wraplength=1040).pack(anchor='w',padx=8,pady=8)
+            filters=ttk.Frame(dialog);filters.pack(fill='x',padx=8)
+            due_only=tk.BooleanVar(value=False)
+            summary=tk.StringVar()
+            ttk.Label(filters,textvariable=summary).pack(side='right')
+            tree=self.tree(dialog,[('Broker',200),('Next review UTC',230),('Outcome',160),('Review pattern',300),('Due',75)])
+            snapshots={}
             def refresh():
-                tree.delete(*tree.get_children())
-                for r in watch.list():
-                    tree.insert('','end',iid=r['id'],values=(r['broker_id'],r['state'],r['next_review'] or '—',r['last_outcome'] or 'Not reviewed'))
+                active_self(v,profile)
+                rows=watch.list(profile_id=profile)
+                due=sum(r['due'] for r in rows)
+                tree.delete(*tree.get_children());snapshots.clear()
+                for r in sorted(rows,key=lambda r:(not r['due'],r['review_priority'] if r['review_priority'] is not None else 4,r['next_review'] or '',r['id'])):
+                    if due_only.get() and not r['due']:continue
+                    data=watch.get(r['id'])
+                    if data['profile_id']!=profile:raise ValueError('Watch changed')
+                    snapshots[r['id']]=data
+                    tree.insert('','end',iid=r['id'],values=(r['broker_id'],r['next_review'] or '—',r['last_outcome'] or 'Not reviewed',(r['pattern'] or 'unavailable').replace('_',' '),'Yes' if r['due'] else 'No'))
+                summary.set(f'{due} due / {len(rows)} total')
             def action(kind):
                 i=self.selected(tree)
-                if not i:return
+                if not i or i not in snapshots:return
                 try:
+                    active_self(v,profile)
+                    data=watch.get(i)
+                    if data['profile_id']!=profile or data!=snapshots[i]:raise ValueError('Watch changed; refresh')
                     if kind in ('google','bing'):
-                        selection=self.choose_search_names(v,watch.get(i)['profile_id'],kind,dialog)
+                        selection=self.choose_search_names(v,profile,kind,dialog)
                         if selection:
+                            if watch.get(i)!=data:raise ValueError('Watch changed')
                             names,addresses=selection
                             watch.launch(i,self.core.registry,kind,confirmed=True,approved_names=names,approved_addresses=addresses,address_confirmed=addresses is not None)
+                    elif kind=='history':
+                        history=watch.history(i,profile)
+                        text='\n'.join(row['at']+' — '+row['outcome'].replace('_',' ')+' ('+row['source']+')' for row in history['events'])
+                        detail=tk.Toplevel(dialog);detail.title('Local review history');detail.geometry('820x400')
+                        ttk.Label(detail,text=f"{len(history['events'])} retained events; {history['dropped']} older events omitted. No verified removal.",wraplength=760).pack(anchor='w',padx=8,pady=8)
+                        body=tk.Text(detail,wrap='word');body.pack(fill='both',expand=True,padx=8,pady=4);body.insert('1.0',text or 'No reviews recorded.');body.configure(state='disabled')
+                        ttk.Button(detail,text='Close',command=detail.destroy).pack(pady=6)
+                        detail.transient(dialog);dialog.wait_window(detail)
                     elif kind=='remove':
-                        if messagebox.askyesno('Remove watch','Remove only this recurring review schedule?',parent=dialog):watch.remove(i,confirmed=True)
-                    elif messagebox.askyesno('Record review','Confirm this is the actual search review outcome. This does not establish presence or absence.',parent=dialog):
-                        watch.record(i,kind,attested=True)
+                        if messagebox.askyesno('Remove watch','Remove only this recurring review schedule and its local history?',parent=dialog):
+                            if watch.get(i)!=data:raise ValueError('Watch changed')
+                            active_self(v,profile);watch.remove(i,confirmed=True)
+                    elif messagebox.askyesno('Record review','Confirm this is the actual search review outcome: '+kind.replace('_',' ')+'. This does not establish verified presence or absence.',parent=dialog):
+                        watch.record(i,kind,attested=True,expected=data)
                     refresh()
-                except Exception:messagebox.showerror('Watchlist','Operation rejected or unavailable.',parent=dialog)
+                except Exception:messagebox.showerror('Watchlist','Operation rejected or unavailable. Refresh before retry.',parent=dialog)
+            ttk.Checkbutton(filters,text='Due only',variable=due_only,command=refresh).pack(side='left')
+            ttk.Button(filters,text='Refresh',command=refresh).pack(side='left',padx=4)
             bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
-            for label,kind in [('Google','google'),('Bing','bing'),('Reviewed','reviewed'),('Blocked','blocked'),('Defer','deferred'),('Remove','remove')]:
-                ttk.Button(bar,text=label,command=lambda k=kind:action(k)).pack(side='left',padx=3)
+            for label,kind in [('Google','google'),('Bing','bing'),('Reviewed','reviewed'),('No results','no_results'),('Potential match','potential_match'),('Blocked','blocked'),('Paywalled','paywalled'),('Defer','deferred'),('History','history'),('Remove','remove')]:
+                ttk.Button(bar,text=label,command=lambda k=kind:action(k)).pack(side='left',padx=2)
             refresh()
-            # The unlocked vault is held only for this modal dialog's lifetime.
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
     def add_watch(self):

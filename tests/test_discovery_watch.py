@@ -117,3 +117,19 @@ class WatchTests(unittest.TestCase):
         check_db(self.root/'exposures.vault',self.v.key,True)
         self.assertTrue(self.w.remove(i,confirmed=True))
         with self.assertRaises(KeyError):self.w.history(i,self.i)
+
+    def test_list_patterns_profile_scope_and_revocation(self):
+        i=self.add()
+        other=self.v.put({'legal_name':'Other Synthetic'},'self')
+        other_watch=self.w.add(other,self.b,confirmed=True,now=self.now)
+        self.w.record(i,'no_results',attested=True,now=self.now)
+        self.w.record(i,'potential_match',attested=True,now=self.now+timedelta(days=1))
+        rows=self.w.list(self.now+timedelta(days=8),profile_id=self.i)
+        self.assertEqual([r['id'] for r in rows],[i])
+        self.assertEqual(rows[0]['pattern'],'potential_match_after_no_results')
+        self.assertEqual(rows[0]['review_priority'],0)
+        self.assertEqual(self.w.list(profile_id=other)[0]['id'],other_watch)
+        self.v.revoke(self.i)
+        row=self.w.list(profile_id=self.i)[0]
+        self.assertIsNone(row['pattern']);self.assertIsNone(row['review_priority'])
+        self.assertFalse(row['due'])

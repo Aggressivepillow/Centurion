@@ -16,7 +16,7 @@ def priority(row):
     return 4
 
 def order_key(row):
-    return (priority(row),row['due'] is not None,row['due'] or '',row['kind'],row['id'])
+    return (priority(row),row.get('review_priority',4),row['due'] is not None,row['due'] or '',row['kind'],row['id'])
 
 def queue(root,vault,now=None):
     from pathlib import Path
@@ -54,7 +54,7 @@ def queue(root,vault,now=None):
                     rows.append({'kind':'post_claim_followup','id':item['id'],'state':item['status'],'due':item['due']})
         for item in DiscoveryWatch(root,vault).list(now):
             if item['due']:
-                rows.append({'kind':'discovery_review','id':item['id'],'state':item['last_outcome'] or item['state'],'due':item['next_review']})
+                rows.append({'kind':'discovery_review','id':item['id'],'state':item['last_outcome'] or item['state'],'due':item['next_review'],'review_priority':item['review_priority']})
         from .service_cases import ServiceCases
         for item in ServiceCases(root,vault).list(now):
             if item['due']:rows.append({'kind':'privacy_service_review','id':item['id'],'state':item['state'],'due':item['next_review']})
