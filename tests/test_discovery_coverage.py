@@ -44,3 +44,14 @@ class DiscoveryCoverageTests(unittest.TestCase):
         self.assertIn('site:apollo.io',query);self.assertIn('synthetic@example.invalid',query);self.assertNotIn('Synthetic Person',query)
         s.record('apollo','potential_match',attested=True,now=self.now)
         self.assertEqual(self.report(self.i)['outcomes']['potential_match'],1)
+
+    def test_changed_domain_conflict_not_counted_as_unenrolled(self):
+        from privacy_guardian.registry import Broker
+        watch=self.c.discovery_watch(self.v)
+        watch.add(self.i,Broker('apollo','Synthetic changed','example.invalid','professional'),confirmed=True,now=self.now)
+        a=self.report(self.i)
+        row=next(r for r in a['rows'] if r['domain']=='apollo.io')
+        self.assertEqual(row['watch'],'alias_conflict')
+        self.assertFalse(row['reviewed'])
+        self.assertIsNone(row['watch_id'])
+        self.assertGreaterEqual(a['counts']['alias_conflict_domains'],1)

@@ -128,3 +128,26 @@ class WorkbenchTests(unittest.TestCase):
         self.assertIsNotNone(r['id'])
         self.assertEqual(self.c.removal_plan(self.v)[0]['recommended_action'],'research_procedure')
         self.assertEqual(self.c.delivery.list(),[])
+
+    def test_enrollment_preview_matches_batch_identity_rules(self):
+        from datetime import datetime,timezone
+        from privacy_guardian.registry import Broker
+        now=datetime(2026,12,14,tzinfo=timezone.utc)
+        watch=self.c.discovery_watch(self.v)
+        broker=self.c.broker('apollo')
+        def state():
+            return dict((b.id,s) for b,s in w.enrollment_preview(self.v,self.c.registry,watch,self.i,now=now))['apollo']
+        self.assertEqual(state(),'not_enrolled')
+        other=self.v.put({'legal_name':'Other Synthetic'},'self')
+        watch.add(other,broker,confirmed=True,now=now)
+        self.assertEqual(state(),'not_enrolled')
+        changed=Broker('apollo','Synthetic changed','example.invalid','professional')
+        i=watch.add(self.i,changed,confirmed=True,now=now)
+        self.assertEqual(state(),'alias_conflict')
+        with self.assertRaises(ValueError):
+            watch.add_batch(self.i,self.c.registry,[(broker.id,broker.domain,broker.interval_days)],confirmed=True,now=now)
+        watch.remove(i,confirmed=True)
+        watch.add(self.i,broker,confirmed=True,now=now)
+        self.assertEqual(state(),'already_enrolled')
+        self.v.revoke(self.i)
+        with self.assertRaises(ValueError):state()

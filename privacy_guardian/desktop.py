@@ -941,7 +941,7 @@ class App:
         if not profile:return messagebox.showinfo('Bulk watches','Select an active self profile in Identity vault first.')
         def show(v):
             from .exposure import active_self
-            from .discovery_workbench import routes
+            from .discovery_workbench import enrollment_preview
             active_self(v,profile)
             watch=self.core.discovery_watch(v)
             dialog=tk.Toplevel(self.w);dialog.title('Bulk local discovery reminders');dialog.geometry('1050x620')
@@ -950,18 +950,19 @@ class App:
             tree.configure(selectmode='extended')
             indexed={}
             def refresh():
-                active_self(v,profile)
-                prior={}
-                for r in watch.list(profile_id=profile):
-                    d=watch.get(r['id'])
-                    if d['profile_id']!=profile:raise ValueError('Watch changed')
-                    prior.setdefault(d['domain'],[]).append(d['broker_id'])
+                # Disable enrollment until the entire fresh preview is available.
                 indexed.clear();tree.delete(*tree.get_children())
-                for b in routes(self.core.registry,include_research=True):
-                    ids=prior.get(b.domain,[])
-                    status='Not enrolled' if not ids else 'Already enrolled' if ids==[b.id] else 'Resolve alias manually'
-                    if status=='Not enrolled':indexed[b.id]=(b.id,b.domain,b.interval_days)
-                    tree.insert('','end',iid=b.id,values=(b.name,b.domain,b.category,b.interval_days,status))
+                try:
+                    rows=enrollment_preview(v,self.core.registry,watch,profile)
+                    labels={'not_enrolled':'Not enrolled','already_enrolled':'Already enrolled','alias_conflict':'Resolve alias manually'}
+                    for b,state in rows:
+                        tree.insert('','end',iid=b.id,values=(b.name,b.domain,b.category,b.interval_days,labels[state]))
+                    indexed.update({b.id:(b.id,b.domain,b.interval_days) for b,state in rows if state=='not_enrolled'})
+                    return True
+                except Exception:
+                    indexed.clear();tree.delete(*tree.get_children())
+                    messagebox.showerror('Bulk watches','Preview unavailable. No new enrollment can be selected until refresh succeeds.',parent=dialog)
+                    return False
             def enroll():
                 selection=tree.selection()
                 if not 1<=len(selection)<=25 or any(i not in indexed for i in selection):
@@ -970,9 +971,16 @@ class App:
                 if not messagebox.askyesno('Confirm local reminders',f'Create {len(preview)} recurring local reminders for the selected profile? No external requests will be made.',parent=dialog):return
                 try:
                     result=watch.add_batch(profile,self.core.registry,preview,confirmed=True)
-                    refresh()
-                    messagebox.showinfo('Bulk watches',f"{result['added']} added; {result['existing']} already enrolled. No external requests.",parent=dialog)
-                except Exception:messagebox.showerror('Bulk watches','Batch rejected; no partial enrollment. Refresh and resolve any changed or conflicting records.',parent=dialog)
+                except Exception:
+                    indexed.clear();tree.delete(*tree.get_children())
+                    messagebox.showerror('Bulk watches','Enrollment could not be confirmed. Refresh to verify the saved state before retrying.',parent=dialog)
+                    return
+                indexed.clear()
+                summary=f"{result['added']} added; {result['existing']} already enrolled. No external requests."
+                if refresh():
+                    messagebox.showinfo('Bulk watches',summary,parent=dialog)
+                else:
+                    messagebox.showwarning('Bulk watches',summary+' Enrollment was saved, but the preview could not be refreshed.',parent=dialog)
             bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
             ttk.Button(bar,text='Select first 25 available',command=lambda:tree.selection_set(tuple(indexed)[:25])).pack(side='left',padx=4)
             ttk.Button(bar,text='Enroll selected',command=enroll).pack(side='left',padx=4)

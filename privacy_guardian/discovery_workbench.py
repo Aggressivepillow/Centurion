@@ -40,6 +40,31 @@ def routes(registry,*,today=None,include_research=False):
             chosen[broker.domain]=broker
     return sorted(chosen.values(),key=lambda b:(b.priority!='high',b.name.casefold(),b.id))
 
+def enrollment_state(broker,records):
+    """Mirror batch identity checks: a broker ID and domain must identify one record."""
+    matches=[r for r in records if r['broker_id']==broker.id]
+    domains=[r for r in records if r['domain']==broker.domain]
+    if not matches and not domains:return 'not_enrolled'
+    if len(matches)==1 and len(domains)==1 and matches[0]==domains[0]:
+        return 'already_enrolled'
+    return 'alias_conflict'
+
+def enrollment_preview(vault,registry,watch,profile_id,*,now=None):
+    """Read current scoped local reminders; no network action or writes."""
+    if registry.path.parent.resolve()!=vault.path.parent.resolve() or watch.vault is not vault:
+        raise ValueError('Data directory mismatch')
+    profile=active_self(vault,profile_id)
+    now=now or datetime.now(timezone.utc)
+    if now.tzinfo is None:raise ValueError('Timezone required')
+    records=[]
+    for row in watch.list(now,profile_id=profile_id):
+        data=watch.get(row['id'])
+        if data['profile_id']!=profile_id:raise ValueError('Watch changed')
+        records.append(data)
+    result=[(b,enrollment_state(b,records)) for b in routes(registry,today=now.date(),include_research=True)]
+    if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed')
+    return result
+
 def validate(root,vault,registry,profile_id,broker_ids,*,today=None,include_research=False):
     root=Path(root).resolve()
     if root!=vault.path.parent.resolve() or root!=registry.path.parent.resolve():raise ValueError('Data directory mismatch')
