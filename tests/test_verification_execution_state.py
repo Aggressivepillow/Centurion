@@ -25,7 +25,7 @@ class ExecutionStateTests(unittest.TestCase):
     def status(self,now=None):
         return e.status(self.root,self.v.key,now=now or self.now)
     def transition(self,action,**kw):
-        return e.transition(self.root,self.v.key,'fixture','a'*64,'b'*64',action=action,now=self.now,**kw)
+        return e.transition(self.root,self.v.key,'fixture','a'*64,'b'*64,action=action,now=self.now,**kw)
     def test_authenticated_transitions(self):
         self.assertEqual(self.status()['sequence'],0)
         i=self.transition('reserve')
