@@ -112,8 +112,8 @@ class DesktopCore:
         ledger=self.exposure_ledger(vault)
         data=ledger.get(exposure_id)
         return ledger.record_excerpt(vault,exposure_id,self.broker(data['broker_id']),url,text,attested=confirmed)
-    def backup_identity(self,destination,passphrase):
-        return create_backup(self.root,destination,passphrase)
+    def backup_identity(self,destination,passphrase,*,include_operations=False):
+        return create_backup(self.root,destination,passphrase,include_operations=include_operations)
     def is_paused(self):
         return paused(self.root)
     def set_paused(self,value,*,confirmed=False):

@@ -11,6 +11,7 @@ def main():
     p=argparse.ArgumentParser()
     sub=p.add_subparsers(dest='cmd',required=True)
     c=sub.add_parser('create');c.add_argument('destination',type=Path);c.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    c.add_argument('--include-operations',action='store_true',help='Include sensitive, not separately encrypted operational metadata; use encrypted storage')
     v=sub.add_parser('verify');v.add_argument('backup',type=Path)
     r=sub.add_parser('recover');r.add_argument('backup',type=Path);r.add_argument('destination',type=Path)
     a=p.parse_args()
@@ -18,7 +19,8 @@ def main():
         secret=getpass.getpass('Vault passphrase: ')
         if a.cmd=='create':
             if input('Close other instances; type BACKUP to continue: ')!='BACKUP':return
-            result=create_backup(a.root,a.destination,secret)
+            if a.include_operations and input('Operational ledgers are not separately encrypted. Use encrypted storage. Type INCLUDE to confirm: ')!='INCLUDE':return
+            result=create_backup(a.root,a.destination,secret,include_operations=a.include_operations)
         elif a.cmd=='verify':result=verify_backup(a.backup,secret)
         else:
             if input('Inspection-only recovery into a NEW folder. Type RECOVER: ')!='RECOVER':return

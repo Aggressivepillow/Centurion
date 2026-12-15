@@ -2052,11 +2052,13 @@ class App:
         name=simpledialog.askstring('Backup','New folder name (letters, digits, hyphens only)',parent=self.w)
         if not name or not name.isascii() or not all(c.isalnum() or c=='-' for c in name):return
         if not messagebox.askyesno('Backup','Close other Privacy Guardian instances first. Create an encrypted identity and exposure backup set, including the wrapped key?'):return
+        include=messagebox.askyesnocancel('Optional operational backup','Include broker registry, request history and email delivery ledgers? These contain sensitive metadata and are NOT separately encrypted. Use an encrypted destination with restrictive permissions. Yes: include; No: identity/exposure only; Cancel: stop.',parent=self.w)
+        if include is None:return
         secret=self.ask_secret('Vault passphrase')
         if secret is None:return
         try:
-            self.core.backup_identity(Path(parent)/name,secret)
-            messagebox.showinfo('Backup','Backup set created. Store it securely. It excludes operational request ledgers; recovery is for inspection only.')
+            self.core.backup_identity(Path(parent)/name,secret,include_operations=include)
+            messagebox.showinfo('Backup','Backup set created. Recovery is inspection-only. '+('Operational request ledgers included; keep on encrypted storage.' if include else 'Operational request ledgers excluded.')+' OAuth credentials and scheduled tasks are excluded.')
         except Exception:messagebox.showerror('Backup','Backup rejected or failed. Existing folders are not overwritten.')
     def refresh_due(self):
         due=self.core.due()
