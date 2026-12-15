@@ -48,6 +48,12 @@ def publish(root,key,data,*,initial=False):
             os.replace(name,dest)
         finally:Path(name).unlink(missing_ok=True)
 
+def require_parent(root,data):
+    """Withdrawal or replacement of the original approval invalidates execution."""
+    expected=data.get('readiness_digest')
+    if not isinstance(expected,str) or not hmac.compare_digest(digest(root/readiness.NAME),expected):
+        raise ValueError('Original readiness approval unavailable or changed')
+
 def read(root,key,now):
     path=regular(root/NAME)
     with path.open('rb') as f:raw=f.read(MAX_BYTES+1)
@@ -55,6 +61,7 @@ def read(root,key,now):
     envelope=json.loads(raw);data=envelope['data']
     if data['format']!='PG-VERIFICATION-FIXTURE-STATE-1' or not hmac.compare_digest(tag(key,data),envelope['mac']):
         raise ValueError('Execution state authentication failed')
+    require_parent(root,data)
     t=stamp(now)
     issued=datetime.fromisoformat(data['issued']);expires=datetime.fromisoformat(data['expires'])
     if expires-issued!=LIFETIME or not data['issued']<=data['updated']<=t<data['expires']:
@@ -86,7 +93,9 @@ def prepare(root,passphrase,broker_ids,*,confirmed=False,now=None):
             raise ValueError('Synthetic policies only')
         if stamp(now+LIFETIME)>d['expires']:raise ValueError('Readiness expires before rehearsal')
         data={'format':'PG-VERIFICATION-FIXTURE-STATE-1','issued':stamp(now),'updated':stamp(now),
-              'expires':stamp(now+LIFETIME),'sequence':0,'snapshot':snap}
+              'expires':stamp(now+LIFETIME),'sequence':0,'snapshot':snap,
+              'readiness_digest':hashlib.sha256(raw).hexdigest()}
+        require_parent(root,data)
         publish(root,key,data,initial=True)
     return status(root,key,now=now)
 
@@ -119,6 +128,7 @@ def transition(root,key,broker_id,listing_key,broker_key,*,now,action,reservatio
         current=readiness.snapshot(root,key,sorted(data['snapshot']['policies']),now)
         if any(current[k]!=v for k,v in data['snapshot'].items() if k!='attempt_digest'):
             raise ValueError('Execution prerequisites changed')
+        require_parent(root,data)
         data.update(snapshot=current,updated=stamp(now),sequence=data['sequence']+1)
         publish(root,key,data)
         return result

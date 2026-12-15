@@ -53,3 +53,28 @@ class ExecutionStateTests(unittest.TestCase):
         (self.root/e.LOCK).unlink()
         e.withdraw(self.root,confirmed=True)
         self.assertEqual(self.status()['status'],'unavailable')
+
+    def test_parent_withdrawal_after_reservation(self):
+        i=self.transition('reserve')
+        self.assertIsNotNone(i)
+        r.withdraw(self.root,confirmed=True)
+        self.assertEqual(self.status()['status'],'unavailable')
+        with self.assertRaises(ValueError):
+            self.transition('finish',reservation=i,outcome='not_found_status_hint')
+        self.assertEqual(self.a.summary(),{'reserved':1})
+
+    def test_parent_replacement_does_not_reauthorize(self):
+        self.transition('reserve')
+        r.withdraw(self.root,confirmed=True)
+        r.prepare(self.root,self.secret,['fixture'],confirmed=True,now=self.now)
+        self.assertEqual(self.status()['status'],'unavailable')
+        with self.assertRaises(ValueError):self.transition('reserve')
+
+    def test_legacy_unbound_state_rejected(self):
+        import json
+        path=self.root/e.NAME
+        obj=json.loads(path.read_text())
+        obj['data'].pop('readiness_digest')
+        obj['mac']=e.tag(self.v.key,obj['data'])
+        path.write_text(json.dumps(obj))
+        self.assertEqual(self.status()['status'],'unavailable')
