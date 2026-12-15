@@ -1666,12 +1666,58 @@ class App:
         for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Identify profiles',self.identify_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Edit addresses',self.edit_addresses),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
             ttk.Button(bar,text=name,command=cmd).pack(side='left',padx=3)
         extra=ttk.Frame(self.profiles);extra.pack(fill='x',pady=4)
+        ttk.Button(extra,text='First-run setup',command=self.show_first_run).pack(side='left',padx=4)
         ttk.Button(extra,text='Consent overview',command=self.show_consent_overview).pack(side='left',padx=4)
         ttk.Button(extra,text='Adult consent / status',command=self.local_consent).pack(side='left',padx=4)
         ttk.Button(extra,text='Adult subject cases',command=self.adult_subject_cases).pack(side='left',padx=4)
         ttk.Button(extra,text='Previous removal history',command=self.provider_history).pack(side='left',padx=4)
         self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)])
         ttk.Label(self.profiles,text='Use fictional data during the pilot. Preserve the wrapped key and encrypted backup separately.').pack(anchor='w',pady=8)
+    def show_first_run(self):
+        from .first_run import status,initialize,add_owner
+        dialog=tk.Toplevel(self.w);dialog.title('Private setup wizard');dialog.geometry('850x500')
+        ttk.Label(dialog,text='Local setup — synthetic rehearsal first',font=('Segoe UI',16,'bold')).pack(anchor='w',padx=12,pady=10)
+        ttk.Label(dialog,text='Use a disposable Windows account and fictional identity until local acceptance testing is complete. Setup makes no network requests, installs no scheduled task and saves no mailbox credential.',wraplength=790).pack(anchor='w',padx=12,pady=8)
+        info=tk.StringVar()
+        ttk.Label(dialog,textvariable=info,wraplength=790).pack(anchor='w',padx=12,pady=8)
+        def refresh():
+            state=status(self.core)
+            info.set({'fresh':'Step 1: Create your encrypted vault. Setup pauses external actions by default.',
+                      'existing':'Step 2: Unlock your existing vault. Add an initial self profile only if the vault is empty.',
+                      'recovery_required':'Setup blocked: incomplete key/vault pair or recovery/migration marker. Use Maintenance and restore guidance. Do not overwrite files.',
+                      'invalid':'Setup blocked: invalid local storage.'}[state])
+            create_button.configure(state='normal' if state=='fresh' else 'disabled')
+            profile_button.configure(state='normal' if state=='existing' else 'disabled')
+        def create_vault():
+            if not messagebox.askyesno('Create local vault','Create a new encrypted vault and pause external actions? Do not lose the unique passphrase.',parent=dialog):return
+            password=simpledialog.askstring('New passphrase','Use a unique passphrase of at least 12 characters.',show='*',parent=dialog)
+            if password is None:return
+            repeat=simpledialog.askstring('Confirm passphrase','Repeat the passphrase.',show='*',parent=dialog)
+            if password!=repeat:return messagebox.showerror('Setup','Passphrases do not match.',parent=dialog)
+            try:initialize(self.core,password,confirmed=True);refresh();self.refresh_pause_status()
+            except Exception:refresh();messagebox.showerror('Setup','Initialization rejected or incomplete. Do not overwrite existing files.',parent=dialog)
+        def profile():
+            password=simpledialog.askstring('Unlock vault','Vault passphrase',show='*',parent=dialog)
+            if password is None:return
+            try:
+                v=self.core.unlock_vault(password)
+                if v.list_profiles():
+                    self.render_profiles(v)
+                    messagebox.showinfo('Setup','Existing profiles preserved. Select the appropriate profile in Identity vault.',parent=dialog)
+                    return
+                name=simpledialog.askstring('Initial self profile','Enter a fictional name for this synthetic rehearsal.',parent=dialog)
+                if not name:return
+                if not messagebox.askyesno('Confirm local profile','Confirm this is a synthetic self-profile for local testing. Create it now? No search is opened.',parent=dialog):return
+                i=add_owner(self.core,v,name,confirmed=True)
+                self.render_profiles(v);self.pt.selection_set(i);self.pt.see(i)
+                messagebox.showinfo('Setup','Initial profile created. External actions remain paused. Next make a backup and enroll local discovery reminders.',parent=dialog)
+            except Exception:messagebox.showerror('Setup','Profile creation or unlock rejected.',parent=dialog)
+        bar=ttk.Frame(dialog);bar.pack(fill='x',padx=12,pady=8)
+        create_button=ttk.Button(bar,text='1. Initialize encrypted vault',command=create_vault);create_button.pack(side='left',padx=4)
+        profile_button=ttk.Button(bar,text='2. Unlock / initial profile',command=profile);profile_button.pack(side='left',padx=4)
+        ttk.Label(dialog,text='3. In Identity vault, use Backup set and verify an inspection-only restore.\n4. Select your profile and use Exposure review / Bulk watches for local reminders.\n5. Review Maintenance before any approved real-data pilot. Scheduling and external actions require separate configuration.',wraplength=790,justify='left').pack(anchor='w',padx=12,pady=14)
+        ttk.Button(dialog,text='Close',command=dialog.destroy).pack(pady=8)
+        dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)
     def show_consent_overview(self):
         def show(v):
             from . import consent_overview as consent

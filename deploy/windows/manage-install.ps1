@@ -97,23 +97,49 @@ if ($Action -eq 'Install') {
     } finally {
         if (Test-Path -LiteralPath $stage) { Remove-Item -LiteralPath $stage -Recurse -Force }
     }
-    $shell = New-Object -ComObject WScript.Shell
-    $link = $shell.CreateShortcut($shortcut)
-    $link.TargetPath = Join-Path $dest 'PrivacyGuardian.exe'
-    $link.WorkingDirectory = $dest
-    $link.Description = 'Privacy Guardian unsigned development build '+$version
-    $link.Save()
+    $shell = $null
+    $link = $null
+    try {
+        $shell = New-Object -ComObject WScript.Shell
+        $link = $shell.CreateShortcut($shortcut)
+        $link.TargetPath = Join-Path $dest 'PrivacyGuardian.exe'
+        $link.WorkingDirectory = $dest
+        $link.Description = 'Privacy Guardian unsigned development build '+$version
+        $link.Save()
+    } finally {
+        if ($null -ne $link) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($link) }
+        if ($null -ne $shell) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }
+    }
     Write-Output "Installed $version. Existing vaults and older versions unchanged."
 } else {
     # Require the original matching package and intact installed payload.
     $installed = Verify-Payload $dest
     if ($installed.source_commit -cne $manifest.source_commit -or $installed.version -cne $manifest.version -or (Get-FileHash -LiteralPath (Join-Path $dest 'package-manifest.json') -Algorithm SHA256).Hash -cne $manifestHash) { throw 'Installed package does not match this bundle.' }
-    if (Test-Path -LiteralPath $shortcut) {
-        $shell = New-Object -ComObject WScript.Shell
-        $link = $shell.CreateShortcut($shortcut)
-        if ($link.TargetPath -ine (Join-Path $dest 'PrivacyGuardian.exe')) { throw 'Unexpected shortcut target.' }
+    # Remove the verified shortcut first. If it remains locked, preserve the
+    # installed payload so the user can retry without reconstructing it.
+    for ($attempt = 0; $attempt -lt 8; $attempt++) {
+        if (-not (Test-Path -LiteralPath $shortcut)) { break }
+        $shortcutItem = Get-Item -LiteralPath $shortcut -Force
+        if ($shortcutItem.PSIsContainer -or ($shortcutItem.Attributes -band [IO.FileAttributes]::ReparsePoint)) { throw 'Invalid shortcut.' }
+        $shell = $null
+        $link = $null
+        try {
+            $shell = New-Object -ComObject WScript.Shell
+            $link = $shell.CreateShortcut($shortcut)
+            if ($link.TargetPath -ine (Join-Path $dest 'PrivacyGuardian.exe')) { throw 'Unexpected shortcut target.' }
+        } finally {
+            if ($null -ne $link) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($link) }
+            if ($null -ne $shell) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($shell) }
+        }
+        try {
+            Remove-Item -LiteralPath $shortcut -Force -ErrorAction Stop
+            break
+        } catch [System.IO.IOException] {
+            if ($attempt -eq 7) { throw }
+            Start-Sleep -Milliseconds 250
+        }
     }
+    if (Test-Path -LiteralPath $shortcut) { throw 'Shortcut remains; installed payload preserved. Retry after closing Explorer or the application.' }
     Remove-Item -LiteralPath $dest -Recurse -Force
-    if (Test-Path -LiteralPath $shortcut) { Remove-Item -LiteralPath $shortcut -Force }
     Write-Output "Removed program version $version only. Vault, preferences, and scheduled tasks retained."
 }
