@@ -1,0 +1,114 @@
+name: Container vulnerability audit
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '13 9 * * 1'
+  push:
+    branches: [main]
+    paths:
+      - 'Dockerfile'
+      - '.dockerignore'
+      - 'requirements*.txt'
+      - 'privacy_guardian/web.py'
+      - '.github/workflows/postgres-lab.yml'
+      - '.github/workflows/container-audit.yml'
+permissions:
+  contents: read
+concurrency:
+  group: container-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  scan:
+    strategy:
+      fail-fast: false
+      matrix:
+        target: [dashboard, postgres]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+      - name: Prepare exact image locally
+        shell: bash
+        env:
+          TARGET: ${{ matrix.target }}
+        run: |
+          set -euo pipefail
+          mkdir -p container-audit
+          if [ "$TARGET" = dashboard ]; then
+            docker build --tag pg-audit:local .
+          elif [ "$TARGET" = postgres ]; then
+            # Read the pinned CI service reference without evaluating YAML as code.
+            image=$(python - <<'PY'
+          import re
+          from pathlib import Path
+          matches=re.findall(r'^\s+image: (postgres:16@sha256:[0-9a-f]{64})$',Path('.github/workflows/postgres-lab.yml').read_text(),re.M)
+          if len(matches)!=1:raise SystemExit('Expected one pinned PostgreSQL service image')
+          print(matches[0])
+          PY
+            )
+            docker pull "$image"
+            docker tag "$image" pg-audit:local
+          else
+            exit 1
+          fi
+          docker image inspect pg-audit:local --format '{{.Id}}' > container-audit/image-id.txt
+      - name: Scan OS and library vulnerability inventory
+        uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
+        with:
+          version: 'v0.70.0'
+          scan-type: image
+          image-ref: pg-audit:local
+          scanners: vuln
+          vuln-type: os,library
+          severity: UNKNOWN,LOW,MEDIUM,HIGH,CRITICAL
+          ignore-unfixed: 'false'
+          list-all-pkgs: 'true'
+          format: json
+          output: container-audit/report.json
+          exit-code: '0'
+          cache: 'false'
+          timeout: 7m
+      - name: Check scan coverage and block high severity findings
+        if: always()
+        shell: bash
+        run: |
+          python - <<'PY'
+          import json, os, re
+          from collections import Counter
+          from pathlib import Path
+          root=Path('container-audit')
+          image_id=(root/'image-id.txt').read_text().strip()
+          if not re.fullmatch(r'sha256:[0-9a-f]{64}',image_id):
+              raise SystemExit('Invalid image identity')
+          report=json.loads((root/'report.json').read_text())
+          if report.get('Metadata',{}).get('ImageID')!=image_id:
+              raise SystemExit('Scan does not match local image')
+          results=report.get('Results',[])
+          os_results=[r for r in results if r.get('Class')=='os-pkgs' and r.get('Packages')]
+          if not os_results:raise SystemExit('No OS package inventory: scan incomplete')
+          findings=Counter()
+          for result in results:
+              for v in result.get('Vulnerabilities') or []:
+                  severity=v.get('Severity')
+                  if severity not in ('UNKNOWN','LOW','MEDIUM','HIGH','CRITICAL'):
+                      raise SystemExit('Invalid vulnerability severity')
+                  findings[severity]+=1
+          with Path(os.environ['GITHUB_STEP_SUMMARY']).open('a',encoding='utf-8') as out:
+              out.write('## Container vulnerability audit\n\n')
+              out.write(f'- OS package records: {sum(len(r["Packages"]) for r in os_results)}\n')
+              for severity in ('UNKNOWN','LOW','MEDIUM','HIGH','CRITICAL'):
+                  out.write(f'- {severity}: {findings[severity]}\n')
+              out.write('\nHigh and critical findings require remediation and review, including unfixed advisories.\n')
+          if findings['HIGH'] or findings['CRITICAL']:
+              raise SystemExit('High/critical container vulnerability findings')
+          PY
+      - name: Retain image identity and vulnerability evidence
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: PrivacyGuardian-container-audit-${{ matrix.target }}
+          path: container-audit/
+          retention-days: 14
+          if-no-files-found: error
