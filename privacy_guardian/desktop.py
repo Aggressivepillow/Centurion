@@ -263,10 +263,18 @@ class App:
         for var,values in [(self.category,['All']+sorted({x.category for x in self.records})),(self.priority,['All','high','normal','low'])]:
             box=ttk.Combobox(row,textvariable=var,values=values,state='readonly',width=20);box.pack(side='left',padx=4);box.bind('<<ComboboxSelected>>',lambda _:self.refresh_brokers())
         ttk.Button(row,text='Search',command=self.refresh_brokers).pack(side='left',padx=4)
+        ttk.Button(row,text='Validate procedure',command=self.validate_broker_procedure).pack(side='left',padx=4)
         search.bind('<Return>',lambda _:self.refresh_brokers())
         self.broker_count=tk.StringVar();ttk.Label(self.brokers,textvariable=self.broker_count).pack(anchor='w')
         self.bt=self.tree(self.brokers,[('Broker',270),('Domain',280),('Category',160),('Priority',100),('Readiness',150)])
         self.refresh_brokers()
+    def validate_broker_procedure(self):
+        i=self.selected(self.bt)
+        if not i:return messagebox.showinfo('Procedure research','Select a broker first.')
+        try:
+            from .procedure_research_ui import show
+            show(self.w,self.core.root,self.core.registry,i)
+        except Exception:messagebox.showerror('Procedure research','Research workbench unavailable.')
     def refresh_brokers(self):
         try: rows=filter_brokers(self.records,self.query.get(),self.category.get(),self.priority.get())
         except ValueError: return
