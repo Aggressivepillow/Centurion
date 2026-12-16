@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
         with:
           persist-credentials: false
-          ref: 016f9a147433467fb07b0b030fed8b3faf969cd6
+          ref: 33640e519d8970b5419f9b01ca1b6d53281e6975
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
         with:
           persist-credentials: false
@@ -37,28 +37,28 @@ jobs:
           & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-build.txt
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
           (Resolve-Path .build-env/Scripts).Path | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-      - name: Download exact full profile editor archives
+      - name: Download exact automation build archives (33640e5)
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/17034314104/zip" > verified-desktop.zip
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/17044503357/zip" > verified-desktop.zip
           if ($LASTEXITCODE -ne 0) { throw 'Desktop download failed' }
-          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/17035072473/zip" > verified-installer.zip
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/17045081766/zip" > verified-installer.zip
           if ($LASTEXITCODE -ne 0) { throw 'Installer download failed' }
-          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/17034352887/zip" > verified-native-inventory.zip
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/17044159083/zip" > verified-native-inventory.zip
           if ($LASTEXITCODE -ne 0) { throw 'Native inventory download failed' }
       - name: Verify exact archive identities and full inventory before extraction
         shell: pwsh
         run: |
-          python -c "from privacy_guardian.release_archives import descriptor; import json; print(json.dumps(descriptor('verified-desktop.zip','verified-installer.zip','016f9a147433467fb07b0b030fed8b3faf969cd6','da8ada2d3c4e7d8704bbdf22232235da114c0da2f309384a5e554e7c7ba758ff','0fc9e5e6a4dbfc70ecc31ce333a45f2464215a722a2f576782cb04b0b60578f9','d6dc0d85ec20a2c450312915688e087e1e2de542c2280c9dc16ecc4719be13eb')))" > exact-archive-descriptor.json
+          python -c "from privacy_guardian.release_archives import descriptor; import json; print(json.dumps(descriptor('verified-desktop.zip','verified-installer.zip','33640e519d8970b5419f9b01ca1b6d53281e6975','43085a32912638192054842ac9066656f48525abf6dc3c00bd94b96dbe999159','40ff547ef55eb7858ec724fc6e678061ff7d491e8b078b3a45c73504eccc2221','47a8a31d80f95b4027c9f0d83af8534c4e5630f40a50d71c573cb059424e9c63')))" > exact-archive-descriptor.json
           if ($LASTEXITCODE -ne 0) { throw 'Archive inspection failed' }
           $d=Get-Content -LiteralPath exact-archive-descriptor.json -Raw | ConvertFrom-Json
-          if ($d.desktop.bytes -ne 28648642 -or $d.installer.bytes -ne 28653629 -or $d.installer.installer_script_sha256 -cne 'e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8') { throw 'Archive or installer identity mismatch' }
+          if ($d.desktop.bytes -ne 28691327 -or $d.installer.bytes -ne 28696314 -or $d.installer.installer_script_sha256 -cne 'e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8') { throw 'Archive or installer identity mismatch' }
           Expand-Archive -LiteralPath verified-desktop.zip -DestinationPath verified-desktop
           Expand-Archive -LiteralPath verified-installer.zip -DestinationPath verified-installer
           $n=Get-Item -LiteralPath verified-native-inventory.zip
-          if ($n.Length -ne 5352 -or (Get-FileHash -LiteralPath $n.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne '2bf2b419198add908dfc95fe9d70c2b079ddc8d3e0cf0c64dee7ae667de0d796') { throw 'Native inventory archive identity mismatch' }
+          if ($n.Length -ne 5355 -or (Get-FileHash -LiteralPath $n.FullName -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'd6c41ac8aa953c75b26d0ff416370acb4623ceb73f4d9bd7f3d894f80abe4ac4') { throw 'Native inventory archive identity mismatch' }
           Expand-Archive -LiteralPath verified-native-inventory.zip -DestinationPath verified-native-inventory
           $entries=@(Get-ChildItem -LiteralPath verified-native-inventory -Recurse -Force -File)
           if ($entries.Count -ne 1 -or $entries[0].Name -cne 'native-inventory.json') { throw 'Unexpected native inventory archive contents' }
@@ -66,8 +66,8 @@ jobs:
       - name: Repeat exact desktop synthetic smoke and locked scheduler checks
         shell: pwsh
         run: |
-          $commit='016f9a147433467fb07b0b030fed8b3faf969cd6'
-          $manifest='d6dc0d85ec20a2c450312915688e087e1e2de542c2280c9dc16ecc4719be13eb'
+          $commit='33640e519d8970b5419f9b01ca1b6d53281e6975'
+          $manifest='47a8a31d80f95b4027c9f0d83af8534c4e5630f40a50d71c573cb059424e9c63'
           python -m privacy_guardian.package_integrity verify verified-desktop --expected-commit $commit --expected-manifest-sha256 $manifest
           if ($LASTEXITCODE -ne 0) { throw 'Desktop verification failed' }
           foreach ($mode in @('--smoke-test','--dpapi-smoke-test')) {
@@ -77,10 +77,10 @@ jobs:
           ./scripts/test-windows-scheduled-review.ps1 -Executable ./verified-desktop/PrivacyGuardian.exe
           python -m privacy_guardian.package_integrity verify verified-desktop --expected-commit $commit --expected-manifest-sha256 $manifest
           if ($LASTEXITCODE -ne 0) { throw 'Desktop payload changed' }
-      - name: Run owner acceptance script (verification and smoke) against the exact desktop archive
+      - name: Run owner acceptance script (verification, smoke and scheduler rehearsal) against the exact desktop archive
         shell: pwsh
         run: |
-          ./owner-scripts/scripts/run-owner-acceptance.ps1 -SkipScheduler -Zip verified-desktop.zip -ExpectedZipSha256 'da8ada2d3c4e7d8704bbdf22232235da114c0da2f309384a5e554e7c7ba758ff' -ExpectedManifestSha256 'd6dc0d85ec20a2c450312915688e087e1e2de542c2280c9dc16ecc4719be13eb' -ExpectedCommit '016f9a147433467fb07b0b030fed8b3faf969cd6'
+          ./owner-scripts/scripts/run-owner-acceptance.ps1 -Zip verified-desktop.zip -ExpectedZipSha256 '43085a32912638192054842ac9066656f48525abf6dc3c00bd94b96dbe999159' -ExpectedManifestSha256 '47a8a31d80f95b4027c9f0d83af8534c4e5630f40a50d71c573cb059424e9c63' -ExpectedCommit '33640e519d8970b5419f9b01ca1b6d53281e6975'
           $code = $LASTEXITCODE
           $r = Get-ChildItem -LiteralPath $HOME -Filter 'PG-acceptance-results-*.json' | Select-Object -First 1
           if ($null -eq $r) { throw 'Owner acceptance results file missing' }
@@ -90,8 +90,8 @@ jobs:
       - name: Exercise exact downloaded installer side-by-side and rollback
         shell: pwsh
         run: |
-          $commit='016f9a147433467fb07b0b030fed8b3faf969cd6'
-          $manifest='d6dc0d85ec20a2c450312915688e087e1e2de542c2280c9dc16ecc4719be13eb'
+          $commit='33640e519d8970b5419f9b01ca1b6d53281e6975'
+          $manifest='47a8a31d80f95b4027c9f0d83af8534c4e5630f40a50d71c573cb059424e9c63'
           python -m privacy_guardian.package_integrity verify verified-installer/payload --expected-commit $commit --expected-manifest-sha256 $manifest
           if ($LASTEXITCODE -ne 0) { throw 'Installer payload verification failed' }
           $root=Join-Path $HOME '.privacy-guardian'
@@ -106,7 +106,7 @@ jobs:
           python -m privacy_guardian.package_integrity verify verified-installer/payload --expected-commit $commit --expected-manifest-sha256 $manifest
           if ($LASTEXITCODE -ne 0) { throw 'Installer payload changed' }
           if ((Get-FileHash -LiteralPath verified-installer/manage-install.ps1 -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8') { throw 'Installer script changed' }
-          if ((Get-FileHash -LiteralPath verified-desktop.zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne 'da8ada2d3c4e7d8704bbdf22232235da114c0da2f309384a5e554e7c7ba758ff' -or (Get-FileHash -LiteralPath verified-installer.zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne '0fc9e5e6a4dbfc70ecc31ce333a45f2464215a722a2f576782cb04b0b60578f9') { throw 'Original archive changed' }
+          if ((Get-FileHash -LiteralPath verified-desktop.zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne '43085a32912638192054842ac9066656f48525abf6dc3c00bd94b96dbe999159' -or (Get-FileHash -LiteralPath verified-installer.zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne '40ff547ef55eb7858ec724fc6e678061ff7d491e8b078b3a45c73504eccc2221') { throw 'Original archive changed' }
           [ordered]@{format='PG-EXACT-ACCEPTANCE-1';source_commit=$commit;archive_identity_verified=$true;desktop_smoke_passed=$true;dpapi_passed=$true;locked_scheduler_manual_invocations_passed=$true;installer_lifecycle_passed=$true;original_archives_unchanged=$true;synthetic_only=$true;owner_machine_tested=$false;production_approved=$false} | ConvertTo-Json | Set-Content -LiteralPath exact-acceptance-evidence.json
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
