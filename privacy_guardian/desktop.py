@@ -820,6 +820,7 @@ class App:
         ttk.Button(extra,text='Guided review session',command=self.guided_review_session).pack(side='left',padx=4)
         ttk.Button(extra,text='Discovery coverage',command=self.discovery_coverage).pack(side='left',padx=4)
         ttk.Button(extra,text='Custom URL removal',command=self.custom_url_removal).pack(side='left',padx=4)
+        ttk.Button(extra,text='Scheduled discovery (opt-in)',command=self.configure_scheduled_discovery).pack(side='left',padx=4)
         ttk.Label(self.exposures,text='Search candidates are not proof of exposure or deletion. Optional API results are transient. Record only independently inspected listings.',wraplength=920).pack(anchor='w')
     def custom_url_removal(self):
         profile=self.selected(self.pt)
@@ -1618,6 +1619,8 @@ class App:
         ttk.Button(actions,text='Review selected email',command=self.send_selected_plan).pack(side='left',padx=4)
         ttk.Button(actions,text='Use saved Gmail',command=lambda:self.saved_gmail_action('exposure')).pack(side='left',padx=4)
         ttk.Button(actions,text='Open selected form',command=self.open_selected_plan).pack(side='left',padx=4)
+        ttk.Button(actions,text='Standing approval (auto-send)',command=self.grant_standing_approval).pack(side='left',padx=4)
+        ttk.Button(actions,text='Revoke standing approvals',command=self.revoke_standing_approvals).pack(side='left',padx=4)
         ttk.Button(actions,text='Request details',command=self.inspect_selected_plan).pack(side='left',padx=4)
         ttk.Button(actions,text='Track listing request',command=self.track_listing_request).pack(side='left',padx=4)
         ttk.Button(actions,text='Research lead',command=self.show_research_lead).pack(side='left',padx=4)
@@ -1952,6 +1955,61 @@ class App:
             dialog.protocol('WM_DELETE_WINDOW',close)
             refresh()
         self.with_vault(run)
+    def configure_scheduled_backup(self):
+        from . import scheduled_backup as sb
+        try:current=sb.config(self.core.root)
+        except Exception:current=None
+        if current:
+            if messagebox.askyesno('Scheduled backups','Scheduled backups are ON to '+current['destination']+' (keep '+str(current['keep'])+'). Turn them off? Existing backups are kept.'):
+                sb.disable(self.core.root,confirmed=True);messagebox.showinfo('Scheduled backups','Turned off. Unregister the PrivacyGuardian-ScheduledBackup task too.')
+            return
+        if not messagebox.askyesno('Scheduled backups — opt in','This uses the optional Windows local review key (enroll it first), which lets software running as your Windows account unlock the vault. Each scheduled run writes an encrypted, authenticated backup to a folder you choose outside the data directory and keeps the newest copies. Restoring still needs your passphrase. Choose a folder on encrypted storage. Continue?'):return
+        folder=filedialog.askdirectory(parent=self.w,title='Choose an existing backup folder outside the data directory')
+        if not folder:return
+        keep=simpledialog.askinteger('Scheduled backups','How many scheduled backups to keep (1-60)?',initialvalue=7,minvalue=1,maxvalue=60,parent=self.w)
+        if keep is None:return
+        ops=messagebox.askyesno('Scheduled backups','Also include operational request ledgers (sensitive plaintext metadata)?')
+        try:
+            sb.enable(self.core.root,folder,keep=keep,include_operations=ops,confirmed=True)
+            messagebox.showinfo('Scheduled backups','Turned on. Register the daily task with deploy/windows/register-scheduled-backup.ps1. Status is written to scheduled-backup-status.json.')
+        except Exception:messagebox.showerror('Scheduled backups','Folder rejected. Choose an existing folder outside the data directory.')
+    def configure_scheduled_discovery(self):
+        from . import scheduled_discovery as sd
+        if (self.core.root/sd.NAME).exists():
+            if messagebox.askyesno('Scheduled discovery','Scheduled discovery is enrolled. Revoke it now? The stored API key is deleted. Also unregister the PrivacyGuardian-ScheduledDiscovery task.'):
+                sd.revoke(self.core.root,confirmed=True);messagebox.showinfo('Scheduled discovery','Revoked.')
+            return
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Scheduled discovery','Select your own active self profile in Identity vault first.')
+        if not messagebox.askyesno('Scheduled discovery — opt in','Unattended daily searches will send this profile\'s legal name and due broker domains to Brave Search, using an API key stored with Windows protection for 30 days. It needs the optional local review key. Results are only counted and shown as a reminder; nothing is recorded, contacted or submitted. Confirm you have a provider-side billing limit that prevents charges. Continue?'):return
+        limit=simpledialog.askinteger('Scheduled discovery','Searches per daily run (1-5)?',initialvalue=3,minvalue=1,maxvalue=5,parent=self.w)
+        if limit is None:return
+        key=simpledialog.askstring('API key','Brave Search API key (stored protected for 30 days)',show='*',parent=self.w)
+        if not key:return
+        def run(v):
+            sd.enroll(self.core.root,v,profile,key,limit=limit,confirmed=True,billing_confirmed=True)
+            messagebox.showinfo('Scheduled discovery','Enrolled for 30 days. Register the daily task with deploy/windows/register-scheduled-discovery.ps1.')
+        self.with_vault(run)
+    def grant_standing_approval(self):
+        i=self.selected(self.plan_tree)
+        if not i:return messagebox.showinfo('Standing approval','Select a planned exposure whose recommended review is an email request.')
+        def run(v):
+            from . import auto_send
+            from .oauth_store import OAuthStore
+            store=OAuthStore(self.core.root,v)
+            msg,digest=auto_send.preview(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations,store,i)
+            if not messagebox.askyesno('Standing approval — exact message','To: '+str(msg['To'])+'\nFrom: '+str(msg['From'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nAllow the scheduled task to send THIS exact email once, without asking again, within 30 days? Any change to the message cancels the approval.'):return
+            typed=simpledialog.askstring('Standing approval','Type SEND AUTOMATICALLY to confirm',parent=self.w)
+            if typed!='SEND AUTOMATICALLY':return messagebox.showinfo('Standing approval','Not approved.')
+            r=auto_send.grant(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations,store,i,digest,confirmed=True)
+            messagebox.showinfo('Standing approval','Approved until '+r['expires']+'. Register the daily task with deploy/windows/register-auto-send.ps1. Revoke any time from Removal plan.')
+        self.with_vault(run)
+    def revoke_standing_approvals(self):
+        if not messagebox.askyesno('Standing approvals','Revoke all standing approvals for automatic sending?'):return
+        def run(v):
+            from . import auto_send
+            auto_send.revoke(self.core.root,v,confirmed=True);messagebox.showinfo('Standing approvals','All standing approvals revoked.')
+        self.with_vault(run)
     def refresh_plan(self):
         self.with_vault(self.render_plan)
     def build_maintenance(self):
@@ -1966,6 +2024,7 @@ class App:
         ttk.Button(servicebar,text='Enroll OS local review key',command=self.enroll_service_key).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Revoke local review key',command=self.revoke_service_key).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Run authorized review',command=self.run_service_review).pack(side='left',padx=4)
+        ttk.Button(servicebar,text='Scheduled backups',command=self.configure_scheduled_backup).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Check release version',command=self.check_release_version).pack(side='left',padx=4)
         auditbar=ttk.Frame(self.maintenance);auditbar.pack(fill='x',pady=4)
         ttk.Button(auditbar,text='Authenticate local databases',command=self.authenticate_databases).pack(side='left',padx=4)
@@ -2652,6 +2711,9 @@ def main():
     parser.add_argument('--service-review-once',action='store_true')
     parser.add_argument('--dpapi-smoke-test',action='store_true')
     parser.add_argument('--create-synthetic-review-fixture',action='store_true')
+    parser.add_argument('--scheduled-backup-once',action='store_true')
+    parser.add_argument('--scheduled-discovery-once',action='store_true')
+    parser.add_argument('--auto-send-once',action='store_true')
     parser.add_argument('--notify',action='store_true',help='With --review-once: show a local count-only reminder when items are due')
     parser.add_argument('--runtime-evidence',type=Path)
     parser.add_argument('--loaded-native-evidence',type=Path)
@@ -2696,6 +2758,18 @@ def main():
         if run(a.root or Path.home()/'.privacy-guardian')['status']!='ok':raise SystemExit(2)
         return
     if a.notify and not a.review_once:parser.error('--notify requires --review-once')
+    if a.scheduled_discovery_once:
+        from .scheduled_discovery import run_once as scheduled_discovery
+        if scheduled_discovery(a.root or Path.home()/'.privacy-guardian')['status'] not in ('ok','not_enrolled'):raise SystemExit(2)
+        return
+    if a.auto_send_once:
+        from .auto_send import run_once as auto_send_once
+        if auto_send_once(a.root or Path.home()/'.privacy-guardian')['status'] not in ('ok','not_enabled'):raise SystemExit(2)
+        return
+    if a.scheduled_backup_once:
+        from .scheduled_backup import run_once as scheduled_backup
+        if scheduled_backup(a.root or Path.home()/'.privacy-guardian')['status'] not in ('ok','not_enabled'):raise SystemExit(2)
+        return
     if a.review_once:
         review_root=a.root or Path.home()/'.privacy-guardian'
         result=write_status(review_root)

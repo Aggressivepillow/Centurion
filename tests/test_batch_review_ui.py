@@ -91,5 +91,21 @@ class BatchReviewUiTests(unittest.TestCase):
         self.assertEqual(self.sent,[]);self.assertEqual(self.opened,[])
         self.assertTrue(any('changed' in str(a) for a in self.info))
 
+    def test_standing_approval_needs_typed_confirmation(self):
+        from privacy_guardian import auto_send
+        from privacy_guardian.oauth_store import OAuthStore
+        from privacy_guardian.google_oauth import SCOPES,TOKEN
+        v=self.core.unlock_vault(self.secret)
+        OAuthStore(self.core.root,v).write('gmail',{'mailbox':'mail@example.invalid','credentials':{'scopes':SCOPES,'token_uri':TOKEN,'token':'t'}})
+        self.app.render_plan(v)
+        email=[i for i in self.app.plan_tree.get_children() if self.app.plan_tree.item(i,'values')[2]=='review_email_request'][0]
+        self.app.plan_tree.selection_set(email)
+        for typed,expected in (('send it',0),('SEND AUTOMATICALLY',1)):
+            self.answers.append(True)
+            with mock.patch.object(desktop.simpledialog,'askstring',return_value=typed):
+                [w for w in walk(self.app.planning) if isinstance(w,ttk.Button) and w.cget('text')=='Standing approval (auto-send)'][0].invoke()
+            self.assertEqual(len(auto_send.pending(self.core.root,self.core.unlock_vault(self.secret))),expected)
+        self.assertEqual(self.sent,[]);self.assertEqual(self.errors,[])
+
 if __name__=='__main__':
     unittest.main()
