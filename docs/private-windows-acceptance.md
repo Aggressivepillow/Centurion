@@ -1,6 +1,40 @@
-# Current synthetic acceptance baseline — December 15, 2026 UTC
+# Current synthetic acceptance baseline — December 16, 2026 UTC (016f9a1, full profile editor)
 
-**Use this reference instead of the older 872a083, 3aa37e2, 51a23cc and 113b465 references.** This is a verified development baseline for a disposable Windows account or VM with fictional data only, not approval to deploy real identity data. The standard build still uses Microsoft CRT 14.51.36247.0. Candidate 14.52.37029.0 passed loaded-module and full synthetic regression qualification at d4b1ba2; promotion and redistribution authorization remain outstanding. Replace this reference explicitly once the selected new Windows package has passed the required gates. No need to install a paid service.
+**Use this reference instead of 502fa30 and all older references.** Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. Owner instructions, including the new profile editor checks E01–E11, are in windows-test-quickstart.md.
+
+| Item | Reviewed value |
+|---|---|
+| Source commit | 016f9a147433467fb07b0b030fed8b3faf969cd6 |
+| Version | 0.68.0 |
+| Push workflows at this commit | Application 49872776402, desktop 49872776405 (job 153687167030), browser 49872776287, historical vault 49872776196, PostgreSQL synthetic 49872776612: all success |
+| Desktop ZIP artifact | 17034314104, 28,648,642 bytes, SHA-256 da8ada2d3c4e7d8704bbdf22232235da114c0da2f309384a5e554e7c7ba758ff |
+| Manifest SHA-256 | d6dc0d85ec20a2c450312915688e087e1e2de542c2280c9dc16ecc4719be13eb (120 files) |
+| Installer bundle artifact | 17035072473, 28,653,629 bytes, SHA-256 0fc9e5e6a4dbfc70ecc31ce333a45f2464215a722a2f576782cb04b0b60578f9 |
+| Installer script | SHA-256 e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8; source blob 4cc770f190dc54f72242efae58444d6de9fb3b24 unchanged since earlier review |
+| Native inventory artifact | 17034352887, 5,352 bytes, SHA-256 2bf2b419198add908dfc95fe9d70c2b079ddc8d3e0cf0c64dee7ae667de0d796; byte-identical to the manifest-covered payload copy |
+| Artifact expiry | 2026-12-30 UTC. Do not substitute a rebuilt archive after expiry without qualifying it separately |
+
+## How these bytes were verified
+
+Exact downloaded acceptance run 49880038107 (job 153712858263, workflow at branch commit e5e6e25, verifier code checked out at 016f9a1) downloaded all three artifacts inside a fresh GitHub-hosted Windows runner and passed every step: release_archives.descriptor identity and full inventory inspection before extraction (lengths, SHA-256, manifest, CRC, unsafe paths, case-fold and file-as-parent collisions, installer script hash), native inventory archive identity and byte equality with the payload copy, package_integrity verify against the exact commit and manifest, frozen GUI `--smoke-test` (includes the synthetic Tk profile editor callbacks: reveal/remask, add/edit/remove, cancel, declined save, successful save, pause and isolation) and `--dpapi-smoke-test`, two manual locked-review scheduler invocations, installer tamper refusal, side-by-side install, rollback and uninstall with encrypted fixture preservation, then reverification of payloads and original archives. Evidence artifact 17036699662 (921 bytes, GitHub-reported SHA-256 8d0c38f7e02247d4144b8c796efd5db15410c8236ba4b103497bdebffd672cab).
+
+Limitation: in this review the archives were not downloaded to a second, non-GitHub environment (artifact storage was unreachable from the review container). Identity checks therefore rest on a separate GitHub runner using reviewed verifier source, not on an independent machine. The owner's own SHA-256 check in the quickstart is the independent check.
+
+## Dependency and native status at this baseline
+
+- Strict Python dependency audit 49880042407 at 016f9a1 (Linux 3.12 and Windows 3.14.11) passed with "No known vulnerabilities found" on both. Python audit does not clear native binaries.
+- Upstream recheck on 2026-12-16: SQLite's CVE table lists no fix later than 3.54.0, and 3.56.0 exists only as a draft release log, so packaged SQLite 3.55.0 remains the latest release ([sqlite.org/cves.html](https://www.sqlite.org/cves.html)). The latest OpenSSL security releases remain 4.1.1 and 3.5.10 from December 1 ([announcement](https://groups.google.com/a/openssl.org/g/openssl-announce/c/qw1rzbZd0-Y)), matching the measured embedded and stdlib versions. No CPython 3.14 release newer than 3.14.11 was found ([python.org](https://www.python.org/downloads/release/python-31411/)). None of this is advisory clearance.
+- Still open and unchanged: residual native advisory and CRT redistribution review (native-advisory-review-2026-12-15.md, windows-runtime-promotion.md), owner signing key custody, local owner acceptance, and real-data approval. The standard package still ships the baseline Microsoft CRT 14.51.36247.0.
+
+## Backup and recovery coverage for edited profiles
+
+tests/test_profile_edit_backup.py adds synthetic regressions: an authenticated backup taken after an edit carries the edited, still-encrypted values with the same profile UUID and unchanged second profile; an earlier backup is not modified and still recovers the pre-edit record; operational request/delivery ledgers are not rewritten by an edit; inspection-only recovery refuses further edits; and a tampered post-edit backup is rejected before any recovery directory is created. This is source-level evidence, not an owner restore test (quickstart E11 and A07).
+
+---
+
+# Previous synthetic acceptance baseline — December 15, 2026 UTC (superseded by 016f9a1)
+
+**Superseded by 016f9a1 above.** Retained for history. This is a verified development baseline for a disposable Windows account or VM with fictional data only, not approval to deploy real identity data. The standard build still uses Microsoft CRT 14.51.36247.0. Candidate 14.52.37029.0 passed loaded-module and full synthetic regression qualification at d4b1ba2; promotion and redistribution authorization remain outstanding. Replace this reference explicitly once the selected new Windows package has passed the required gates. No need to install a paid service.
 
 | Item | Reviewed value |
 |---|---|
