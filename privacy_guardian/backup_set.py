@@ -97,6 +97,15 @@ def manifest_mac(key,manifest):
 def verify_backup(root,passphrase):
     root=Path(root)
     checked_directory(root)
+    return _verify(root,lambda:unlock(root/'identity.key',passphrase))
+
+def verify_backup_with_key(root,key):
+    """Verify with an already authenticated data key (scheduled backups). Restoring still needs the passphrase."""
+    if not isinstance(key,bytes) or len(key)!=32:raise ValueError('Invalid data key')
+    return _verify(Path(root),lambda:key)
+
+def _verify(root,get_key):
+    checked_directory(root)
     manifest_path=regular(root/'manifest.json')
     if manifest_path.stat().st_size>16384:raise ValueError('Invalid manifest size')
     m=json.loads(manifest_path.read_text(encoding='utf-8'))
@@ -110,7 +119,7 @@ def verify_backup(root,passphrase):
     if {p.name for p in root.iterdir()}!=names|{'manifest.json'}:raise ValueError('Unexpected backup members')
     before=stable_members(root,names)
     if before!=m['files']:raise ValueError('Backup checksum mismatch')
-    key=unlock(root/'identity.key',passphrase)
+    key=get_key()
     authenticated=m['format'] in ('PG-BACKUP-2','PG-BACKUP-3')
     if ATTEMPTS in names and not authenticated:raise ValueError('Attempt history requires authenticated backup')
     if authenticated:
@@ -129,6 +138,18 @@ def verify_backup(root,passphrase):
         raise ValueError('Backup changed during verification')
     return {'format':m['format'],'files':sorted(names),'created':m.get('created'),'verified':True,'manifest_authenticated':authenticated}
 def create_backup(root,destination,passphrase,*,include_operations=False):
+    return _create(root,destination,lambda r:unlock(regular(r/'identity.key'),passphrase),lambda d:verify_backup(d,passphrase),include_operations)
+
+def create_backup_with_key(root,destination,key,*,include_operations=False):
+    """Scheduled-backup variant using an already authenticated data key.
+
+    The backup still contains the passphrase-wrapped identity.key, so restoring it
+    requires the passphrase exactly like a manual backup.
+    """
+    if not isinstance(key,bytes) or len(key)!=32:raise ValueError('Invalid data key')
+    return _create(root,destination,lambda r:key,lambda d:verify_backup_with_key(d,key),include_operations)
+
+def _create(root,destination,get_key,verify,include_operations):
     if type(include_operations) is not bool:raise ValueError('Explicit operational backup option required')
     root=Path(root).resolve();dest=Path(destination)
     if dest.resolve()==root or root in dest.resolve().parents or dest.resolve() in root.parents:
@@ -138,7 +159,7 @@ def create_backup(root,destination,passphrase,*,include_operations=False):
     for optional in ('exposures.vault',ATTEMPTS,*sorted(OPERATIONAL_OPTIONAL if include_operations else ())):
         if (root/optional).exists() or (root/optional).is_symlink():names.add(optional)
     before=stable_members(root,names,check_optional=True,include_operations=include_operations)
-    key=unlock(regular(root/'identity.key'),passphrase)
+    key=get_key(root)
     check_db(root/'identity.vault',key)
     if 'exposures.vault' in names:check_db(root/'exposures.vault',key,True)
     if ATTEMPTS in names:
@@ -160,7 +181,7 @@ def create_backup(root,destination,passphrase,*,include_operations=False):
         fd=os.open(dest/'manifest.json',os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600)
         with os.fdopen(fd,'w',encoding='utf-8') as out:
             json.dump(m,out,indent=2);out.flush();os.fsync(out.fileno())
-        info=verify_backup(dest,passphrase)
+        info=verify(dest)
         if stable_members(root,names,check_optional=True,include_operations=include_operations)!=before:raise ValueError('Source changed during verification')
         return info
     except Exception:
