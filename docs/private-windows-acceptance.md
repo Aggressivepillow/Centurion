@@ -1,6 +1,32 @@
-# Current synthetic acceptance baseline — December 16, 2026 UTC (016f9a1, full profile editor)
+# Current synthetic acceptance baseline — December 16, 2026 UTC (33640e5, owner automation)
 
-**Use this reference instead of 502fa30 and all older references.** Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. Owner instructions, including the new profile editor checks E01–E11, are in windows-test-quickstart.md.
+**Use this reference instead of 016f9a1, 502fa30 and all older references.** Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. This build adds the owner acceptance script, batch review queue, review notifications, route check, layout fixes, and opt-in scheduled discovery, scheduled backups and pre-approved auto-send (off by default; none used with real data). Owner instructions are in windows-test-quickstart.md.
+
+| Item | Reviewed value |
+|---|---|
+| Source commit | 33640e519d8970b5419f9b01ca1b6d53281e6975 (main after PRs #2, #3 and #4) |
+| Version | 0.68.0 |
+| Push workflows at this commit | Application 49896247691, desktop 49896247671 (job 153770227886), browser 49896247549: success. PostgreSQL synthetic 49896247583: failed on both attempts before any code ran, because Docker Hub returned 429 Too Many Requests when pulling the pinned postgres image; the PRs did not touch that track. Historical vault workflow was not triggered by these paths |
+| Desktop ZIP artifact | 17044503357, 28,691,327 bytes, SHA-256 43085a32912638192054842ac9066656f48525abf6dc3c00bd94b96dbe999159 |
+| Manifest SHA-256 | 47a8a31d80f95b4027c9f0d83af8534c4e5630f40a50d71c573cb059424e9c63 (120 files) |
+| Installer bundle artifact | 17045081766, 28,696,314 bytes, SHA-256 40ff547ef55eb7858ec724fc6e678061ff7d491e8b078b3a45c73504eccc2221 |
+| Installer script | SHA-256 e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8 (CRLF checkout); source unchanged since 016f9a1 |
+| Native inventory artifact | 17044159083, 5,355 bytes, SHA-256 d6c41ac8aa953c75b26d0ff416370acb4623ceb73f4d9bd7f3d894f80abe4ac4; byte-identical to the manifest-covered payload copy |
+| Artifact expiry | 2026-12-30 UTC. Do not substitute a rebuilt archive after expiry without qualifying it separately |
+
+## How these bytes were verified
+
+Exact downloaded acceptance run 49898174088 (job 153777325635, workflow at branch commit claude/select-33640e5-artifact, verifier code checked out at 33640e5) downloaded all three artifacts inside a fresh GitHub-hosted Windows runner and passed every step: archive identity and full inventory inspection before extraction, native inventory identity, package_integrity verify against the exact commit and manifest, frozen `--smoke-test` and `--dpapi-smoke-test`, two manual locked-review scheduler invocations, installer tamper refusal, side-by-side install, rollback and uninstall, and reverification of payloads and original archives. The owner acceptance script then ran against the same ZIP **including the scheduler rehearsal**: A01, S01, S02, A08 (task principal/args, two fresh local-only snapshots, unchanged ledgers, read-only check), A01b and A12 all passed. Evidence artifact 17047370837 (1,566 bytes, GitHub-reported SHA-256 403049680211c23f0d0e22b6a077cd3e17d3a9ff02ce0432119147bbf0782bc5).
+
+Limitation: as before, artifacts were not downloaded to a non-GitHub environment; the owner's own SHA-256 check in the quickstart is the independent check. Hashes, inventory and acceptance from 016f9a1 do not transfer to this build. Strict Python dependency audit 49899618121 at 33640e5 (Linux and Windows) passed. Lockfiles and native components are unchanged since 016f9a1, so the upstream native recheck above still applies; it is not advisory clearance.
+
+Still open: owner local acceptance (quickstart Q/E checks and the owner script), native advisory and CRT redistribution review, signing key custody, real-data approval, and qualification of the opt-in automation before any real use.
+
+---
+
+# Previous synthetic acceptance baseline — December 16, 2026 UTC (016f9a1, full profile editor; superseded by 33640e5)
+
+**Superseded by 33640e5 above.** Retained for history. Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. Owner instructions, including the new profile editor checks E01–E11, are in windows-test-quickstart.md.
 
 | Item | Reviewed value |
 |---|---|

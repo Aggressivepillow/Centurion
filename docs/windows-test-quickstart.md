@@ -1,12 +1,12 @@
 # Privacy Guardian v0.68.0 — owner synthetic test quickstart
 
-Updated December 16, 2026 for source commit 016f9a1 (full profile editor). This is the selected standard portable desktop build for synthetic owner testing, not a final real-data release. It replaces the 502fa30 reference; do not mix files or digests between the two. Use only a disposable Windows x64 VM or separate test account, with patched Windows, protected local storage and no existing Privacy Guardian vault. No administrator access, paid signing certificate or subscription is needed for portable testing. Do not disable endpoint protection or bypass a security warning. If Windows blocks launch, stop and investigate.
+Updated December 16, 2026 for source commit 33640e5 (full profile editor plus owner automation: one-command acceptance script, batch review queue, notifications, and opt-in scheduled discovery, backups and auto-send, all off by default). This is the selected standard portable desktop build for synthetic owner testing, not a final real-data release. It replaces the 016f9a1 and 502fa30 references; do not mix files or digests between the two. Use only a disposable Windows x64 VM or separate test account, with patched Windows, protected local storage and no existing Privacy Guardian vault. No administrator access, paid signing certificate or subscription is needed for portable testing. Do not disable endpoint protection or bypass a security warning. If Windows blocks launch, stop and investigate.
 
 ## 1. Obtain the exact files
 
-- [Portable Windows ZIP](https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49872776405/artifacts/17034314104)
-- [Optional installation ZIP](https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49872776405/artifacts/17035072473) — not needed for the first session.
-- [Reviewed source commit](https://github.com/Aggressivepillow/privacy-guardian/tree/016f9a147433467fb07b0b030fed8b3faf969cd6) — obtain through a separately trusted GitHub checkout. The package_integrity verifier is standard-library-only at this commit; no application dependencies are required for this step. Use a trusted supported Python interpreter (the build uses 3.14.11). Do not trust a verifier supplied only with an unknown executable.
+- [Portable Windows ZIP](https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49896247671/artifacts/17044503357)
+- [Optional installation ZIP](https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49896247671/artifacts/17045081766) — not needed for the first session.
+- [Reviewed source commit](https://github.com/Aggressivepillow/privacy-guardian/tree/33640e519d8970b5419f9b01ca1b6d53281e6975) — obtain through a separately trusted GitHub checkout. The package_integrity verifier is standard-library-only at this commit; no application dependencies are required for this step. Use a trusted supported Python interpreter (the build uses 3.14.11). Do not trust a verifier supplied only with an unknown executable.
 
 Artifacts expire on 2026-12-30 UTC. Artifact expiry or any hash mismatch: stop, do not substitute a different ZIP. Use the actual downloaded filename. The standard ZIP contains the older app-local CRT; the owner-local upgraded system-runtime path is optional and separate (windows-runtime-promotion.md), not an automatic modification.
 
@@ -17,10 +17,10 @@ In a normal PowerShell window, set the actual ZIP path and run the following. Th
 ```powershell
 $ErrorActionPreference = 'Stop'
 $zip = (Resolve-Path -LiteralPath "$HOME\Downloads\PrivacyGuardian-Windows-x64.zip").Path
-$commit = '016f9a147433467fb07b0b030fed8b3faf969cd6'
-$manifest = 'd6dc0d85ec20a2c450312915688e087e1e2de542c2280c9dc16ecc4719be13eb'
-$expected = 'da8ada2d3c4e7d8704bbdf22232235da114c0da2f309384a5e554e7c7ba758ff'
-if ((Get-Item -LiteralPath $zip).Length -ne 28648642 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw 'Archive mismatch; stop' }
+$commit = '33640e519d8970b5419f9b01ca1b6d53281e6975'
+$manifest = '47a8a31d80f95b4027c9f0d83af8534c4e5630f40a50d71c573cb059424e9c63'
+$expected = '43085a32912638192054842ac9066656f48525abf6dc3c00bd94b96dbe999159'
+if ((Get-Item -LiteralPath $zip).Length -ne 28691327 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw 'Archive mismatch; stop' }
 $session = Join-Path $HOME ('PG-synthetic-'+[Guid]::NewGuid().ToString('N'))
 $dest = Join-Path $session 'app'
 $testRoot = Join-Path $session 'fictional-data'
@@ -56,12 +56,14 @@ From a trusted checkout of this repository (run in the same PowerShell window as
 
 ```powershell
 ./scripts/run-owner-acceptance.ps1 -Zip "$HOME\Downloads\PrivacyGuardian-Windows-x64.zip" `
-  -ExpectedZipSha256 'da8ada2d3c4e7d8704bbdf22232235da114c0da2f309384a5e554e7c7ba758ff' `
-  -ExpectedManifestSha256 'd6dc0d85ec20a2c450312915688e087e1e2de542c2280c9dc16ecc4719be13eb' `
-  -ExpectedCommit '016f9a147433467fb07b0b030fed8b3faf969cd6'
+  -ExpectedZipSha256 '43085a32912638192054842ac9066656f48525abf6dc3c00bd94b96dbe999159' `
+  -ExpectedManifestSha256 '47a8a31d80f95b4027c9f0d83af8534c4e5630f40a50d71c573cb059424e9c63' `
+  -ExpectedCommit '33640e519d8970b5419f9b01ca1b6d53281e6975'
 ```
 
-Add `-SkipScheduler` to skip the task rehearsal, or `-KeepFiles` to keep the extracted folder. Results: A01 (archive/manifest/files), S01 and S02 (packaged smoke tests), A08 (scheduler rehearsal with its own task name `PrivacyGuardian-SyntheticAcceptance`, never your real task), A12 (cleanup). Note that the 016f9a1 build predates the fixture option the scheduler rehearsal needs, so use `-SkipScheduler` with this specific archive; later builds include it. It does not replace the manual checks below (what the screen looks like, typing in the editor, backup restore).
+Add `-SkipScheduler` to skip the task rehearsal, or `-KeepFiles` to keep the extracted folder. Results: A01 (archive/manifest/files), S01 and S02 (packaged smoke tests), A08 (scheduler rehearsal with its own task name `PrivacyGuardian-SyntheticAcceptance`, never your real task), A12 (cleanup). The 33640e5 build includes the fixture option the scheduler rehearsal needs, so run it without `-SkipScheduler`. It does not replace the manual checks below (what the screen looks like, typing in the editor, backup restore).
+
+Scheduled discovery, scheduled backups and auto-send (docs/automation.md, docs/auto-send.md) are off by default. Leave them unenrolled for this first session; if you try them, use only fictional profiles, a disposable mailbox and example.invalid recipients, and never enroll a real API key, mailbox or profile until acceptance passes and you approve real-data use.
 
 Next-day scheduler check for a task you registered yourself (read-only, run it a day later and again after a restart):
 
@@ -88,7 +90,7 @@ Use a fictional identity (e.g. Test Example, test@example.invalid), a test-only 
 
 Record only ID, pass/fail/blocked, date and nonsensitive symptoms. If reporting a visual problem, use a screenshot of fictional data only. If a check requires a network connection or live provider, mark blocked and stop that check. No automatic third-party removal or real exposure verification is demonstrated by these tests.
 
-## 4a. Full profile editor checks (new in 016f9a1)
+## 4a. Full profile editor checks (added in 016f9a1, still required)
 
 Use two fictional self profiles, for example "Test Example" and "Second Example", each with example.invalid emails and 555-01xx phone numbers. In Identity vault choose **Identify profiles**, unlock, select "Test Example", then **View / Edit Profile**.
 
