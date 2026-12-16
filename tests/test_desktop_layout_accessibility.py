@@ -61,7 +61,8 @@ class LayoutAccessibilityTests(unittest.TestCase):
         cls.tmp.cleanup()
 
     def settle(self):
-        self.window.update_idletasks();self.window.update()
+        # Wrapped rows and the scrolled page settle over a few geometry passes.
+        for _ in range(4):self.window.update_idletasks();self.window.update()
 
     def each_page(self):
         original=self.window.tk.call('tk','scaling')

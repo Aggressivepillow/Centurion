@@ -81,6 +81,9 @@ class App:
         canvas=self.page_canvas;need=self.page_host.winfo_reqheight();height=max(need,canvas.winfo_height())
         canvas.itemconfigure(self.page_window,width=canvas.winfo_width(),height=height)
         canvas.configure(scrollregion=(0,0,canvas.winfo_width(),height))
+        # Wrapped rows can change the requested height after this pass; settle again if so.
+        self.page_host.update_idletasks()
+        if self.page_host.winfo_reqheight()!=need:self.schedule_fit()
     def wheel_page(self,event):
         # Scroll the page only when it overflows and the pointer is not over a scrollable table or text box.
         try:

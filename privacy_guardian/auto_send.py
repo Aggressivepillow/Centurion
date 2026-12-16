@@ -1,0 +1,159 @@
+"""Opt-in automatic sending of pre-approved removal emails (off by default).
+
+This deliberately relaxes the per-send human approval rule, at the owner's explicit request
+(December 16, 2026). Guardrails:
+- Only initial exposure emails for the existing reviewed email procedures. No follow-ups,
+  renewals, forms, verification links or mailbox actions.
+- A standing approval is created in the app for ONE exposure after the owner reads the exact
+  rendered message. It pins a digest of From/To/Subject/body (Message-ID excluded), expires
+  after 30 days and is consumed by the first send attempt. Any profile, procedure or mailbox
+  change makes the message differ, so it is not sent.
+- Approvals are authenticated with a key derived from the vault key; edited or copied
+  approval files are ignored.
+- Every existing control still applies at send time: external-action pause, recovery and
+  migration blocks, active-self authorization, 90-day procedure review, duplicate guard,
+  saved-mailbox revision checks and delivery-uncertain handling (no retries).
+- A per-run cap (default 3). Unattended runs need the optional OS-protected local review
+  key and an enrolled saved Gmail mailbox. Status files contain counts only.
+"""
+import hashlib
+import hmac
+import json
+import os
+import tempfile
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+APPROVALS='auto-send-approvals.json'
+STATUS='auto-send-status.json'
+LIFETIME=timedelta(days=30)
+MAX_PER_RUN=3
+
+def _mac_key(key):
+    return HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=b'PG-AUTO-SEND-1').derive(key)
+
+def message_digest(msg):
+    body=msg.get_content().replace('\r\n','\n')
+    canonical=json.dumps({h:str(msg[h]) for h in ('From','To','Subject')}|{'body':body},sort_keys=True).encode()
+    return hashlib.sha256(canonical).hexdigest()
+
+def _read(root,key):
+    p=Path(root)/APPROVALS
+    if p.is_symlink() or not p.is_file():return []
+    if p.stat().st_size>65536:raise ValueError('Approval file too large')
+    data=json.loads(p.read_text(encoding='utf-8'))
+    if not isinstance(data,dict) or data.get('format')!='PG-AUTO-SEND-1' or not isinstance(data.get('approvals'),list):raise ValueError('Invalid approvals')
+    body=json.dumps(data['approvals'],sort_keys=True).encode()
+    if not hmac.compare_digest(str(data.get('mac','')),hmac.new(_mac_key(key),body,hashlib.sha256).hexdigest()):raise ValueError('Approval authentication failed')
+    return data['approvals']
+
+def _write(root,key,approvals):
+    root=Path(root);body=json.dumps(approvals,sort_keys=True).encode()
+    data={'format':'PG-AUTO-SEND-1','approvals':approvals,'mac':hmac.new(_mac_key(key),body,hashlib.sha256).hexdigest()}
+    fd,name=tempfile.mkstemp(prefix='as-',suffix='.tmp',dir=root)
+    try:
+        with os.fdopen(fd,'w',encoding='utf-8') as f:json.dump(data,f,indent=2)
+        os.replace(name,root/APPROVALS)
+    finally:Path(name).unlink(missing_ok=True)
+
+def _context(root,vault,registry,delivery,operations,store,exposure_id,today):
+    from .planning import plan
+    from .exposure import ExposureLedger
+    from .outbound import build_request
+    row=next((r for r in plan(root,vault,registry,delivery,operations,today=today) if r['exposure_id']==exposure_id),None)
+    if row is None or row['recommended_action']!='review_email_request':raise ValueError('Exposure is not ready for an initial email request')
+    saved=store.read('gmail')
+    if saved is None:raise ValueError('Enroll a saved Gmail mailbox first')
+    data=ExposureLedger(Path(root)/'exposures.vault',vault.key).get(exposure_id)
+    msg=build_request(vault,data['profile_id'],row['procedure_id'],saved[1]['mailbox'],today=today)
+    return row,data,msg
+
+def preview(root,vault,registry,delivery,operations,store,exposure_id,*,today=None):
+    """Exact message that a standing approval would pin, for display before granting."""
+    _,_,msg=_context(root,vault,registry,delivery,operations,store,exposure_id,today)
+    return msg,message_digest(msg)
+
+def grant(root,vault,registry,delivery,operations,store,exposure_id,expected_digest,*,confirmed=False,today=None,now=None):
+    if confirmed is not True:raise ValueError('Explicit standing approval required')
+    row,data,msg=_context(root,vault,registry,delivery,operations,store,exposure_id,today)
+    digest=message_digest(msg)
+    if not hmac.compare_digest(digest,str(expected_digest)):raise ValueError('Message changed since preview; review again')
+    now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    approvals=[a for a in _read(root,vault.key) if a['exposure_id']!=exposure_id]
+    approvals.append({'exposure_id':exposure_id,'profile_id':data['profile_id'],'procedure_id':row['procedure_id'],
+                      'digest':digest,'granted':now.isoformat(),'expires':(now+LIFETIME).isoformat()})
+    _write(root,vault.key,approvals)
+    return {'approved':True,'expires':(now+LIFETIME).isoformat()}
+
+def revoke(root,vault,exposure_id=None,*,confirmed=False):
+    if confirmed is not True:raise ValueError('Explicit revocation required')
+    try:approvals=_read(root,vault.key)
+    except ValueError:approvals=[]
+    keep=[] if exposure_id is None else [a for a in approvals if a['exposure_id']!=exposure_id]
+    _write(root,vault.key,keep)
+    return {'remaining':len(keep)}
+
+def pending(root,vault,*,now=None):
+    now=now or datetime.now(timezone.utc)
+    return [a for a in _read(root,vault.key) if datetime.fromisoformat(a['expires'])>now]
+
+def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,now=None,limit=MAX_PER_RUN):
+    from .desktop_core import DesktopCore
+    from .oauth_store import OAuthStore
+    from .saved_send import send
+    now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    core=DesktopCore(root);store=OAuthStore(root,vault)
+    approvals=_read(root,vault.key)
+    remaining=[];result={'sent':0,'uncertain':0,'skipped':0,'expired':0}
+    attempts=0
+    for a in approvals:
+        if datetime.fromisoformat(a['expires'])<=now:result['expired']+=1;continue
+        if attempts>=limit:remaining.append(a);continue
+        try:
+            _,data,msg=_context(root,vault,core.registry,core.delivery,core.operations,store,a['exposure_id'],today)
+            if data['profile_id']!=a['profile_id'] or not hmac.compare_digest(message_digest(msg),a['digest']):
+                result['skipped']+=1;continue  # changed message: drop the approval, never send a different text
+        except Exception:
+            result['skipped']+=1;remaining.append(a);continue
+        attempts+=1
+        try:
+            r=send(root,vault,core.registry,core.delivery,core.operations,store,'exposure',a['exposure_id'],
+                   approve=lambda m,d=a['digest']:hmac.compare_digest(message_digest(m),d),confirmed=True,
+                   refresh_google=refresh_google,transport=transport,today=today)
+        except Exception:
+            result['skipped']+=1;continue  # consumed: a refused attempt is not retried automatically
+        if r['state']=='smtp_accepted':result['sent']+=1
+        elif r['state']=='delivery_uncertain':result['uncertain']+=1
+        else:result['skipped']+=1
+    _write(root,vault.key,remaining)
+    return result
+
+def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda:datetime.now(timezone.utc),show=None):
+    root=Path(root).resolve();now=clock()
+    status={'format':'PG-AUTO-SEND-STATUS-1','checked_at':now.isoformat(),'status':'unavailable'}
+    try:
+        if not (root/APPROVALS).is_file():
+            status['status']='not_enabled'
+        else:
+            from .service_credentials import load
+            from .vault import Vault
+            vault=Vault(root/'identity.vault',load(root,now=now,backend=backend))
+            status.update(run_with_vault(root,vault,refresh_google=refresh_google,transport=transport,now=now),status='ok')
+            if status['sent'] or status['uncertain']:
+                text=('Automatic sending: '+str(status['sent'])+' pre-approved removal email(s) accepted by the mail server'+
+                      (', '+str(status['uncertain'])+' uncertain (do not resend; check the tracker)' if status['uncertain'] else '')+
+                      '. Acceptance is not removal. Review Email requests.')
+                if show is None:
+                    from .review_notify import show_window as show
+                try:show(text)
+                except Exception:pass
+    except Exception:
+        status['status']='unavailable'
+    try:
+        p=root/STATUS;fd,name=tempfile.mkstemp(prefix='as-',suffix='.tmp',dir=root)
+        with os.fdopen(fd,'w',encoding='utf-8') as f:json.dump(status,f)
+        os.replace(name,p)
+    except OSError:pass
+    return status
