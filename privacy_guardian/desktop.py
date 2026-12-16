@@ -2529,6 +2529,7 @@ def main():
     parser.add_argument('--review-once',action='store_true')
     parser.add_argument('--service-review-once',action='store_true')
     parser.add_argument('--dpapi-smoke-test',action='store_true')
+    parser.add_argument('--create-synthetic-review-fixture',action='store_true')
     parser.add_argument('--runtime-evidence',type=Path)
     parser.add_argument('--loaded-native-evidence',type=Path)
     parser.add_argument('--libffi-evidence',type=Path)
@@ -2542,6 +2543,12 @@ def main():
         ffi_before=measure_ffi()
     def finish_ffi():
         if a.libffi_evidence is not None:write_ffi(a.libffi_evidence,ffi_before,measure_ffi())
+    if a.create_synthetic_review_fixture:
+        if a.root is None or any((a.smoke_test,a.dpapi_smoke_test,a.browser_smoke_test,a.review_once,a.service_review_once,a.sqlite_candidate_fixture,a.runtime_evidence,a.loaded_native_evidence,a.libffi_evidence)):
+            parser.error('synthetic fixture requires only --root')
+        from .synthetic_fixture import create_review_fixture
+        create_review_fixture(a.root)
+        return
     if a.sqlite_candidate_fixture is not None:
         from .sqlite_candidate import fixture
         fixture(a.root,a.sqlite_candidate_fixture)
