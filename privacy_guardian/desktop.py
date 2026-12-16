@@ -2271,45 +2271,115 @@ class App:
             from .exposure import active_self
             profile=active_self(v,profile_id)
             dialog=tk.Toplevel(self.w);dialog.title('View / Edit Profile — local only')
-            dialog.geometry('820x570');dialog.minsize(700,540)
-            ttk.Label(dialog,text='Fields are masked. Show individual values to verify them. Only search aliases, addresses and usernames are editable. Other attributes are read-only to preserve linked records.',wraplength=670).pack(anchor='w',padx=12,pady=(10,5))
-            ttk.Label(dialog,text='Authorization: self   |   Profile ID: '+profile_id,wraplength=680).pack(anchor='w',padx=12,pady=5)
-            body=ttk.Frame(dialog);body.pack(fill='both',expand=True,padx=12,pady=6);body.columnconfigure(1,weight=1)
-            fields=(('legal_name','Legal name'),('aliases','Search aliases'),('emails','Email addresses'),('phones','Phone numbers'),('addresses','Saved addresses'),('usernames','Search usernames'),('birth_date','Birth date'),('employers','Employers'),('education','Education'),('websites','Websites'))
-            editable={'aliases','addresses','usernames'}
-            entries={}
-            for row,(field,label) in enumerate(fields):
-                value=profile['attributes'].get(field,'')
-                initial='; '.join(value) if isinstance(value,list) else value
-                var=tk.StringVar(value=initial)
-                ttk.Label(body,text=label+('' if field in editable else ' (read-only)')).grid(row=row,column=0,sticky='w',padx=(0,8),pady=3)
-                entry=ttk.Entry(body,textvariable=var,show='*',exportselection=False)
-                if field not in editable:entry.state(['readonly'])
-                entry.grid(row=row,column=1,sticky='ew',pady=3)
-                button=ttk.Button(body,text='Show',width=8)
-                def toggle(e=entry,b=button):
-                    visible=not bool(e.cget('show'))
-                    e.configure(show='*' if visible else '')
-                    b.configure(text='Show' if visible else 'Hide')
-                button.configure(command=toggle);button.grid(row=row,column=2,padx=(8,0),pady=3)
-                entries[field]=(var,initial,entry)
-            ttk.Label(dialog,text='Separate multiple editable values with semicolons. Blank clears that field. Save changes only updates modified search fields; Close discards edits.',wraplength=670).pack(anchor='w',padx=12,pady=5)
+            dialog.geometry('950x650');dialog.minsize(760,560)
+            ttk.Label(dialog,text='Select a row to show, add, edit or remove an individual value. Changes are local and staged until saved.',wraplength=720).pack(anchor='w',padx=12,pady=(10,5))
+            ttk.Label(dialog,text='Authorization: self   |   Profile ID: '+profile_id,wraplength=720).pack(anchor='w',padx=12,pady=5)
+            fields={'legal_name':'Legal name','aliases':'Search aliases','emails':'Email addresses','phones':'Phone numbers','addresses':'Saved addresses','usernames':'Search usernames','birth_date':'Birth date','employers':'Employers','education':'Education','websites':'Websites'}
+            hints={'birth_date':'Use YYYY-MM-DD.','legal_name':'One name; ordinary name punctuation.','aliases':'Up to seven aliases, with eight total name suggestions.','emails':'One email address per entry; up to eight.','phones':'One phone number per entry; up to eight. Include country code if needed; automated phone matching is US-only.','addresses':'One full address per entry; up to eight.','usernames':'2–64 letters, numbers, underscores, periods or hyphens; up to eight.','websites':'One website per entry. Do not include credentials or secret tokens.'}
+            single={'legal_name','birth_date'}
+            initial={}
+            for field in fields:
+                value=profile['attributes'].get(field,[])
+                initial[field]=list(value) if isinstance(value,list) else [value]
+            draft={field:list(values) for field,values in initial.items()}
+            body=ttk.Frame(dialog);body.pack(fill='both',expand=True,padx=12,pady=6)
+            tree=self.tree(body,[('Field',190),('Entry',80),('Value',500)])
+            tree.column('Field',stretch=False);tree.column('Entry',stretch=False)
+            selected_value=tk.StringVar(value='')
+            detail=ttk.Entry(dialog,textvariable=selected_value,state='readonly',exportselection=False)
+            detail.pack(fill='x',padx=12,pady=(2,5))
+            revealed=[None]
+            status=tk.StringVar(value='No unsaved changes.')
+            ttk.Label(dialog,textvariable=status,wraplength=720).pack(anchor='w',padx=12,pady=5)
+            def row():
+                selection=tree.selection()
+                if not selection:return None
+                field,index=selection[0].split(':',1)
+                return field,int(index)
+            def hide():
+                old=revealed[0];revealed[0]=None;selected_value.set('')
+                if old and tree.exists(old):tree.set(old,'Value','********')
+                show_button.configure(text='Show selected')
+            def render(field='legal_name',index=0):
+                hide()
+                children=tree.get_children()
+                if children:tree.delete(*children)
+                for f,label in fields.items():
+                    if not draft[f]:tree.insert('','end',iid=f+':-1',values=(label,'—','(not set)'))
+                    for i,_ in enumerate(draft[f]):
+                        tree.insert('','end',iid=f+':'+str(i),values=(label,str(i+1),'********'))
+                i=min(max(0,index),len(draft[field])-1)
+                target=field+':'+str(i)
+                tree.selection_set(target);tree.focus(target);tree.see(target)
+                status.set('Unsaved changes.' if draft!=initial else 'No unsaved changes.')
+            def toggle():
+                item=row()
+                if item is None or item[1]<0:return
+                field,i=item;key=field+':'+str(i)
+                if revealed[0]==key:return hide()
+                hide();revealed[0]=key
+                tree.set(key,'Value',draft[field][i]);selected_value.set(draft[field][i])
+                show_button.configure(text='Hide selected')
+            def on_select(_event):
+                selection=tree.selection()
+                if revealed[0] and revealed[0] not in selection:hide()
+            def entry_value(field,old=''):
+                hide()
+                value=simpledialog.askstring(fields[field],fields[field]+' — visible on screen. '+hints.get(field,'Enter one value.'),initialvalue=old,parent=dialog)
+                if dialog.winfo_exists():dialog.grab_set()
+                if value is None:return None
+                value=value.strip()
+                if not value:
+                    messagebox.showinfo('Profile details','Use Remove selected to clear an entry.',parent=dialog);return None
+                return value
+            def add():
+                item=row()
+                if item is None:return
+                field,_=item
+                if field in single and draft[field]:
+                    return messagebox.showinfo('Profile details','This field accepts one value. Select Edit selected instead.',parent=dialog)
+                value=entry_value(field)
+                if value is not None:
+                    draft[field].append(value);render(field,len(draft[field])-1)
+            def edit():
+                item=row()
+                if item is None:return
+                field,i=item
+                if i<0:return add()
+                value=entry_value(field,draft[field][i])
+                if value is not None:draft[field][i]=value;render(field,i)
+            def remove():
+                item=row()
+                if item is None or item[1]<0:return
+                field,i=item
+                if field=='legal_name' and len(draft[field])==1:
+                    return messagebox.showinfo('Profile details','Legal name is required. Use Edit selected.',parent=dialog)
+                draft[field].pop(i);render(field,i)
             def close():
-                for var,_,entry in entries.values():
-                    entry.configure(show='*');var.set('')
-                dialog.destroy()
+                hide();dialog.destroy();draft.clear();initial.clear()
             def save():
-                changes={field:[s.strip() for s in entries[field][0].get().split(';') if s.strip()] for field in editable if entries[field][0].get()!=entries[field][1]}
+                changes={field:values for field,values in draft.items() if values!=initial[field]}
                 if not changes:return close()
-                if not messagebox.askyesno('Save local changes','Replace only the modified search fields in this self profile? No external request will be made.',parent=dialog):return
+                hide()
+                if not messagebox.askyesno('Save local changes','Confirm these updates describe the SAME person. Do not reuse a profile for someone else. Saving pauses external actions and keeps prior history unchanged. Review pending removal requests and match evidence before resuming manually. Save changes?',parent=dialog):return
                 try:
-                    v.edit_search_fields(profile_id,changes,confirmed=True,expected=profile)
+                    self.core.set_paused(True,confirmed=True)
+                    self.refresh_pause_status()
+                    self.plan_tree.delete(*self.plan_tree.get_children())
+                    v.edit_profile_fields(profile_id,changes,confirmed=True,same_subject=True,expected=profile)
                 except Exception:
-                    messagebox.showerror('Profile details','Changes rejected. Verify field limits or reopen the profile if it changed.',parent=dialog);return
+                    messagebox.showerror('Profile details','No profile changes saved. Check field formats, limits and duplicates, or close and reopen if the profile changed. External actions may now be paused.',parent=dialog);return
+                messagebox.showinfo('Profile details','Encrypted changes saved to the same profile. External actions remain paused; review pending requests and historical evidence before resuming in Removal plan.',parent=dialog)
                 close()
-            bar=ttk.Frame(dialog);bar.pack(fill='x',padx=12,pady=(0,12))
-            ttk.Button(bar,text='Save changes',command=save).pack(side='left',padx=4)
-            ttk.Button(bar,text='Close / cancel',command=close).pack(side='right',padx=4)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',padx=12,pady=4)
+            show_button=ttk.Button(bar,text='Show selected',command=toggle);show_button.pack(side='left',padx=4)
+            for label,command in [('Add entry',add),('Edit selected',edit),('Remove selected',remove)]:
+                ttk.Button(bar,text=label,command=command).pack(side='left',padx=4)
+            footer=ttk.Frame(dialog);footer.pack(fill='x',padx=12,pady=(4,12))
+            ttk.Button(footer,text='Save changes',command=save).pack(side='left',padx=4)
+            ttk.Button(footer,text='Close / cancel',command=close).pack(side='right',padx=4)
+            tree.bind('<<TreeviewSelect>>',on_select)
+            render()
             dialog.protocol('WM_DELETE_WINDOW',close)
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)

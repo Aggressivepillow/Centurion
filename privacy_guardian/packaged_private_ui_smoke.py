@@ -91,6 +91,47 @@ def run(window,app_class):
             button(app.profiles,'Edit usernames').invoke()
             require('usernames' not in v.get(owner)['attributes'],'cleared username edit')
             require(not errors and not external and not callback_errors,'local username workflow')
+            # Rehearse the full editor on the second synthetic self identity.
+            app.pt.selection_set(other)
+            before_other=v.get(other)
+            def cancel_edit(dialog):
+                t=table(dialog);require(len(values(t))==10,'all fields visible')
+                require(t.item('legal_name:0','values')[2]=='********','name masked')
+                button(dialog,'Show selected').invoke()
+                require(t.item('legal_name:0','values')[2]=='Fictional Interface Other','explicit reveal')
+                button(dialog,'Hide selected').invoke()
+                require(t.item('legal_name:0','values')[2]=='********','explicit remask')
+                t.selection_set('emails:-1')
+                desktop.simpledialog.askstring=lambda *a,**kw:'cancelled@example.invalid'
+                button(dialog,'Add entry').invoke()
+                button(dialog,'Close / cancel').invoke()
+            answers.append(True)
+            exercise(app.profiles,'View / Edit Profile','View / Edit Profile — local only',cancel_edit)
+            require(v.get(other)==before_other,'cancelled staged profile edits')
+            core.set_paused(False,confirmed=True)
+            def full_edit(dialog):
+                t=table(dialog)
+                desktop.simpledialog.askstring=lambda *a,**kw:'Fictional Other Updated'
+                button(dialog,'Edit selected').invoke()
+                t.selection_set('emails:-1')
+                desktop.simpledialog.askstring=lambda *a,**kw:'first@example.invalid'
+                button(dialog,'Add entry').invoke()
+                desktop.simpledialog.askstring=lambda *a,**kw:'second@example.invalid'
+                button(dialog,'Add entry').invoke()
+                require(t.exists('emails:1'),'two independent email entries')
+                t.selection_set('emails:0')
+                button(dialog,'Remove selected').invoke()
+                t.selection_set('birth_date:-1')
+                desktop.simpledialog.askstring=lambda *a,**kw:'2000-01-01'
+                button(dialog,'Add entry').invoke()
+                answers.append(False);button(dialog,'Save changes').invoke()
+                require(v.get(other)==before_other and not core.is_paused(),'declined save leaves data and pause unchanged')
+                answers.append(True);button(dialog,'Save changes').invoke()
+            answers.append(True)
+            exercise(app.profiles,'View / Edit Profile','View / Edit Profile — local only',full_edit)
+            require(v.get(other)['attributes']=={'legal_name':'Fictional Other Updated','emails':['second@example.invalid'],'birth_date':'2000-01-01'},'full editor persisted changes')
+            require(v.get(owner)['attributes']==attrs and core.is_paused() and not external and not errors,'profile isolation and paused actions')
+            app.pt.selection_set(owner)
             desktop.simpledialog.askstring=lambda *a,**kw:'first.example.invalid,second.example.invalid,FIRST.example.invalid'
             def bulk(dialog):
                 t=table(dialog);require(not values(t),'empty account list')

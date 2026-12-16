@@ -239,6 +239,70 @@ class Vault:
             if 'aliases' in checked:suggestions(data)
             db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(self.key,json.dumps(data,ensure_ascii=False).encode(),_aad(profile_id)),profile_id))
 
+
+    def edit_profile_fields(self,profile_id,changes,*,confirmed=False,same_subject=False,expected=None):
+        """Edit an existing self identity locally, with external actions paused.
+
+        Only explicitly changed attributes are replaced; history and authorization
+        are not rewritten. A stale full-record snapshot is rejected atomically.
+        """
+        import re
+        from datetime import date
+        from .name_variants import clean,suggestions
+        from .controls import MARKER,RECOVERY,present,migration_blocked
+        if confirmed is not True or same_subject is not True or not isinstance(expected,dict) or not isinstance(changes,dict) or not changes or not set(changes)<=FIELDS:
+            raise ValueError('Explicit same-person profile edit confirmation required')
+        checked={}
+        for field,values in changes.items():
+            limit={'legal_name':1,'birth_date':1,'aliases':7,'addresses':8,'usernames':8,'emails':8,'phones':8}.get(field,100)
+            if not isinstance(values,list) or len(values)>limit:
+                raise ValueError('Invalid profile field count')
+            if any(not isinstance(x,str) or not x.strip() or len(x)>500 or not x.isprintable() for x in values):
+                raise ValueError('Invalid profile value')
+            values=[x.strip() for x in values]
+            if field=='legal_name':
+                if len(values)!=1:raise ValueError('Exactly one legal name required')
+                values=[clean(values[0])]
+            elif field=='aliases':
+                values=[clean(x) for x in values]
+            elif field=='emails':
+                if any(len(x)>254 or not x.isascii() or not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_\x60{|}~-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+",x) for x in values):
+                    raise ValueError('Invalid email address')
+            elif field=='phones':
+                if any(not re.fullmatch(r'\+?[0-9(). -]+',x) or not 7<=len(re.sub(r'[^0-9]','',x))<=15 for x in values):
+                    raise ValueError('Invalid phone number')
+            elif field=='usernames':
+                if any(not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]{1,63}',x) for x in values):
+                    raise ValueError('Invalid search username')
+            elif field=='birth_date' and values:
+                try:birth=date.fromisoformat(values[0])
+                except ValueError:raise ValueError('Birth date must use YYYY-MM-DD') from None
+                if birth.isoformat()!=values[0] or birth>date.today():
+                    raise ValueError('Birth date must be a valid non-future YYYY-MM-DD')
+            if len(set(values))!=len(values):
+                raise ValueError('Duplicate profile value')
+            checked[field]=values
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            root=self.path.parent
+            if not present(root,MARKER) or present(root,RECOVERY) or migration_blocked(root):
+                raise ValueError('Editing requires a paused active vault outside recovery or migration')
+            row=db.execute('SELECT ciphertext FROM profiles WHERE id=?',(profile_id,)).fetchone()
+            if row is None:raise KeyError(profile_id)
+            data=json.loads(_open(self.key,row[0],_aad(profile_id)))
+            if data['authorization']!='self' or data!=expected:
+                raise ValueError('Active self profile changed; reopen')
+            for field,values in checked.items():
+                if not values:data['attributes'].pop(field,None)
+                elif field in ('legal_name','birth_date'):data['attributes'][field]=values[0]
+                else:data['attributes'][field]=values
+            _validate(data['attributes'],data['authorization'])
+            if {'legal_name','aliases'}&set(checked):suggestions(data)
+            if not present(root,MARKER) or present(root,RECOVERY) or migration_blocked(root):
+                raise ValueError('Profile edit controls changed; reopen')
+            db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(self.key,json.dumps(data,ensure_ascii=False).encode(),_aad(profile_id)),profile_id))
+
     def revoke(self,profile_id):
         """Retain encrypted data for local review, but prevent future authorized use."""
         with self._db() as db:
