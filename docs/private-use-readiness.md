@@ -62,3 +62,7 @@ At 502fa30 all five standard workflows passed; independently verified desktop/in
 ## Full profile editor candidate — 2026-12-16
 
 Selected 016f9a1 desktop artifact 17034314104 for synthetic owner testing. All five push workflows passed; exact downloaded acceptance 49880038107 and strict dependency audit 49880042407 passed. Exact identities and owner steps are in private-windows-acceptance.md and windows-test-quickstart.md (new editor checks E01–E11). Owner-run local acceptance, native advisory/CRT redistribution review, signing key custody and real-data approval remain open.
+
+## Owner automation candidate — 2026-12-16
+
+Selected 33640e5 desktop artifact 17044503357 (supersedes 016f9a1) for synthetic owner testing. Application, desktop and browser workflows passed; exact downloaded acceptance 49898174088 passed, including the owner script's scheduler rehearsal. The PostgreSQL synthetic workflow failed only on a Docker Hub 429 rate limit before running code. Opt-in scheduled discovery, scheduled backups and auto-send are off by default and unqualified for real data. Owner-run local acceptance, native advisory/CRT redistribution review, signing key custody and real-data approval remain open.
