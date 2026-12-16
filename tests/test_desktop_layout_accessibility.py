@@ -26,7 +26,12 @@ def walk(widget):
         yield from walk(child)
 
 def viewable(widget):
-    try:return bool(widget.winfo_viewable()) and widget.winfo_width()>1 and widget.winfo_height()>1
+    # Mapped controls only; zero-size controls still count, so squeezed-out widgets are reported.
+    try:return bool(widget.winfo_ismapped()) and bool(widget.winfo_viewable())
+    except tk.TclError:return False
+
+def managed(widget):
+    try:return bool(widget.winfo_manager())
     except tk.TclError:return False
 
 def disabled(widget):
@@ -63,14 +68,16 @@ class LayoutAccessibilityTests(unittest.TestCase):
         try:
             for mode in ('dark','light'):
                 if self.app.theme_mode!=mode:self.app.toggle_theme()
-                for scaling in (1.0,1.25,1.5):
+                for geometry,scaling in (('1250x800',1.0),('1250x800',1.25),('1250x800',1.5),('1000x620',1.0),('1000x620',1.5)):
+                    self.window.geometry(geometry)
                     # Windows reports 96 dpi as scaling 1.333 (72/96*... ) so these approximate 100/125/150%.
                     self.window.tk.call('tk','scaling',scaling*1.3333)
                     self.settle()
                     for key in self.app.pages:
                         self.app.navigate(key);self.settle()
-                        yield mode,scaling,key
+                        yield mode,geometry+'@'+str(scaling),key
         finally:
+            self.window.geometry('1250x800')
             self.window.tk.call('tk','scaling',original)
             if self.app.theme_mode!='dark':self.app.toggle_theme()
             self.settle()
@@ -80,6 +87,9 @@ class LayoutAccessibilityTests(unittest.TestCase):
         for mode,scaling,key in self.each_page():
             page=self.app.pages[key][0]
             for widget in walk(page):
+                if isinstance(widget,TEXT_CONTROLS) and managed(widget) and widget.winfo_ismapped()==0 and widget.master.winfo_ismapped():
+                    problems.append('%s/%s/%s %s %r not shown (no space)'%(mode,scaling,key,widget.winfo_class(),text_of(widget)[:30]))
+                    continue
                 if not isinstance(widget,TEXT_CONTROLS) or not viewable(widget) or not text_of(widget).strip() and not isinstance(widget,(ttk.Entry,ttk.Combobox)):
                     continue
                 short_w=widget.winfo_reqwidth()-widget.winfo_width()
@@ -91,7 +101,7 @@ class LayoutAccessibilityTests(unittest.TestCase):
     def test_tab_traversal_reaches_every_focusable_control(self):
         problems=[]
         for mode,scaling,key in self.each_page():
-            if scaling!=1.0:continue
+            if not scaling.endswith('@1.0'):continue
             page=self.app.pages[key][0]
             targets=[w for w in walk(page) if isinstance(w,FOCUSABLE) and viewable(w) and not disabled(w) and str(w.cget('takefocus')) not in ('0',)]
             if not targets:continue

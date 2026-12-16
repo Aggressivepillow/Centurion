@@ -74,7 +74,7 @@ jobs:
       - name: Desktop layout and keyboard checks on a real Windows desktop
         shell: pwsh
         run: |
-          python -m unittest tests.test_desktop_layout_accessibility -v
+          python -m unittest tests.test_desktop_layout_accessibility tests.test_batch_review_ui -v
           if ($LASTEXITCODE -ne 0) { throw 'Layout and keyboard checks failed' }
       - name: DPAPI runtime smoke test
         shell: pwsh

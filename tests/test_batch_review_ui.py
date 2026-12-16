@@ -1,0 +1,95 @@
+"""Batch review dialog driven through real Tk callbacks (needs a display; skips otherwise).
+
+Fictional profile, intercepted SMTP transport and browser opener: no network.
+"""
+import tempfile
+import tkinter as tk
+import unittest
+import webbrowser
+from datetime import datetime,timezone
+from pathlib import Path
+from unittest import mock
+from tkinter import ttk
+from privacy_guardian import desktop,outbound
+from privacy_guardian.desktop import App
+from privacy_guardian.desktop_core import DesktopCore
+
+TITLE='Batch review queue — local only'
+
+def walk(w):
+    for c in w.winfo_children():
+        yield c
+        yield from walk(c)
+
+class BatchReviewUiTests(unittest.TestCase):
+    def setUp(self):
+        try:self.window=tk.Tk()
+        except tk.TclError as e:raise unittest.SkipTest('No Tk display: '+str(e))
+        self.addCleanup(self.window.destroy)
+        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
+        self.core=DesktopCore(Path(t.name)/'active');self.secret='synthetic-batch-ui-passphrase'
+        v=self.core.initialize_vault(self.secret)
+        attrs={'legal_name':'Fictional Batch Person','emails':'batch@example.invalid','phones':'5555550100'}
+        self.pid=v.put(attrs,'self')
+        now=datetime.now(timezone.utc)
+        ledger=self.core.exposure_ledger(v)
+        for broker in ('apollo','intelius'):
+            b=self.core.broker(broker);ledger.add(v,self.pid,b,'https://'+b.domain+'/fictional',attrs,attested=True,now=now)
+        self.app=App(self.window,self.core)
+        self.answers=[];self.info=[];self.errors=[];self.sent=[];self.opened=[]
+        patches=[mock.patch.object(desktop.messagebox,'askyesno',side_effect=lambda *a,**k:self.answers.pop(0)),
+                 mock.patch.object(desktop.messagebox,'showinfo',side_effect=lambda *a,**k:self.info.append(a)),
+                 mock.patch.object(desktop.messagebox,'showerror',side_effect=lambda *a,**k:self.errors.append(a)),
+                 mock.patch.object(outbound,'smtp_send',side_effect=lambda *a:self.sent.append(a)),
+                 mock.patch.object(webbrowser,'open',side_effect=lambda url,*a,**k:self.opened.append(url) or True),
+                 mock.patch.object(self.app,'ask_secret',side_effect=lambda prompt:self.secret),
+                 mock.patch.object(self.app,'mailbox_inputs',return_value=('gmail','sender@example.invalid','synthetic-token'))]
+        for p in patches:p.start();self.addCleanup(p.stop)
+
+    def dialog(self):
+        button=[w for w in walk(self.app.planning) if isinstance(w,ttk.Button) and w.cget('text')=='Batch review queue']
+        self.assertEqual(len(button),1);button[0].invoke()
+        dialogs=[w for w in self.window.winfo_children() if isinstance(w,tk.Toplevel) and w.title()==TITLE]
+        self.assertEqual(len(dialogs),1);return dialogs[0]
+
+    def press(self,dialog,label):
+        b=[w for w in walk(dialog) if isinstance(w,ttk.Button) and w.cget('text')==label];self.assertEqual(len(b),1);b[0].invoke()
+
+    def rows(self,dialog):
+        tree=[w for w in walk(dialog) if isinstance(w,ttk.Treeview)][0]
+        return tree,[tree.item(i,'values') for i in tree.get_children()]
+
+    def test_paused_vault_prepares_nothing(self):
+        self.core.set_paused(True,confirmed=True)
+        d=self.dialog()
+        self.assertEqual(self.rows(d)[1],[])
+        self.assertEqual(self.sent,[]);self.assertEqual(self.opened,[])
+
+    def test_individual_approval_cancel_send_and_form(self):
+        d=self.dialog()
+        tree,rows=self.rows(d)
+        self.assertEqual([r[1] for r in rows],['Email','Official form'])
+        # Declining the exact message sends nothing and reserves nothing.
+        self.answers.append(False);self.press(d,'Review and approve selected')
+        self.assertEqual(self.sent,[]);self.assertEqual(self.core.delivery.list(),[])
+        # Approving sends exactly one message through the existing guarded path.
+        self.answers.append(True);self.press(d,'Review and approve selected')
+        self.assertEqual(len(self.sent),1)
+        self.assertEqual([r['state'] for r in self.core.delivery.list()],['smtp_accepted'])
+        tree,rows=self.rows(d)
+        self.assertEqual([r[1] for r in rows],['Official form'])
+        # Form: opens only the reviewed official URL after confirmation; nothing submitted.
+        self.answers.append(True);self.press(d,'Review and approve selected')
+        self.assertEqual(len(self.opened),1);self.assertTrue(self.opened[0].startswith('https://'))
+        self.assertEqual(self.rows(d)[1],[])
+        self.assertEqual(self.errors,[]);self.assertEqual(self.answers,[])
+
+    def test_stale_item_refused(self):
+        d=self.dialog()
+        self.core.set_paused(True,confirmed=True)
+        self.press(d,'Review and approve selected')
+        self.assertEqual(self.sent,[]);self.assertEqual(self.opened,[])
+        self.assertTrue(any('changed' in str(a) for a in self.info))
+
+if __name__=='__main__':
+    unittest.main()

@@ -29,5 +29,5 @@ jobs:
           echo "$PWD/.build-env/bin" >> "$GITHUB_PATH"
       - run: python -m unittest discover -s tests -v
       - name: Desktop layout and keyboard checks under Xvfb
-        run: xvfb-run -a python -m unittest tests.test_desktop_layout_accessibility -v
+        run: xvfb-run -a python -m unittest tests.test_desktop_layout_accessibility tests.test_batch_review_ui -v
       - run: python -m compileall -q privacy_guardian
