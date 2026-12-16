@@ -2649,6 +2649,7 @@ def main():
     parser.add_argument('--service-review-once',action='store_true')
     parser.add_argument('--dpapi-smoke-test',action='store_true')
     parser.add_argument('--create-synthetic-review-fixture',action='store_true')
+    parser.add_argument('--notify',action='store_true',help='With --review-once: show a local count-only reminder when items are due')
     parser.add_argument('--runtime-evidence',type=Path)
     parser.add_argument('--loaded-native-evidence',type=Path)
     parser.add_argument('--libffi-evidence',type=Path)
@@ -2691,9 +2692,15 @@ def main():
         from .service_runs import scheduled as run
         if run(a.root or Path.home()/'.privacy-guardian')['status']!='ok':raise SystemExit(2)
         return
+    if a.notify and not a.review_once:parser.error('--notify requires --review-once')
     if a.review_once:
-        result=write_status(a.root or Path.home()/'.privacy-guardian')
+        review_root=a.root or Path.home()/'.privacy-guardian'
+        result=write_status(review_root)
         if result['status']!='ok':raise SystemExit(2)
+        if a.notify:
+            from .review_notify import notify_after_review
+            try:notify_after_review(review_root,result)
+            except Exception:pass  # A reminder failure must never fail the locked review itself.
         return
     if a.smoke_test:
         with TemporaryDirectory() as t:
