@@ -18,6 +18,7 @@ on:
       - 'scripts/build-sqlite-restricted.cmd'
       - 'deploy/windows/register-review.ps1'
       - 'scripts/test-windows-scheduled-review.ps1'
+      - 'scripts/run-owner-acceptance.ps1'
       - 'scripts/scheduled_review_fixture.py'
       - 'scripts/benchmark-windows-executable.ps1'
       - 'scripts/inventory-windows-native.ps1'
@@ -70,6 +71,11 @@ jobs:
         run: |
           $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList @("--smoke-test","--libffi-evidence","dist/PrivacyGuardian/libffi-smoke-test.json") -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Smoke test failed: $($p.ExitCode)" }
+      - name: Desktop layout and keyboard checks on a real Windows desktop
+        shell: pwsh
+        run: |
+          python -m unittest tests.test_desktop_layout_accessibility tests.test_batch_review_ui -v
+          if ($LASTEXITCODE -ne 0) { throw 'Layout and keyboard checks failed' }
       - name: DPAPI runtime smoke test
         shell: pwsh
         run: |
@@ -124,6 +130,16 @@ jobs:
         shell: pwsh
         run: |
           ./scripts/test-windows-scheduled-review.ps1 -Executable ./dist/PrivacyGuardian/PrivacyGuardian.exe
+      - name: Exercise owner acceptance script on the freshly built package
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $zip = Join-Path $env:RUNNER_TEMP 'owner-acceptance-package.zip'
+          [System.IO.Compression.ZipFile]::CreateFromDirectory((Resolve-Path dist/PrivacyGuardian).Path, $zip, [System.IO.Compression.CompressionLevel]::Fastest, $false)
+          $zipHash = (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          $manifestHash = (Get-FileHash -LiteralPath dist/PrivacyGuardian/package-manifest.json -Algorithm SHA256).Hash.ToLowerInvariant()
+          ./scripts/run-owner-acceptance.ps1 -Zip $zip -ExpectedZipSha256 $zipHash -ExpectedManifestSha256 $manifestHash -ExpectedCommit $env:GITHUB_SHA
+          if ($LASTEXITCODE -ne 0) { throw 'Owner acceptance script reported failures' }
       - name: Assemble and exercise per-user installation bundle
         shell: pwsh
         run: |

@@ -84,3 +84,50 @@ def apply(root,mode):
                 if isinstance(child,(tk.Text,tk.Entry)):child.configure(insertbackground=p['text'])
             recolor(child)
     recolor(root)
+
+def _pad(value):
+    if isinstance(value,(tuple,list)):
+        return (int(value[0]),int(value[-1]))
+    value=int(str(value).split()[0]) if str(value).strip() else 0
+    return (value,value)
+
+def flow(frame,on_change=None):
+    """Wrap a horizontal row of packed controls onto extra lines instead of clipping them.
+
+    Converts a frame whose packed children all use side='left' to a reflowing layout.
+    Keyboard order (stacking order) is unchanged. Returns True if converted.
+    """
+    slaves=frame.pack_slaves()
+    if len(slaves)<2 or any(str(s.pack_info().get('side'))!='left' for s in slaves):return False
+    items=[]
+    for s in slaves:
+        info=s.pack_info()
+        items.append((s,_pad(info.get('padx',0)),_pad(info.get('pady',0))))
+        s.pack_forget()
+    def reflow(_event=None):
+        width=frame.winfo_width()
+        if width<=1:return
+        x=y=row=0
+        for widget,(left,right),(top,bottom) in items:
+            need=widget.winfo_reqwidth()+left+right
+            if x and x+need>width:x=0;y+=row;row=0
+            widget.place(x=x+left,y=y+top)
+            x+=need;row=max(row,widget.winfo_reqheight()+top+bottom)
+        height=y+row
+        if int(str(frame.cget('height')) or 0)!=height:
+            frame.configure(height=height)
+            if on_change is not None:on_change()
+    frame.configure(height=max(w.winfo_reqheight()+t+b for w,_,(t,b) in items))
+    frame.bind('<Configure>',reflow,add='+')
+    frame.after_idle(reflow)
+    return True
+
+def flow_rows(container,on_change=None):
+    """Apply flow() to every eligible horizontal control row under container."""
+    count=0
+    stack=list(container.winfo_children())
+    while stack:
+        widget=stack.pop()
+        stack.extend(widget.winfo_children())
+        if widget.winfo_class()=='TFrame' and flow(widget,on_change):count+=1
+    return count

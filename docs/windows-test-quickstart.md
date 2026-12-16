@@ -50,6 +50,25 @@ Start-Process -FilePath (Join-Path $dest 'PrivacyGuardian.exe') -ArgumentList @(
 
 Keep the entire extracted app directory; the EXE is not standalone without its accompanying files. Use the same explicit test root to reopen the fictional vault. Keep the app offline throughout this initial test.
 
+## 3a. Automated first pass (recommended before the manual checks)
+
+From a trusted checkout of this repository (run in the same PowerShell window as the download), one command verifies the ZIP and every file, runs both packaged smoke tests and rehearses the scheduled review task against a brand-new fictional folder, then removes only what it created. It writes `PG-acceptance-results-<time>.json` to your profile folder with check IDs and pass/fail only.
+
+```powershell
+./scripts/run-owner-acceptance.ps1 -Zip "$HOME\Downloads\PrivacyGuardian-Windows-x64.zip" `
+  -ExpectedZipSha256 'da8ada2d3c4e7d8704bbdf22232235da114c0da2f309384a5e554e7c7ba758ff' `
+  -ExpectedManifestSha256 'd6dc0d85ec20a2c450312915688e087e1e2de542c2280c9dc16ecc4719be13eb' `
+  -ExpectedCommit '016f9a147433467fb07b0b030fed8b3faf969cd6'
+```
+
+Add `-SkipScheduler` to skip the task rehearsal, or `-KeepFiles` to keep the extracted folder. Results: A01 (archive/manifest/files), S01 and S02 (packaged smoke tests), A08 (scheduler rehearsal with its own task name `PrivacyGuardian-SyntheticAcceptance`, never your real task), A12 (cleanup). Note that the 016f9a1 build predates the fixture option the scheduler rehearsal needs, so use `-SkipScheduler` with this specific archive; later builds include it. It does not replace the manual checks below (what the screen looks like, typing in the editor, backup restore).
+
+Next-day scheduler check for a task you registered yourself (read-only, run it a day later and again after a restart):
+
+```powershell
+./scripts/check-scheduled-review.ps1
+```
+
 ## 4. Record first-session results
 
 Use a fictional identity (e.g. Test Example, test@example.invalid), a test-only passphrase, and no real phone, address, credentials, or broker listings. Leave external actions paused.

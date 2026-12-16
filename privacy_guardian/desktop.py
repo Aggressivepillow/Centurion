@@ -34,7 +34,18 @@ class App:
         self.page_title=tk.StringVar()
         content=ttk.Frame(outer);content.pack(fill='both',expand=True)
         ttk.Label(content,textvariable=self.page_title,font=('Segoe UI',16,'bold')).pack(anchor='w',pady=(2,4))
-        self.page_host=ttk.Frame(content);self.page_host.pack(fill='both',expand=True)
+        # Pages scroll vertically when the window is smaller than their content, so no control is squeezed out of view.
+        from .desktop_theme import PALETTES
+        host=ttk.Frame(content);host.pack(fill='both',expand=True)
+        self.page_canvas=tk.Canvas(host,highlightthickness=0,borderwidth=0,background=PALETTES[self.theme_mode]['bg'])
+        self.page_scroll=ttk.Scrollbar(host,orient='vertical',command=self.page_canvas.yview)
+        self.page_canvas.configure(yscrollcommand=self.page_scroll.set)
+        self.page_scroll.pack(side='right',fill='y');self.page_canvas.pack(side='left',fill='both',expand=True)
+        self.page_host=ttk.Frame(self.page_canvas)
+        self.page_window=self.page_canvas.create_window(0,0,window=self.page_host,anchor='nw')
+        self.page_canvas.bind('<Configure>',self.fit_page,add='+');self.page_host.bind('<Configure>',self.fit_page,add='+')
+        window.bind_all('<MouseWheel>',self.wheel_page,add='+')
+        window.bind_all('<FocusIn>',self.reveal_focus,add='+')
         entries=[('profiles','Identity vault'),('brokers','Broker directory'),('exposures','Exposure review'),('planning','Removal plan'),('requests','Removal tracker'),('delivery','Email requests'),('mailauth','Mailbox authorization'),('privacy_services','Privacy services'),('reports','Reports'),('maintenance','Maintenance')]
         for i,(key,label) in enumerate(entries):
             nav.columnconfigure(i%5,weight=1,uniform='navigation')
@@ -44,6 +55,8 @@ class App:
             setattr(self,key,page);self.pages[key]=(page,label);self.nav_buttons[key]=button
         self.navigate('profiles')
         self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth();self.build_maintenance();self.build_planning();self.build_reports();self.build_privacy_services()
+        from .desktop_theme import flow_rows
+        for page,_ in self.pages.values():flow_rows(page,self.schedule_fit)
         self.refresh_requests();self.poll()
     def navigate(self,key):
         if key not in self.pages:return
@@ -55,11 +68,46 @@ class App:
         self.nav_buttons[key].configure(style='ActiveNav.TButton')
         self.page_title.set(label)
         self.active_page=key
+        if hasattr(self,'page_canvas'):self.page_canvas.yview_moveto(0);self.page_host.update_idletasks();self.fit_page()
 
+    def schedule_fit(self):
+        if not getattr(self,'_fit_pending',False):
+            self._fit_pending=True
+            def run():
+                self._fit_pending=False
+                if self.page_canvas.winfo_exists():self.fit_page()
+            self.w.after_idle(run)
+    def fit_page(self,_event=None):
+        canvas=self.page_canvas;need=self.page_host.winfo_reqheight();height=max(need,canvas.winfo_height())
+        canvas.itemconfigure(self.page_window,width=canvas.winfo_width(),height=height)
+        canvas.configure(scrollregion=(0,0,canvas.winfo_width(),height))
+        # Wrapped rows can change the requested height after this pass; settle again if so.
+        self.page_host.update_idletasks()
+        if self.page_host.winfo_reqheight()!=need:self.schedule_fit()
+    def wheel_page(self,event):
+        # Scroll the page only when it overflows and the pointer is not over a scrollable table or text box.
+        try:
+            widget=self.w.winfo_containing(event.x_root,event.y_root)
+        except (tk.TclError,KeyError):return
+        if widget is None or widget.winfo_toplevel() is not self.w or isinstance(widget,(ttk.Treeview,tk.Text,tk.Listbox)):return
+        if self.page_host.winfo_reqheight()<=self.page_canvas.winfo_height():return
+        self.page_canvas.yview_scroll(-1 if event.delta>0 else 1,'units')
+    def reveal_focus(self,event):
+        # Keep the keyboard-focused control visible inside a scrolled page.
+        widget=event.widget
+        try:
+            if not isinstance(widget,tk.Misc) or not str(widget).startswith(str(self.page_host)):return
+            top=widget.winfo_rooty()-self.page_host.winfo_rooty();bottom=top+widget.winfo_height()
+            view_top=self.page_canvas.canvasy(0);view_bottom=view_top+self.page_canvas.winfo_height()
+            total=max(self.page_host.winfo_height(),1)
+            if top<view_top:self.page_canvas.yview_moveto(top/total)
+            elif bottom>view_bottom:self.page_canvas.yview_moveto(max(0,bottom-self.page_canvas.winfo_height())/total)
+        except (tk.TclError,AttributeError):return
     def toggle_theme(self):
-        from .desktop_theme import apply
+        from .desktop_theme import apply,PALETTES
         self.theme_mode='light' if self.theme_mode=='dark' else 'dark'
         apply(self.w,self.theme_mode)
+        self.page_canvas.configure(background=PALETTES[self.theme_mode]['bg'])
         self.theme_button.configure(text='Switch to '+('dark' if self.theme_mode=='light' else 'light')+' mode')
 
     def build_privacy_services(self):
@@ -481,7 +529,8 @@ class App:
             self.with_vault(lambda v:(self.core.export_operational_report(v,path,confirmed=True),messagebox.showinfo('Report','Aggregate report saved.')))
     def tree(self,parent,columns):
         frame=ttk.Frame(parent);frame.pack(fill='both',expand=True)
-        tree=ttk.Treeview(frame,columns=[x[0] for x in columns],show='headings',selectmode='browse')
+        # A modest requested height lets controls below the table keep their space on smaller screens; the table still expands.
+        tree=ttk.Treeview(frame,columns=[x[0] for x in columns],show='headings',selectmode='browse',height=6)
         for name,width in columns:
             tree.heading(name,text=name);tree.column(name,width=width,minwidth=80)
         bar=ttk.Scrollbar(frame,orient='vertical',command=tree.yview)
@@ -1559,6 +1608,7 @@ class App:
         ttk.Label(self.planning,text='Select a planned exposure to review a linked email request or open an official form. No unattended submissions.',wraplength=900).pack(anchor='w')
         bar=ttk.Frame(self.planning);bar.pack(fill='x',pady=8)
         ttk.Button(bar,text='Refresh plan',command=self.refresh_plan).pack(side='left',padx=4)
+        ttk.Button(bar,text='Batch review queue',command=self.batch_review_queue).pack(side='left',padx=4)
         ttk.Button(bar,text='Pause new external actions',command=lambda:self.change_pause(True)).pack(side='left',padx=4)
         ttk.Button(bar,text='Resume external actions',command=lambda:self.change_pause(False)).pack(side='left',padx=4)
         self.pause_status=tk.StringVar()
@@ -1830,6 +1880,78 @@ class App:
         for r in rows:
             self.plan_tree.insert('','end',iid=r['exposure_id'],values=(r['broker_id'],r['procedure_id'] or '—',r['recommended_action'],r['state']))
         self.refresh_pause_status()
+    def batch_review_queue(self):
+        """Prepare all ready items for one sitting; every item is still approved individually."""
+        def run(v):
+            from .batch_review import prepare,still_current
+            args=(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations)
+            dialog=tk.Toplevel(self.w);dialog.title('Batch review queue — local only');dialog.geometry('1080x620')
+            ttk.Label(dialog,text='Prepared locally from the Removal plan. Nothing is sent or opened until you approve each item. Email items show the exact message before sending; forms open the official page for you to fill in manually.',wraplength=1020).pack(anchor='w',padx=12,pady=8)
+            summary=tk.StringVar();ttk.Label(dialog,textvariable=summary,wraplength=1020).pack(anchor='w',padx=12)
+            body=ttk.Frame(dialog);body.pack(fill='both',expand=True,padx=12,pady=6)
+            t=ttk.Treeview(body,columns=('Broker','Route','Procedure'),show='headings',height=12,selectmode='browse')
+            for name,width in (('Broker',300),('Route',140),('Procedure',260)):t.heading(name,text=name);t.column(name,width=width,anchor='w')
+            t.pack(side='left',fill='both',expand=True)
+            preview=tk.Text(body,width=46,height=14,wrap='word');preview.pack(side='left',fill='both',padx=(8,0))
+            preview.configure(state='disabled')
+            state={'items':{},'skipped':set(),'mailbox':None}
+            def show_preview(_event=None):
+                sel=t.selection();preview.configure(state='normal');preview.delete('1.0','end')
+                if sel and sel[0] in state['items']:
+                    p=state['items'][sel[0]]['preview']
+                    lines=[k.replace('_',' ').title()+': '+(', '.join(v) if isinstance(v,list) else str(v)) for k,v in p.items() if v]
+                    preview.insert('1.0','\n\n'.join(lines))
+                preview.configure(state='disabled')
+            def refresh():
+                result=prepare(*args)
+                state['items']={i['exposure_id']:i for i in result['items'] if i['exposure_id'] not in state['skipped']}
+                t.delete(*t.get_children())
+                for i in state['items'].values():
+                    t.insert('','end',iid=i['exposure_id'],values=(i['broker'],'Email' if i['method']=='email' else 'Official form',i['procedure_id']))
+                held={}
+                for h in result['held']:held[h['reason']]=held.get(h['reason'],0)+1
+                summary.set('Status: '+result['status'].replace('_',' ')+' | '+str(len(state['items']))+' ready | held: '+(', '.join(k.replace('_',' ')+' '+str(n) for k,n in sorted(held.items())) or 'none')+(' | skipped this session: '+str(len(state['skipped'])) if state['skipped'] else ''))
+                children=t.get_children()
+                if children:t.selection_set(children[0]);t.focus(children[0])
+                show_preview()
+            def approve():
+                sel=t.selection()
+                if not sel:return
+                item=state['items'][sel[0]]
+                try:
+                    if not still_current(*args,item):
+                        messagebox.showinfo('Batch review','This item changed since it was prepared. The list will refresh; review it again.',parent=dialog);return refresh()
+                    if item['method']=='email':
+                        if state['mailbox'] is None:state['mailbox']=self.mailbox_inputs()
+                        if state['mailbox'] is None:return
+                        def exact(msg):
+                            return messagebox.askyesno('Review exact request','To: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact email for the selected exposure?',parent=dialog)
+                        result=self.core.send_plan_item(v,item['exposure_id'],*state['mailbox'],approve=exact,dedicated_confirmed=True)
+                        if result['state']=='cancelled':return
+                        messagebox.showinfo('Delivery state',result['state']+' — not verified removal.',parent=dialog)
+                    else:
+                        if not messagebox.askyesno('Official form','Open the reviewed official form for '+item['broker']+'? Nothing is filled in or submitted automatically. Record the outcome with Track listing request after you submit.',parent=dialog):return
+                        self.core.open_plan_form(v,item['exposure_id'],confirmed=True)
+                        state['skipped'].add(item['exposure_id'])
+                except Exception:
+                    messagebox.showerror('Batch review','Operation rejected. Nothing further was sent. No details logged.',parent=dialog)
+                finally:
+                    if dialog.winfo_exists():
+                        self.refresh_delivery();self.refresh_due();self.render_plan(v);refresh()
+            def skip():
+                sel=t.selection()
+                if sel:state['skipped'].add(sel[0]);refresh()
+            def close():
+                state['mailbox']=None;dialog.destroy()
+            t.bind('<<TreeviewSelect>>',show_preview)
+            buttons=ttk.Frame(dialog);buttons.pack(fill='x',padx=12,pady=8)
+            ttk.Button(buttons,text='Review and approve selected',command=approve).pack(side='left',padx=4)
+            ttk.Button(buttons,text='Skip selected',command=skip).pack(side='left',padx=4)
+            ttk.Button(buttons,text='Refresh queue',command=refresh).pack(side='left',padx=4)
+            ttk.Button(buttons,text='Close',command=close).pack(side='right',padx=4)
+            dialog.protocol('WM_DELETE_WINDOW',close)
+            refresh()
+        self.with_vault(run)
     def refresh_plan(self):
         self.with_vault(self.render_plan)
     def build_maintenance(self):
@@ -2529,6 +2651,8 @@ def main():
     parser.add_argument('--review-once',action='store_true')
     parser.add_argument('--service-review-once',action='store_true')
     parser.add_argument('--dpapi-smoke-test',action='store_true')
+    parser.add_argument('--create-synthetic-review-fixture',action='store_true')
+    parser.add_argument('--notify',action='store_true',help='With --review-once: show a local count-only reminder when items are due')
     parser.add_argument('--runtime-evidence',type=Path)
     parser.add_argument('--loaded-native-evidence',type=Path)
     parser.add_argument('--libffi-evidence',type=Path)
@@ -2542,6 +2666,12 @@ def main():
         ffi_before=measure_ffi()
     def finish_ffi():
         if a.libffi_evidence is not None:write_ffi(a.libffi_evidence,ffi_before,measure_ffi())
+    if a.create_synthetic_review_fixture:
+        if a.root is None or any((a.smoke_test,a.dpapi_smoke_test,a.browser_smoke_test,a.review_once,a.service_review_once,a.sqlite_candidate_fixture,a.runtime_evidence,a.loaded_native_evidence,a.libffi_evidence)):
+            parser.error('synthetic fixture requires only --root')
+        from .synthetic_fixture import create_review_fixture
+        create_review_fixture(a.root)
+        return
     if a.sqlite_candidate_fixture is not None:
         from .sqlite_candidate import fixture
         fixture(a.root,a.sqlite_candidate_fixture)
@@ -2565,9 +2695,15 @@ def main():
         from .service_runs import scheduled as run
         if run(a.root or Path.home()/'.privacy-guardian')['status']!='ok':raise SystemExit(2)
         return
+    if a.notify and not a.review_once:parser.error('--notify requires --review-once')
     if a.review_once:
-        result=write_status(a.root or Path.home()/'.privacy-guardian')
+        review_root=a.root or Path.home()/'.privacy-guardian'
+        result=write_status(review_root)
         if result['status']!='ok':raise SystemExit(2)
+        if a.notify:
+            from .review_notify import notify_after_review
+            try:notify_after_review(review_root,result)
+            except Exception:pass  # A reminder failure must never fail the locked review itself.
         return
     if a.smoke_test:
         with TemporaryDirectory() as t:

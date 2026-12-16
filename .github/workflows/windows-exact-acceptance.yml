@@ -17,6 +17,10 @@ jobs:
         with:
           persist-credentials: false
           ref: 016f9a147433467fb07b0b030fed8b3faf969cd6
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          persist-credentials: false
+          path: owner-scripts
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
         with:
           python-version: '3.14.11'
@@ -73,6 +77,16 @@ jobs:
           ./scripts/test-windows-scheduled-review.ps1 -Executable ./verified-desktop/PrivacyGuardian.exe
           python -m privacy_guardian.package_integrity verify verified-desktop --expected-commit $commit --expected-manifest-sha256 $manifest
           if ($LASTEXITCODE -ne 0) { throw 'Desktop payload changed' }
+      - name: Run owner acceptance script (verification and smoke) against the exact desktop archive
+        shell: pwsh
+        run: |
+          ./owner-scripts/scripts/run-owner-acceptance.ps1 -SkipScheduler -Zip verified-desktop.zip -ExpectedZipSha256 'da8ada2d3c4e7d8704bbdf22232235da114c0da2f309384a5e554e7c7ba758ff' -ExpectedManifestSha256 'd6dc0d85ec20a2c450312915688e087e1e2de542c2280c9dc16ecc4719be13eb' -ExpectedCommit '016f9a147433467fb07b0b030fed8b3faf969cd6'
+          $code = $LASTEXITCODE
+          $r = Get-ChildItem -LiteralPath $HOME -Filter 'PG-acceptance-results-*.json' | Select-Object -First 1
+          if ($null -eq $r) { throw 'Owner acceptance results file missing' }
+          Copy-Item -LiteralPath $r.FullName -Destination owner-acceptance-results.json
+          Get-Content -LiteralPath owner-acceptance-results.json
+          if ($code -ne 0) { throw 'Owner acceptance script reported failures' }
       - name: Exercise exact downloaded installer side-by-side and rollback
         shell: pwsh
         run: |
@@ -100,5 +114,6 @@ jobs:
           path: |
             exact-archive-descriptor.json
             exact-acceptance-evidence.json
+            owner-acceptance-results.json
           if-no-files-found: error
           retention-days: 14
