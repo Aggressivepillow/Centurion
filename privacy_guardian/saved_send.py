@@ -1,7 +1,9 @@
 """Explicitly approved Gmail sends using renewable delegated credentials.
 
 The enrolled Gmail scope supports SMTP; the existing Microsoft IMAP scope does not.
-Never use the scheduled service key to send, and never schedule this function.
+Never use the scheduled service key to send, and never schedule this function, except
+through auto_send: owner-granted, single-use, digest-pinned standing approvals that are
+off by default (see docs/auto-send.md).
 """
 from pathlib import Path
 from .oauth_sessions import token_for_review
