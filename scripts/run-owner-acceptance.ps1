@@ -132,7 +132,11 @@ try {
             }
             $after = @(Get-FileHash -LiteralPath $ledgers -Algorithm SHA256 | ForEach-Object Hash)
             if (($before -join ',') -cne ($after -join ',') -or (Test-Path -LiteralPath (Join-Path $fixtureRoot 'identity.vault'))) { throw 'Review changed ledgers or created identity storage' }
-            Add-Result 'A08' 'pass' 'Task registered with expected principal/args; two manual runs gave fresh local-only snapshots; ledgers unchanged'
+            $global:LASTEXITCODE = 0
+            $observations = Join-Path $session 'observations.jsonl'
+            & (Join-Path $PSScriptRoot 'check-scheduled-review.ps1') -TaskName $taskName -Root $fixtureRoot -ObservationLog $observations | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw 'Scheduled review check reported failures' }
+            Add-Result 'A08' 'pass' 'Task registered with expected principal/args; two manual runs gave fresh local-only snapshots; ledgers unchanged; read-only scheduler check passed'
         } catch { Add-Result 'A08' 'fail' $_.Exception.Message; $failed = $true }
     }
 
@@ -163,3 +167,4 @@ try {
     elseif (Test-Path -LiteralPath $session) { Write-Host "Kept $session" }
 }
 if ($failed) { exit 1 }
+exit 0

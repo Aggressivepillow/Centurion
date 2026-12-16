@@ -71,6 +71,11 @@ jobs:
         run: |
           $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList @("--smoke-test","--libffi-evidence","dist/PrivacyGuardian/libffi-smoke-test.json") -Wait -PassThru
           if ($p.ExitCode -ne 0) { throw "Smoke test failed: $($p.ExitCode)" }
+      - name: Desktop layout and keyboard checks on a real Windows desktop
+        shell: pwsh
+        run: |
+          python -m unittest tests.test_desktop_layout_accessibility -v
+          if ($LASTEXITCODE -ne 0) { throw 'Layout and keyboard checks failed' }
       - name: DPAPI runtime smoke test
         shell: pwsh
         run: |
