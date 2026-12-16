@@ -2003,6 +2003,7 @@ class App:
         for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Identify profiles',self.identify_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Edit addresses',self.edit_addresses),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
             ttk.Button(bar,text=name,command=cmd).pack(side='left',padx=3)
         extra=ttk.Frame(self.profiles);extra.pack(fill='x',pady=4)
+        ttk.Button(extra,text='View / Edit Profile',command=self.view_profile).pack(side='left',padx=4)
         ttk.Button(extra,text='Edit usernames',command=self.edit_usernames).pack(side='left',padx=4)
         ttk.Button(extra,text='First-run setup',command=self.show_first_run).pack(side='left',padx=4)
         ttk.Button(extra,text='Consent overview',command=self.show_consent_overview).pack(side='left',padx=4)
@@ -2262,6 +2263,57 @@ class App:
             ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='left',padx=4)
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
+    def view_profile(self):
+        profile_id=self.selected(self.pt)
+        if not profile_id:return messagebox.showinfo('Profile details','Select your profile using Identify profiles first.')
+        if not messagebox.askyesno('Private local details','Open a masked local view of the selected self profile? Revealed values may be visible to others. Close before sharing your screen; avoid copying private data. Nothing will be sent or logged.'):return
+        def show(v):
+            from .exposure import active_self
+            profile=active_self(v,profile_id)
+            dialog=tk.Toplevel(self.w);dialog.title('View / Edit Profile — local only')
+            dialog.geometry('820x570');dialog.minsize(700,540)
+            ttk.Label(dialog,text='Fields are masked. Show individual values to verify them. Only search aliases, addresses and usernames are editable. Other attributes are read-only to preserve linked records.',wraplength=670).pack(anchor='w',padx=12,pady=(10,5))
+            ttk.Label(dialog,text='Authorization: self   |   Profile ID: '+profile_id,wraplength=680).pack(anchor='w',padx=12,pady=5)
+            body=ttk.Frame(dialog);body.pack(fill='both',expand=True,padx=12,pady=6);body.columnconfigure(1,weight=1)
+            fields=(('legal_name','Legal name'),('aliases','Search aliases'),('emails','Email addresses'),('phones','Phone numbers'),('addresses','Saved addresses'),('usernames','Search usernames'),('birth_date','Birth date'),('employers','Employers'),('education','Education'),('websites','Websites'))
+            editable={'aliases','addresses','usernames'}
+            entries={}
+            for row,(field,label) in enumerate(fields):
+                value=profile['attributes'].get(field,'')
+                initial='; '.join(value) if isinstance(value,list) else value
+                var=tk.StringVar(value=initial)
+                ttk.Label(body,text=label+('' if field in editable else ' (read-only)')).grid(row=row,column=0,sticky='w',padx=(0,8),pady=3)
+                entry=ttk.Entry(body,textvariable=var,show='*',exportselection=False)
+                if field not in editable:entry.state(['readonly'])
+                entry.grid(row=row,column=1,sticky='ew',pady=3)
+                button=ttk.Button(body,text='Show',width=8)
+                def toggle(e=entry,b=button):
+                    visible=not bool(e.cget('show'))
+                    e.configure(show='*' if visible else '')
+                    b.configure(text='Show' if visible else 'Hide')
+                button.configure(command=toggle);button.grid(row=row,column=2,padx=(8,0),pady=3)
+                entries[field]=(var,initial,entry)
+            ttk.Label(dialog,text='Separate multiple editable values with semicolons. Blank clears that field. Save changes only updates modified search fields; Close discards edits.',wraplength=670).pack(anchor='w',padx=12,pady=5)
+            def close():
+                for var,_,entry in entries.values():
+                    entry.configure(show='*');var.set('')
+                dialog.destroy()
+            def save():
+                changes={field:[s.strip() for s in entries[field][0].get().split(';') if s.strip()] for field in editable if entries[field][0].get()!=entries[field][1]}
+                if not changes:return close()
+                if not messagebox.askyesno('Save local changes','Replace only the modified search fields in this self profile? No external request will be made.',parent=dialog):return
+                try:
+                    v.edit_search_fields(profile_id,changes,confirmed=True,expected=profile)
+                except Exception:
+                    messagebox.showerror('Profile details','Changes rejected. Verify field limits or reopen the profile if it changed.',parent=dialog);return
+                close()
+            bar=ttk.Frame(dialog);bar.pack(fill='x',padx=12,pady=(0,12))
+            ttk.Button(bar,text='Save changes',command=save).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close / cancel',command=close).pack(side='right',padx=4)
+            dialog.protocol('WM_DELETE_WINDOW',close)
+            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
+        self.with_vault(show)
+
     def add_profile(self):
         answer=messagebox.askyesnocancel('Authorization','Is this your own profile? Choose No only for an adult who has explicitly consented.')
         if answer is None:return

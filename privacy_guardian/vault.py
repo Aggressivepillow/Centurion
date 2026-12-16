@@ -204,6 +204,41 @@ class Vault:
             _validate(data['attributes'],data['authorization'])
             db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(self.key,json.dumps(data,ensure_ascii=False).encode(),_aad(profile_id)),profile_id))
 
+    def edit_search_fields(self,profile_id,changes,*,confirmed=False,expected=None):
+        """Atomically edit only supported self-profile search attributes."""
+        import re
+        from .name_variants import clean,suggestions
+        if confirmed is not True or not isinstance(expected,dict) or not isinstance(changes,dict) or not changes or not set(changes)<= {'aliases','addresses','usernames'}:
+            raise ValueError('Explicit supported search-field edit required')
+        checked={}
+        for field,values in changes.items():
+            if not isinstance(values,list) or len(values)>(7 if field=='aliases' else 8):
+                raise ValueError('Invalid search field')
+            if field=='aliases':
+                checked[field]=[clean(a) for a in values]
+            elif field=='addresses':
+                if any(not isinstance(a,str) or not a.strip() or len(a)>500 or any(not c.isprintable() for c in a) for a in values):
+                    raise ValueError('Invalid address')
+                checked[field]=values
+            else:
+                if any(not isinstance(u,str) or not re.fullmatch(r'[A-Za-z0-9_][A-Za-z0-9_.-]{1,63}',u) for u in values):
+                    raise ValueError('Invalid search username')
+                checked[field]=list(dict.fromkeys(values))
+        with self._db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            row=db.execute('SELECT ciphertext FROM profiles WHERE id=?',(profile_id,)).fetchone()
+            if row is None:raise KeyError(profile_id)
+            data=json.loads(_open(self.key,row[0],_aad(profile_id)))
+            if data['authorization']!='self' or data!=expected:
+                raise ValueError('Active self profile changed; reopen')
+            for field,values in checked.items():
+                if values:data['attributes'][field]=values
+                else:data['attributes'].pop(field,None)
+            _validate(data['attributes'],data['authorization'])
+            if 'aliases' in checked:suggestions(data)
+            db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(self.key,json.dumps(data,ensure_ascii=False).encode(),_aad(profile_id)),profile_id))
+
     def revoke(self,profile_id):
         """Retain encrypted data for local review, but prevent future authorized use."""
         with self._db() as db:
