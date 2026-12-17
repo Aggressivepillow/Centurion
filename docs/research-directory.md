@@ -2,6 +2,11 @@
 
 The bundled directory is adapted from Opt Out Rights Foundation, Broker Directory, https://github.com/OptOutRights/broker-directory/blob/main/data/brokers.csv, licensed Creative Commons Attribution 4.0 International (https://creativecommons.org/licenses/by/4.0/). Source blob 9b9c9579c26fd038dddcbe2f6063a6360976b471; retrieved 2026-12-13. 1002 input records; 1002 retained, 0 skipped. Changes: selected names, normalized website hostnames (including bare domains), retained category labels, dropped incomplete/duplicate rows and all opt-out URLs, contacts, risk ratings and descriptive claims. This adapted dataset retains attribution. Research metadata is unverified, not a validated list of active brokers; no requests or scans have occurred. It is separate from the application code and the verified procedure catalog. No Optery NC dataset imported.
 
+## Registry-derived leads (second source)
+`privacy_guardian/data/research_candidates_registries.json` adds 645 broker hosts that are not in the directory above. It is adapted from the f*ck_data_brokers broker list at commit 8b8aec5fe292b093a64fd5092bf5bfbe0c5b3de0 (MIT; notice in THIRD_PARTY_NOTICES.md and inside the data file), which draws on the California, Oregon and Texas data broker registries, reviewed reports and large platforms. Categories record provenance only: "Registered data broker (State)", "Reported broker" (with EU or UK where upstream limited it to those regions) and "Platform". Every email address, opt-out or rights URL and note was dropped: upstream contact data is unreviewed and changes hourly, so it is never trusted here. Rows are unverified research leads; nothing is sent, scanned or promoted to a procedure by importing them. Rebuild from a pinned local checkout, offline, with:
+    python -I scripts/build_registry_leads.py PATH_TO_CHECKOUT COMMIT_SHA YYYY-MM-DD
+Review the diff before committing a refresh. Never point this at a live branch without pinning the commit.
+
 Run from the virtual environment:
     python -m privacy_guardian.research_cli inspect
     python -m privacy_guardian.research_cli import
