@@ -37,7 +37,7 @@ jobs:
           & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-build.txt
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
           (Resolve-Path .build-env/Scripts).Path | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-      - name: Download exact build archives (2ad251e: research leads + letter law)
+      - name: Download exact build archives (2ad251e, research leads and letter law)
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
