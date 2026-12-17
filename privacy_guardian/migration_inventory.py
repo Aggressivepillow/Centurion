@@ -8,6 +8,7 @@ from contextlib import closing
 from .backup_set import digest,read_db,check_db,regular
 from .local_keys import unlock
 from .rotation import derive
+from .laws import JURISDICTIONS
 
 REQUIRED={'identity.key','identity.vault','registry.db','operations.db','delivery.db'}
 OPTIONAL={'exposures.vault','search-budget.db','verification-attempts.db'}
@@ -20,6 +21,8 @@ TABLES={
     'search-budget.db':{'budget'},
     'verification-attempts.db':{'attempts','attempt_clock'},
 }
+# Tables added after a ledger format shipped: accepted when present so older backups still validate.
+OPTIONAL_TABLES={'delivery.db':{'letter_jurisdiction'}}
 
 def validate_ledger(path):
     expected=TABLES[path.name]
@@ -29,11 +32,13 @@ def validate_ledger(path):
     with closing(read_db(path)) as db:
         if db.execute('PRAGMA integrity_check').fetchall()!=[('ok',)]:raise ValueError('Operational database integrity failure')
         tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name NOT LIKE 'sqlite_%'")}
-        if tables!=expected:raise ValueError('Unexpected operational schema')
+        if not expected<=tables<=expected|OPTIONAL_TABLES.get(path.name,set()):raise ValueError('Unexpected operational schema')
+        expected=tables
         if db.execute('PRAGMA foreign_key_check').fetchone():raise ValueError('Broken operational reference')
         if path.name=='delivery.db':
             if db.execute('SELECT 1 FROM delivery_events e LEFT JOIN delivery d ON e.request_id=d.id WHERE d.id IS NULL LIMIT 1').fetchone():raise ValueError('Orphan delivery event')
             if db.execute('SELECT 1 FROM delivery GROUP BY profile_id,procedure_id HAVING count(*)>1 LIMIT 1').fetchone():raise ValueError('Duplicate request')
+            if 'letter_jurisdiction' in tables and db.execute("SELECT 1 FROM letter_jurisdiction WHERE jurisdiction NOT IN ("+','.join('?'*len(JURISDICTIONS))+") LIMIT 1",tuple(JURISDICTIONS)).fetchone():raise ValueError('Unknown letter jurisdiction')
             if db.execute("SELECT 1 FROM delivery d LEFT JOIN followup f ON f.request_id=d.id WHERE d.state='followup_reserved' AND f.request_id IS NULL LIMIT 1").fetchone():raise ValueError('Missing follow-up reservation')
         return {t:db.execute('SELECT count(*) FROM '+t).fetchone()[0] for t in sorted(expected)}
 
