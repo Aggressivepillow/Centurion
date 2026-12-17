@@ -14,6 +14,7 @@ import smtplib
 import uuid
 from .mail_transport import xoauth2
 from .removal import stamp
+from . import laws
 
 PROCEDURES={
  'traackr-influencer':{
@@ -57,8 +58,18 @@ def address(value):
         raise ValueError('Valid single ASCII email address required')
     return value
 
-def build_request(vault,profile_id,procedure_id,sender,*,email_index=0,today=None):
+_STORED=object()
+
+def letter_jurisdiction(root,profile_id):
+    """The reviewed jurisdiction chosen for a profile's letters, or None for the generic letter."""
+    path=Path(root)/'delivery.db'
+    if not path.exists():return None
+    return DeliveryLedger(path).jurisdiction(profile_id)
+
+def build_request(vault,profile_id,procedure_id,sender,*,email_index=0,today=None,jurisdiction=_STORED):
     p=procedure(procedure_id,today)
+    if jurisdiction is _STORED:jurisdiction=letter_jurisdiction(vault.path.parent,profile_id)
+    law=laws.jurisdiction(jurisdiction,today) if jurisdiction is not None else None
     vault.require_external_actions()
     profile=vault.get(profile_id)
     if profile['authorization']!='self':raise ValueError('Only active self profiles may send')
@@ -78,7 +89,9 @@ def build_request(vault,profile_id,procedure_id,sender,*,email_index=0,today=Non
     msg['Subject']='Personal information privacy request'
     msg['Message-ID']=make_msgid(domain=sender.split('@')[1])
     request='I am requesting removal of my individual Professional Profile from your Directory, and deletion of associated personal information where applicable.' if procedure_id=='zoominfo-profile' else f'I am requesting deletion of personal information about me that your {p["target"]} maintains, where applicable or voluntarily available.'
-    msg.set_content(f"""Hello,\n\n{request} Please let me know your process and any lawful limitations. If you need to verify my identity, please provide your official verification procedure.\n\nName: {name}\nAssociated email: {subject_email}\n\nPlease confirm the scope and outcome of the request. Thank you.\n""")
+    if law:request+='\n\n'+law['paragraph']+'\n\n'
+    else:request+=' '
+    msg.set_content(f"""Hello,\n\n{request}Please let me know your process and any lawful limitations. If you need to verify my identity, please provide your official verification procedure.\n\nName: {name}\nAssociated email: {subject_email}\n\nPlease confirm the scope and outcome of the request. Thank you.\n""")
     return msg
 
 class DeliveryLedger:
@@ -98,12 +111,25 @@ class DeliveryLedger:
             if 'renewal_at' not in columns:
                 db.execute('ALTER TABLE delivery ADD COLUMN renewal_at TEXT')
             db.execute('CREATE INDEX IF NOT EXISTS delivery_message ON delivery(message_digest)')
+            db.execute('CREATE TABLE IF NOT EXISTS letter_jurisdiction(profile_id TEXT PRIMARY KEY, jurisdiction TEXT NOT NULL, updated TEXT NOT NULL)')
             db.execute('CREATE UNIQUE INDEX IF NOT EXISTS delivery_renewal ON delivery(renewal_digest)')
             db.execute('CREATE TABLE IF NOT EXISTS followup(request_id TEXT PRIMARY KEY REFERENCES delivery(id), message_digest TEXT UNIQUE NOT NULL, prior_state TEXT NOT NULL, state TEXT NOT NULL, created TEXT NOT NULL)')
             db.execute('CREATE TABLE IF NOT EXISTS delivery_events(id INTEGER PRIMARY KEY,request_id TEXT NOT NULL,state TEXT NOT NULL,occurred TEXT NOT NULL)')
             db.execute('CREATE INDEX IF NOT EXISTS delivery_events_request ON delivery_events(request_id)')
             db.execute('CREATE INDEX IF NOT EXISTS delivery_due ON delivery(next_review)')
             db.execute('CREATE INDEX IF NOT EXISTS delivery_state ON delivery(state)')
+    def jurisdiction(self,profile_id):
+        profile_id=str(uuid.UUID(profile_id))
+        with self.connect() as db:
+            row=db.execute('SELECT jurisdiction FROM letter_jurisdiction WHERE profile_id=?',(profile_id,)).fetchone()
+        return row['jurisdiction'] if row and row['jurisdiction'] in laws.JURISDICTIONS else None
+    def set_jurisdiction(self,profile_id,key,now=None):
+        """Choose the reviewed law a profile's future letters cite; None returns to the generic letter."""
+        profile_id=str(uuid.UUID(profile_id))
+        if key is not None and key not in laws.JURISDICTIONS:raise ValueError('Unknown jurisdiction')
+        with self.connect() as db:
+            if key is None:db.execute('DELETE FROM letter_jurisdiction WHERE profile_id=?',(profile_id,))
+            else:db.execute('INSERT INTO letter_jurisdiction VALUES (?,?,?) ON CONFLICT(profile_id) DO UPDATE SET jurisdiction=excluded.jurisdiction,updated=excluded.updated',(profile_id,key,stamp(now or datetime.now(timezone.utc))))
     def history(self,request_id):
         with self.connect() as db:
             return [dict(r) for r in db.execute('SELECT state,occurred FROM delivery_events WHERE request_id=? ORDER BY id',(request_id,))]

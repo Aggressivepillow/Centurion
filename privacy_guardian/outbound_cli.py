@@ -4,6 +4,7 @@ import getpass
 import json
 from pathlib import Path
 from .outbound import DeliveryLedger,send_approved,PROCEDURES
+from . import laws
 from .vault import Vault
 from .local_keys import unlock
 from cryptography.exceptions import InvalidTag
@@ -19,8 +20,19 @@ def main():
     s.add_argument('profile_id')
     s.add_argument('provider',choices=['gmail','outlook'])
     s.add_argument('--email-index',type=int,default=0)
+    sub.add_parser('laws',help='List reviewed jurisdictions for letter wording')
+    j=sub.add_parser('jurisdiction',help='Show or choose the law a profile\'s letters cite')
+    j.add_argument('profile_id');j.add_argument('key',nargs='?',help="jurisdiction key, or 'generic' for the plain letter")
     a=p.parse_args()
+    if a.command=='laws':
+        print(json.dumps([{'key':k,'label':v['label'],'law':v['law'],'regulator':v['regulator']} for k,v in laws.JURISDICTIONS.items()],indent=2));return
     ledger=DeliveryLedger(a.root/'delivery.db')
+    if a.command=='jurisdiction':
+        try:
+            if a.key is not None:ledger.set_jurisdiction(a.profile_id,None if a.key=='generic' else a.key)
+            key=ledger.jurisdiction(a.profile_id)
+        except ValueError:p.exit(2,'Unknown profile ID or jurisdiction. Run the laws command for keys.\n')
+        print(json.dumps({'jurisdiction':key or 'generic','complaint_route':laws.complaint_route(key) if key else None},indent=2));return
     if a.command=='record':
         if input('Type ATTEST to record an actual reviewed event: ')!='ATTEST':return
         try:ledger.review(a.request_id,a.event,attested=True)

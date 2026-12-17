@@ -2186,6 +2186,7 @@ class App:
         extra=ttk.Frame(self.profiles);extra.pack(fill='x',pady=4)
         ttk.Button(extra,text='View / Edit Profile',command=self.view_profile).pack(side='left',padx=4)
         ttk.Button(extra,text='Edit usernames',command=self.edit_usernames).pack(side='left',padx=4)
+        ttk.Button(extra,text='Letter law',command=self.letter_law).pack(side='left',padx=4)
         ttk.Button(extra,text='First-run setup',command=self.show_first_run).pack(side='left',padx=4)
         ttk.Button(extra,text='Consent overview',command=self.show_consent_overview).pack(side='left',padx=4)
         ttk.Button(extra,text='Adult consent / status',command=self.local_consent).pack(side='left',padx=4)
@@ -2654,6 +2655,36 @@ class App:
             messagebox.showinfo('Addresses','Encrypted addresses updated; profile ID unchanged.')
         self.with_vault(run)
 
+    def letter_law(self):
+        """Choose which reviewed law a profile's request letters cite. Stored locally; nothing is sent."""
+        from . import laws
+        profile_id=self.selected(self.pt)
+        if not profile_id:return messagebox.showinfo('Letter law','Select a profile first.')
+        try:current=self.core.delivery.jurisdiction(profile_id)
+        except ValueError:return messagebox.showerror('Letter law','Select a valid profile.')
+        dialog=tk.Toplevel(self.w);dialog.title('Letter law');dialog.geometry('720x420')
+        ttk.Label(dialog,text='Where does this person live? Letters will cite that law. Choose "Generic letter" to keep the plain wording.',wraplength=680).pack(anchor='w',padx=12,pady=8)
+        labels=['Generic letter']+[label for _,label in laws.choices()]
+        keys=[None]+[key for key,_ in laws.choices()]
+        choice=tk.StringVar(value=labels[keys.index(current)])
+        box=ttk.Combobox(dialog,textvariable=choice,values=labels,state='readonly',width=50);box.pack(anchor='w',padx=12)
+        info=tk.StringVar()
+        ttk.Label(dialog,textvariable=info,wraplength=680,justify='left').pack(anchor='w',padx=12,pady=10)
+        def show(event=None):
+            key=keys[labels.index(choice.get())]
+            if key is None:return info.set('Generic letter: asks for deletion without citing a specific law.')
+            try:route=laws.complaint_route(key)
+            except ValueError:return info.set('This wording is past its legal review date and cannot be used until it is re-reviewed.')
+            info.set(f"Letters will cite the {route['law']} and ask for a reply within {route['deadline_days']} days.\n\n"
+                     f"If a company refuses or stays silent, you can complain to {route['regulator']}: {route['complaint_url']}\n"
+                     +(route['note'] and '\n'+route['note']))
+        def save():
+            key=keys[labels.index(choice.get())]
+            try:self.core.delivery.set_jurisdiction(profile_id,key)
+            except ValueError:return messagebox.showerror('Letter law','Not saved.',parent=dialog)
+            messagebox.showinfo('Letter law','Saved locally. New letters for this profile will use this wording. Nothing was sent.',parent=dialog);dialog.destroy()
+        box.bind('<<ComboboxSelected>>',show);show()
+        ttk.Button(dialog,text='Save',command=save).pack(anchor='w',padx=12,pady=6)
     def edit_usernames(self):
         profile_id=self.selected(self.pt)
         if not profile_id:return messagebox.showinfo('Usernames','Select an active self profile first.')
