@@ -1,12 +1,12 @@
 # Privacy Guardian v0.68.0 — owner synthetic test quickstart
 
-Updated December 16, 2026 for source commit 33640e5 (full profile editor plus owner automation: one-command acceptance script, batch review queue, notifications, and opt-in scheduled discovery, backups and auto-send, all off by default). This is the selected standard portable desktop build for synthetic owner testing, not a final real-data release. It replaces the 016f9a1 and 502fa30 references; do not mix files or digests between the two. Use only a disposable Windows x64 VM or separate test account, with patched Windows, protected local storage and no existing Privacy Guardian vault. No administrator access, paid signing certificate or subscription is needed for portable testing. Do not disable endpoint protection or bypass a security warning. If Windows blocks launch, stop and investigate.
+Updated December 17, 2026 for source commit 2ad251e (adds 645 registry-derived research leads and per-profile letter law on top of the full profile editor and owner automation: one-command acceptance script, batch review queue, notifications, and opt-in scheduled discovery, backups and auto-send, all off by default). This is the selected standard portable desktop build for synthetic owner testing, not a final real-data release. It replaces the 33640e5, 016f9a1 and 502fa30 references; do not mix files or digests between the two. Use only a disposable Windows x64 VM or separate test account, with patched Windows, protected local storage and no existing Privacy Guardian vault. No administrator access, paid signing certificate or subscription is needed for portable testing. Do not disable endpoint protection or bypass a security warning. If Windows blocks launch, stop and investigate.
 
 ## 1. Obtain the exact files
 
-- [Portable Windows ZIP](https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49896247671/artifacts/17044503357)
-- [Optional installation ZIP](https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49896247671/artifacts/17045081766) — not needed for the first session.
-- [Reviewed source commit](https://github.com/Aggressivepillow/privacy-guardian/tree/33640e519d8970b5419f9b01ca1b6d53281e6975) — obtain through a separately trusted GitHub checkout. The package_integrity verifier is standard-library-only at this commit; no application dependencies are required for this step. Use a trusted supported Python interpreter (the build uses 3.14.11). Do not trust a verifier supplied only with an unknown executable.
+- [Portable Windows ZIP](https://github.com/Aggressivepillow/privacy-guardian/actions/runs/50156975430/artifacts/17164298602)
+- [Optional installation ZIP](https://github.com/Aggressivepillow/privacy-guardian/actions/runs/50156975430/artifacts/17163373854) — not needed for the first session.
+- [Reviewed source commit](https://github.com/Aggressivepillow/privacy-guardian/tree/2ad251e7cd8f77c2ecb7b925c52b30d215d1792e) — obtain through a separately trusted GitHub checkout. The package_integrity verifier is standard-library-only at this commit; no application dependencies are required for this step. Use a trusted supported Python interpreter (the build uses 3.14.11). Do not trust a verifier supplied only with an unknown executable.
 
 Artifacts expire on 2026-12-30 UTC. Artifact expiry or any hash mismatch: stop, do not substitute a different ZIP. Use the actual downloaded filename. The standard ZIP contains the older app-local CRT; the owner-local upgraded system-runtime path is optional and separate (windows-runtime-promotion.md), not an automatic modification.
 
@@ -17,10 +17,10 @@ In a normal PowerShell window, set the actual ZIP path and run the following. Th
 ```powershell
 $ErrorActionPreference = 'Stop'
 $zip = (Resolve-Path -LiteralPath "$HOME\Downloads\PrivacyGuardian-Windows-x64.zip").Path
-$commit = '33640e519d8970b5419f9b01ca1b6d53281e6975'
-$manifest = '47a8a31d80f95b4027c9f0d83af8534c4e5630f40a50d71c573cb059424e9c63'
-$expected = '43085a32912638192054842ac9066656f48525abf6dc3c00bd94b96dbe999159'
-if ((Get-Item -LiteralPath $zip).Length -ne 28691327 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw 'Archive mismatch; stop' }
+$commit = '2ad251e7cd8f77c2ecb7b925c52b30d215d1792e'
+$manifest = '073e45cd4d071e6889ea3a74fff5dd7ffc9faad38a05d3d28ca87ee3cb3b1ede'
+$expected = '71e05a56b333cdf58f3c4f2d89d3cab131375fb50d1a83f8bdeee42706b8e2d1'
+if ((Get-Item -LiteralPath $zip).Length -ne 28714519 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw 'Archive mismatch; stop' }
 $session = Join-Path $HOME ('PG-synthetic-'+[Guid]::NewGuid().ToString('N'))
 $dest = Join-Path $session 'app'
 $testRoot = Join-Path $session 'fictional-data'
@@ -56,12 +56,12 @@ From a trusted checkout of this repository (run in the same PowerShell window as
 
 ```powershell
 ./scripts/run-owner-acceptance.ps1 -Zip "$HOME\Downloads\PrivacyGuardian-Windows-x64.zip" `
-  -ExpectedZipSha256 '43085a32912638192054842ac9066656f48525abf6dc3c00bd94b96dbe999159' `
-  -ExpectedManifestSha256 '47a8a31d80f95b4027c9f0d83af8534c4e5630f40a50d71c573cb059424e9c63' `
-  -ExpectedCommit '33640e519d8970b5419f9b01ca1b6d53281e6975'
+  -ExpectedZipSha256 '71e05a56b333cdf58f3c4f2d89d3cab131375fb50d1a83f8bdeee42706b8e2d1' `
+  -ExpectedManifestSha256 '073e45cd4d071e6889ea3a74fff5dd7ffc9faad38a05d3d28ca87ee3cb3b1ede' `
+  -ExpectedCommit '2ad251e7cd8f77c2ecb7b925c52b30d215d1792e'
 ```
 
-Add `-SkipScheduler` to skip the task rehearsal, or `-KeepFiles` to keep the extracted folder. Results: A01 (archive/manifest/files), S01 and S02 (packaged smoke tests), A08 (scheduler rehearsal with its own task name `PrivacyGuardian-SyntheticAcceptance`, never your real task), A12 (cleanup). The 33640e5 build includes the fixture option the scheduler rehearsal needs, so run it without `-SkipScheduler`. It does not replace the manual checks below (what the screen looks like, typing in the editor, backup restore).
+Add `-SkipScheduler` to skip the task rehearsal, or `-KeepFiles` to keep the extracted folder. Results: A01 (archive/manifest/files), S01 and S02 (packaged smoke tests), A08 (scheduler rehearsal with its own task name `PrivacyGuardian-SyntheticAcceptance`, never your real task), A12 (cleanup). This build (like 33640e5) includes the fixture option the scheduler rehearsal needs, so run it without `-SkipScheduler`. It does not replace the manual checks below (what the screen looks like, typing in the editor, backup restore).
 
 Scheduled discovery, scheduled backups and auto-send (docs/automation.md, docs/auto-send.md) are off by default. Leave them unenrolled for this first session; if you try them, use only fictional profiles, a disposable mailbox and example.invalid recipients, and never enroll a real API key, mailbox or profile until acceptance passes and you approve real-data use.
 
@@ -109,6 +109,15 @@ Use two fictional self profiles, for example "Test Example" and "Second Example"
 | E11 Backup after edit | Maintenance: create an encrypted backup into a new folder outside the test root, then inspect-recover it into another new folder | Backup verifies; recovered copy is inspection only and shows the edited values | Not run |
 
 Leave external actions paused after E07. Do not resume them for this fictional profile.
+
+## 4b. Research leads and letter law checks (new in 2ad251e)
+
+Fictional profiles only. Nothing here sends anything.
+
+- **L01** Brokers page: the line under the list reads "N of M research candidates • No live integrations" with M at least 1,647 (1,002 directory rows plus 645 registry-derived leads).
+- **L02** Identity vault: choose **List IDs** (or **Identify profiles**), select the "Test Example" row in the list, then choose **Letter law**, pick **Texas**. The dialog names the Texas Data Privacy and Security Act, a 45-day reply and the Texas Attorney General complaint page. Save; expect "Saved locally ... Nothing was sent."
+- **L03** Reopen **Letter law** for the same profile: Texas is still selected. Switch to **Generic letter** and save.
+- **L04** (optional, disposable mailbox and example.invalid only) Preview a request in the approval dialog with Texas selected: it cites section 541.051 and contains only the name and selected email, no phone or address.
 
 ## 5. Cleanup and subsequent tests
 

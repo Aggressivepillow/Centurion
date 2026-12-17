@@ -1,6 +1,32 @@
-# Current synthetic acceptance baseline — December 16, 2026 UTC (33640e5, owner automation)
+# Current synthetic acceptance baseline — December 17, 2026 UTC (2ad251e, research leads and letter law)
 
-**Use this reference instead of 016f9a1, 502fa30 and all older references.** Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. This build adds the owner acceptance script, batch review queue, review notifications, route check, layout fixes, and opt-in scheduled discovery, scheduled backups and pre-approved auto-send (off by default; none used with real data). Owner instructions are in windows-test-quickstart.md.
+**Use this reference instead of 33640e5, 016f9a1, 502fa30 and all older references.** Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. This build adds 645 registry-derived research leads (PR #6, unverified, no contact data) and per-profile jurisdiction-specific letter wording (PR #7). Owner instructions, including new checks L01–L04, are in windows-test-quickstart.md.
+
+| Item | Reviewed value |
+|---|---|
+| Source commit | 2ad251e7cd8f77c2ecb7b925c52b30d215d1792e (main after PRs #6 and #7) |
+| Version | 0.68.0 |
+| Push workflows at this commit | Application 50156975480, desktop 50156975430 (job 154669381298), browser 50156975591: success. PostgreSQL lab not triggered by these paths |
+| Desktop ZIP artifact | 17164298602, 28,714,519 bytes, SHA-256 71e05a56b333cdf58f3c4f2d89d3cab131375fb50d1a83f8bdeee42706b8e2d1 |
+| Manifest SHA-256 | 073e45cd4d071e6889ea3a74fff5dd7ffc9faad38a05d3d28ca87ee3cb3b1ede (121 files) |
+| Installer bundle artifact | 17163373854, 28,719,522 bytes, SHA-256 414260669311494afd261437c212268ce37d9053b8a1a7ded966356e00fcaa6b |
+| Installer script | SHA-256 e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8 (CRLF checkout); source unchanged |
+| Native inventory artifact | 17163233949, 5,354 bytes, SHA-256 82ad77f25d991a4e163322d87ef4fa5b5804a6378002c58e9b492699cdc22c35 |
+| Artifact expiry | 2026-12-31 UTC. Do not substitute a rebuilt archive after expiry without qualifying it separately |
+
+## How these bytes were verified
+
+Exact downloaded acceptance run 50158584815 (job 154675070402, workflow at branch claude/select-2ad251e-artifact, verifier code checked out at 2ad251e) downloaded all three artifacts inside a fresh GitHub-hosted Windows runner and passed every step: archive identities and inventory, desktop and DPAPI smoke tests, locked scheduler checks, the owner acceptance script with scheduler rehearsal, and the installer side-by-side and rollback lifecycle. Strict dependency audit 50158489141 on main passed.
+
+Limitation: artifacts were not downloaded to a non-GitHub environment; the owner's own SHA-256 check in the quickstart is the independent check. Hashes and acceptance from 33640e5 do not transfer to this build. Letter-law wording was legally reviewed 2026-12-17 and is refused after 2027-06-15 until re-reviewed.
+
+Still open: owner local acceptance (quickstart Q/E/L checks and the owner script), native advisory and CRT redistribution review, signing key custody, real-data approval, and qualification of the opt-in automation before any real use.
+
+---
+
+# Previous synthetic acceptance baseline — December 16, 2026 UTC (33640e5, owner automation; superseded by 2ad251e)
+
+**Superseded by 2ad251e above.** Retained for history. Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. This build adds the owner acceptance script, batch review queue, review notifications, route check, layout fixes, and opt-in scheduled discovery, scheduled backups and pre-approved auto-send (off by default; none used with real data). Owner instructions are in windows-test-quickstart.md.
 
 | Item | Reviewed value |
 |---|---|
