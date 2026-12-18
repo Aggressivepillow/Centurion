@@ -64,6 +64,9 @@ packages casually. Prefer the standard library.
   `persist-credentials: false` on checkout.
 - Cloud sessions cannot download Actions artifacts. Verify exact build artifacts with
   `windows-exact-acceptance.yml` (workflow_dispatch on a branch), which checks them inside GitHub.
+- `windows-release.yml` turns each passing main desktop build into the one-folder `Overwatch-Windows-x64.zip`
+  (Windows-serviced CRT, launcher/updater in `deploy/windows/onefolder/`) and publishes it as GitHub Release
+  `build-<12 hex>` after testing it; see docs/one-folder-updates.md.
 - A build's desktop manifest digest is in the `windows-build` job log (`"expected_manifest_digest_matched": true`).
   The all-zero commit manifest is the lifecycle test fixture; ignore it.
 

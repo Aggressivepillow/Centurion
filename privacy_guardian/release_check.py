@@ -10,6 +10,7 @@ from .controls import require_running
 REPO='https://github.com/Aggressivepillow/privacy-guardian'
 ENDPOINT='https://api.github.com/repos/Aggressivepillow/privacy-guardian/releases/latest'
 MAX_RESPONSE=512*1024
+BUILD_TAG=re.compile(r'build-[0-9a-f]{12}')
 VERSION=re.compile(r'v?(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})')
 
 class NoRedirect(HTTPRedirectHandler):
@@ -44,7 +45,11 @@ def check(root,*,confirmed=False,transport=None,installed=__version__):
     data=json.loads(raw)
     if not isinstance(data,dict) or data.get('draft') is not False or data.get('prerelease') is not False:
         raise ValueError('Expected a published stable release')
-    tag=data.get('tag_name');latest=version(tag)
+    tag=data.get('tag_name')
+    if isinstance(tag,str) and BUILD_TAG.fullmatch(tag):
+        return {'status':'one_folder_build_published','installed':installed,'latest':tag,'release_page':REPO+'/releases/tag/'+tag,
+                'publisher_verified':False,'downloaded':False,'installed_update':False}
+    latest=version(tag)
     return {'status':'newer_release_available' if latest>current else 'no_newer_release','installed':installed,
             'latest':'.'.join(str(n) for n in latest),'release_page':REPO+'/releases/tag/'+tag,
             'publisher_verified':False,'downloaded':False,'installed_update':False}

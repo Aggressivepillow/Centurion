@@ -1,0 +1,64 @@
+# One-folder Overwatch build and click-to-update
+
+Owner decisions, 2026-12-18: use the Microsoft Visual C++ runtime installed in Windows (serviced by
+Windows Update) instead of bundled copies; no Microsoft account or Visual Studio licence; one
+self-contained folder with an Update button; publish tested builds as public GitHub Releases (app
+code only). Builds stay unsigned (owner runs the app only on their own PC). This is a personal pilot,
+not a finished product.
+
+## Layout
+
+```
+Overwatch\
+  Start Overwatch.cmd   Update Overwatch.cmd   Roll back Overwatch.cmd   README.txt
+  current.txt           previous.txt            (12-character build ids)
+  versions\<id>\release.json          OVERWATCH-RELEASE-1: id, full commit, manifest SHA-256
+  versions\<id>\app\                  PrivacyGuardian.exe payload, PG-PACKAGE-1 manifest-covered
+  versions\<id>\tools\overwatch.ps1   launcher, updater, rollback (deploy/windows/onefolder)
+```
+
+Vault data stays in the separate data directory (default `%USERPROFILE%\.privacy-guardian`). Nothing
+here reads, moves or changes it. The `.cmd` files run the active build's script with Windows
+PowerShell and `-ExecutionPolicy Bypass` for that process only.
+
+## What each action checks
+
+- **Start / Check**: release record matches its folder; manifest digest matches the record; every
+  payload file matches the manifest (no extra, missing, changed or linked files); no app-local
+  `vcruntime140*.dll`. Then the System32 `vcruntime140.dll` and `vcruntime140_1.dll` must exist, be
+  version 14.52.37029.0 or newer and carry a valid Microsoft Corporation Authenticode signature.
+  If not, Start asks before downloading `https://aka.ms/vc14/vc_redist.x64.exe`, refuses it unless
+  it is validly Microsoft-signed, runs it with one administrator prompt (`/install /passive
+  /norestart`) and checks again.
+- **Update** (also Maintenance > Check for updates, which opens the same script in its own window):
+  reads `releases/latest` of this repository; accepts only a stable `build-<12 hex>` tag with exactly
+  one `Overwatch-Windows-x64.zip` at the expected GitHub download address and a GitHub SHA-256
+  digest; asks before downloading; checks size and digest; rejects unsafe, duplicate or unexpected
+  ZIP entries; verifies the release record and every file; checks the runtime; runs
+  `--smoke-test`, `--dpapi-smoke-test` and `--owner-ui-checks` (fictional data, network and browser
+  refused) on the new build; only then moves it into `versions\`, refreshes the root `.cmd` files and
+  switches `current.txt`, keeping the previous build. Older builds are pruned.
+- **Roll back**: verifies the previous build the same way and swaps `current.txt`/`previous.txt`.
+
+Limits: releases are not publisher-signed, so trust rests on this GitHub repository, GitHub's
+digest and HTTPS. A compromised GitHub account could publish a malicious build that passes these
+checks. The runtime check accepts any newer Microsoft-signed version (that is what lets Windows
+Update patch it); only 14.52.37029.0 was measured in CI. The owner-local exact-pin qualification
+(prepare-owner-system-crt.ps1) is unchanged.
+
+## Release workflow
+
+`windows-release.yml` runs after each successful push-triggered `Windows desktop build` on main (or
+by dispatch). It downloads that run's desktop artifact inside GitHub, checks GitHub's digest and the
+manifest, runs `prepare-owner-system-crt.ps1` (removes app-local CRT, proves the System32 copy is
+loaded, reruns GUI/DPAPI smoke, regenerates inventory and manifest), writes `release.json`, zips the
+layout, then on a fresh extract tests Check, a full local Update pipeline, wrong-digest refusal,
+rollback refusals and tamper refusal for Check and Start. Only then does a separate job with
+`contents: write` publish `build-<id>` with the ZIP, its `.sha256` and `release.json`. Dispatch from a
+branch packages and tests but never publishes.
+
+## Owner first install
+
+Download `Overwatch-Windows-x64.zip` from the latest release on the repository's Releases page,
+extract it (for example to the Desktop) and double-click `Start Overwatch.cmd`. Later updates:
+double-click `Update Overwatch.cmd` or use Maintenance > Check for updates.

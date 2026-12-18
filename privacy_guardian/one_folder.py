@@ -1,0 +1,22 @@
+"""Find the one-folder Overwatch updater beside a frozen build and open it in its own window.
+
+The updater (deploy/windows/onefolder/overwatch.ps1) does the network, verification, self-test and
+switch steps and asks before installing; this module never downloads or touches vault data."""
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+def updater_script(executable=None,platform=None,frozen=None):
+    platform=sys.platform if platform is None else platform
+    frozen=getattr(sys,'frozen',False) if frozen is None else frozen
+    if platform!='win32' or not frozen:return None
+    app=Path(executable or sys.executable).resolve().parent;version=app.parent
+    if app.name!='app' or version.parent.name!='versions':return None
+    script=version/'tools'/'overwatch.ps1'
+    return script if script.is_file() and (version/'release.json').is_file() else None
+
+def launch_update(script,popen=subprocess.Popen,system_root=None):
+    shell=Path(system_root or os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
+    return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Update'],
+                 creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True)

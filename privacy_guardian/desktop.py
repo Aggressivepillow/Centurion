@@ -2052,7 +2052,7 @@ class App:
         ttk.Button(servicebar,text='Revoke local review key',command=self.revoke_service_key).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Run authorized review',command=self.run_service_review).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Scheduled backups',command=self.configure_scheduled_backup).pack(side='left',padx=4)
-        ttk.Button(servicebar,text='Check release version',command=self.check_release_version).pack(side='left',padx=4)
+        ttk.Button(servicebar,text='Check for updates',command=self.check_for_updates).pack(side='left',padx=4)
         auditbar=ttk.Frame(self.maintenance);auditbar.pack(fill='x',pady=4)
         ttk.Button(auditbar,text='Authenticate local databases',command=self.authenticate_databases).pack(side='left',padx=4)
         ttk.Button(auditbar,text='Scheduled run history',command=self.show_run_history).pack(side='left',padx=4)
@@ -2124,6 +2124,13 @@ class App:
             if not path.exists():return messagebox.showinfo('Review runs','No scheduled execution history.')
             self.health_text.set('Local run history (30-day retention):\n'+json.dumps({'runs':Runs(self.core.root).summary(),'latest_snapshot':publication_status(self.core.root)},indent=2)+'\nNo indication of successful external removal.')
         except Exception:messagebox.showerror('Review runs','Run history unavailable.')
+    def check_for_updates(self):
+        from .one_folder import updater_script,launch_update
+        script=updater_script()
+        if script is None:return self.check_release_version()
+        if not messagebox.askyesno('Check for updates','Open the Overwatch updater in a new window? It checks the public GitHub Releases, verifies and self-tests any new build on fictional data and asks before switching. Your vault is not read or changed.'):return
+        try:launch_update(script);self.health_text.set('Updater opened in a separate window. When it finishes, close Overwatch and start it again.')
+        except Exception:messagebox.showerror('Check for updates','Could not open the updater. Run "Update Overwatch.cmd" in the Overwatch folder instead.')
     def check_release_version(self):
         if not messagebox.askyesno('Release check','Check the public GitHub release version? GitHub will receive your network metadata, but no vault data. Nothing will be downloaded or installed.'):return
         try:
