@@ -18,5 +18,5 @@ def updater_script(executable=None,platform=None,frozen=None):
 
 def launch_update(script,popen=subprocess.Popen,system_root=None):
     shell=Path(system_root or os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
-    return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Update'],
+    return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Update','-PauseAtEnd'],
                  creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True)

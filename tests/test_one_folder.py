@@ -50,7 +50,7 @@ class UpdaterLocationTests(unittest.TestCase):
         args, kw = calls[0]
         self.assertTrue(args[0].replace('\\', '/').endswith('System32/WindowsPowerShell/v1.0/powershell.exe'))
         self.assertEqual(args[1:6], ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', args[5]])
-        self.assertEqual(args[-2:], ['-Action', 'Update'])
+        self.assertEqual(args[-3:], ['-Action', 'Update', '-PauseAtEnd'])
         self.assertEqual(kw['creationflags'], getattr(subprocess, 'CREATE_NEW_CONSOLE', 0))
 
 
@@ -75,6 +75,11 @@ class OneFolderScriptContractTests(unittest.TestCase):
         self.assertIn("[Version]'14.52.37029.0'", self.ps)
         self.assertIn('This build bundles its own runtime', self.ps)
         self.assertIn('Confirm-Step "Download it from $RuntimeUrl', self.ps)
+
+    def test_every_exit_path_can_pause_for_the_in_app_window(self):
+        body = self.ps.split('function Exit-Overwatch', 1)[1]
+        self.assertNotRegex(body.split('\n', 4)[-1], r'(?m)^\s*exit \d')
+        self.assertIn("if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }", self.ps)
 
     def test_never_touches_vault_data(self):
         self.assertNotIn('.privacy-guardian\\', self.ps.split('#>', 1)[1])
