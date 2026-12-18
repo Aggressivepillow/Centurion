@@ -70,3 +70,5 @@ Selected 33640e5 desktop artifact 17044503357 (supersedes 016f9a1) for synthetic
 ## Research leads and letter law candidate — 2026-12-17
 
 Selected 2ad251e desktop artifact 17164298602 (supersedes 33640e5) for synthetic owner testing. Application, desktop and browser workflows passed; exact downloaded acceptance 50158584815 passed, including the owner script's scheduler rehearsal; strict dependency audit 50158489141 passed. Exact identities and new owner checks L01–L04 are in private-windows-acceptance.md and windows-test-quickstart.md.
+
+Selected 26dd0f0 desktop artifact 17245705762 (supersedes 2ad251e) for synthetic owner testing. It adds automated owner checks (`--owner-ui-checks`, owner script step S03) covering Q01–Q10, E01–E11 and L01–L04; all 25 passed in the packaged app on Windows. Exact downloaded acceptance 50340045361 and strict dependency audit 50340160614 passed. Exact identities are in private-windows-acceptance.md and windows-test-quickstart.md.

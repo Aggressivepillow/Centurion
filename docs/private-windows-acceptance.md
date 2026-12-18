@@ -1,6 +1,32 @@
-# Current synthetic acceptance baseline — December 17, 2026 UTC (2ad251e, research leads and letter law)
+# Current synthetic acceptance baseline — December 18, 2026 UTC (26dd0f0, automated owner checks)
 
-**Use this reference instead of 33640e5, 016f9a1, 502fa30 and all older references.** Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. This build adds 645 registry-derived research leads (PR #6, unverified, no contact data) and per-profile jurisdiction-specific letter wording (PR #7). Owner instructions, including new checks L01–L04, are in windows-test-quickstart.md.
+**Use this reference instead of 2ad251e, 33640e5, 016f9a1, 502fa30 and all older references.** Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. This build adds `--owner-ui-checks` (PR #10): the packaged app runs quickstart checks Q01–Q10, E01–E11 and L01–L04 itself against a temporary fictional vault with network and browser use refused, and the owner script records them as S03. Owner instructions are in windows-test-quickstart.md.
+
+| Item | Reviewed value |
+|---|---|
+| Source commit | 26dd0f05015dbaa34bf1c8023a7040a58df4d455 (main after PRs #9 and #10) |
+| Version | 0.68.0 |
+| Push workflows at this commit | Desktop 50336743984 (job 155278410886) and browser 50336743950: success. Application tests 50336743921 passed the unit tests but hit the 5-minute job limit during the Xvfb step; the limit is raised to 10 minutes in the same PR that selects this build |
+| Desktop ZIP artifact | 17245705762, 28,746,366 bytes, SHA-256 69f45e1a68e10ad446f66c68b5b63cad253b51593877b3533bea8003bb0a9e79 |
+| Manifest SHA-256 | fa0d09c01534626f0abb9a63aa4584ccd47be930f2c652be038de43affbaca34 (121 files) |
+| Installer bundle artifact | 17243429609, 28,751,369 bytes, SHA-256 a940ebb6e6bcdf6018d152c6077bd0a24eceb053a64996a5198adf63e768ebb6 |
+| Installer script | SHA-256 e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8 (CRLF checkout); source unchanged |
+| Native inventory artifact | 17244113642, 5,352 bytes, SHA-256 8fa578868087e8b409cdf0b8146bed073e8bc62ef75e22c4c185bf0bc4d0a171 |
+| Artifact expiry | 2027-01-01 UTC. Do not substitute a rebuilt archive after expiry without qualifying it separately |
+
+## How these bytes were verified
+
+In desktop build job 155278410886 the packaged executable passed all 25 automated owner checks directly, and the owner script on the fresh package passed A01, S01, S02, S03 (25 passed, 0 failed, 0 blocked, no network or browser attempts), A08, A01b and A12. Exact downloaded acceptance run 50340045361 (workflow at branch claude/select-26dd0f0-artifact, verifier code checked out at 26dd0f0) downloaded all three artifacts inside a fresh GitHub-hosted Windows runner and passed every step, including the owner script with S03 and the installer side-by-side and rollback lifecycle. Strict dependency audit 50340160614 on main passed.
+
+Limitation: artifacts were not downloaded to a non-GitHub environment; the owner's own SHA-256 check in the quickstart is the independent check. Hashes and acceptance from 2ad251e do not transfer to this build. The automated checks measure behaviour, geometry, focus order and contrast; they do not judge appearance.
+
+Still open: owner local acceptance (owner script with S03 on this ZIP plus a visual look in both themes), native advisory and CRT redistribution review, signing key custody, real-data approval, and qualification of the opt-in automation before any real use.
+
+---
+
+# Previous synthetic acceptance baseline — December 17, 2026 UTC (2ad251e, research leads and letter law; superseded by 26dd0f0)
+
+**Superseded by 26dd0f0 above.** Retained for history. Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. This build adds 645 registry-derived research leads (PR #6, unverified, no contact data) and per-profile jurisdiction-specific letter wording (PR #7). Owner instructions, including new checks L01–L04, are in windows-test-quickstart.md.
 
 | Item | Reviewed value |
 |---|---|
