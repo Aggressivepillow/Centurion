@@ -25,7 +25,9 @@ param(
     [string]$LocalZip,
     [ValidatePattern('^[0-9a-f]{64}$')][string]$LocalZipSha256,
     [switch]$Reinstall,
-    [switch]$SkipRuntimeInstall
+    [switch]$SkipRuntimeInstall,
+    # Set by the in-app button, whose console window would otherwise close before the result can be read.
+    [switch]$PauseAtEnd
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -262,6 +264,11 @@ function Invoke-Rollback {
     Say "Rolled back to build $prev. Start Overwatch again."
 }
 
+function Exit-Overwatch([int]$Code) {
+    if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }
+    exit $Code
+}
+
 try {
     switch ($Action) {
         'Check' {
@@ -269,7 +276,7 @@ try {
             $n = Assert-Payload $VersionDir $r
             $problem = Get-RuntimeProblem
             Say "Build $($r.id): $n files verified. Runtime: $(if ($problem) { $problem } else { 'Microsoft runtime OK' })."
-            if ($problem) { exit 1 }
+            if ($problem) { Exit-Overwatch 1 }
         }
         'Start' {
             $r = Read-Release $VersionDir
@@ -280,10 +287,10 @@ try {
         'Update' { Invoke-Update }
         'Rollback' { Invoke-Rollback }
     }
-    exit 0
+    Exit-Overwatch 0
 } catch {
     Write-Host ''
     Write-Host "Overwatch stopped: $($_.Exception.Message)" -ForegroundColor Red
     Write-Host 'Nothing in your vault was changed.'
-    exit 1
+    Exit-Overwatch 1
 }
