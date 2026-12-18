@@ -79,6 +79,13 @@ jobs:
         run: |
           python -m unittest tests.test_desktop_layout_accessibility tests.test_batch_review_ui -v
           if ($LASTEXITCODE -ne 0) { throw 'Layout and keyboard checks failed' }
+      - name: Automated owner checks (Q01-Q10, E01-E11, L01-L04) in the packaged executable
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'owner-ui-checks.json'
+          $p = Start-Process -FilePath ".\dist\PrivacyGuardian\PrivacyGuardian.exe" -ArgumentList @('--owner-ui-checks', ('"' + $out + '"')) -Wait -PassThru
+          if (Test-Path -LiteralPath $out) { (Get-Content -LiteralPath $out -Raw | ConvertFrom-Json).checks | Format-Table id, status, note -AutoSize -Wrap | Out-String -Width 220 | Write-Host }
+          if ($p.ExitCode -ne 0) { throw "Owner checks failed: $($p.ExitCode)" }
       - name: DPAPI runtime smoke test
         shell: pwsh
         run: |

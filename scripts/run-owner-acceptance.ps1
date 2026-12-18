@@ -2,7 +2,8 @@
 Owner-run synthetic acceptance for a Privacy Guardian portable Windows build.
 
 Verifies the downloaded ZIP and every extracted file against pinned digests, runs the
-packaged synthetic smoke tests, and rehearses the locked-review scheduled task against a
+packaged synthetic smoke tests and the automated owner checks (Q01-Q10, E01-E11, L01-L04,
+on builds that include them), and rehearses the locked-review scheduled task against a
 brand-new fictional root. Writes a results file containing only check IDs, pass/fail/skip
 and non-sensitive notes. It never reads or writes the default vault, never uses real
 data, makes no network request and removes only the directory and task it created.
@@ -67,6 +68,7 @@ $fixtureRoot = Join-Path $session 'PG-test-review'
 $taskName = 'PrivacyGuardian-SyntheticAcceptance'
 $registered = $false
 $failed = $false
+$uiPassed = $false
 try {
     if (Test-Path -LiteralPath $session) { throw 'Session directory already exists' }
     [void](New-Item -ItemType Directory -Path $session)
@@ -97,6 +99,29 @@ try {
         try { Invoke-Smoke $exe $smoke[1] 900; Add-Result $smoke[0] 'pass' "$($smoke[1]) exited 0" }
         catch { Add-Result $smoke[0] 'fail' $_.Exception.Message; $failed = $true }
     }
+
+    # S03: automated owner checks Q01-Q10, E01-E11 and L01-L04 inside the packaged app, on its own
+    # temporary fictional vault with network and browser use refused. Builds older than this
+    # option reject the argument (exit code 2) and are recorded as skipped, not failed.
+    $uiResults = Join-Path $session 'owner-ui-checks.json'
+    try {
+        $p = Start-Process -FilePath $exe -ArgumentList @('--owner-ui-checks', ('"' + $uiResults + '"')) -PassThru
+        if (-not $p.WaitForExit(900 * 1000)) { Stop-Process -Id $p.Id -Force; throw '--owner-ui-checks timed out' }
+        if ($p.ExitCode -eq 2 -and -not (Test-Path -LiteralPath $uiResults)) {
+            Add-Result 'S03' 'skipped' 'This build predates automated owner checks; do Q01-Q10, E01-E11 and L01-L04 by hand'
+        } else {
+            if (-not (Test-Path -LiteralPath $uiResults)) { throw "No results written (exit code $($p.ExitCode))" }
+            $ui = Get-Content -LiteralPath $uiResults -Raw | ConvertFrom-Json
+            if ($ui.format -cne 'PG-OWNER-UI-CHECKS-1') { throw 'Unexpected owner check results format' }
+            foreach ($c in $ui.checks) {
+                if ($c.id -notmatch '^[QEL]\d{2}$' -or $c.status -notin @('pass', 'fail', 'blocked')) { throw 'Malformed owner check result' }
+                Add-Result $c.id $c.status ([string]$c.note)
+            }
+            $uiPassed = ($p.ExitCode -eq 0 -and $ui.failed -eq 0 -and $ui.blocked -eq 0 -and $ui.network_attempts -eq 0 -and $ui.browser_opens -eq 0)
+            Add-Result 'S03' $(if ($uiPassed) { 'pass' } else { 'fail' }) ("$($ui.passed) passed, $($ui.failed) failed, $($ui.blocked) blocked; network attempts $($ui.network_attempts), browser opens $($ui.browser_opens)")
+            if (-not $uiPassed) { $failed = $true }
+        }
+    } catch { Add-Result 'S03' 'fail' $_.Exception.Message; $failed = $true }
 
     if ($SkipScheduler) {
         Add-Result 'A08' 'skipped' 'Scheduler rehearsal skipped by request'
@@ -160,7 +185,7 @@ try {
         source_commit = $ExpectedCommit
         synthetic_only = $true
         checks = $results
-        manual_remaining = @('Q01-Q10 visual and interactive checks', 'E01-E11 profile editor checks', 'A09 hourly/logon/reboot task timing', 'A10 installer lifecycle')
+        manual_remaining = $(if ($uiPassed) { @('Look at the app once in dark and light mode (appearance cannot be automated)', 'A09 hourly/logon/reboot task timing', 'A10 installer lifecycle') } else { @('Q01-Q10 visual and interactive checks', 'E01-E11 profile editor checks', 'L01-L04 research leads and letter law checks', 'A09 hourly/logon/reboot task timing', 'A10 installer lifecycle') })
     } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $resultsPath -Encoding UTF8
     Write-Host "Results written to $resultsPath"
     if (-not $KeepFiles -and (Test-Path -LiteralPath $session)) { Remove-Item -LiteralPath $session -Recurse -Force }
