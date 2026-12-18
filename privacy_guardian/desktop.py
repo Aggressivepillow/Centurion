@@ -42,14 +42,14 @@ class App:
     def __init__(self,window,core):
         self.w=window;self.core=core;self.due_signature=()
         self.monitor_thread=None;self.monitor_stop=None;self.monitor_events=None
-        window.title(f'Privacy Guardian {__version__} — local development pilot')
+        window.title(f'Overwatch {__version__} — local development pilot')
         window.geometry('1250x800');window.minsize(1000,620)
         self.theme_mode=load_theme(core.root)
         from .desktop_theme import apply
         apply(window,self.theme_mode)
         outer=ttk.Frame(window,padding=12);outer.pack(fill='both',expand=True)
         header=ttk.Frame(outer);header.pack(fill='x')
-        ttk.Label(header,text='Privacy Guardian',font=('Segoe UI',22,'bold')).pack(side='left')
+        ttk.Label(header,text='Overwatch',font=('Segoe UI',22,'bold')).pack(side='left')
         self.theme_button=ttk.Button(header,text='Switch to '+('dark' if self.theme_mode=='light' else 'light')+' mode',command=self.toggle_theme)
         self.theme_button.pack(side='right')
         ttk.Label(outer,text='Assisted requests only • No automatic live removals • Use synthetic profiles until validated').pack(anchor='w',pady=(0,12))
@@ -371,7 +371,7 @@ class App:
         if profile:self.with_vault(show)
         else:show(None)
     def open_breach_guide(self,kind):
-        if not messagebox.askyesno('Have I Been Pwned','Open the official provider website? Enter only your own email address there. Notification enrollment requires email verification and the provider stores the address. No profile data is sent by Privacy Guardian.'):return
+        if not messagebox.askyesno('Have I Been Pwned','Open the official provider website? Enter only your own email address there. Notification enrollment requires email verification and the provider stores the address. No profile data is sent by Overwatch.'):return
         try:
             from .breach import open_guide
             open_guide(self.core.root,kind,confirmed=True)
@@ -2740,7 +2740,7 @@ class App:
         if not parent:return
         name=simpledialog.askstring('Backup','New folder name (letters, digits, hyphens only)',parent=self.w)
         if not name or not name.isascii() or not all(c.isalnum() or c=='-' for c in name):return
-        if not messagebox.askyesno('Backup','Close other Privacy Guardian instances first. Create an encrypted identity and exposure backup set, including the wrapped key?'):return
+        if not messagebox.askyesno('Backup','Close other Overwatch instances first. Create an encrypted identity and exposure backup set, including the wrapped key?'):return
         include=messagebox.askyesnocancel('Optional operational backup','Include broker registry, request history and email delivery ledgers? These contain sensitive metadata and are NOT separately encrypted. Use an encrypted destination with restrictive permissions. Yes: include; No: identity/exposure only; Cancel: stop.',parent=self.w)
         if include is None:return
         secret=self.ask_secret('Vault passphrase')

@@ -1,4 +1,4 @@
-name: Privacy Guardian tests
+name: Overwatch tests
 on:
   push:
   pull_request:
