@@ -1,6 +1,32 @@
-# Current synthetic acceptance baseline — December 18, 2026 UTC (26dd0f0, automated owner checks)
+# Current synthetic acceptance baseline — December 18, 2026 UTC (dcc236e, remembered theme)
 
-**Use this reference instead of 2ad251e, 33640e5, 016f9a1, 502fa30 and all older references.** Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. This build adds `--owner-ui-checks` (PR #10): the packaged app runs quickstart checks Q01–Q10, E01–E11 and L01–L04 itself against a temporary fictional vault with network and browser use refused, and the owner script records them as S03. Owner instructions are in windows-test-quickstart.md.
+**Use this reference instead of 26dd0f0, 2ad251e, 33640e5, 016f9a1, 502fa30 and all older references.** Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. This build adds the remembered light/dark choice (PR #12, reported by the owner on 26dd0f0) on top of the automated owner checks; Q10 now also checks that light mode survives a restart. Owner instructions are in windows-test-quickstart.md.
+
+| Item | Reviewed value |
+|---|---|
+| Source commit | dcc236e41b53f4b6bc4df8a1a5ea6e3a6761dc80 (main after PRs #11 and #12) |
+| Version | 0.68.0 |
+| Push workflows at this commit | Application tests 50349400178, desktop 50349399913 (job 155322399239) and browser 50349399988: success |
+| Desktop ZIP artifact | 17249638668, 28,749,853 bytes, SHA-256 94468ce567ac129212d0e212aeed611b9641a52edf92e89affe1be6fab623aaf |
+| Manifest SHA-256 | a60a5ecc043347bffcabbc598d17edb6a8562e902472053257e7bc10e1135852 (121 files) |
+| Installer bundle artifact | 17250009841, 28,754,856 bytes, SHA-256 b78706639a42854dd7c3c1f5b741f406af3af6127ecad834a0f9edd900daaefd |
+| Installer script | SHA-256 e8278820147aa2a2a83a5254276a79f3a09702a027f946e284d4d6c81f1b2be8 (CRLF checkout); source unchanged |
+| Native inventory artifact | 17249089167, 5,349 bytes, SHA-256 7ed34e42ffc5739320ce63f4fee1e97d1cadfbb3b13998e3885d8066874ebebf |
+| Artifact expiry | 2027-01-01 UTC. Do not substitute a rebuilt archive after expiry without qualifying it separately |
+
+## How these bytes were verified
+
+In desktop build job 155322399239 the packaged executable passed all 25 automated owner checks directly, and the owner script on the fresh package passed with S03 (25 passed, 0 failed, 0 blocked, no network or browser attempts). Exact downloaded acceptance run 50352252037 (workflow at branch claude/select-dcc236e-artifact, verifier code checked out at dcc236e) downloaded all three artifacts inside a fresh GitHub-hosted Windows runner and passed every step, including the owner script with S03 and the installer side-by-side and rollback lifecycle. Strict dependency audit 50352256639 on main passed.
+
+Limitation: artifacts were not downloaded to a non-GitHub environment; the owner's own SHA-256 check in the quickstart is the independent check. Hashes and acceptance from 26dd0f0 do not transfer to this build. The owner's local run on 26dd0f0 passed every script check (including S03); the theme fix is the only application change since.
+
+Still open: owner local run on this ZIP plus a visual look in both themes, native advisory and CRT redistribution review, signing key custody, real-data approval, and qualification of the opt-in automation before any real use.
+
+---
+
+# Previous synthetic acceptance baseline — December 18, 2026 UTC (26dd0f0, automated owner checks; superseded by dcc236e)
+
+**Superseded by dcc236e above.** Retained for history. Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. This build adds `--owner-ui-checks` (PR #10): the packaged app runs quickstart checks Q01–Q10, E01–E11 and L01–L04 itself against a temporary fictional vault with network and browser use refused, and the owner script records them as S03. Owner instructions are in windows-test-quickstart.md.
 
 | Item | Reviewed value |
 |---|---|

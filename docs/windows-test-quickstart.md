@@ -1,12 +1,12 @@
 # Privacy Guardian v0.68.0 — owner synthetic test quickstart
 
-Updated December 18, 2026 for source commit 26dd0f0 (adds automated owner checks: the one-command script now also runs Q01–Q10, E01–E11 and L01–L04 inside the app as step S03, on top of research leads, letter law, the full profile editor and owner automation, with scheduled discovery, backups and auto-send all off by default). This is the selected standard portable desktop build for synthetic owner testing, not a final real-data release. It replaces the 2ad251e, 33640e5, 016f9a1 and 502fa30 references; do not mix files or digests between the two. Use only a disposable Windows x64 VM or separate test account, with patched Windows, protected local storage and no existing Privacy Guardian vault. No administrator access, paid signing certificate or subscription is needed for portable testing. Do not disable endpoint protection or bypass a security warning. If Windows blocks launch, stop and investigate.
+Updated December 18, 2026 for source commit dcc236e (remembers the light/dark choice between launches, and adds automated owner checks: the one-command script now also runs Q01–Q10, E01–E11 and L01–L04 inside the app as step S03, on top of research leads, letter law, the full profile editor and owner automation, with scheduled discovery, backups and auto-send all off by default). This is the selected standard portable desktop build for synthetic owner testing, not a final real-data release. It replaces the 26dd0f0, 2ad251e, 33640e5, 016f9a1 and 502fa30 references; do not mix files or digests between the two. Use only a disposable Windows x64 VM or separate test account, with patched Windows, protected local storage and no existing Privacy Guardian vault. No administrator access, paid signing certificate or subscription is needed for portable testing. Do not disable endpoint protection or bypass a security warning. If Windows blocks launch, stop and investigate.
 
 ## 1. Obtain the exact files
 
-- [Portable Windows ZIP](https://github.com/Aggressivepillow/privacy-guardian/actions/runs/50336743984/artifacts/17245705762)
-- [Optional installation ZIP](https://github.com/Aggressivepillow/privacy-guardian/actions/runs/50336743984/artifacts/17243429609) — not needed for the first session.
-- [Reviewed source commit](https://github.com/Aggressivepillow/privacy-guardian/tree/26dd0f05015dbaa34bf1c8023a7040a58df4d455) — obtain through a separately trusted GitHub checkout. The package_integrity verifier is standard-library-only at this commit; no application dependencies are required for this step. Use a trusted supported Python interpreter (the build uses 3.14.11). Do not trust a verifier supplied only with an unknown executable.
+- [Portable Windows ZIP](https://github.com/Aggressivepillow/privacy-guardian/actions/runs/50349399913/artifacts/17249638668)
+- [Optional installation ZIP](https://github.com/Aggressivepillow/privacy-guardian/actions/runs/50349399913/artifacts/17250009841) — not needed for the first session.
+- [Reviewed source commit](https://github.com/Aggressivepillow/privacy-guardian/tree/dcc236e41b53f4b6bc4df8a1a5ea6e3a6761dc80) — obtain through a separately trusted GitHub checkout. The package_integrity verifier is standard-library-only at this commit; no application dependencies are required for this step. Use a trusted supported Python interpreter (the build uses 3.14.11). Do not trust a verifier supplied only with an unknown executable.
 
 Artifacts expire on 2027-01-01 UTC. Artifact expiry or any hash mismatch: stop, do not substitute a different ZIP. Use the actual downloaded filename. The standard ZIP contains the older app-local CRT; the owner-local upgraded system-runtime path is optional and separate (windows-runtime-promotion.md), not an automatic modification.
 
@@ -17,10 +17,10 @@ In a normal PowerShell window, set the actual ZIP path and run the following. Th
 ```powershell
 $ErrorActionPreference = 'Stop'
 $zip = (Resolve-Path -LiteralPath "$HOME\Downloads\PrivacyGuardian-Windows-x64.zip").Path
-$commit = '26dd0f05015dbaa34bf1c8023a7040a58df4d455'
-$manifest = 'fa0d09c01534626f0abb9a63aa4584ccd47be930f2c652be038de43affbaca34'
-$expected = '69f45e1a68e10ad446f66c68b5b63cad253b51593877b3533bea8003bb0a9e79'
-if ((Get-Item -LiteralPath $zip).Length -ne 28746366 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw 'Archive mismatch; stop' }
+$commit = 'dcc236e41b53f4b6bc4df8a1a5ea6e3a6761dc80'
+$manifest = 'a60a5ecc043347bffcabbc598d17edb6a8562e902472053257e7bc10e1135852'
+$expected = '94468ce567ac129212d0e212aeed611b9641a52edf92e89affe1be6fab623aaf'
+if ((Get-Item -LiteralPath $zip).Length -ne 28749853 -or (Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $expected) { throw 'Archive mismatch; stop' }
 $session = Join-Path $HOME ('PG-synthetic-'+[Guid]::NewGuid().ToString('N'))
 $dest = Join-Path $session 'app'
 $testRoot = Join-Path $session 'fictional-data'
@@ -56,14 +56,14 @@ From a trusted checkout of this repository (run in the same PowerShell window as
 
 ```powershell
 ./scripts/run-owner-acceptance.ps1 -Zip "$HOME\Downloads\PrivacyGuardian-Windows-x64.zip" `
-  -ExpectedZipSha256 '69f45e1a68e10ad446f66c68b5b63cad253b51593877b3533bea8003bb0a9e79' `
-  -ExpectedManifestSha256 'fa0d09c01534626f0abb9a63aa4584ccd47be930f2c652be038de43affbaca34' `
-  -ExpectedCommit '26dd0f05015dbaa34bf1c8023a7040a58df4d455'
+  -ExpectedZipSha256 '94468ce567ac129212d0e212aeed611b9641a52edf92e89affe1be6fab623aaf' `
+  -ExpectedManifestSha256 'a60a5ecc043347bffcabbc598d17edb6a8562e902472053257e7bc10e1135852' `
+  -ExpectedCommit 'dcc236e41b53f4b6bc4df8a1a5ea6e3a6761dc80'
 ```
 
 Add `-SkipScheduler` to skip the task rehearsal, or `-KeepFiles` to keep the extracted folder. Results: A01 (archive/manifest/files), S01 and S02 (packaged smoke tests), A08 (scheduler rehearsal with its own task name `PrivacyGuardian-SyntheticAcceptance`, never your real task), A12 (cleanup). This build (like 33640e5) includes the fixture option the scheduler rehearsal needs, so run it without `-SkipScheduler`.
 
-**S03 automated owner checks (builds after 2ad251e).** On builds that include the `--owner-ui-checks` option, the script also runs S03: the packaged app drives its own real windows against a brand-new temporary fictional vault and records Q01-Q10, E01-E11 and L01-L04 individually in the results file, with every network connection and browser open refused and counted. When S03 passes, the only manual step left in sections 4 to 4b is to look at the app once in dark and light mode, because appearance cannot be judged automatically. The 26dd0f0 ZIP above includes this option. Older ZIPs (2ad251e and before) predate it, so the script records S03 as skipped and the manual checks below apply to them. To run the checks on their own: `PrivacyGuardian.exe --owner-ui-checks "$HOME\PG-owner-ui-checks.json"` (exit code 0 means every check passed; a window appears briefly while they run, so leave the mouse and keyboard alone for about a minute).
+**S03 automated owner checks (builds after 2ad251e).** On builds that include the `--owner-ui-checks` option, the script also runs S03: the packaged app drives its own real windows against a brand-new temporary fictional vault and records Q01-Q10, E01-E11 and L01-L04 individually in the results file, with every network connection and browser open refused and counted. When S03 passes, the only manual step left in sections 4 to 4b is to look at the app once in dark and light mode, because appearance cannot be judged automatically. The dcc236e ZIP above includes this option. Older ZIPs (2ad251e and before) predate it, so the script records S03 as skipped and the manual checks below apply to them. To run the checks on their own: `PrivacyGuardian.exe --owner-ui-checks "$HOME\PG-owner-ui-checks.json"` (exit code 0 means every check passed; a window appears briefly while they run, so leave the mouse and keyboard alone for about a minute).
 
 Scheduled discovery, scheduled backups and auto-send (docs/automation.md, docs/auto-send.md) are off by default. Leave them unenrolled for this first session; if you try them, use only fictional profiles, a disposable mailbox and example.invalid recipients, and never enroll a real API key, mailbox or profile until acceptance passes and you approve real-data use.
 
@@ -90,7 +90,7 @@ Use a fictional identity (e.g. Test Example, test@example.invalid), a test-only 
 | Q07 Profile editor | All E-checks in section 4a pass | Not run |
 | Q08 Backup | Encrypted test backup; recovery inspection only, no overwrite | Not run |
 | Q09 Pause | No external handoff or submission while paused | Not run |
-| Q10 Exit | App closes cleanly; reopen with same explicit test root; a light/dark choice made before closing is kept (builds after 26dd0f0) | Not run |
+| Q10 Exit | App closes cleanly; reopen with same explicit test root; a light/dark choice made before closing is kept (dcc236e and later) | Not run |
 
 Record only ID, pass/fail/blocked, date and nonsensitive symptoms. If reporting a visual problem, use a screenshot of fictional data only. If a check requires a network connection or live provider, mark blocked and stop that check. No automatic third-party removal or real exposure verification is demonstrated by these tests.
 
