@@ -18,6 +18,12 @@ class ReleaseCheckTests(unittest.TestCase):
         self.assertFalse(r['downloaded']);self.assertFalse(r['publisher_verified'])
         self.assertEqual(self.get('v0.9.0')['status'],'no_newer_release')
         self.assertEqual(list(self.root.iterdir()),[])
+    def test_one_folder_build_tag(self):
+        r=self.get('build-0123456789ab')
+        self.assertEqual(r['status'],'one_folder_build_published')
+        self.assertEqual(r['release_page'],REPO+'/releases/tag/build-0123456789ab')
+        for tag in ('build-0123456789AB','build-0123456789a','build-0123456789abc','build-../x'):
+            with self.assertRaises(ValueError):self.get(tag)
     def test_no_release(self):
         self.assertEqual(check(self.root,confirmed=True,transport=lambda:None)['status'],'no_public_release_found')
     def test_invalid_release(self):

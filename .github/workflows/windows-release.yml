@@ -1,0 +1,193 @@
+name: Overwatch one-folder release
+# Repackages a passing main-branch Windows desktop build as the one-folder Overwatch layout
+# (Windows-serviced Microsoft runtime, no bundled CRT), tests launcher, updater and tamper
+# refusal on a fresh runner, then publishes it as a public GitHub Release for the in-app updater.
+# Owner approved public Releases of app code on 2026-12-18. No vault data, keys or signing.
+on:
+  workflow_run:
+    workflows: ['Windows desktop build']
+    types: [completed]
+    branches: [main]
+  pull_request:
+    paths:
+      - 'deploy/windows/onefolder/**'
+      - '.github/workflows/windows-release.yml'
+  workflow_dispatch:
+    inputs:
+      build_run_id:
+        description: 'Windows desktop build run id to package (defaults to the latest successful main run)'
+        required: false
+      publish:
+        description: 'Publish as a GitHub Release (main only)'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+concurrency:
+  group: overwatch-release
+  cancel-in-progress: false
+jobs:
+  package:
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    runs-on: windows-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      id: ${{ steps.layout.outputs.id }}
+      commit: ${{ steps.source.outputs.commit }}
+    steps:
+      - name: Resolve source build
+        id: source
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ github.event.workflow_run.id || inputs.build_run_id }}
+        run: |
+          $run = $env:RUN_ID
+          if (-not $run) {
+            $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/workflows/windows-build.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id'
+          }
+          if ($run -notmatch '^[0-9]+$') { throw 'No build run' }
+          $info = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$run" | ConvertFrom-Json
+          if ($info.conclusion -cne 'success' -or $info.name -cne 'Windows desktop build') { throw 'Source run is not a successful Windows desktop build' }
+          if ($info.head_sha -notmatch '^[0-9a-f]{40}$') { throw 'Bad commit' }
+          "run=$run" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "commit=$($info.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "branch=$($info.head_branch)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          ref: ${{ steps.source.outputs.commit }}
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with:
+          persist-credentials: false
+          path: release-tools
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.14.11'
+          architecture: x64
+      - name: Install verified build dependencies
+        shell: pwsh
+        run: |
+          python -m venv .build-env
+          $py=".\.build-env\Scripts\python.exe"
+          & $py -m pip download --only-binary=:all: --no-deps --require-hashes -r requirements-lock-windows.txt --dest .verified-wheels
+          if ($LASTEXITCODE -ne 0) { throw 'Wheel verification failed' }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: --upgrade 'pip==26.3.1'
+          if ($LASTEXITCODE -ne 0) { throw 'Pip installation failed' }
+          & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-build.txt
+          if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
+          (Resolve-Path .build-env/Scripts).Path | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
+      - name: Download and verify the exact desktop artifact
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN_ID: ${{ steps.source.outputs.run }}
+          COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          $art = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN_ID/artifacts" | ConvertFrom-Json
+          $a = @($art.artifacts | Where-Object { $_.name -ceq 'PrivacyGuardian-Windows-x64' -and -not $_.expired })
+          if ($a.Count -ne 1) { throw 'Desktop artifact not found' }
+          gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($a[0].id)/zip" > desktop.zip
+          if ($LASTEXITCODE -ne 0) { throw 'Download failed' }
+          if ('sha256:' + (Get-FileHash desktop.zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $a[0].digest) { throw 'Artifact digest mismatch' }
+          Expand-Archive -LiteralPath desktop.zip -DestinationPath base
+          $m = (Get-FileHash base/package-manifest.json -Algorithm SHA256).Hash.ToLowerInvariant()
+          python -m privacy_guardian.package_integrity verify base --expected-commit $env:COMMIT --expected-manifest-sha256 $m
+          if ($LASTEXITCODE -ne 0) { throw 'Base package verification failed' }
+          "BASE_MANIFEST=$m" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Build the one-folder layout with the Windows-serviced runtime
+        id: layout
+        shell: pwsh
+        env:
+          COMMIT: ${{ steps.source.outputs.commit }}
+        run: |
+          $id = $env:COMMIT.Substring(0,12)
+          $ow = Join-Path $PWD 'out/Overwatch'
+          $ver = Join-Path $ow "versions/$id"
+          New-Item -ItemType Directory -Path $ver | Out-Null
+          # Removes app-local vcruntime140*.dll, proves the frozen app loads the System32 copy,
+          # reruns GUI/DPAPI smoke and regenerates inventory and manifest for the derivative.
+          ./scripts/prepare-owner-system-crt.ps1 -PackageRoot base -Destination (Join-Path $ver 'app') -ExpectedCommit $env:COMMIT -ExpectedManifest $env:BASE_MANIFEST -Confirmed
+          $m = (Get-FileHash (Join-Path $ver 'app/package-manifest.json') -Algorithm SHA256).Hash.ToLowerInvariant()
+          [ordered]@{format='OVERWATCH-RELEASE-1';id=$id;source_commit=$env:COMMIT;manifest_sha256=$m;base_manifest_sha256=$env:BASE_MANIFEST;runtime='Microsoft Visual C++ x64 from Windows (min 14.52.37029.0)';publisher_signed=$false;synthetic_tested=$true} |
+            ConvertTo-Json | Set-Content -LiteralPath (Join-Path $ver 'release.json') -Encoding utf8
+          New-Item -ItemType Directory -Path (Join-Path $ver 'tools') | Out-Null
+          $src = 'release-tools/deploy/windows/onefolder'
+          Copy-Item "$src/overwatch.ps1" (Join-Path $ver 'tools/overwatch.ps1')
+          foreach ($f in @('Start Overwatch.cmd','Update Overwatch.cmd','Roll back Overwatch.cmd','README.txt')) { Copy-Item -LiteralPath (Join-Path $src $f) -Destination (Join-Path $ow $f) }
+          [IO.File]::WriteAllText((Join-Path $ow 'current.txt'), "$id`r`n", [Text.Encoding]::ASCII)
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $PWD 'out/Overwatch'), (Join-Path $PWD 'Overwatch-Windows-x64.zip'), [IO.Compression.CompressionLevel]::Optimal, $true)
+          $zsha = (Get-FileHash Overwatch-Windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$zsha  Overwatch-Windows-x64.zip" | Set-Content Overwatch-Windows-x64.zip.sha256 -Encoding ascii
+          Copy-Item (Join-Path $ver 'release.json') release.json
+          Get-Content release.json
+          "id=$id" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
+          "ZIP_SHA=$zsha" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+      - name: Test launcher, updater, rollback and tamper refusal from the release ZIP
+        shell: pwsh
+        env:
+          ID: ${{ steps.layout.outputs.id }}
+        run: |
+          Add-Type -AssemblyName System.IO.Compression.FileSystem
+          $t = Join-Path $env:RUNNER_TEMP 'ow-test'
+          [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $PWD 'Overwatch-Windows-x64.zip'), $t)
+          $ow = Join-Path $t 'Overwatch'
+          $ps = Join-Path $ow "versions/$env:ID/tools/overwatch.ps1"
+          $ps51 = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
+          function Run([string[]]$a) { & $ps51 -NoProfile -ExecutionPolicy Bypass -File $ps @a | Out-Host; return $LASTEXITCODE }
+          if ((Run @('-Action','Check')) -ne 0) { throw 'Check failed on a fresh layout' }
+          if ((Run @('-Action','Update','-LocalZip',(Join-Path $PWD 'Overwatch-Windows-x64.zip'),'-LocalZipSha256',$env:ZIP_SHA,'-Reinstall','-Yes','-SkipRuntimeInstall')) -ne 0) { throw 'Update pipeline failed' }
+          if ((Get-Content (Join-Path $ow 'current.txt') -Raw).Trim() -cne $env:ID) { throw 'current.txt not set' }
+          if ((Run @('-Action','Update','-LocalZip',(Join-Path $PWD 'Overwatch-Windows-x64.zip'),'-LocalZipSha256',('0'*64),'-Reinstall','-Yes','-SkipRuntimeInstall')) -eq 0) { throw 'Wrong digest was accepted' }
+          if ((Run @('-Action','Rollback','-Yes')) -eq 0) { throw 'Rollback without a previous build was accepted' }
+          # Simulate an older install: a second copy under a fake id must be refused (record/folder mismatch).
+          $fake = Join-Path $ow 'versions/000000000000'
+          Copy-Item -Recurse (Join-Path $ow "versions/$env:ID") $fake
+          [IO.File]::WriteAllText((Join-Path $ow 'previous.txt'), "000000000000`r`n", [Text.Encoding]::ASCII)
+          if ((Run @('-Action','Rollback','-Yes')) -eq 0) { throw 'Mismatched previous build was accepted' }
+          Remove-Item -Recurse -Force $fake; Remove-Item (Join-Path $ow 'previous.txt')
+          # Tampering with one payload file must stop Start/Check before anything runs.
+          $victim = Join-Path $ow "versions/$env:ID/app/_internal/base_library.zip"
+          if (-not (Test-Path $victim)) { $victim = (Get-ChildItem (Join-Path $ow "versions/$env:ID/app/_internal") -File | Select-Object -First 1).FullName }
+          Add-Content -LiteralPath $victim -Value 'x'
+          if ((Run @('-Action','Check')) -eq 0) { throw 'Tampered payload was accepted' }
+          if ((Run @('-Action','Start','-SkipRuntimeInstall')) -eq 0) { throw 'Tampered payload was started' }
+          Write-Host 'One-folder launcher, updater, rollback and tamper tests passed.'
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: Overwatch-one-folder-release
+          path: |
+            Overwatch-Windows-x64.zip
+            Overwatch-Windows-x64.zip.sha256
+            release.json
+          if-no-files-found: error
+          retention-days: 14
+  publish:
+    needs: package
+    if: (github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      actions: read
+    steps:
+      - name: Publish the tested ZIP as a GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ID: ${{ needs.package.outputs.id }}
+          COMMIT: ${{ needs.package.outputs.commit }}
+        run: |
+          set -euo pipefail
+          [[ "$ID" =~ ^[0-9a-f]{12}$ && "$COMMIT" =~ ^[0-9a-f]{40}$ && "$COMMIT" == "$ID"* ]]
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n Overwatch-one-folder-release -D rel
+          cd rel
+          sha256sum -c Overwatch-Windows-x64.zip.sha256
+          if gh api "repos/$GITHUB_REPOSITORY/releases/tags/build-$ID" >/dev/null 2>&1; then echo "Release build-$ID already exists"; exit 0; fi
+          printf 'Overwatch one-folder Windows build %s (commit %s).\n\nDownload Overwatch-Windows-x64.zip, extract it and double-click "Start Overwatch.cmd". Existing installs: use "Update Overwatch.cmd" or Maintenance > Check for updates.\n\nZIP SHA-256: %s\n\nTested on a fresh Windows runner (self-tests, automated owner checks, updater, rollback and tamper refusal) with fictional data only. Not publisher-signed. Personal pilot, not a finished product.\n' \
+            "$ID" "$COMMIT" "$(cut -d' ' -f1 Overwatch-Windows-x64.zip.sha256)" > notes.md
+          gh release create "build-$ID" Overwatch-Windows-x64.zip Overwatch-Windows-x64.zip.sha256 release.json \
+            -R "$GITHUB_REPOSITORY" --target "$COMMIT" --title "Overwatch build $ID" --notes-file notes.md --latest

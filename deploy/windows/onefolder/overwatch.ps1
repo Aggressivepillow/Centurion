@@ -1,0 +1,289 @@
+<#
+Overwatch one-folder launcher, updater and rollback (Windows PowerShell 5.1 or later, x64).
+
+Folder layout (created by the release workflow; see docs/one-folder-updates.md):
+  Overwatch\Start Overwatch.cmd, Update Overwatch.cmd, Roll back Overwatch.cmd
+  Overwatch\current.txt, previous.txt          12-character build id of the active / prior version
+  Overwatch\versions\<id>\release.json         build id, full commit, package manifest SHA-256
+  Overwatch\versions\<id>\app\                 manifest-covered PrivacyGuardian.exe payload
+  Overwatch\versions\<id>\tools\overwatch.ps1  this script
+
+Every action verifies the active payload against its manifest before use. The app relies on the
+Microsoft Visual C++ runtime installed in Windows (serviced by Windows Update), not on bundled copies.
+If it is missing or too old, Start offers to download Microsoft's official installer, checks its
+Microsoft signature and runs it (one administrator prompt). Update downloads only the latest public
+GitHub Release of this repository, checks its size and SHA-256, verifies every file, runs the packaged
+self-tests on fictional data and only then switches versions, keeping the previous one for rollback.
+Vault data lives in the separate data directory (default %USERPROFILE%\.privacy-guardian) and is never
+read, moved or changed here. Releases are not publisher-signed: trust rests on GitHub and HTTPS.
+#>
+[CmdletBinding()]
+param(
+    [ValidateSet('Start', 'Update', 'Rollback', 'Check')][string]$Action = 'Start',
+    [switch]$Yes,
+    # Test hooks for CI: update from a local release ZIP with an explicit digest instead of GitHub.
+    [string]$LocalZip,
+    [ValidatePattern('^[0-9a-f]{64}$')][string]$LocalZipSha256,
+    [switch]$Reinstall,
+    [switch]$SkipRuntimeInstall
+)
+$ErrorActionPreference = 'Stop'
+Set-StrictMode -Version Latest
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+
+$Repo = 'Aggressivepillow/privacy-guardian'
+$AssetName = 'Overwatch-Windows-x64.zip'
+$RuntimeUrl = 'https://aka.ms/vc14/vc_redist.x64.exe'
+$MinRuntime = [Version]'14.52.37029.0'
+$RootFiles = @('Start Overwatch.cmd', 'Update Overwatch.cmd', 'Roll back Overwatch.cmd', 'current.txt', 'README.txt')
+$IdPattern = '^[0-9a-f]{12}$'
+
+function Say([string]$m) { Write-Host $m }
+function Get-Sha256([string]$Path) { (Get-FileHash -LiteralPath $Path -Algorithm SHA256).Hash.ToLowerInvariant() }
+function Test-Reparse($Item) { ($Item.Attributes -band [IO.FileAttributes]::ReparsePoint) -ne 0 }
+function Confirm-Step([string]$Question) {
+    if ($Yes) { return $true }
+    return ((Read-Host "$Question [y/N]") -match '^(y|yes)$')
+}
+
+if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitProcess) { throw 'Overwatch needs 64-bit Windows PowerShell.' }
+$VersionDir = Split-Path -Parent $PSScriptRoot
+$VersionsDir = Split-Path -Parent $VersionDir
+$OwRoot = Split-Path -Parent $VersionsDir
+if ((Split-Path -Leaf $VersionsDir) -cne 'versions' -or (Split-Path -Leaf $PSScriptRoot) -cne 'tools') { throw 'Unexpected Overwatch folder layout.' }
+foreach ($p in @($OwRoot, $VersionsDir, $VersionDir)) { if (Test-Reparse (Get-Item -LiteralPath $p)) { throw 'Linked Overwatch folder refused.' } }
+
+function Read-Id([string]$Name) {
+    $path = Join-Path $OwRoot $Name
+    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
+    $value = (Get-Content -LiteralPath $path -Raw).Trim()
+    if ($value -notmatch $IdPattern) { throw "$Name is damaged." }
+    return $value
+}
+function Write-Id([string]$Name, [string]$Value) {
+    $tmp = Join-Path $OwRoot ".$Name.tmp"
+    [IO.File]::WriteAllText($tmp, $Value + "`r`n", [Text.Encoding]::ASCII)
+    Move-Item -LiteralPath $tmp -Destination (Join-Path $OwRoot $Name) -Force
+}
+
+function Read-Release([string]$Dir) {
+    $r = Get-Content -LiteralPath (Join-Path $Dir 'release.json') -Raw | ConvertFrom-Json
+    if ($r.format -cne 'OVERWATCH-RELEASE-1' -or [string]$r.id -notmatch $IdPattern -or [string]$r.source_commit -notmatch '^[0-9a-f]{40}$' -or
+        [string]$r.manifest_sha256 -notmatch '^[0-9a-f]{64}$' -or -not ([string]$r.source_commit).StartsWith([string]$r.id) -or (Split-Path -Leaf $Dir) -cne $r.id) {
+        throw 'Release record is damaged or does not match its folder.'
+    }
+    return $r
+}
+
+function Assert-Payload([string]$Dir, $Release) {
+    $app = Join-Path $Dir 'app'
+    $manifestPath = Join-Path $app 'package-manifest.json'
+    if ((Get-Sha256 $manifestPath) -cne $Release.manifest_sha256) { throw 'Package manifest does not match the release record.' }
+    $manifest = Get-Content -LiteralPath $manifestPath -Raw | ConvertFrom-Json
+    if ($manifest.format -cne 'PG-PACKAGE-1' -or $manifest.source_commit -cne $Release.source_commit) { throw 'Manifest format or commit mismatch.' }
+    $expected = @{}
+    foreach ($p in $manifest.files.PSObject.Properties) { $expected[$p.Name] = $p.Value }
+    $rootFull = (Resolve-Path -LiteralPath $app).Path.TrimEnd('\')
+    $seen = 0
+    foreach ($d in Get-ChildItem -LiteralPath $app -Recurse -Force -Directory) { if (Test-Reparse $d) { throw 'Linked directory in package.' } }
+    foreach ($f in Get-ChildItem -LiteralPath $app -Recurse -Force -File) {
+        if (Test-Reparse $f) { throw 'Linked file in package.' }
+        $rel = $f.FullName.Substring($rootFull.Length + 1).Replace('\', '/')
+        if ($rel -ceq 'package-manifest.json') { continue }
+        if (-not $expected.ContainsKey($rel)) { throw "Unexpected file in package: $rel" }
+        $e = $expected[$rel]
+        if ($f.Length -ne $e.bytes -or (Get-Sha256 $f.FullName) -cne $e.sha256) { throw "Modified file in package: $rel" }
+        $seen++
+    }
+    if ($seen -ne $expected.Count) { throw 'Package files are missing.' }
+    foreach ($n in @('vcruntime140.dll', 'vcruntime140_1.dll')) {
+        if (Test-Path -LiteralPath (Join-Path $app "_internal\$n")) { throw 'This build bundles its own runtime; expected the Windows copy.' }
+    }
+    return $seen
+}
+
+function Get-RuntimeProblem {
+    foreach ($n in @('vcruntime140.dll', 'vcruntime140_1.dll')) {
+        $p = Join-Path ([Environment]::SystemDirectory) $n
+        if (-not (Test-Path -LiteralPath $p -PathType Leaf)) { return "$n is not installed" }
+        $v = [Diagnostics.FileVersionInfo]::GetVersionInfo($p)
+        $ver = [Version]::new($v.FileMajorPart, $v.FileMinorPart, $v.FileBuildPart, $v.FilePrivatePart)
+        if ($ver -lt $MinRuntime) { return "$n is version $ver (need $MinRuntime or newer)" }
+        $sig = Get-AuthenticodeSignature -LiteralPath $p
+        if ($sig.Status -ne 'Valid' -or $null -eq $sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') { return "$n is not validly signed by Microsoft" }
+    }
+    return $null
+}
+
+function Install-Runtime {
+    if ($SkipRuntimeInstall) { throw 'Microsoft Visual C++ runtime missing and installation was skipped.' }
+    Say 'Overwatch needs the Microsoft Visual C++ Redistributable (x64), free from Microsoft, no account needed.'
+    if (-not (Confirm-Step "Download it from $RuntimeUrl and install it now?")) { throw 'The Microsoft runtime is required. Nothing was changed.' }
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('overwatch-vc_redist-' + [Guid]::NewGuid().ToString('N') + '.exe')
+    try {
+        Invoke-WebRequest -Uri $RuntimeUrl -OutFile $tmp -UseBasicParsing
+        $sig = Get-AuthenticodeSignature -LiteralPath $tmp
+        if ($sig.Status -ne 'Valid' -or $null -eq $sig.SignerCertificate -or $sig.SignerCertificate.Subject -notmatch '(^|, )O=Microsoft Corporation(,|$)') { throw 'Downloaded installer is not validly signed by Microsoft. It was not run.' }
+        Say 'Windows will ask for permission to install the Microsoft runtime.'
+        $p = Start-Process -FilePath $tmp -ArgumentList '/install', '/passive', '/norestart' -Verb RunAs -Wait -PassThru
+        if ($p.ExitCode -notin @(0, 1638, 3010)) { throw "Microsoft runtime installer failed (exit code $($p.ExitCode))." }
+        if ($p.ExitCode -eq 3010) { Say 'Microsoft asks for a restart to finish. Overwatch will try to continue now.' }
+    } finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
+    $problem = Get-RuntimeProblem
+    if ($problem) { throw "Microsoft runtime still not usable: $problem" }
+}
+
+function Confirm-Runtime { $problem = Get-RuntimeProblem; if ($problem) { Say "Runtime check: $problem."; Install-Runtime } }
+
+function Invoke-Exe([string]$Exe, [string[]]$Arguments, [int]$TimeoutSeconds) {
+    $p = Start-Process -FilePath $Exe -ArgumentList $Arguments -PassThru
+    if (-not $p.WaitForExit($TimeoutSeconds * 1000)) { Stop-Process -Id $p.Id -Force; throw "$($Arguments[0]) timed out" }
+    if ($p.ExitCode -ne 0) { throw "$($Arguments[0]) failed (exit code $($p.ExitCode))" }
+}
+
+function Test-Build([string]$Dir) {
+    $exe = Join-Path $Dir 'app\PrivacyGuardian.exe'
+    foreach ($mode in @('--smoke-test', '--dpapi-smoke-test')) { Say "  self-test $mode ..."; Invoke-Exe $exe @($mode) 900 }
+    $json = Join-Path ([IO.Path]::GetTempPath()) ('overwatch-ui-checks-' + [Guid]::NewGuid().ToString('N') + '.json')
+    try {
+        Say '  automated owner checks ...'
+        Invoke-Exe $exe @('--owner-ui-checks', ('"' + $json + '"')) 900
+        $ui = Get-Content -LiteralPath $json -Raw | ConvertFrom-Json
+        if ($ui.format -cne 'PG-OWNER-UI-CHECKS-1' -or $ui.failed -ne 0 -or $ui.blocked -ne 0 -or $ui.network_attempts -ne 0 -or $ui.browser_opens -ne 0) { throw 'Automated owner checks did not all pass.' }
+        Say "  owner checks: $($ui.passed) passed"
+    } finally { Remove-Item -LiteralPath $json -Force -ErrorAction SilentlyContinue }
+}
+
+function Assert-ZipEntries([string]$ZipPath, [string]$Id) {
+    $archive = [IO.Compression.ZipFile]::OpenRead($ZipPath)
+    try {
+        $names = @{}
+        $prefix = "Overwatch/versions/$Id/"
+        foreach ($e in $archive.Entries) {
+            $n = $e.FullName
+            if ($n -match '(^|/)\.\.(/|$)' -or $n.StartsWith('/') -or $n.Contains('\') -or $n.Contains(':')) { throw 'Unsafe name in release archive.' }
+            if ($names.ContainsKey($n.ToLowerInvariant())) { throw 'Duplicate name in release archive.' }
+            $names[$n.ToLowerInvariant()] = $true
+            if ($n -ceq 'Overwatch/' -or $n -ceq 'Overwatch/versions/' -or $n.StartsWith($prefix)) { continue }
+            if ($n.StartsWith('Overwatch/') -and $RootFiles -ccontains $n.Substring(10)) { continue }
+            throw "Unexpected entry in release archive: $n"
+        }
+    } finally { $archive.Dispose() }
+}
+
+function Get-LatestRelease {
+    [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
+    $headers = @{ 'Accept' = 'application/vnd.github+json'; 'User-Agent' = 'Overwatch-updater' }
+    $r = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers $headers -UseBasicParsing
+    if ($r.draft -or $r.prerelease -or [string]$r.tag_name -notmatch '^build-([0-9a-f]{12})$') { throw 'Latest release is not an Overwatch build.' }
+    $id = $Matches[1]
+    $assets = @($r.assets | Where-Object { $_.name -ceq $AssetName })
+    if ($assets.Count -ne 1) { throw 'Release is missing its Overwatch ZIP.' }
+    $a = $assets[0]
+    if ([string]$a.digest -notmatch '^sha256:([0-9a-f]{64})$') { throw 'Release ZIP has no SHA-256 digest.' }
+    $sha = $Matches[1]
+    if ([string]$a.browser_download_url -cne "https://github.com/$Repo/releases/download/build-$id/$AssetName") { throw 'Unexpected release download address.' }
+    return [pscustomobject]@{ Id = $id; Url = $a.browser_download_url; Size = [long]$a.size; Sha256 = $sha; Headers = $headers }
+}
+
+function Remove-OldVersions([string[]]$Keep) {
+    foreach ($d in Get-ChildItem -LiteralPath $VersionsDir -Directory -Force) {
+        if ($d.Name -match $IdPattern -and $Keep -notcontains $d.Name -and -not (Test-Reparse $d)) { Remove-Item -LiteralPath $d.FullName -Recurse -Force }
+    }
+}
+
+function Invoke-Update {
+    $current = Read-Id 'current.txt'
+    if ($LocalZip) {
+        if (-not $LocalZipSha256) { throw 'LocalZipSha256 is required with LocalZip.' }
+        $zipPath = (Resolve-Path -LiteralPath $LocalZip).Path
+        $probe = [IO.Compression.ZipFile]::OpenRead($zipPath)
+        try { $ids = @($probe.Entries | ForEach-Object { if ($_.FullName -match '^Overwatch/versions/([0-9a-f]{12})/release\.json$') { $Matches[1] } }) } finally { $probe.Dispose() }
+        if ($ids.Count -ne 1) { throw 'Local ZIP does not hold exactly one build.' }
+        $id = $ids[0]; $download = $null
+        if ((Get-Sha256 $zipPath) -cne $LocalZipSha256) { throw 'Local ZIP digest mismatch.' }
+    } else {
+        Say 'Checking GitHub for the latest Overwatch release (no vault data is sent) ...'
+        $latest = Get-LatestRelease
+        $id = $latest.Id
+    }
+    if ($id -ceq $current -and -not $Reinstall) { Say "Overwatch is up to date (build $id)."; return }
+    if (-not $LocalZip) {
+        if (-not (Confirm-Step "Download and install Overwatch build $id (currently $current)?")) { Say 'No changes made.'; return }
+        $download = Join-Path $VersionsDir ('.download-' + [Guid]::NewGuid().ToString('N') + '.zip')
+    }
+    $staging = Join-Path $VersionsDir ('.staging-' + [Guid]::NewGuid().ToString('N'))
+    try {
+        if ($download) {
+            Say "Downloading $AssetName ..."
+            Invoke-WebRequest -Uri $latest.Url -OutFile $download -Headers $latest.Headers -UseBasicParsing
+            if ((Get-Item -LiteralPath $download).Length -ne $latest.Size -or (Get-Sha256 $download) -cne $latest.Sha256) { throw 'Downloaded ZIP does not match the release digest.' }
+            $zipPath = $download
+        }
+        Assert-ZipEntries $zipPath $id
+        [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $staging)
+        $newDir = Join-Path $staging "Overwatch\versions\$id"
+        $release = Read-Release $newDir
+        $count = Assert-Payload $newDir $release
+        Say "Verified build $id ($count files, commit $($release.source_commit))."
+        Confirm-Runtime
+        Say 'Running self-tests on fictional data before switching ...'
+        Test-Build $newDir
+        $target = Join-Path $VersionsDir $id
+        if (Test-Path -LiteralPath $target) {
+            if ($id -cne $current -or $Reinstall) { [void](Assert-Payload $target (Read-Release $target)) }
+        } else {
+            Move-Item -LiteralPath $newDir -Destination $target
+        }
+        foreach ($f in @('Start Overwatch.cmd', 'Update Overwatch.cmd', 'Roll back Overwatch.cmd', 'README.txt')) {
+            $src = Join-Path $staging "Overwatch\$f"
+            if (Test-Path -LiteralPath $src -PathType Leaf) { Copy-Item -LiteralPath $src -Destination (Join-Path $OwRoot $f) -Force }
+        }
+        if ($current -and $current -cne $id) { Write-Id 'previous.txt' $current }
+        Write-Id 'current.txt' $id
+        $keep = @($id); $prev = Read-Id 'previous.txt'; if ($prev) { $keep += $prev }
+        Remove-OldVersions $keep
+        Say "Updated to build $id. Close Overwatch if it is open and start it again."
+    } finally {
+        if ($download) { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
+        if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+function Invoke-Rollback {
+    $current = Read-Id 'current.txt'; $prev = Read-Id 'previous.txt'
+    if (-not $prev -or -not (Test-Path -LiteralPath (Join-Path $VersionsDir $prev))) { throw 'There is no previous version to roll back to.' }
+    $dir = Join-Path $VersionsDir $prev
+    [void](Assert-Payload $dir (Read-Release $dir))
+    if (-not (Confirm-Step "Switch back from build $current to build $prev?")) { Say 'No changes made.'; return }
+    Write-Id 'previous.txt' $current
+    Write-Id 'current.txt' $prev
+    Say "Rolled back to build $prev. Start Overwatch again."
+}
+
+try {
+    switch ($Action) {
+        'Check' {
+            $r = Read-Release $VersionDir
+            $n = Assert-Payload $VersionDir $r
+            $problem = Get-RuntimeProblem
+            Say "Build $($r.id): $n files verified. Runtime: $(if ($problem) { $problem } else { 'Microsoft runtime OK' })."
+            if ($problem) { exit 1 }
+        }
+        'Start' {
+            $r = Read-Release $VersionDir
+            [void](Assert-Payload $VersionDir $r)
+            Confirm-Runtime
+            Start-Process -FilePath (Join-Path $VersionDir 'app\PrivacyGuardian.exe') -WorkingDirectory (Join-Path $VersionDir 'app')
+        }
+        'Update' { Invoke-Update }
+        'Rollback' { Invoke-Rollback }
+    }
+    exit 0
+} catch {
+    Write-Host ''
+    Write-Host "Overwatch stopped: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host 'Nothing in your vault was changed.'
+    exit 1
+}

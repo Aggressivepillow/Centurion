@@ -1,0 +1,107 @@
+import re
+import subprocess
+import tempfile
+import unittest
+from pathlib import Path
+
+from privacy_guardian.one_folder import launch_update, updater_script
+
+ROOT = Path(__file__).resolve().parents[1]
+ONEFOLDER = ROOT / 'deploy' / 'windows' / 'onefolder'
+
+
+class UpdaterLocationTests(unittest.TestCase):
+    def layout(self, base, with_tools=True, with_release=True):
+        version = base / 'Overwatch' / 'versions' / '0123456789ab'
+        (version / 'app').mkdir(parents=True)
+        exe = version / 'app' / 'PrivacyGuardian.exe'
+        exe.write_bytes(b'')
+        if with_tools:
+            (version / 'tools').mkdir()
+            (version / 'tools' / 'overwatch.ps1').write_text('#')
+        if with_release:
+            (version / 'release.json').write_text('{}')
+        return exe, version
+
+    def test_found_only_in_frozen_windows_one_folder_layout(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe, version = self.layout(Path(d))
+            self.assertEqual(updater_script(exe, 'win32', True), version / 'tools' / 'overwatch.ps1')
+            self.assertIsNone(updater_script(exe, 'win32', False))
+            self.assertIsNone(updater_script(exe, 'linux', True))
+
+    def test_missing_pieces_or_other_layouts_fall_back(self):
+        with tempfile.TemporaryDirectory() as d:
+            exe, _ = self.layout(Path(d), with_tools=False)
+            self.assertIsNone(updater_script(exe, 'win32', True))
+        with tempfile.TemporaryDirectory() as d:
+            exe, _ = self.layout(Path(d), with_release=False)
+            self.assertIsNone(updater_script(exe, 'win32', True))
+        with tempfile.TemporaryDirectory() as d:
+            portable = Path(d) / 'PrivacyGuardian' / 'PrivacyGuardian.exe'
+            portable.parent.mkdir()
+            portable.write_bytes(b'')
+            self.assertIsNone(updater_script(portable, 'win32', True))
+
+    def test_launch_uses_system_powershell_with_update_action_only(self):
+        calls = []
+        launch_update(Path('C:/OW/versions/0123456789ab/tools/overwatch.ps1'),
+                      popen=lambda args, **kw: calls.append((args, kw)), system_root='C:/Windows')
+        args, kw = calls[0]
+        self.assertTrue(args[0].replace('\\', '/').endswith('System32/WindowsPowerShell/v1.0/powershell.exe'))
+        self.assertEqual(args[1:6], ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', args[5]])
+        self.assertEqual(args[-2:], ['-Action', 'Update'])
+        self.assertEqual(kw['creationflags'], getattr(subprocess, 'CREATE_NEW_CONSOLE', 0))
+
+
+class OneFolderScriptContractTests(unittest.TestCase):
+    """Static guards: the PowerShell flow is exercised on Windows by windows-release.yml."""
+
+    def setUp(self):
+        self.ps = (ONEFOLDER / 'overwatch.ps1').read_text(encoding='utf-8')
+
+    def test_updater_verifies_before_switching(self):
+        order = [self.ps.index(k) for k in (
+            "function Invoke-Update", "Get-Sha256 $download) -cne $latest.Sha256", "Assert-ZipEntries $zipPath $id",
+            "$count = Assert-Payload $newDir $release", "Test-Build $newDir", "Write-Id 'current.txt' $id")]
+        self.assertEqual(order, sorted(order))
+        self.assertIn("'^build-([0-9a-f]{12})$'", self.ps)
+        self.assertIn('https://github.com/$Repo/releases/download/build-$id/$AssetName', self.ps)
+        self.assertIn('$r.draft -or $r.prerelease', self.ps)
+
+    def test_runtime_comes_from_microsoft_and_is_signature_checked(self):
+        self.assertIn("$RuntimeUrl = 'https://aka.ms/vc14/vc_redist.x64.exe'", self.ps)
+        self.assertEqual(self.ps.count('O=Microsoft Corporation'), 2)
+        self.assertIn("[Version]'14.52.37029.0'", self.ps)
+        self.assertIn('This build bundles its own runtime', self.ps)
+        self.assertIn('Confirm-Step "Download it from $RuntimeUrl', self.ps)
+
+    def test_never_touches_vault_data(self):
+        self.assertNotIn('.privacy-guardian\\', self.ps.split('#>', 1)[1])
+        self.assertNotRegex(self.ps.split('#>', 1)[1], r'(?i)--root|vault\.db|Remove-Item[^\n]*\$HOME')
+
+    def test_root_launchers_are_crlf_and_call_the_active_build(self):
+        for name, action in (('Start Overwatch.cmd', 'Start'), ('Update Overwatch.cmd', 'Update'),
+                             ('Roll back Overwatch.cmd', 'Rollback')):
+            raw = (ONEFOLDER / name).read_bytes()
+            self.assertNotIn(b'\n', raw.replace(b'\r\n', b''), name)
+            text = raw.decode('ascii')
+            self.assertIn('set /p CUR=<"%OW%current.txt"', text)
+            self.assertIn('versions\\%CUR%\\tools\\overwatch.ps1" -Action ' + action, text)
+            self.assertIn('%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', text)
+
+    def test_release_workflow_tests_before_publishing(self):
+        wf = (ROOT / '.github' / 'workflows' / 'windows-release.yml').read_text(encoding='utf-8')
+        self.assertIn("permissions:\n  contents: read", wf)
+        self.assertEqual(len(re.findall(r'contents: write', wf)), 1)
+        self.assertIn('needs: package', wf)
+        self.assertIn("github.ref == 'refs/heads/main'", wf)
+        for needle in ('prepare-owner-system-crt.ps1', 'Tampered payload was accepted', 'Wrong digest was accepted',
+                       'Mismatched previous build was accepted', 'persist-credentials: false'):
+            self.assertIn(needle, wf)
+        for action in re.findall(r'uses: (\S+)', wf):
+            self.assertRegex(action, r'@[0-9a-f]{40}$')
+
+
+if __name__ == '__main__':
+    unittest.main()

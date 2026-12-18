@@ -1,1 +1,3 @@
 scripts/build-libffi-source.sh text eol=lf
+deploy/windows/onefolder/*.cmd text eol=crlf
+deploy/windows/onefolder/README.txt text eol=crlf
