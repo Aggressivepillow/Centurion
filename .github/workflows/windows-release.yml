@@ -157,6 +157,7 @@ jobs:
           if ((Run @('-Action','Check')) -eq 0) { throw 'Tampered payload was accepted' }
           if ((Run @('-Action','Start','-SkipRuntimeInstall')) -eq 0) { throw 'Tampered payload was started' }
           Write-Host 'One-folder launcher, updater, rollback and tamper tests passed.'
+          exit 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
           name: Overwatch-one-folder-release
