@@ -61,7 +61,9 @@ From a trusted checkout of this repository (run in the same PowerShell window as
   -ExpectedCommit '2ad251e7cd8f77c2ecb7b925c52b30d215d1792e'
 ```
 
-Add `-SkipScheduler` to skip the task rehearsal, or `-KeepFiles` to keep the extracted folder. Results: A01 (archive/manifest/files), S01 and S02 (packaged smoke tests), A08 (scheduler rehearsal with its own task name `PrivacyGuardian-SyntheticAcceptance`, never your real task), A12 (cleanup). This build (like 33640e5) includes the fixture option the scheduler rehearsal needs, so run it without `-SkipScheduler`. It does not replace the manual checks below (what the screen looks like, typing in the editor, backup restore).
+Add `-SkipScheduler` to skip the task rehearsal, or `-KeepFiles` to keep the extracted folder. Results: A01 (archive/manifest/files), S01 and S02 (packaged smoke tests), A08 (scheduler rehearsal with its own task name `PrivacyGuardian-SyntheticAcceptance`, never your real task), A12 (cleanup). This build (like 33640e5) includes the fixture option the scheduler rehearsal needs, so run it without `-SkipScheduler`.
+
+**S03 automated owner checks (builds after 2ad251e).** On builds that include the `--owner-ui-checks` option, the script also runs S03: the packaged app drives its own real windows against a brand-new temporary fictional vault and records Q01-Q10, E01-E11 and L01-L04 individually in the results file, with every network connection and browser open refused and counted. When S03 passes, the only manual step left in sections 4 to 4b is to look at the app once in dark and light mode, because appearance cannot be judged automatically. The 2ad251e ZIP above predates this option, so the script records S03 as skipped and the manual checks below still apply to it. To run the checks on their own: `PrivacyGuardian.exe --owner-ui-checks "$HOME\PG-owner-ui-checks.json"` (exit code 0 means every check passed; a window appears briefly while they run, so leave the mouse and keyboard alone for about a minute).
 
 Scheduled discovery, scheduled backups and auto-send (docs/automation.md, docs/auto-send.md) are off by default. Leave them unenrolled for this first session; if you try them, use only fictional profiles, a disposable mailbox and example.invalid recipients, and never enroll a real API key, mailbox or profile until acceptance passes and you approve real-data use.
 
@@ -72,6 +74,8 @@ Next-day scheduler check for a task you registered yourself (read-only, run it a
 ```
 
 ## 4. Record first-session results
+
+If S03 passed, copy its results into the table below and only check the appearance by eye. Otherwise run each check by hand.
 
 Use a fictional identity (e.g. Test Example, test@example.invalid), a test-only passphrase, and no real phone, address, credentials, or broker listings. Leave external actions paused.
 

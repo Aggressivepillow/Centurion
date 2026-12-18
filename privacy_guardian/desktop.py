@@ -2745,6 +2745,7 @@ def main():
     parser.add_argument('--scheduled-backup-once',action='store_true')
     parser.add_argument('--scheduled-discovery-once',action='store_true')
     parser.add_argument('--auto-send-once',action='store_true')
+    parser.add_argument('--owner-ui-checks',type=Path,metavar='RESULTS_JSON',help='Run the automated owner checks (Q01-Q10, E01-E11, L01-L04) against a new temporary fictional vault and write results to a new file')
     parser.add_argument('--notify',action='store_true',help='With --review-once: show a local count-only reminder when items are due')
     parser.add_argument('--runtime-evidence',type=Path)
     parser.add_argument('--loaded-native-evidence',type=Path)
@@ -2776,6 +2777,13 @@ def main():
     if a.runtime_evidence is not None:
         from .runtime_evidence import write
         write(a.runtime_evidence)
+        return
+    if a.owner_ui_checks is not None:
+        if any((a.root,a.smoke_test,a.dpapi_smoke_test,a.browser_smoke_test,a.review_once,a.service_review_once,a.sqlite_candidate_fixture,a.runtime_evidence,a.loaded_native_evidence,a.libffi_evidence)):
+            parser.error('--owner-ui-checks runs alone against its own temporary fictional vault')
+        from .owner_ui_checks import run as owner_ui_checks
+        summary=owner_ui_checks(a.owner_ui_checks)
+        if summary['failed'] or summary['blocked']:raise SystemExit(3)
         return
     if a.browser_smoke_test:
         from .browser_smoke import run
