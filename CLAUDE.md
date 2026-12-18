@@ -4,8 +4,11 @@ Guidance for Claude (and other coding agents) working in this repository. Read R
 docs/private-use-readiness.md for the full scope and gates.
 
 ## What this is
-Privacy Guardian is a self-hosted, local-first personal data-removal pilot for the maintainer and individually
-consenting close friends and family. It is not a commercial or hosted service. The standalone **Windows Tk desktop**
+Overwatch is a self-hosted, local-first personal data-removal pilot for the maintainer and individually
+consenting close friends and family. It is not a commercial or hosted service. (It was called Privacy Guardian until
+Dec 18, 2026. Only the user-visible name changed: keep the `privacy_guardian` package, `PrivacyGuardian.exe`, the
+`PrivacyGuardian-*` bundle/folder/scheduled-task names, signing domains, DPAPI/keyring labels and data paths as they are,
+so existing vaults, installs, scheduled tasks and owner scripts keep working.) The standalone **Windows Tk desktop**
 (`python -m privacy_guardian.desktop`, packaged via `desktop_entry.py`) is the primary target. The Docker dashboard and
 PostgreSQL laboratory are synthetic-only tracks that stay blocked from real data.
 

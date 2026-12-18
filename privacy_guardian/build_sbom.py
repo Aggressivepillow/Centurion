@@ -23,7 +23,7 @@ def inventory(distributions,commit):
         components[canonical]={'type':'library','name':canonical,'version':version,'purl':purl,'bom-ref':purl}
     if not components:raise ValueError('Empty build environment')
     return {'bomFormat':'CycloneDX','specVersion':'1.6','version':1,
-            'metadata':{'component':{'type':'application','name':'Privacy Guardian','version':commit},
+            'metadata':{'component':{'type':'application','name':'Overwatch','version':commit},
                         'properties':[{'name':'privacy-guardian:inventory-scope','value':'resolved-python-build-environment-not-binary-analysis'}]},
             'components':[components[name] for name in sorted(components)]}
 

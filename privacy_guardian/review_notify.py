@@ -43,12 +43,12 @@ def message(status):
     parts=[]
     if status.get('manual_due'):parts.append(str(status['manual_due'])+' manual request review(s)')
     if status.get('delivery_review'):parts.append(str(status['delivery_review'])+' email request review(s)')
-    return str(total)+' item(s) due in Privacy Guardian: '+', '.join(parts)+'. Open the app to review. Nothing was sent.'
+    return str(total)+' item(s) due in Overwatch: '+', '.join(parts)+'. Open the app to review. Nothing was sent.'
 
 def show_window(text,seconds=30):
     import tkinter as tk
     from tkinter import ttk
-    root=tk.Tk();root.title('Privacy Guardian reminder');root.attributes('-topmost',True)
+    root=tk.Tk();root.title('Overwatch reminder');root.attributes('-topmost',True)
     root.resizable(False,False)
     frame=ttk.Frame(root,padding=14);frame.pack(fill='both',expand=True)
     ttk.Label(frame,text=text,wraplength=360).pack(anchor='w')

@@ -1,5 +1,5 @@
 [Unit]
-Description=Check Privacy Guardian outstanding requests hourly
+Description=Check Overwatch outstanding requests hourly
 [Timer]
 OnCalendar=hourly
 OnStartupSec=2min

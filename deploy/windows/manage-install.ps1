@@ -83,7 +83,7 @@ if (-not $baseItem.PSIsContainer -or ($baseItem.Attributes -band [IO.FileAttribu
 $dest = Join-Path $base $version
 $programs = [Environment]::GetFolderPath('Programs')
 if (-not $programs) { throw 'Start menu directory unavailable.' }
-$shortcut = Join-Path $programs ('Privacy Guardian '+$version+'.lnk')
+$shortcut = Join-Path $programs ('Overwatch '+$version+'.lnk')
 if ($Action -eq 'Install') {
     if (Test-Path -LiteralPath $dest) { throw 'This version is already installed. No overwrite performed.' }
     if (Test-Path -LiteralPath $shortcut) { throw 'Shortcut already exists. No overwrite performed.' }
@@ -107,7 +107,7 @@ if ($Action -eq 'Install') {
         $link = $shell.CreateShortcut($shortcut)
         $link.TargetPath = Join-Path $dest 'PrivacyGuardian.exe'
         $link.WorkingDirectory = $dest
-        $link.Description = 'Privacy Guardian unsigned development build '+$version
+        $link.Description = 'Overwatch unsigned development build '+$version
         $link.Save()
     } finally {
         if ($null -ne $link) { [void][Runtime.InteropServices.Marshal]::FinalReleaseComObject($link) }
