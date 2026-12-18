@@ -12,19 +12,45 @@ from .outbound import PROCEDURES
 from .monitor import write_status,read_status
 from .review_queue import queue as review_queue
 
+UI_SETTINGS='ui-settings.json'
+
+def load_theme(root):
+    """The remembered light/dark choice for this data folder; dark when unset or unreadable."""
+    import json
+    from .local_storage import checked_file
+    try:
+        path=Path(root)/UI_SETTINGS
+        if checked_file(path,missing_ok=True) is None:return 'dark'
+        with open(path,encoding='utf-8') as f:data=json.loads(f.read(4096))
+        return data['theme'] if isinstance(data,dict) and data.get('theme') in ('dark','light') else 'dark'
+    except (OSError,ValueError,KeyError):return 'dark'
+
+def save_theme(root,mode):
+    """Remember the light/dark choice. Holds only the theme name; failure never blocks the app."""
+    import json,os
+    if mode not in ('dark','light'):return
+    target=Path(root)/UI_SETTINGS;temp=target.with_name(UI_SETTINGS+'.tmp')
+    try:
+        fd=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
+        with os.fdopen(fd,'w',encoding='utf-8') as f:f.write(json.dumps({'theme':mode}))
+        os.replace(temp,target)
+    except OSError:
+        try:os.unlink(temp)
+        except OSError:pass
+
 class App:
     def __init__(self,window,core):
         self.w=window;self.core=core;self.due_signature=()
         self.monitor_thread=None;self.monitor_stop=None;self.monitor_events=None
         window.title(f'Privacy Guardian {__version__} — local development pilot')
         window.geometry('1250x800');window.minsize(1000,620)
-        self.theme_mode='dark'
+        self.theme_mode=load_theme(core.root)
         from .desktop_theme import apply
         apply(window,self.theme_mode)
         outer=ttk.Frame(window,padding=12);outer.pack(fill='both',expand=True)
         header=ttk.Frame(outer);header.pack(fill='x')
         ttk.Label(header,text='Privacy Guardian',font=('Segoe UI',22,'bold')).pack(side='left')
-        self.theme_button=ttk.Button(header,text='Switch to light mode',command=self.toggle_theme)
+        self.theme_button=ttk.Button(header,text='Switch to '+('dark' if self.theme_mode=='light' else 'light')+' mode',command=self.toggle_theme)
         self.theme_button.pack(side='right')
         ttk.Label(outer,text='Assisted requests only • No automatic live removals • Use synthetic profiles until validated').pack(anchor='w',pady=(0,12))
         self.notice=tk.StringVar(value='Loading...')
@@ -109,6 +135,7 @@ class App:
         apply(self.w,self.theme_mode)
         self.page_canvas.configure(background=PALETTES[self.theme_mode]['bg'])
         self.theme_button.configure(text='Switch to '+('dark' if self.theme_mode=='light' else 'light')+' mode')
+        save_theme(self.core.root,self.theme_mode)
 
     def build_privacy_services(self):
         from .services import CATALOG

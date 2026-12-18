@@ -90,7 +90,7 @@ Use a fictional identity (e.g. Test Example, test@example.invalid), a test-only 
 | Q07 Profile editor | All E-checks in section 4a pass | Not run |
 | Q08 Backup | Encrypted test backup; recovery inspection only, no overwrite | Not run |
 | Q09 Pause | No external handoff or submission while paused | Not run |
-| Q10 Exit | App closes cleanly; reopen with same explicit test root | Not run |
+| Q10 Exit | App closes cleanly; reopen with same explicit test root; a light/dark choice made before closing is kept (builds after 26dd0f0) | Not run |
 
 Record only ID, pass/fail/blocked, date and nonsensitive symptoms. If reporting a visual problem, use a screenshot of fictional data only. If a check requires a network connection or live provider, mark blocked and stop that check. No automatic third-party removal or real exposure verification is demonstrated by these tests.
 

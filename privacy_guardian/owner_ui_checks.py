@@ -42,7 +42,7 @@ CHECKS=(
     ('L02','Letter law: Texas shows TDPSA, 45 days and the Attorney General page; save is local'),
     ('L03','Letter law: Texas persists on reopen; switching to Generic letter saves'),
     ('L04','Letter preview with Texas cites 541.051 and contains only name and selected email'),
-    ('Q10','Exit: app closes cleanly and reopens with the same explicit test root'),
+    ('Q10','Exit: app closes cleanly, reopens with the same explicit test root and remembers the theme'),
 )
 FORMAT='PG-OWNER-UI-CHECKS-1'
 EDITOR='View / Edit Profile — local only'
@@ -507,11 +507,15 @@ def run(results_path=None):
                 """Q10 and E08: close the app cleanly, then reopen the same explicit test root."""
                 nonlocal window,app
                 drv.close_toplevels()
+                if app.theme_mode!='light':app.toggle_theme()
                 drv.restore()
                 window.destroy()
                 window=tk.Tk();drv.w=window
                 drv.__init__(desktop,window,App(window,DesktopCore(root)))
                 app=drv.app;settle()
+                require(app.theme_mode=='light','light mode was not remembered after reopening')
+                app.toggle_theme();settle()
+                require(app.theme_mode=='dark','could not switch back to dark mode')
                 drv.secrets+=[WRONG];drv.button(app.profiles,'List IDs').invoke()
                 require(len(drv.errors)==1 and not app.pt.get_children(),'wrong passphrase not refused after reopen')
                 drv.secrets+=[SECRET];drv.button(app.profiles,'List IDs').invoke()
@@ -519,7 +523,7 @@ def run(results_path=None):
                 drv.errors.clear();drv.clean('reopen')
             def q10():
                 reopen()
-                return 'Closed without errors; reopened with the same test root; profiles listed'
+                return 'Closed without errors; reopened with the same test root; light mode remembered; profiles listed'
             check('Q10',q10,('Q03',))
 
             def e08():
