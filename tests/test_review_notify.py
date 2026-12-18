@@ -40,7 +40,7 @@ class ReviewNotifyTests(unittest.TestCase):
         self.assertTrue(self.run_once(T0))
 
     def test_message_format(self):
-        self.assertEqual(message({'total':3,'manual_due':1,'delivery_review':2}),'3 item(s) due in Privacy Guardian: 1 manual request review(s), 2 email request review(s). Open the app to review. Nothing was sent.')
+        self.assertEqual(message({'total':3,'manual_due':1,'delivery_review':2}),'3 item(s) due in Overwatch: 1 manual request review(s), 2 email request review(s). Open the app to review. Nothing was sent.')
 
     def test_reminder_window_closes_itself(self):
         import tkinter as tk

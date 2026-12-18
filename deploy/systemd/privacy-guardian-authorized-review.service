@@ -1,5 +1,5 @@
 [Unit]
-Description=Privacy Guardian authorized local aggregate review
+Description=Overwatch authorized local aggregate review
 [Service]
 Type=oneshot
 WorkingDirectory=%h/privacy-guardian

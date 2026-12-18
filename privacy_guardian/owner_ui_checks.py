@@ -174,7 +174,7 @@ def run(results_path=None):
 
             def q01():
                 require(window.winfo_viewable(),'main window not shown')
-                require(window.title().startswith('Privacy Guardian '+__version__),'unexpected window title')
+                require(window.title().startswith('Overwatch '+__version__),'unexpected window title')
                 require(app.theme_mode=='dark' and app.active_page=='profiles','did not open in dark mode on Identity vault')
                 low=ui_audit.low_contrast(PALETTES['dark'])+ui_audit.low_contrast(PALETTES['light'])
                 require(not low,'low contrast: '+'; '.join(low[:3]))

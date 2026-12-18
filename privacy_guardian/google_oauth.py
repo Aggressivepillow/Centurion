@@ -29,7 +29,7 @@ def interactive_credentials(path,*,confirmed=False,factory=None):
     flow=factory(config,scopes=SCOPES,autogenerate_code_verifier=True)
     creds=flow.run_local_server(host='127.0.0.1',port=0,open_browser=True,timeout_seconds=180,
         authorization_prompt_message='Opening Google sign-in in your browser.',
-        success_message='Authorization complete. Return to Privacy Guardian.')
+        success_message='Authorization complete. Return to Overwatch.')
     token=getattr(creds,'token',None)
     granted=getattr(creds,'granted_scopes',None)
     if not isinstance(token,str) or not token or (granted is not None and not set(SCOPES)<=set(granted)):

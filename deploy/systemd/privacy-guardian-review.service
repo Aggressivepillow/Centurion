@@ -1,5 +1,5 @@
 [Unit]
-Description=Privacy Guardian local due request review
+Description=Overwatch local due request review
 [Service]
 Type=oneshot
 WorkingDirectory=%h/privacy-guardian

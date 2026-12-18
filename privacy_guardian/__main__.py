@@ -6,7 +6,7 @@ from pathlib import Path
 from .engine import initialize, run_due, snapshot, set_observation
 
 def main():
-    parser = argparse.ArgumentParser(description='Privacy Guardian — synthetic demo only')
+    parser = argparse.ArgumentParser(description='Overwatch — synthetic demo only')
     parser.add_argument('--db', default=os.environ.get('PG_DEMO_DB','data/demo.sqlite3'))
     sub = parser.add_subparsers(dest='command',required=True)
     sub.add_parser('init')

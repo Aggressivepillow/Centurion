@@ -1,4 +1,4 @@
-# Privacy Guardian — private-use desktop pilot
+# Overwatch — private-use desktop pilot
 
 Self-hosted, local-first personal privacy management pilot. Includes a 1,002-record research source directory plus 645 registry-derived research leads (see docs/research-directory.md and THIRD_PARTY_NOTICES.md), 26 documented assisted form procedure records (including alternative scopes), three email procedures, jurisdiction-specific letter wording for 10 places (docs/jurisdiction-letters.md), four supervised email prefill routes (one with optional separately approved full-name assistance), encrypted profiles and exposure review, recurring discovery watches, approved follow-ups, optional renewable mailbox authorization, local monitoring sessions, aggregate reporting, locked scheduled reminders, and backup and maintenance tools. **Zero fully automated live broker integrations.** Synthetic tests are not proof of real removals.
 
