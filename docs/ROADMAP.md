@@ -1,0 +1,68 @@
+# Roadmap: automating opt-outs (owner-approved December 19, 2026)
+
+The owner approved building five automation phases, in order. Each phase is opt-in, off by default, capped per run,
+logged, and stopped by **Pause external actions**. The owner installs each phase's Release build and tests it on
+their own PC before the next phase starts. Everything else in AGENTS.md still applies.
+
+**Never, in any phase:** solve or bypass CAPTCHAs; fake or automate ID, selfie, SMS or phone-code checks; break a
+broker's terms; follow arbitrary links from emails or pages; send real data from tests or CI.
+
+## Status
+
+| Phase | What | Status | PR / doc |
+|---|---|---|---|
+| 1 | Scheduled automatic email requests | Merged to `main` Dec 19, 2026; awaiting owner test on a Release build | PR #18, docs/auto-send.md |
+| 2 | Inbox handling and reviewed confirmation links | Not started | - |
+| 3 | One-click forms for the 4 prefill brokers | Not started | - |
+| 4 | Monthly re-checks | Not started | - |
+| 5 | Single dashboard | Not started | - |
+
+Update this table in the same PR that changes a phase.
+
+## Phase 1: automatic email requests (done in code, owner testing)
+Removal plan > Automatic email requests shows the exact initial email for every reviewed email route (Traackr,
+Apollo, ZoomInfo) that has not been sent for the chosen self profile. The owner types `SEND AUTOMATICALLY` to grant
+one digest-pinned, single-use, 30-day approval per message. A scheduled task (`overwatch.ps1 -Action Schedule -Job
+AutoSend`) sends at most 3 per run from the owner's enrolled Gmail. Code: `privacy_guardian/auto_send.py`
+(`grant_initial`, `initial_candidates`), `desktop.py` dialog, `deploy/windows/onefolder/overwatch.ps1`.
+Tests: `tests/test_auto_send.py`, `tests/test_batch_review_ui.py`, `tests/test_one_folder.py`.
+Known limit: a Google OAuth client in "Testing" status expires refresh tokens after 7 days.
+
+## Phase 2: inbox handling
+Goal: read broker replies automatically and keep the tracker current.
+- Poll the enrolled mailbox read-only on a schedule (reuse `mail_watch.py`, `inbox_review.py`, `mail_transport.py`).
+- Classify replies to sent requests into done / needs info / refused / unknown (start from `replies.py`,
+  `reply_review.py`, `mail.py` parser) and record them in the tracker. Unknown or low-confidence goes to the owner.
+- Open a confirmation link automatically **only** when its exact HTTPS host and path match the broker's reviewed
+  route (the parser already checks this; see docs/mail-scheduler.md). Never follow redirects to other hosts, never
+  open attachments. Anything that needs a login, CAPTCHA or ID goes to the owner.
+- Acceptance: synthetic mailbox fixtures for each class, spoofed-sender and lookalike-host tests, pause stops it,
+  no message bodies or PII in logs, new doc `docs/inbox-automation.md`.
+
+## Phase 3: one-click forms for the 4 prefill brokers
+Goal: one click fills **and submits** the reviewed form for the four procedures in `playwright_assist.SUPPORTED`:
+Epsilon DMS, People Data Labs sale/sharing opt-out, PeopleConnect suppression and AtData opt-out
+(see docs/desktop-browser.md, docs/browser-prefill-expansion.md, docs/atdata-prefill.md).
+- Submit only when the page still matches the reviewed URL and field layout; otherwise stop.
+- Detect CAPTCHA, verification or unexpected pages and hand the visible browser to the owner. Never interact with
+  the CAPTCHA.
+- Record the submission in the tracker with time and outcome; respect per-run caps and pause.
+- Acceptance: tests with local fixture pages (no live sites in CI), changed-page and CAPTCHA-page stop tests.
+
+## Phase 4: monthly re-checks
+Goal: catch listings that come back.
+- Monthly scheduled re-check of sites where the owner was found (build on `discovery_watch.py`,
+  `scheduled_discovery.py`, `listing_verification.py`).
+- If a listing returns, reopen the request (see `renewal.py`, docs/recurrence-renewal.md) and notify the owner.
+  Resending still follows Phase 1 approval rules.
+- Acceptance: due-date tests, recurrence detection tests, count-only notifications.
+
+## Phase 5: dashboard
+Goal: one screen showing what ran, what waits on the owner, and what is due next.
+- Build on `dashboard_overview.py` and `profile_dashboard.py` (docs/private-profile-dashboard.md).
+- No invented "privacy score" or deletion percentage; unknown is shown as unknown.
+- Acceptance: Tk layout/accessibility tests under xvfb, dark theme only.
+
+## After the five phases (ideas, not approved)
+More reviewed email routes and form adapters from the research catalogs, per-jurisdiction letters for more places
+(`laws.py`), friends' profiles (each with recorded consent).

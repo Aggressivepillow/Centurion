@@ -1,5 +1,7 @@
 # Overwatch — private-use desktop pilot
 
+> **Contributors and AI assistants:** start with [AGENTS.md](AGENTS.md), then [docs/HANDOFF.md](docs/HANDOFF.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
+
 Self-hosted, local-first personal privacy management pilot. Includes a 1,002-record research source directory plus 645 registry-derived research leads (see docs/research-directory.md and THIRD_PARTY_NOTICES.md), 26 documented assisted form procedure records (including alternative scopes), three email procedures, jurisdiction-specific letter wording for 10 places (docs/jurisdiction-letters.md), four supervised email prefill routes (one with optional separately approved full-name assistance), encrypted profiles and exposure review, recurring discovery watches, approved follow-ups, optional renewable mailbox authorization, local monitoring sessions, aggregate reporting, locked scheduled reminders, and backup and maintenance tools. **Zero fully automated live broker integrations.** Synthetic tests are not proof of real removals.
 
 ## Project scope
@@ -31,7 +33,7 @@ The desktop defaults to ~/.privacy-guardian. Use fictional identities for develo
 Windows: scripts/start-windows.ps1. Ubuntu: sh scripts/start-ubuntu.sh. Open http://127.0.0.1:8765 with the locally generated dashboard token and username guardian. The web demo is synthetic except the separately protected manual operations console. Do not expose outside loopback. Docker Compose instructions in docs/operational-deployment.md. Desktop on Ubuntu may require python3-tk.
 
 ## Scheduled local checks
-See docs/locked-monitor.md for Ubuntu user timer and Windows signed-in task configuration. The locked monitor writes aggregate due counts and freshness status, not decrypted schedules or live broker observations. Optional OS-protected local-review enrollment is disabled by default; see docs/service-credentials.md and docs/linux-service-review.md. No scheduled external submissions.
+See docs/locked-monitor.md for Ubuntu user timer and Windows signed-in task configuration. The locked monitor writes aggregate due counts and freshness status, not decrypted schedules or live broker observations. Optional OS-protected local-review enrollment is disabled by default; see docs/service-credentials.md and docs/linux-service-review.md. No scheduled external submissions, except the opt-in, owner-approved automation phases in docs/ROADMAP.md (currently Phase 1, automatic email requests; see docs/auto-send.md).
 
 ## Release and validation
 Maintenance includes an opt-in published-release version check; it does not download or install updates. See docs/release-check.md. Docker deployment smoke testing validates the synthetic dashboard only. See docs/release-candidate-0.68.md and docs/production-readiness.md for release gates and the supervised pilot checklist. The release candidate is not a signed production release.
