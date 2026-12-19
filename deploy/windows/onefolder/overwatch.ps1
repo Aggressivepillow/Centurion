@@ -21,7 +21,7 @@ read, moved or changed here. Releases are not publisher-signed: trust rests on G
 param(
     [ValidateSet('Start', 'Update', 'Rollback', 'Check', 'Schedule', 'Unschedule', 'Task')][string]$Action = 'Start',
     # Scheduled jobs that run the active build unattended (Schedule/Unschedule/Task).
-    [ValidateSet('AutoSend')][string]$Job,
+    [ValidateSet('AutoSend', 'Recheck')][string]$Job,
     [ValidatePattern('^([01][0-9]|2[0-3]):[0-5][0-9]$')][string]$At = '10:15',
     [switch]$Yes,
     # Test hooks for CI: update from a local release ZIP with an explicit digest instead of GitHub.
@@ -32,6 +32,7 @@ param(
     # Set by the in-app button, whose console window would otherwise close before the result can be read.
     [switch]$PauseAtEnd
 )
+$AtGiven = $PSBoundParameters.ContainsKey('At')
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression.FileSystem
@@ -274,11 +275,15 @@ $Jobs = @{
     'AutoSend' = @{ Task = 'PrivacyGuardian-AutoSend'; Flags = @('--auto-send-once'); Confirm = 'REGISTER'
                     Warning = 'This SENDS REAL EMAILS from your saved Gmail: the removal requests you approved in Overwatch, at most 3 per day, each once. Pause external actions in the app to stop it at any time.'
                     Description = 'Overwatch: daily send of owner-approved, single-use removal emails (Phase 1); pause external actions to stop' }
+    'Recheck'  = @{ Task = 'PrivacyGuardian-Recheck'; Flags = @('--recheck-once'); Confirm = 'REGISTER'; DefaultAt = '12:15'
+                    Warning = 'This checks, once a month per listing, whether broker pages you were removed from answer again (one status request each, at most 10 per day). It only notifies you. Pause external actions in the app to stop it at any time.'
+                    Description = 'Overwatch: monthly per-listing re-check after removal requests (Phase 4); notifies only; pause external actions to stop' }
 }
 
 function Invoke-Schedule {
     if (-not $Job) { throw 'Choose a job.' }
     $j = $Jobs[$Job]
+    if (-not $script:AtGiven -and $j.ContainsKey('DefaultAt')) { $At = $j['DefaultAt'] }
     Say $j.Warning
     if (-not $Yes -and (Read-Host "Type $($j.Confirm) to turn on the daily run at $At") -cne $j.Confirm) { Say 'Not registered.'; return }
     $root = $OwRoot.Replace("'", "''")

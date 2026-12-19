@@ -159,6 +159,15 @@ jobs:
           if ((Run @('-Action','Task','-Job','AutoSend')) -ne 0) { throw 'Unattended AutoSend run failed with nothing approved' }
           if ((Run @('-Action','Unschedule','-Job','AutoSend')) -ne 0) { throw 'Unschedule failed' }
           if (Get-ScheduledTask -TaskName 'PrivacyGuardian-AutoSend' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'Task still registered' }
+          # Phase 4 re-check job. A PR packages the latest main app, which may not have the new flag yet, so the
+          # unattended run is exercised on main builds only.
+          if ((Run @('-Action','Schedule','-Job','Recheck','-Yes')) -ne 0) { throw 'Recheck schedule failed' }
+          $task = Get-ScheduledTask -TaskName 'PrivacyGuardian-Recheck' -TaskPath '\'
+          $arg = $task.Actions[0].Arguments
+          if ($arg -notmatch '-Action Task -Job Recheck' -or $task.Triggers[0].StartBoundary -notmatch 'T12:15' -or $task.Principal.RunLevel -ne 'Limited') { throw "Unexpected recheck task: $arg" }
+          if ($env:GITHUB_EVENT_NAME -ne 'pull_request' -and (Run @('-Action','Task','-Job','Recheck')) -ne 0) { throw 'Unattended Recheck run failed with nothing enabled' }
+          if ((Run @('-Action','Unschedule','-Job','Recheck')) -ne 0) { throw 'Recheck unschedule failed' }
+          if (Get-ScheduledTask -TaskName 'PrivacyGuardian-Recheck' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'Recheck task still registered' }
           # Tampering with one payload file must stop Start/Check before anything runs.
           $victim = Join-Path $ow "versions/$env:ID/app/_internal/base_library.zip"
           if (-not (Test-Path (Join-Path $ow "versions/$env:ID/app/browser-edition.txt"))) { throw 'Release is not the browser-assist edition' }

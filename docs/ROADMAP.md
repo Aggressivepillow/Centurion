@@ -14,7 +14,7 @@ broker's terms; follow arbitrary links from emails or pages; send real data from
 | 1 | Scheduled automatic email requests | Merged to `main` Dec 19, 2026; awaiting owner test on a Release build | PR #18, docs/auto-send.md |
 | 2 | Inbox handling and reviewed confirmation links | Not started | - |
 | 3 | One-click forms for the 4 prefill brokers | Not started | - |
-| 4 | Monthly re-checks | Not started | - |
+| 4 | Monthly re-checks | In review (PR open Dec 19, 2026) | PR #22, docs/monthly-rechecks.md |
 | 5 | Single dashboard | Not started | - |
 
 Update this table in the same PR that changes a phase.
@@ -49,7 +49,7 @@ Epsilon DMS, People Data Labs sale/sharing opt-out, PeopleConnect suppression an
 - Record the submission in the tracker with time and outcome; respect per-run caps and pause.
 - Acceptance: tests with local fixture pages (no live sites in CI), changed-page and CAPTCHA-page stop tests.
 
-## Phase 4: monthly re-checks
+## Phase 4: monthly re-checks (built, see docs/monthly-rechecks.md)
 Goal: catch listings that come back.
 - Monthly scheduled re-check of sites where the owner was found (build on `discovery_watch.py`,
   `scheduled_discovery.py`, `listing_verification.py`).
