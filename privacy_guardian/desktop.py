@@ -431,6 +431,7 @@ class App:
         ttk.Label(self.reports,text='Local operational report',font=('Segoe UI',16,'bold')).pack(anchor='w')
         ttk.Label(self.reports,text='Actual tracked records, not synthetic demo data. Operator observations and broker claims are not verified deletion. Unlock to view aggregate counts.',wraplength=930).pack(anchor='w',pady=8)
         bar=ttk.Frame(self.reports);bar.pack(fill='x',pady=6)
+        ttk.Button(bar,text='Automation dashboard',command=self.automation_dashboard).pack(side='left',padx=4)
         ttk.Button(bar,text='Refresh report',command=self.refresh_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Profile dashboard',command=self.selected_profile_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Privacy priorities',command=self.show_privacy_priorities).pack(side='left',padx=4)
@@ -440,6 +441,37 @@ class App:
         self.report_summary=tk.StringVar(value='Locked — report not loaded.')
         ttk.Label(self.reports,textvariable=self.report_summary,wraplength=930).pack(anchor='w',pady=8)
         self.report_tree=self.tree(self.reports,[('Category',220),('Metric',510),('Count',100)])
+    def automation_dashboard(self):
+        """Phase 5: one screen with what ran, what waits on you, and what is due next."""
+        def show(v):
+            from .automation_dashboard import summary
+            d=tk.Toplevel(self.w);d.title('Automation dashboard');d.geometry('1000x660');d.transient(self.w)
+            note=tk.StringVar(value='Loading...')
+            ttk.Label(d,textvariable=note,wraplength=950).pack(anchor='w',padx=10,pady=6)
+            frames=[]
+            for title,cols in (('What ran',[('Job',190),('On',50),('Last run (UTC)',150),('Result',540)]),
+                               ('Waiting on you',[('What',330),('Why',380),('Where',220)]),
+                               ('Due in the next 14 days',[('When (UTC)',150),('Who',220),('What',330),('Where',220)])):
+                f=ttk.LabelFrame(d,text=title,padding=6);f.pack(fill='both',expand=True,padx=10,pady=4)
+                frames.append(self.tree(f,cols))
+            ran,wait,due=frames
+            def refresh():
+                for t in frames:t.delete(*t.get_children())
+                try:data=summary(self.core.root,v,self.core)
+                except Exception:
+                    note.set('Dashboard unavailable: local records changed or are locked.');return
+                note.set(data['note'])
+                for r in data['ran']:
+                    ran.insert('','end',values=(r['job'],'Yes' if r['on'] else 'No',(r['last_run'] or '—')[:16].replace('T',' '),r['result']+(' (late)' if r['late'] else '')))
+                for r in data['waiting']:wait.insert('','end',values=(r['what'],r['why'],r['where']))
+                if not data['waiting']:wait.insert('','end',values=('Nothing right now','',''))
+                for r in data['due']:due.insert('','end',values=(r['when'][:16].replace('T',' ')+(' overdue' if r['overdue'] else ''),r['who'],r['what'],r['where']))
+                if not data['due']:due.insert('','end',values=('Nothing due','','',''))
+            bar=ttk.Frame(d);bar.pack(fill='x',padx=10,pady=6)
+            ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=d.destroy).pack(side='left',padx=4)
+            refresh();d.grab_set();self.w.wait_window(d)
+        self.with_vault(show)
     def exposure_timeline(self):
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Exposure timeline','Select your active self profile first.')
@@ -1653,6 +1685,7 @@ class App:
         ttk.Button(actions,text='Research lead',command=self.show_research_lead).pack(side='left',padx=4)
         checks=ttk.Frame(self.planning);checks.pack(fill='x',pady=4)
         ttk.Button(checks,text='Verify original listing',command=self.verify_original_listing).pack(side='left',padx=4)
+        ttk.Button(checks,text='Automation dashboard',command=self.automation_dashboard).pack(side='left',padx=4)
         ttk.Button(checks,text='Automatic email requests',command=self.automatic_email_requests).pack(side='left',padx=4)
         ttk.Button(checks,text='Post-claim follow-ups',command=self.show_post_claim_followups).pack(side='left',padx=4)
         ttk.Button(checks,text='Profile follow-ups',command=self.show_profile_followups).pack(side='left',padx=4)

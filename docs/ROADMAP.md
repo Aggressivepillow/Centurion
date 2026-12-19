@@ -15,7 +15,7 @@ broker's terms; follow arbitrary links from emails or pages; send real data from
 | 2 | Inbox handling and reviewed confirmation links | Not started | - |
 | 3 | One-click forms for the 4 prefill brokers | Not started | - |
 | 4 | Monthly re-checks | Not started | - |
-| 5 | Single dashboard | Not started | - |
+| 5 | Single dashboard | In review (PR open Dec 19, 2026) | PR #23, docs/automation-dashboard.md |
 
 Update this table in the same PR that changes a phase.
 
@@ -57,7 +57,7 @@ Goal: catch listings that come back.
   Resending still follows Phase 1 approval rules.
 - Acceptance: due-date tests, recurrence detection tests, count-only notifications.
 
-## Phase 5: dashboard
+## Phase 5: dashboard (built, see docs/automation-dashboard.md)
 Goal: one screen showing what ran, what waits on the owner, and what is due next.
 - Build on `dashboard_overview.py` and `profile_dashboard.py` (docs/private-profile-dashboard.md).
 - No invented "privacy score" or deletion percentage; unknown is shown as unknown.

@@ -1,0 +1,111 @@
+"""One-screen automation dashboard (Phase 5 of the owner's December 19, 2026 plan). Read-only.
+
+Three lists: what the automatic jobs did last, what waits on the owner, and what is due next. Built only from local
+status files and trackers. No privacy score, no deletion percentage: an unknown stays "unknown", and broker claims
+are labelled as claims. Works whether or not a given phase is installed or turned on.
+"""
+import json
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
+
+# (job, settings file that means "turned on", status file, short description)
+JOBS=(('Automatic email requests','auto-send-approvals.json','auto-send-status.json','sends approved removal emails'),
+      ('Inbox handling','inbox-auto.json','inbox-auto-status.json','reads broker replies'),
+      ('Monthly re-checks','recheck.json','recheck-status.json','checks whether listings came back'),
+      ('Scheduled discovery','scheduled-discovery.vault','scheduled-discovery-status.json','looks for new listings'),
+      ('Scheduled backup','scheduled-backup.json','scheduled-backup-status.json','backs up your encrypted data'))
+COUNTS=(('sent','sent'),('uncertain','uncertain'),('recorded','replies recorded'),('needs_owner','need you'),
+        ('links_opened','links opened'),('checked','checked'),('may_be_back','may be back'),('still_gone','still gone'),
+        ('searches','searches'),('new_candidates','new possible listings'),('failed','failed'))
+STALE=timedelta(days=3)
+KEY_WARNING=timedelta(days=7)
+
+def _status(root,name):
+    p=Path(root)/name
+    if p.is_symlink() or not p.is_file() or p.stat().st_size>65536:return None
+    try:data=json.loads(p.read_text(encoding='utf-8'))
+    except (ValueError,UnicodeError,OSError):return None
+    return data if isinstance(data,dict) else None
+
+def _when(value):
+    try:return datetime.fromisoformat(str(value)).astimezone(timezone.utc)
+    except (ValueError,TypeError):return None
+
+def ran(root,*,now=None):
+    """What each automatic job did on its last run."""
+    now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc);out=[]
+    for job,setting,status_file,what in JOBS:
+        on=(Path(root)/setting).is_file()
+        st=_status(root,status_file)
+        when=_when(st.get('checked_at') or st.get('completed_at') or st.get('finished_at')) if st else None
+        if st is None:result='Never ran' if on else 'Off'
+        else:
+            state=st.get('status')
+            if state in ('not_enabled','not_enrolled'):result='Off'
+            elif state=='ok':
+                parts=[str(st[k])+' '+label for k,label in COUNTS if type(st.get(k)) is int and st.get(k)]
+                result='OK'+(': '+', '.join(parts) if parts else ': nothing to do')
+            else:result='Did not run (paused, signed out or key expired)'
+        late=bool(on and (when is None or now-when>STALE))
+        out.append({'job':job,'what':what,'on':on,'last_run':when.isoformat() if when else None,'result':result,'late':late})
+    return out
+
+def waiting(root,vault,core,*,now=None,backend=None):
+    """What needs the owner, most important first. Each row: (what, why, where)."""
+    from .controls import paused
+    from .oauth_store import OAuthStore
+    from .service_credentials import status as key_status
+    now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc);rows=[]
+    if paused(root):rows.append(('External actions are paused','No automatic job sends, reads or checks anything','Maintenance > Resume'))
+    any_on=any((Path(root)/s).is_file() for _,s,_,_ in JOBS)
+    if any_on:
+        try:k=key_status(root,now=now,backend=backend)
+        except Exception:k={'enrolled':False,'valid':False,'expires':None}
+        exp=_when(k['expires'])
+        if not k['enrolled']:rows.append(('Local review key not set up','Scheduled jobs cannot unlock your vault','Maintenance > Local review key'))
+        elif not k['valid']:rows.append(('Local review key expired or not working','Scheduled jobs cannot run','Maintenance > Local review key'))
+        elif exp and exp-now<KEY_WARNING:rows.append(('Local review key expires '+exp.date().isoformat(),'Renew it so scheduled jobs keep running','Maintenance > Local review key'))
+    try:gmail=OAuthStore(root,vault).read('gmail')
+    except Exception:gmail=None
+    if any((Path(root)/s).is_file() for _,s,_,_ in JOBS[:2]) and gmail is None:
+        rows.append(('Gmail not connected','Automatic emails and inbox handling need it','Mailbox authorization'))
+    for j in ran(root,now=now):
+        if j['late']:rows.append((j['job']+' has not run recently','The scheduled task may be off or failing','Removal plan > '+j['job']))
+    with core.delivery.connect() as db:
+        tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
+        if 'inbox_findings' in tables:
+            n=db.execute("SELECT count(*) FROM inbox_findings WHERE action LIKE 'owner_%' AND seen>=?",((now-timedelta(days=30)).isoformat(),)).fetchone()[0]
+            if n:rows.append((str(n)+' broker repl'+('y needs' if n==1 else 'ies need')+' you','Unclear, unverified or confirmation replies','Removal plan > Automatic inbox handling'))
+        if 'listing_rechecks' in tables:
+            n=db.execute("SELECT count(*) FROM listing_rechecks r WHERE result='may_be_back' AND id=(SELECT max(id) FROM listing_rechecks WHERE exposure_id=r.exposure_id)").fetchone()[0]
+            if n:rows.append((str(n)+' listing'+(' may be' if n==1 else 's may be')+' back','Look at the page and confirm only if you see yourself','Removal plan > Monthly re-checks'))
+    email=[r for r in core.delivery.list() if r['state'] in ('manual_review','delivery_uncertain','recurrence')]
+    if email:rows.append((str(len(email))+' email request'+('' if len(email)==1 else 's')+' need review','Needs info, refused, uncertain delivery or listing came back','Email requests'))
+    forms=[c for c in core.operations.status(now=now)['cases'] if c['state'] in ('manual_review','recurrence')]
+    if forms:rows.append((str(len(forms))+' form request'+('' if len(forms)==1 else 's')+' need you','Refused, uncertain or listing came back','Removal tracker'))
+    return [{'what':a,'why':b,'where':c} for a,b,c in rows]
+
+def due(root,vault,core,*,now=None,days=14):
+    """Follow-ups and reviews due now or within `days`, soonest first."""
+    from .operations import PROCEDURES as FORMS
+    from .outbound import PROCEDURES as EMAILS
+    from .removal import stamp
+    now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc);horizon=stamp(now+timedelta(days=days));rows=[]
+    for c in core.operations.status(now=now)['cases']:
+        if c['due'] and c['due']<=horizon:
+            rows.append((c['due'],FORMS.get(c['procedure_id'],{}).get('broker',c['procedure_id']),'Form request: '+c['state'].replace('_',' '),'Removal tracker'))
+    for r in core.delivery.list():
+        if r['next_review'] and r['next_review']<=horizon:
+            rows.append((r['next_review'],EMAILS.get(r['procedure_id'],{}).get('target',r['procedure_id']),'Email request: '+r['state'].replace('_',' '),'Email requests'))
+    if (Path(root)/'exposures.vault').is_file():
+        brokers={b.id:b.name for b in core.registry.list()}
+        for e in core.exposure_ledger(vault).list(vault,now):
+            if e['next_review'] and e['next_review']<=horizon:
+                rows.append((e['next_review'],brokers.get(e['broker_id'],e['broker_id']),'Listing review: '+e['state'].replace('_',' '),'Exposure review'))
+    rows.sort()
+    t=stamp(now)
+    return [{'when':w,'overdue':w<=t,'who':b,'what':a,'where':c} for w,b,a,c in rows]
+
+def summary(root,vault,core,*,now=None,backend=None):
+    return {'ran':ran(root,now=now),'waiting':waiting(root,vault,core,now=now,backend=backend),'due':due(root,vault,core,now=now),
+            'note':'Local records only. A submission or a broker saying "done" is not proof of removal. Unknown stays unknown.'}
