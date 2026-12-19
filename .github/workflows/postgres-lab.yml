@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'privacy_guardian/playwright_assist.py'
       - 'privacy_guardian/postgres_lab.py'
       - 'privacy_guardian/postgres_outbox.py'
       - 'privacy_guardian/postgres_subjects.py'
@@ -73,5 +74,10 @@ jobs:
       - name: Install browser test dependencies
         run: |
           python -m playwright install --with-deps chromium
-      - name: End-to-end local dashboard test
-        run: python -m unittest discover -s tests_browser -v
+      - name: End-to-end local browser tests
+        # The one-click form tests launch a visible (headed) Chromium with its sandbox on, as on the owner's PC.
+        # Ubuntu 24.04 runners block the unprivileged user namespaces the sandbox needs, so allow them for this job
+        # (Chromium's documented fix) instead of turning the sandbox off.
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0
+          xvfb-run -a python -m unittest discover -s tests_browser -v
