@@ -81,6 +81,9 @@ class OneFolderScriptContractTests(unittest.TestCase):
         self.assertNotRegex(body.split('\n', 4)[-1], r'(?m)^\s*exit \d')
         self.assertIn("if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }", self.ps)
 
+    def test_browser_edition_self_test_runs_when_present(self):
+        self.assertIn("if (Test-Path -LiteralPath (Join-Path $Dir 'app\\browser-edition.txt')) { $modes += '--browser-smoke-test' }", self.ps)
+
     def test_never_touches_vault_data(self):
         self.assertNotIn('.privacy-guardian\\', self.ps.split('#>', 1)[1])
         self.assertNotRegex(self.ps.split('#>', 1)[1], r'(?i)--root|vault\.db|Remove-Item[^\n]*\$HOME')
@@ -101,6 +104,8 @@ class OneFolderScriptContractTests(unittest.TestCase):
         self.assertEqual(len(re.findall(r'contents: write', wf)), 1)
         self.assertIn('needs: package', wf)
         self.assertIn("github.ref == 'refs/heads/main'", wf)
+        self.assertIn("workflows: ['Optional Windows browser build']", wf)
+        self.assertIn("'PrivacyGuardian-Windows-x64-browser'", wf)
         for needle in ('prepare-owner-system-crt.ps1', 'Tampered payload was accepted', 'Wrong digest was accepted',
                        'Mismatched previous build was accepted', 'persist-credentials: false'):
             self.assertIn(needle, wf)

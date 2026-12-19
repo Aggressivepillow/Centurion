@@ -3,7 +3,9 @@
 Owner decisions, 2026-12-18: use the Microsoft Visual C++ runtime installed in Windows (serviced by
 Windows Update) instead of bundled copies; no Microsoft account or Visual Studio licence; one
 self-contained folder with an Update button; publish tested builds as public GitHub Releases (app
-code only). Builds stay unsigned (owner runs the app only on their own PC). This is a personal pilot,
+code only). Since 2026-12-19 the release packages the browser-assist edition (desktop app plus
+supervised form prefill through the installed Microsoft Edge; you still review and submit every
+form). Builds stay unsigned (owner runs the app only on their own PC). This is a personal pilot,
 not a finished product.
 
 ## Layout
@@ -36,7 +38,7 @@ PowerShell and `-ExecutionPolicy Bypass` for that process only.
   digest; asks before downloading; checks size and digest; rejects unsafe, duplicate or unexpected
   ZIP entries; verifies the release record and every file; checks the runtime; runs
   `--smoke-test`, `--dpapi-smoke-test` and `--owner-ui-checks` (fictional data, network and browser
-  refused) on the new build; only then moves it into `versions\`, refreshes the root `.cmd` files and
+  refused) and, for the browser edition, `--browser-smoke-test` on the new build; only then moves it into `versions\`, refreshes the root `.cmd` files and
   switches `current.txt`, keeping the previous build. Older builds are pruned.
 - **Roll back**: verifies the previous build the same way and swaps `current.txt`/`previous.txt`.
 
@@ -48,8 +50,8 @@ Update patch it); only 14.52.37029.0 was measured in CI. The owner-local exact-p
 
 ## Release workflow
 
-`windows-release.yml` runs after each successful push-triggered `Windows desktop build` on main (or
-by dispatch). It downloads that run's desktop artifact inside GitHub, checks GitHub's digest and the
+`windows-release.yml` runs after each successful push-triggered `Optional Windows browser build` on main (or
+by dispatch). It downloads that run's browser edition artifact inside GitHub, checks GitHub's digest and the
 manifest, runs `prepare-owner-system-crt.ps1` (removes app-local CRT, proves the System32 copy is
 loaded, reruns GUI/DPAPI smoke, regenerates inventory and manifest), writes `release.json`, zips the
 layout, then on a fresh extract tests Check, a full local Update pipeline, wrong-digest refusal,
