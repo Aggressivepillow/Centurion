@@ -1,11 +1,12 @@
 name: Overwatch one-folder release
-# Repackages a passing main-branch Windows desktop build as the one-folder Overwatch layout
+# Repackages a passing main-branch Windows browser-assist build (desktop app plus supervised form
+# prefill; owner choice 2026-12-19) as the one-folder Overwatch layout
 # (Windows-serviced Microsoft runtime, no bundled CRT), tests launcher, updater and tamper
 # refusal on a fresh runner, then publishes it as a public GitHub Release for the in-app updater.
 # Owner approved public Releases of app code on 2026-12-18. No vault data, keys or signing.
 on:
   workflow_run:
-    workflows: ['Windows desktop build']
+    workflows: ['Optional Windows browser build']
     types: [completed]
     branches: [main]
   pull_request:
@@ -15,7 +16,7 @@ on:
   workflow_dispatch:
     inputs:
       build_run_id:
-        description: 'Windows desktop build run id to package (defaults to the latest successful main run)'
+        description: 'Optional Windows browser build run id to package (defaults to the latest successful main run)'
         required: false
       publish:
         description: 'Publish as a GitHub Release (main only)'
@@ -47,11 +48,11 @@ jobs:
         run: |
           $run = $env:RUN_ID
           if (-not $run) {
-            $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/workflows/windows-build.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id'
+            $run = gh api "repos/$env:GITHUB_REPOSITORY/actions/workflows/windows-browser-build.yml/runs?branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id'
           }
           if ($run -notmatch '^[0-9]+$') { throw 'No build run' }
           $info = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$run" | ConvertFrom-Json
-          if ($info.conclusion -cne 'success' -or $info.name -cne 'Windows desktop build') { throw 'Source run is not a successful Windows desktop build' }
+          if ($info.conclusion -cne 'success' -or $info.name -cne 'Optional Windows browser build') { throw 'Source run is not a successful Windows browser build' }
           if ($info.head_sha -notmatch '^[0-9a-f]{40}$') { throw 'Bad commit' }
           "run=$run" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "commit=$($info.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -80,7 +81,7 @@ jobs:
           & $py -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-build.txt
           if ($LASTEXITCODE -ne 0) { throw 'Dependency installation failed' }
           (Resolve-Path .build-env/Scripts).Path | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
-      - name: Download and verify the exact desktop artifact
+      - name: Download and verify the exact browser edition artifact
         shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
@@ -88,8 +89,8 @@ jobs:
           COMMIT: ${{ steps.source.outputs.commit }}
         run: |
           $art = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$env:RUN_ID/artifacts" | ConvertFrom-Json
-          $a = @($art.artifacts | Where-Object { $_.name -ceq 'PrivacyGuardian-Windows-x64' -and -not $_.expired })
-          if ($a.Count -ne 1) { throw 'Desktop artifact not found' }
+          $a = @($art.artifacts | Where-Object { $_.name -ceq 'PrivacyGuardian-Windows-x64-browser' -and -not $_.expired })
+          if ($a.Count -ne 1) { throw 'Browser edition artifact not found' }
           gh api "repos/$env:GITHUB_REPOSITORY/actions/artifacts/$($a[0].id)/zip" > desktop.zip
           if ($LASTEXITCODE -ne 0) { throw 'Download failed' }
           if ('sha256:' + (Get-FileHash desktop.zip -Algorithm SHA256).Hash.ToLowerInvariant() -cne $a[0].digest) { throw 'Artifact digest mismatch' }
@@ -152,6 +153,7 @@ jobs:
           Remove-Item -Recurse -Force $fake; Remove-Item (Join-Path $ow 'previous.txt')
           # Tampering with one payload file must stop Start/Check before anything runs.
           $victim = Join-Path $ow "versions/$env:ID/app/_internal/base_library.zip"
+          if (-not (Test-Path (Join-Path $ow "versions/$env:ID/app/browser-edition.txt"))) { throw 'Release is not the browser-assist edition' }
           if (-not (Test-Path $victim)) { $victim = (Get-ChildItem (Join-Path $ow "versions/$env:ID/app/_internal") -File | Select-Object -First 1).FullName }
           Add-Content -LiteralPath $victim -Value 'x'
           if ((Run @('-Action','Check')) -eq 0) { throw 'Tampered payload was accepted' }

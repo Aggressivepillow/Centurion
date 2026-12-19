@@ -146,7 +146,9 @@ function Invoke-Exe([string]$Exe, [string[]]$Arguments, [int]$TimeoutSeconds) {
 
 function Test-Build([string]$Dir) {
     $exe = Join-Path $Dir 'app\PrivacyGuardian.exe'
-    foreach ($mode in @('--smoke-test', '--dpapi-smoke-test')) { Say "  self-test $mode ..."; Invoke-Exe $exe @($mode) 900 }
+    $modes = @('--smoke-test', '--dpapi-smoke-test')
+    if (Test-Path -LiteralPath (Join-Path $Dir 'app\browser-edition.txt')) { $modes += '--browser-smoke-test' }
+    foreach ($mode in $modes) { Say "  self-test $mode ..."; Invoke-Exe $exe @($mode) 900 }
     $json = Join-Path ([IO.Path]::GetTempPath()) ('overwatch-ui-checks-' + [Guid]::NewGuid().ToString('N') + '.json')
     try {
         Say '  automated owner checks ...'
