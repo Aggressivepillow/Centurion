@@ -1653,6 +1653,7 @@ class App:
         ttk.Button(actions,text='Research lead',command=self.show_research_lead).pack(side='left',padx=4)
         checks=ttk.Frame(self.planning);checks.pack(fill='x',pady=4)
         ttk.Button(checks,text='Verify original listing',command=self.verify_original_listing).pack(side='left',padx=4)
+        ttk.Button(checks,text='Automatic email requests',command=self.automatic_email_requests).pack(side='left',padx=4)
         ttk.Button(checks,text='Post-claim follow-ups',command=self.show_post_claim_followups).pack(side='left',padx=4)
         ttk.Button(checks,text='Profile follow-ups',command=self.show_profile_followups).pack(side='left',padx=4)
         ttk.Button(checks,text='Scheduled verification enrollment',command=self.manage_verification_enrollment).pack(side='left',padx=4)
@@ -2030,6 +2031,47 @@ class App:
             if typed!='SEND AUTOMATICALLY':return messagebox.showinfo('Standing approval','Not approved.')
             r=auto_send.grant(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations,store,i,digest,confirmed=True)
             messagebox.showinfo('Standing approval','Approved until '+r['expires']+'. Register the daily task with deploy/windows/register-auto-send.ps1. Revoke any time from Removal plan.')
+        self.with_vault(run)
+    def automatic_email_requests(self):
+        """Phase 1: review every not-yet-used reviewed email request for one self profile and pre-approve them."""
+        def run(v):
+            from . import auto_send
+            from .oauth_store import OAuthStore
+            ids=v.active_self_ids()
+            if not ids:return messagebox.showinfo('Automatic email requests','Add your own profile in Identity vault first.')
+            pid=ids[0]
+            if len(ids)>1:
+                n=simpledialog.askinteger('Automatic email requests','Which of your '+str(len(ids))+' self profiles (1-'+str(len(ids))+')?',parent=self.w,minvalue=1,maxvalue=len(ids))
+                if n is None:return
+                pid=ids[n-1]
+            store=OAuthStore(self.core.root,v)
+            try:rows=auto_send.initial_candidates(self.core.root,v,self.core.delivery,store,pid)
+            except ValueError as e:return messagebox.showinfo('Automatic email requests',str(e)+'. Enroll Gmail in Mailbox authorization and resume external actions, then try again.')
+            if not rows:return messagebox.showinfo('Automatic email requests','Every reviewed email route already has a request for this profile.')
+            d=tk.Toplevel(self.w);d.title('Automatic email requests — exact messages');d.transient(self.w)
+            ttk.Label(d,text='These '+str(len(rows))+' emails would be sent from your saved Gmail by the scheduled task, at most '+str(auto_send.MAX_PER_RUN)+' per run. Each is sent once, exactly as shown, within 30 days. Any change to your profile or mailbox cancels it. Pause external actions to stop everything.',wraplength=760,justify='left').pack(anchor='w',padx=10,pady=6)
+            box=tk.Text(d,width=100,height=24,wrap='word');box.pack(fill='both',expand=True,padx=10)
+            for r in rows:
+                m=r['message'];box.insert('end','To: '+str(m['To'])+'\nFrom: '+str(m['From'])+'\nSubject: '+str(m['Subject'])+'\n\n'+m.get_content()+'\n'+'-'*70+'\n')
+            box.configure(state='disabled')
+            typed=tk.StringVar()
+            row=ttk.Frame(d);row.pack(fill='x',padx=10,pady=8)
+            ttk.Label(row,text='Type SEND AUTOMATICALLY to approve all:').pack(side='left')
+            ttk.Entry(row,textvariable=typed,width=24).pack(side='left',padx=6)
+            def approve():
+                if typed.get()!='SEND AUTOMATICALLY':return messagebox.showinfo('Automatic email requests','Not approved.',parent=d)
+                try:result=auto_send.grant_initial(self.core.root,v,self.core.delivery,store,pid,{r['procedure_id']:r['digest'] for r in rows},confirmed=True)
+                except ValueError as e:return messagebox.showerror('Automatic email requests',str(e),parent=d)
+                d.destroy()
+                from .one_folder import updater_script,launch_job
+                script=updater_script()
+                if script and messagebox.askyesno('Automatic email requests',str(result['approved'])+' requests approved until '+result['expires'][:10]+'. Turn on the daily automatic run now? A window opens to register it; the optional local review key must be enrolled (Maintenance).'):
+                    try:launch_job(script,'Schedule','AutoSend')
+                    except Exception:messagebox.showerror('Automatic email requests','Could not open the scheduler window.')
+                elif not script:messagebox.showinfo('Automatic email requests','Approved. Register the daily task with deploy/windows/register-auto-send.ps1.')
+            ttk.Button(row,text='Approve all',command=approve).pack(side='left',padx=4)
+            ttk.Button(row,text='Cancel',command=d.destroy).pack(side='left')
+            d.grab_set();self.w.wait_window(d)
         self.with_vault(run)
     def revoke_standing_approvals(self):
         if not messagebox.askyesno('Standing approvals','Revoke all standing approvals for automatic sending?'):return

@@ -15,6 +15,11 @@ This deliberately relaxes the per-send human approval rule, at the owner's expli
   saved-mailbox revision checks and delivery-uncertain handling (no retries).
 - A per-run cap (default 3). Unattended runs need the optional OS-protected local review
   key and an enrolled saved Gmail mailbox. Status files contain counts only.
+
+Phase 1 of the owner's December 19, 2026 automation plan adds proactive initial requests: the
+owner reviews every rendered message for the reviewed email procedures not yet used for a self
+profile and grants them together. Each one is still a separate single-use, digest-pinned
+approval for (profile, procedure) and goes through the same send path and duplicate guard.
 """
 import hashlib
 import hmac
@@ -70,6 +75,40 @@ def _context(root,vault,registry,delivery,operations,store,exposure_id,today):
     msg=build_request(vault,data['profile_id'],row['procedure_id'],saved[1]['mailbox'],today=today)
     return row,data,msg
 
+def _initial_message(vault,store,profile_id,procedure_id,today):
+    from .outbound import build_request
+    saved=store.read('gmail')
+    if saved is None:raise ValueError('Enroll a saved Gmail mailbox first')
+    return build_request(vault,profile_id,procedure_id,saved[1]['mailbox'],today=today)
+
+def initial_candidates(root,vault,delivery,store,profile_id,*,today=None):
+    """Reviewed email procedures with no request yet for this self profile, with exact messages."""
+    from .outbound import PROCEDURES,procedure
+    used={r['procedure_id'] for r in delivery.list() if r['profile_id']==profile_id}
+    rows=[]
+    for pid in sorted(PROCEDURES):
+        if pid in used:continue
+        try:procedure(pid,today)
+        except ValueError:continue  # needs revalidation: never pre-approve a stale route
+        msg=_initial_message(vault,store,profile_id,pid,today)
+        rows.append({'procedure_id':pid,'message':msg,'digest':message_digest(msg)})
+    return rows
+
+def grant_initial(root,vault,delivery,store,profile_id,digests,*,confirmed=False,today=None,now=None):
+    """Grant single-use approvals for previewed initial requests; digests maps procedure id to digest."""
+    if confirmed is not True:raise ValueError('Explicit standing approval required')
+    if not isinstance(digests,dict) or not digests:raise ValueError('Select at least one previewed request')
+    current={r['procedure_id']:r for r in initial_candidates(root,vault,delivery,store,profile_id,today=today)}
+    for pid,d in digests.items():
+        if pid not in current or not hmac.compare_digest(current[pid]['digest'],str(d)):raise ValueError('Message changed since preview; review again')
+    now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    approvals=[a for a in _read(root,vault.key) if not (a.get('kind')=='initial' and a['profile_id']==profile_id and a['procedure_id'] in digests)]
+    for pid,d in sorted(digests.items()):
+        approvals.append({'kind':'initial','exposure_id':None,'profile_id':profile_id,'procedure_id':pid,'digest':str(d),
+                          'granted':now.isoformat(),'expires':(now+LIFETIME).isoformat()})
+    _write(root,vault.key,approvals)
+    return {'approved':len(digests),'expires':(now+LIFETIME).isoformat()}
+
 def preview(root,vault,registry,delivery,operations,store,exposure_id,*,today=None):
     """Exact message that a standing approval would pin, for display before granting."""
     _,_,msg=_context(root,vault,registry,delivery,operations,store,exposure_id,today)
@@ -91,7 +130,7 @@ def revoke(root,vault,exposure_id=None,*,confirmed=False):
     if confirmed is not True:raise ValueError('Explicit revocation required')
     try:approvals=_read(root,vault.key)
     except ValueError:approvals=[]
-    keep=[] if exposure_id is None else [a for a in approvals if a['exposure_id']!=exposure_id]
+    keep=[] if exposure_id is None else [a for a in approvals if a.get('exposure_id')!=exposure_id]
     _write(root,vault.key,keep)
     return {'remaining':len(keep)}
 
@@ -111,17 +150,26 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
     for a in approvals:
         if datetime.fromisoformat(a['expires'])<=now:result['expired']+=1;continue
         if attempts>=limit:remaining.append(a);continue
+        initial=a.get('kind')=='initial'
         try:
-            _,data,msg=_context(root,vault,core.registry,core.delivery,core.operations,store,a['exposure_id'],today)
-            if data['profile_id']!=a['profile_id'] or not hmac.compare_digest(message_digest(msg),a['digest']):
-                result['skipped']+=1;continue  # changed message: drop the approval, never send a different text
+            if initial:msg=_initial_message(vault,store,a['profile_id'],a['procedure_id'],today)
+            else:
+                _,data,msg=_context(root,vault,core.registry,core.delivery,core.operations,store,a['exposure_id'],today)
+                if data['profile_id']!=a['profile_id']:raise LookupError
+            if not hmac.compare_digest(message_digest(msg),a['digest']):raise LookupError
+        except LookupError:
+            result['skipped']+=1;continue  # changed message: drop the approval, never send a different text
         except Exception:
             result['skipped']+=1;remaining.append(a);continue
         attempts+=1
         try:
-            r=send(root,vault,core.registry,core.delivery,core.operations,store,'exposure',a['exposure_id'],
-                   approve=lambda m,d=a['digest']:hmac.compare_digest(message_digest(m),d),confirmed=True,
-                   refresh_google=refresh_google,transport=transport,today=today)
+            approve=lambda m,d=a['digest']:hmac.compare_digest(message_digest(m),d)
+            if initial:
+                r=send(root,vault,core.registry,core.delivery,core.operations,store,'initial',a['profile_id'],procedure_id=a['procedure_id'],
+                       approve=approve,confirmed=True,refresh_google=refresh_google,transport=transport,today=today)
+            else:
+                r=send(root,vault,core.registry,core.delivery,core.operations,store,'exposure',a['exposure_id'],
+                       approve=approve,confirmed=True,refresh_google=refresh_google,transport=transport,today=today)
         except Exception:
             result['skipped']+=1;continue  # consumed: a refused attempt is not retried automatically
         if r['state']=='smtp_accepted':result['sent']+=1
