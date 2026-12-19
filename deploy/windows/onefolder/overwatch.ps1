@@ -283,7 +283,7 @@ $Jobs = @{
 function Invoke-Schedule {
     if (-not $Job) { throw 'Choose a job.' }
     $j = $Jobs[$Job]
-    if (-not $script:AtGiven -and $j.DefaultAt) { $At = $j.DefaultAt }
+    if (-not $script:AtGiven -and $j.ContainsKey('DefaultAt')) { $At = $j['DefaultAt'] }
     Say $j.Warning
     if (-not $Yes -and (Read-Host "Type $($j.Confirm) to turn on the daily run at $At") -cne $j.Confirm) { Say 'Not registered.'; return }
     $root = $OwRoot.Replace("'", "''")
