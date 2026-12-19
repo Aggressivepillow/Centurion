@@ -159,6 +159,15 @@ jobs:
           if ((Run @('-Action','Task','-Job','AutoSend')) -ne 0) { throw 'Unattended AutoSend run failed with nothing approved' }
           if ((Run @('-Action','Unschedule','-Job','AutoSend')) -ne 0) { throw 'Unschedule failed' }
           if (Get-ScheduledTask -TaskName 'PrivacyGuardian-AutoSend' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'Task still registered' }
+          # Phase 2 inbox job: own task name and default time. A PR packages the latest main app, which may not have
+          # the new flag yet, so the unattended run is exercised on main builds only.
+          if ((Run @('-Action','Schedule','-Job','Inbox','-Yes')) -ne 0) { throw 'Inbox schedule failed' }
+          $task = Get-ScheduledTask -TaskName 'PrivacyGuardian-InboxAuto' -TaskPath '\'
+          $arg = $task.Actions[0].Arguments
+          if ($arg -notmatch '-Action Task -Job Inbox' -or $task.Triggers[0].StartBoundary -notmatch 'T11:15' -or $task.Principal.RunLevel -ne 'Limited') { throw "Unexpected inbox task: $arg" }
+          if ($env:GITHUB_EVENT_NAME -ne 'pull_request' -and (Run @('-Action','Task','-Job','Inbox')) -ne 0) { throw 'Unattended Inbox run failed with nothing enabled' }
+          if ((Run @('-Action','Unschedule','-Job','Inbox')) -ne 0) { throw 'Inbox unschedule failed' }
+          if (Get-ScheduledTask -TaskName 'PrivacyGuardian-InboxAuto' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'Inbox task still registered' }
           # Tampering with one payload file must stop Start/Check before anything runs.
           $victim = Join-Path $ow "versions/$env:ID/app/_internal/base_library.zip"
           if (-not (Test-Path (Join-Path $ow "versions/$env:ID/app/browser-edition.txt"))) { throw 'Release is not the browser-assist edition' }
