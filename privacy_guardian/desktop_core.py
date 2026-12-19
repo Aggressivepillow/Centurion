@@ -81,6 +81,17 @@ class DesktopCore:
         from .playwright_assist import session
         if vault.path.parent.resolve()!=self.root.resolve():raise ValueError('Vault directory mismatch')
         return session(vault,profile_id,procedure_id=procedure_id,**kwargs)
+    def one_click_form(self,vault,profile_id,procedure_id,**kwargs):
+        """Roadmap Phase 3: fill and submit a reviewed form once. Allowed only while the tracked request has not been
+        submitted (or a listing came back), so it can never resubmit by itself. Records the submission it observed."""
+        from .playwright_assist import session,SUBMITTED
+        if vault.path.parent.resolve()!=self.root.resolve():raise ValueError('Vault directory mismatch')
+        self.operations.start(procedure_id)
+        row=next(r for r in self.operations.status()['cases'] if r['procedure_id']==procedure_id)
+        if row['state'] not in ('not_started','recurrence'):raise ValueError('Already submitted; follow the tracker instead of resubmitting')
+        result=session(vault,profile_id,procedure_id=procedure_id,submit=True,**kwargs)
+        if result in SUBMITTED:self.operations.record(procedure_id,'record_submitted',attested=True,expected=row)
+        return result
     def initialize_vault(self,passphrase):
         from .first_run import status
         if status(self)!='fresh':

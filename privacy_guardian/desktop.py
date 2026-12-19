@@ -608,6 +608,7 @@ class App:
         ttk.Button(bar,text='Refresh',command=self.refresh_requests).pack(side='left',padx=4)
         browserbar=ttk.Frame(self.requests);browserbar.pack(fill='x',pady=4)
         ttk.Button(browserbar,text='Supervised form prefill',command=self.prefill_selected_form).pack(side='left',padx=4)
+        ttk.Button(browserbar,text='One-click opt-out',command=self.one_click_selected_form).pack(side='left',padx=4)
         ttk.Button(browserbar,text='Local form worksheet',command=self.show_form_worksheet).pack(side='left',padx=4)
         self.detail=tk.StringVar();ttk.Label(self.requests,textvariable=self.detail,wraplength=950).pack(anchor='w')
     def selected(self,tree):
@@ -689,6 +690,43 @@ class App:
                 messagebox.showinfo('Review in browser','Approved fields prefilled. Complete any remaining fields yourself. Click OK only when finished; this closes the temporary browser. No submission or removal is recorded.')
             result=self.core.browser_prefill(v,profile,i,email_index=email_index,approved=True,confirm=confirm,confirm_name=confirm_name if i=='pdl-sale-optout' else None,finish=finish,channel='msedge' if sys.platform=='win32' else None)
             messagebox.showinfo('Browser assistance',result+' — no automatic submission recorded.')
+        self.with_vault(run)
+    def one_click_selected_form(self):
+        """Roadmap Phase 3: one approval, then the app fills and submits the reviewed form. Any challenge hands over."""
+        from .playwright_assist import SUPPORTED,SUBMITTED,available,select_email
+        i=self.selected(self.rt);profile=self.selected(self.pt)
+        if i not in SUPPORTED or not profile:
+            return messagebox.showinfo('One-click opt-out','Select your own profile and one of: '+', '.join(SUPPORTED.values()))
+        if not available():
+            return messagebox.showinfo('One-click opt-out','This needs the browser edition of Overwatch (included in the one-folder release).')
+        def run(v):
+            values=v.get(profile)['attributes'].get('emails',[])
+            if isinstance(values,str):values=[values]
+            email_index=0
+            if isinstance(values,list) and len(values)>1:
+                choices='\n'.join(str(n+1)+'. '+select_email(v.get(profile),n) for n in range(len(values)))
+                picked=simpledialog.askinteger('Select email','Select the email for this request:\n'+choices,parent=self.w,minvalue=1,maxvalue=len(values))
+                if picked is None:return
+                email_index=picked-1
+            email=select_email(v.get(profile),email_index)
+            name_note=' and your legal name (only if the form has a single full-name field)' if i=='pdl-sale-optout' else ''
+            if not messagebox.askyesno('One-click opt-out','Open the reviewed '+SUPPORTED[i]+' form, enter '+email+name_note+' and SUBMIT it for you?\n\n'
+                    'Confirm that the current terms of this site allow it. If the page changed, needs other fields or choices, shows a CAPTCHA, '
+                    'a login or an identity check, nothing is submitted and the browser is handed to you. Pause external actions stops it.'):return
+            def handover(outcome):
+                reasons={'handed_over_challenge':'The page shows a CAPTCHA or sign-in check.','handed_over_challenge_after_click':'The site asked for a CAPTCHA or check after submitting.',
+                         'handed_over_incomplete':'The form needs more fields or choices from you.','handed_over_no_single_submit':'The submit button could not be identified safely.',
+                         'handed_over_changed_page':'The page differs from the reviewed form.'}
+                messagebox.showinfo('Your turn in the browser',reasons.get(outcome,'The app stopped.')+' Finish it yourself in the open browser if you want to, then click OK to close it. '
+                                    'If you submitted it, record that in the tracker with Record actual action.')
+            try:result=self.core.one_click_form(v,profile,i,email_index=email_index,approved=True,confirm=lambda _:True,
+                                                 confirm_name=(lambda _:True) if i=='pdl-sale-optout' else None,handover=handover,
+                                                 channel='msedge' if sys.platform=='win32' else None)
+            except ValueError as e:return messagebox.showinfo('One-click opt-out',str(e))
+            if result in SUBMITTED:
+                messagebox.showinfo('One-click opt-out','Submitted and recorded in the tracker.'+(' The site says to check your email: confirm it there.' if result=='submitted_check_email' else '')+
+                                    ' A submission is not proof of removal.')
+            self.refresh_requests()
         self.with_vault(run)
     def record(self):
         i=self.selected(self.rt);action=self.label_actions.get(self.action.get())

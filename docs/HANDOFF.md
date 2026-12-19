@@ -10,7 +10,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 - Done: encrypted vault and profiles, research catalogs (1,002 directory records plus 645 registry leads),
   jurisdiction letters for 10 places, supervised email routes (Traackr, Apollo, ZoomInfo), supervised form prefill
   for 4 brokers, opt-in scheduled discovery, backups and auto-send, automated owner UI checks, one-folder updater,
-  roadmap Phase 1 (automatic email requests).
+  roadmap Phase 1 (automatic email requests); Phase 3 (one-click forms) in review.
 - Owner progress with real data: vault and own profile created; first supervised removal (PeopleConnect suppression)
   under way. Phase 1 still needs an owner test on a Release build that includes PR #18.
 - Next work: roadmap **Phase 2** (inbox handling), after the owner reports Phase 1 works.
