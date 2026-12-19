@@ -206,9 +206,16 @@ class DeliveryLedger:
             digest=message_digest(message_id)
             rows=db.execute('SELECT id,procedure_id,state FROM delivery WHERE message_digest=? OR renewal_digest=? UNION SELECT d.id,d.procedure_id,d.state FROM delivery d JOIN followup f ON f.request_id=d.id WHERE f.message_digest=?',(digest,digest,digest)).fetchall()
             return dict(rows[0]) if len(rows)==1 else None
-    def review(self,request_id,event,*,attested=False,now=None,expected=None,vault=None):
+    INBOX_TRANSITIONS={'smtp_accepted':{'acknowledged','completion_claimed','manual_review'},
+                       'acknowledged':{'completion_claimed','manual_review'}}
+    def inbox_update(self,request_id,event,*,now=None,expected=None,vault=None):
+        """Phase 2 automatic inbox handling (owner opt-in). Only for an authenticated, correlated broker reply to an
+        initial request; a broker claim is never proof of removal. Renewals and follow-ups stay with the owner."""
+        if self.followup_used(request_id):raise ValueError('Follow-up replies need owner review')
+        return self.review(request_id,event,attested=True,now=now,expected=expected,vault=vault,transitions=self.INBOX_TRANSITIONS,automatic=True)
+    def review(self,request_id,event,*,attested=False,now=None,expected=None,vault=None,transitions=None,automatic=False):
         if attested is not True: raise ValueError('Explicit operator attestation required')
-        transitions={
+        transitions=transitions or {
             'smtp_accepted':{'acknowledged','completion_claimed','manual_review'},
             'delivery_uncertain':{'smtp_accepted','acknowledged','manual_review'},
             'reserved':{'smtp_accepted','acknowledged','manual_review'},
@@ -229,6 +236,7 @@ class DeliveryLedger:
                 active_self(vault,row['profile_id'])
             if not row or event not in transitions.get(row['state'],set()):
                 raise ValueError('Invalid review transition')
+            if automatic and row['renewal_digest']:raise ValueError('Renewal replies need owner review')
             if stamp(now)<row['updated']:raise ValueError('Stale review timestamp')
             delay=30 if event=='completion_claimed' else 14 if event in ('smtp_accepted','acknowledged') else None
             due=stamp(now+timedelta(days=delay)) if delay else None

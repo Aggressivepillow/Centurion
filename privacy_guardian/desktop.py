@@ -1654,6 +1654,7 @@ class App:
         checks=ttk.Frame(self.planning);checks.pack(fill='x',pady=4)
         ttk.Button(checks,text='Verify original listing',command=self.verify_original_listing).pack(side='left',padx=4)
         ttk.Button(checks,text='Automatic email requests',command=self.automatic_email_requests).pack(side='left',padx=4)
+        ttk.Button(checks,text='Automatic inbox handling',command=self.automatic_inbox_handling).pack(side='left',padx=4)
         ttk.Button(checks,text='Post-claim follow-ups',command=self.show_post_claim_followups).pack(side='left',padx=4)
         ttk.Button(checks,text='Profile follow-ups',command=self.show_profile_followups).pack(side='left',padx=4)
         ttk.Button(checks,text='Scheduled verification enrollment',command=self.manage_verification_enrollment).pack(side='left',padx=4)
@@ -2071,6 +2072,44 @@ class App:
                 elif not script:messagebox.showinfo('Automatic email requests','Approved. Register the daily task with deploy/windows/register-auto-send.ps1.')
             ttk.Button(row,text='Approve all',command=approve).pack(side='left',padx=4)
             ttk.Button(row,text='Cancel',command=d.destroy).pack(side='left')
+            d.grab_set();self.w.wait_window(d)
+        self.with_vault(run)
+    def automatic_inbox_handling(self):
+        """Phase 2: turn read-only automatic handling of broker replies on or off and show what it did."""
+        def run(v):
+            from . import inbox_auto
+            from .outbound import PROCEDURES
+            on=inbox_auto.enabled(self.core.root,v)
+            d=tk.Toplevel(self.w);d.title('Automatic inbox handling');d.transient(self.w)
+            ttk.Label(d,text=('On. ' if on else 'Off. ')+'When on, a daily task reads replies to your sent removal emails in your saved Gmail (read-only, at most '+
+                      str(inbox_auto.MAX_MESSAGES)+' per run). Replies Gmail confirms came from the broker are recorded in the tracker when they clearly say received, done, '
+                      'or need something. Confirmation links are opened only on a reviewed broker address. Everything unclear is left for you. A broker saying done is not proof of removal. '
+                      'Pause external actions to stop it.',wraplength=720,justify='left').pack(anchor='w',padx=10,pady=6)
+            box=tk.Text(d,width=90,height=12,wrap='word');box.pack(fill='both',expand=True,padx=10)
+            rows=inbox_auto.findings(self.core.delivery)
+            for r in rows:
+                box.insert('end',r['seen'][:16].replace('T',' ')+'  '+PROCEDURES.get(r['procedure_id'],{}).get('target',r['procedure_id'])+': '+inbox_auto.LABELS.get(r['action'],r['action'])+'\n')
+            if not rows:box.insert('end','Nothing handled yet.\n')
+            box.configure(state='disabled')
+            row=ttk.Frame(d);row.pack(fill='x',padx=10,pady=8)
+            from .one_folder import updater_script,launch_job
+            def turn_on():
+                if simpledialog.askstring('Automatic inbox handling','Type HANDLE INBOX to turn it on:',parent=d)!='HANDLE INBOX':
+                    return messagebox.showinfo('Automatic inbox handling','Not turned on.',parent=d)
+                inbox_auto.enable(self.core.root,v,confirmed=True);d.destroy()
+                script=updater_script()
+                if script and messagebox.askyesno('Automatic inbox handling','Turned on. Register the daily run now? A window opens to register it; the optional local review key must be enrolled (Maintenance).'):
+                    try:launch_job(script,'Schedule','Inbox')
+                    except Exception:messagebox.showerror('Automatic inbox handling','Could not open the scheduler window.')
+                elif not script:messagebox.showinfo('Automatic inbox handling','Turned on. Run PrivacyGuardian.exe --inbox-auto-once from a scheduled task.')
+            def turn_off():
+                inbox_auto.disable(self.core.root);d.destroy()
+                script=updater_script()
+                if script and messagebox.askyesno('Automatic inbox handling','Turned off. Also remove the daily task?'):
+                    try:launch_job(script,'Unschedule','Inbox')
+                    except Exception:messagebox.showerror('Automatic inbox handling','Could not open the scheduler window.')
+            ttk.Button(row,text='Turn off' if on else 'Turn on',command=turn_off if on else turn_on).pack(side='left',padx=4)
+            ttk.Button(row,text='Close',command=d.destroy).pack(side='left')
             d.grab_set();self.w.wait_window(d)
         self.with_vault(run)
     def revoke_standing_approvals(self):
@@ -2821,6 +2860,7 @@ def main():
     parser.add_argument('--scheduled-backup-once',action='store_true')
     parser.add_argument('--scheduled-discovery-once',action='store_true')
     parser.add_argument('--auto-send-once',action='store_true')
+    parser.add_argument('--inbox-auto-once',action='store_true')
     parser.add_argument('--owner-ui-checks',type=Path,metavar='RESULTS_JSON',help='Run the automated owner checks (Q01-Q10, E01-E11, L01-L04) against a new temporary fictional vault and write results to a new file')
     parser.add_argument('--notify',action='store_true',help='With --review-once: show a local count-only reminder when items are due')
     parser.add_argument('--runtime-evidence',type=Path)
@@ -2880,6 +2920,10 @@ def main():
     if a.auto_send_once:
         from .auto_send import run_once as auto_send_once
         if auto_send_once(a.root or Path.home()/'.privacy-guardian')['status'] not in ('ok','not_enabled'):raise SystemExit(2)
+        return
+    if a.inbox_auto_once:
+        from .inbox_auto import run_once as inbox_auto_once
+        if inbox_auto_once(a.root or Path.home()/'.privacy-guardian')['status'] not in ('ok','not_enabled'):raise SystemExit(2)
         return
     if a.scheduled_backup_once:
         from .scheduled_backup import run_once as scheduled_backup
