@@ -20,3 +20,13 @@ def launch_update(script,popen=subprocess.Popen,system_root=None):
     shell=Path(system_root or os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
     return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Update','-PauseAtEnd'],
                  creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True)
+
+JOBS=('AutoSend',)
+
+def launch_job(script,action,job,popen=subprocess.Popen,system_root=None):
+    """Open the one-folder script in its own window to register or remove a scheduled job."""
+    if action not in ('Schedule','Unschedule') or job not in JOBS:raise ValueError('Unsupported job')
+    shell=Path(system_root or os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
+    return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action',action,'-Job',job,'-PauseAtEnd'],
+                 creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True)
+

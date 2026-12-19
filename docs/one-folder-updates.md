@@ -41,6 +41,10 @@ PowerShell and `-ExecutionPolicy Bypass` for that process only.
   refused) and, for the browser edition, `--browser-smoke-test` on the new build; only then moves it into `versions\`, refreshes the root `.cmd` files and
   switches `current.txt`, keeping the previous build. Older builds are pruned.
 - **Roll back**: verifies the previous build the same way and swaps `current.txt`/`previous.txt`.
+- **Schedule / Unschedule -Job AutoSend** (opt-in, typed `REGISTER`): registers or removes the
+  daily `PrivacyGuardian-AutoSend` task (limited rights, interactive user only). The task reads
+  `current.txt` each time and runs that build's `overwatch.ps1 -Action Task`, which re-checks the
+  payload and runtime (never installs) before running `--auto-send-once`. See docs/auto-send.md.
 
 Limits: releases are not publisher-signed, so trust rests on this GitHub repository, GitHub's
 digest and HTTPS. A compromised GitHub account could publish a malicious build that passes these

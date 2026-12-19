@@ -151,6 +151,14 @@ jobs:
           [IO.File]::WriteAllText((Join-Path $ow 'previous.txt'), "000000000000`r`n", [Text.Encoding]::ASCII)
           if ((Run @('-Action','Rollback','-Yes')) -eq 0) { throw 'Mismatched previous build was accepted' }
           Remove-Item -Recurse -Force $fake; Remove-Item (Join-Path $ow 'previous.txt')
+          # Scheduled job: register, inspect, run once unattended, remove. Runs the build named in current.txt.
+          if ((Run @('-Action','Schedule','-Job','AutoSend','-Yes')) -ne 0) { throw 'Schedule failed' }
+          $task = Get-ScheduledTask -TaskName 'PrivacyGuardian-AutoSend' -TaskPath '\'
+          $arg = $task.Actions[0].Arguments
+          if ($arg -notmatch 'current\.txt' -or $arg -notmatch '-Action Task -Job AutoSend' -or $arg -notmatch '-WindowStyle Hidden' -or $task.Principal.RunLevel -ne 'Limited') { throw "Unexpected task action: $arg" }
+          if ((Run @('-Action','Task','-Job','AutoSend')) -ne 0) { throw 'Unattended AutoSend run failed with nothing approved' }
+          if ((Run @('-Action','Unschedule','-Job','AutoSend')) -ne 0) { throw 'Unschedule failed' }
+          if (Get-ScheduledTask -TaskName 'PrivacyGuardian-AutoSend' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'Task still registered' }
           # Tampering with one payload file must stop Start/Check before anything runs.
           $victim = Join-Path $ow "versions/$env:ID/app/_internal/base_library.zip"
           if (-not (Test-Path (Join-Path $ow "versions/$env:ID/app/browser-edition.txt"))) { throw 'Release is not the browser-assist edition' }

@@ -19,7 +19,10 @@ read, moved or changed here. Releases are not publisher-signed: trust rests on G
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Start', 'Update', 'Rollback', 'Check')][string]$Action = 'Start',
+    [ValidateSet('Start', 'Update', 'Rollback', 'Check', 'Schedule', 'Unschedule', 'Task')][string]$Action = 'Start',
+    # Scheduled jobs that run the active build unattended (Schedule/Unschedule/Task).
+    [ValidateSet('AutoSend')][string]$Job,
+    [ValidatePattern('^([01][0-9]|2[0-3]):[0-5][0-9]$')][string]$At = '10:15',
     [switch]$Yes,
     # Test hooks for CI: update from a local release ZIP with an explicit digest instead of GitHub.
     [string]$LocalZip,
@@ -266,6 +269,50 @@ function Invoke-Rollback {
     Say "Rolled back to build $prev. Start Overwatch again."
 }
 
+# Scheduled jobs. The task runs whichever build current.txt names, so updates need no re-registration.
+$Jobs = @{
+    'AutoSend' = @{ Task = 'PrivacyGuardian-AutoSend'; Flags = @('--auto-send-once'); Confirm = 'REGISTER'
+                    Warning = 'This SENDS REAL EMAILS from your saved Gmail: the removal requests you approved in Overwatch, at most 3 per day, each once. Pause external actions in the app to stop it at any time.'
+                    Description = 'Overwatch: daily send of owner-approved, single-use removal emails (Phase 1); pause external actions to stop' }
+}
+
+function Invoke-Schedule {
+    if (-not $Job) { throw 'Choose a job.' }
+    $j = $Jobs[$Job]
+    Say $j.Warning
+    if (-not $Yes -and (Read-Host "Type $($j.Confirm) to turn on the daily run at $At") -cne $j.Confirm) { Say 'Not registered.'; return }
+    $root = $OwRoot.Replace("'", "''")
+    $command = "`$c=(Get-Content -LiteralPath '$root\current.txt' -Raw).Trim(); if (`$c -notmatch '^[0-9a-f]{12}$') { exit 1 }; & ('$root\versions\'+`$c+'\tools\overwatch.ps1') -Action Task -Job $Job; exit `$LASTEXITCODE"
+    $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
+    $action = New-ScheduledTaskAction -Execute $shell -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command "' + $command + '"') -WorkingDirectory $OwRoot
+    $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
+    $trigger = New-ScheduledTaskTrigger -Daily -At $At
+    $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
+    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -StartWhenAvailable
+    Register-ScheduledTask -TaskName $j.Task -Action $action -Trigger @($trigger) -Principal $principal -Settings $settings -Description $j.Description -Force | Out-Null
+    Say "Turned on: $($j.Task) runs daily at $At while you are signed in. Turn it off with the same window's Unschedule action or Task Scheduler."
+}
+
+function Invoke-Unschedule {
+    if (-not $Job) { throw 'Choose a job.' }
+    $name = $Jobs[$Job].Task
+    if (Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false; Say "Turned off $name." }
+    else { Say "$name was not registered." }
+}
+
+function Invoke-Task {
+    if (-not $Job) { throw 'Choose a job.' }
+    if ((Read-Id 'current.txt') -cne (Split-Path -Leaf $VersionDir)) { throw 'Scheduled run is not using the active build.' }
+    $r = Read-Release $VersionDir
+    [void](Assert-Payload $VersionDir $r)
+    $problem = Get-RuntimeProblem
+    if ($problem) { throw "Runtime check: $problem" }
+    $exe = Join-Path $VersionDir 'app\PrivacyGuardian.exe'
+    $p = Start-Process -FilePath $exe -ArgumentList $Jobs[$Job].Flags -WorkingDirectory (Join-Path $VersionDir 'app') -PassThru
+    if (-not $p.WaitForExit(14 * 60 * 1000)) { Stop-Process -Id $p.Id -Force; throw 'Scheduled run timed out.' }
+    if ($p.ExitCode -ne 0) { throw "Scheduled run failed (exit code $($p.ExitCode))." }
+}
+
 function Exit-Overwatch([int]$Code) {
     if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }
     exit $Code
@@ -288,6 +335,9 @@ try {
         }
         'Update' { Invoke-Update }
         'Rollback' { Invoke-Rollback }
+        'Schedule' { Invoke-Schedule }
+        'Unschedule' { Invoke-Unschedule }
+        'Task' { Invoke-Task }
     }
     Exit-Overwatch 0
 } catch {

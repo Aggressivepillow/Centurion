@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from privacy_guardian.one_folder import launch_update, updater_script
+from privacy_guardian.one_folder import launch_job, launch_update, updater_script
 
 ROOT = Path(__file__).resolve().parents[1]
 ONEFOLDER = ROOT / 'deploy' / 'windows' / 'onefolder'
@@ -54,6 +54,17 @@ class UpdaterLocationTests(unittest.TestCase):
         self.assertEqual(kw['creationflags'], getattr(subprocess, 'CREATE_NEW_CONSOLE', 0))
 
 
+class JobLauncherTests(unittest.TestCase):
+    def test_only_known_jobs_and_actions(self):
+        calls = []
+        launch_job(Path('C:/OW/versions/0123456789ab/tools/overwatch.ps1'), 'Schedule', 'AutoSend',
+                   popen=lambda args, **kw: calls.append(args), system_root='C:/Windows')
+        self.assertEqual(calls[0][-5:], ['-Action', 'Schedule', '-Job', 'AutoSend', '-PauseAtEnd'])
+        for action, job in (('Task', 'AutoSend'), ('Schedule', 'Other'), ('Update', 'AutoSend')):
+            with self.assertRaises(ValueError):
+                launch_job(Path('x.ps1'), action, job, popen=lambda *a, **k: self.fail())
+
+
 class OneFolderScriptContractTests(unittest.TestCase):
     """Static guards: the PowerShell flow is exercised on Windows by windows-release.yml."""
 
@@ -80,6 +91,16 @@ class OneFolderScriptContractTests(unittest.TestCase):
         body = self.ps.split('function Exit-Overwatch', 1)[1]
         self.assertNotRegex(body.split('\n', 4)[-1], r'(?m)^\s*exit \d')
         self.assertIn("if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }", self.ps)
+
+    def test_scheduled_send_needs_typed_consent_and_follows_current_build(self):
+        self.assertIn("[ValidateSet('AutoSend')][string]$Job", self.ps)
+        self.assertIn("Confirm = 'REGISTER'", self.ps)
+        self.assertIn('SENDS REAL EMAILS', self.ps)
+        self.assertIn("Flags = @('--auto-send-once')", self.ps)
+        self.assertIn("throw 'Scheduled run is not using the active build.'", self.ps)
+        task = self.ps.split('function Invoke-Task', 1)[1].split('function ', 1)[0]
+        self.assertLess(task.index('Assert-Payload'), task.index('Start-Process'))
+        self.assertNotIn('Install-Runtime', task)
 
     def test_browser_edition_self_test_runs_when_present(self):
         self.assertIn("if (Test-Path -LiteralPath (Join-Path $Dir 'app\\browser-edition.txt')) { $modes += '--browser-smoke-test' }", self.ps)

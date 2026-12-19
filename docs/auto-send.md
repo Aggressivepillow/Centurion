@@ -12,9 +12,13 @@ Added December 16, 2026 at the owner's explicit request. I advised against it, a
 
 **When a scheduled run sends:** at most 3 per run, and only when every check passes at that moment: external actions are running, there is no recovery or migration block, the profile is an active self profile, the procedure was reviewed within 90 days, no request was already sent, the saved Gmail mailbox revision is unchanged, and the freshly built message matches the approved digest exactly. Any profile edit, mailbox change or procedure text change means the message differs, so it is not sent and the approval is dropped. A transport failure is recorded as delivery uncertain and never retried.
 
-**Needs:** the optional OS-protected local review key, an enrolled saved Gmail mailbox (Mailbox authorization) and `deploy/windows/register-auto-send.ps1`.
+**Proactive requests (Phase 1, added December 19, 2026 at the owner's request):** Removal plan > Automatic email requests lists the initial request for every reviewed email route (currently Traackr, Apollo and ZoomInfo) that has not been sent for the chosen self profile, without waiting for a discovery finding. You see every exact message, then type `SEND AUTOMATICALLY` to grant one approval per message. These approvals follow the same rules as above (digest-pinned, single use, 30-day expiry, at most 3 per run, ledger duplicate guard, Pause stops them). Brokers without a reviewed email route are never emailed automatically.
 
-**Stop it:** Removal plan > Revoke standing approvals, pause external actions, revoke the local review key, or unregister the `PrivacyGuardian-AutoSend` task.
+**Needs:** the optional OS-protected local review key, an enrolled saved Gmail mailbox (Mailbox authorization) and a scheduled task. In the one-folder app, the dialog offers to register it for you (`overwatch.ps1 -Action Schedule -Job AutoSend`, typed `REGISTER`). That task always runs the build named in `current.txt`, so updates and rollbacks carry over, and it refuses to run if the payload fails its manifest check. Outside the one-folder app use `deploy/windows/register-auto-send.ps1`.
+
+**Gmail sign-in expiry:** if your Google OAuth client is in "Testing" publishing status, Google expires its refresh tokens after 7 days. A scheduled run then cannot send and records nothing as sent; sign in again under Mailbox authorization. See Google's OAuth 2.0 documentation on refresh token expiration.
+
+**Stop it:** Removal plan > Revoke standing approvals, pause external actions, revoke the local review key, or unregister the `PrivacyGuardian-AutoSend` task (one-folder: `overwatch.ps1 -Action Unschedule -Job AutoSend`).
 
 **After a send:** a count-only reminder appears. SMTP acceptance is not removal. Review replies and record outcomes as usual.
 

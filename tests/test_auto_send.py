@@ -98,3 +98,54 @@ class AutoSendTests(unittest.TestCase):
 
 if __name__=='__main__':
     unittest.main()
+
+
+class InitialRequestApprovalTests(AutoSendTests):
+    """Phase 1: proactive initial requests to every reviewed email route, still single-use and digest-pinned."""
+    def grant_all(self):
+        rows=auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i)
+        auto_send.grant_initial(self.root,self.v,self.c.delivery,self.store,self.i,{r['procedure_id']:r['digest'] for r in rows},confirmed=True,now=self.now)
+        return rows
+
+    def test_candidates_cover_unused_reviewed_routes(self):
+        rows=auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i)
+        from privacy_guardian.outbound import PROCEDURES
+        self.assertEqual([r['procedure_id'] for r in rows],sorted(PROCEDURES))
+        for r in rows:self.assertEqual(str(r['message']['To']),PROCEDURES[r['procedure_id']]['recipient'])
+
+    def test_sends_each_previewed_message_once_within_cap(self):
+        rows=self.grant_all()
+        self.assertNotIn(b'Fictional Auto Person',(self.root/auto_send.APPROVALS).read_bytes())
+        r=self.run_auto()
+        self.assertEqual(r['sent'],min(len(rows),auto_send.MAX_PER_RUN))
+        byto={str(r['message']['To']):r['message'] for r in rows}
+        for call in self.sent:
+            m=call[3];self.assertEqual(m.get_content().replace('\r\n','\n'),byto[str(m['To'])].get_content().replace('\r\n','\n'))
+        self.run_auto();self.run_auto()
+        self.assertEqual(len(self.sent),len(rows))
+        self.assertEqual(sorted(x['procedure_id'] for x in self.c.delivery.list()),sorted(r['procedure_id'] for r in rows))
+        # Already used routes are no longer offered and nothing is sent twice.
+        self.assertEqual(auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i),[])
+        self.assertEqual(self.run_auto()['sent'],0);self.assertEqual(len(self.sent),len(rows))
+
+    def test_stale_preview_or_unknown_route_refused(self):
+        rows=auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i)
+        with self.assertRaises(ValueError):
+            auto_send.grant_initial(self.root,self.v,self.c.delivery,self.store,self.i,{rows[0]['procedure_id']:'0'*64},confirmed=True)
+        with self.assertRaises(ValueError):
+            auto_send.grant_initial(self.root,self.v,self.c.delivery,self.store,self.i,{'not-a-route':rows[0]['digest']},confirmed=True)
+        with self.assertRaises(ValueError):
+            auto_send.grant_initial(self.root,self.v,self.c.delivery,self.store,self.i,{r['procedure_id']:r['digest'] for r in rows})
+        self.assertFalse((self.root/auto_send.APPROVALS).exists())
+
+    def test_mailbox_change_drops_initial_approvals(self):
+        self.grant_all()
+        rev,data=self.store.read('gmail')
+        self.store.write('gmail',dict(data,mailbox='other@example.invalid'),expected=rev)
+        self.assertEqual(self.run_auto()['sent'],0);self.assertEqual(self.sent,[])
+        self.assertEqual(auto_send.pending(self.root,self.v),[])
+
+    def test_revoke_all_clears_initial_approvals(self):
+        self.grant_all()
+        auto_send.revoke(self.root,self.v,confirmed=True)
+        self.assertEqual(self.run_auto()['sent'],0);self.assertEqual(self.sent,[])
