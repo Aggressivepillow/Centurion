@@ -1,0 +1,40 @@
+# Monthly re-checks (roadmap Phase 4, opt-in, off by default)
+
+Added December 19, 2026 under the owner's "Build all 5 phases" decision (docs/ROADMAP.md). Code:
+`privacy_guardian/recheck.py`; tests: `tests/test_recheck.py`; UI: Removal plan > **Monthly re-checks**.
+
+## What it does
+A daily scheduled run (`PrivacyGuardian-Recheck`, default 12:15) finds every recorded listing (Exposure review) of an
+active self profile whose broker has a mapped reviewed route and where a request was made:
+- email route: the request for that listing was accepted, acknowledged or claimed complete;
+- form route: the mapped form is tracked as submitted, acknowledged or claimed complete.
+
+Each listing is checked once every 30 days (counted from the request, then from the last check), at most 10 per run,
+5 seconds apart, using the existing one-shot HEAD probe (`listing_probe`): the exact recorded URL on the broker's own
+domain, no redirects, no page body, no retries. The result is stored as a hint:
+
+| HTTP status | Hint |
+|---|---|
+| 404 or 410 | Still gone (page not found) |
+| 2xx | May be back: check it |
+| anything else, or no answer | Could not tell |
+
+## What it does not do
+It never records presence or absence in the exposure ledger and never reopens a request by itself: a status code is not
+proof (many sites answer 200 for a "not found" page, or block automated requests). When a listing may be back the owner
+gets a count-only notification, opens the listing from the dialog, and clicks **It's back** only after seeing themself
+on the page. That records the owner's observation (`present`, which becomes `observed_recurrence` after an earlier
+absence) and, if the request was claimed complete, moves it to `recurrence`: the form tracker via `record_recurrence`,
+or the email ledger via the attested `recurrence` review. From there the Phase 3 one-click form can submit again, or the
+existing supervised email renewal (docs/recurrence-renewal.md) can send one repeat request.
+
+## Turning it on and off
+**Turn on** needs the typed phrase `RECHECK MONTHLY`, then offers to register the daily task
+(`overwatch.ps1 -Action Schedule -Job Recheck`, typed `REGISTER`). **Turn off** removes the setting and offers to remove
+the task. Pause external actions stops it. The setting is authenticated with a key derived from the vault key.
+Unattended runs need the optional local review key, which itself expires after 30 days and must be renewed in
+Maintenance (this applies to every scheduled job).
+
+## What is stored
+`listing_rechecks` in `delivery.db` (optional table): exposure id, time, hint and HTTP status. No URLs, names or page
+content. `recheck-status.json` and the notification hold counts only.

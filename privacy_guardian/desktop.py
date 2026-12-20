@@ -1693,6 +1693,7 @@ class App:
         ttk.Button(checks,text='Verify original listing',command=self.verify_original_listing).pack(side='left',padx=4)
         ttk.Button(checks,text='Automatic email requests',command=self.automatic_email_requests).pack(side='left',padx=4)
         ttk.Button(checks,text='Automatic inbox handling',command=self.automatic_inbox_handling).pack(side='left',padx=4)
+        ttk.Button(checks,text='Monthly re-checks',command=self.monthly_rechecks).pack(side='left',padx=4)
         ttk.Button(checks,text='Post-claim follow-ups',command=self.show_post_claim_followups).pack(side='left',padx=4)
         ttk.Button(checks,text='Profile follow-ups',command=self.show_profile_followups).pack(side='left',padx=4)
         ttk.Button(checks,text='Scheduled verification enrollment',command=self.manage_verification_enrollment).pack(side='left',padx=4)
@@ -2148,6 +2149,58 @@ class App:
                     except Exception:messagebox.showerror('Automatic inbox handling','Could not open the scheduler window.')
             ttk.Button(row,text='Turn off' if on else 'Turn on',command=turn_off if on else turn_on).pack(side='left',padx=4)
             ttk.Button(row,text='Close',command=d.destroy).pack(side='left')
+    def monthly_rechecks(self):
+        """Phase 4: turn monthly listing re-checks on or off, see the hints, and confirm a listing that came back."""
+        def run(v):
+            from . import recheck
+            from .exposure import ExposureLedger
+            on=recheck.enabled(self.core.root,v)
+            rows=recheck.listings(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations)
+            d=tk.Toplevel(self.w);d.title('Monthly re-checks');d.transient(self.w)
+            ttk.Label(d,text=('On. ' if on else 'Off. ')+'When on, a daily task checks each listing you asked a broker to remove, once every 30 days and at most '+
+                      str(recheck.MAX_PER_RUN)+' per day, with one status request to the exact page. It only notifies you: a status code is not proof. '
+                      'If a listing may be back, open it, and click "It\'s back" only if you really see yourself there; that reopens the request.',wraplength=720,justify='left').pack(anchor='w',padx=10,pady=6)
+            tree=ttk.Treeview(d,columns=('broker','request','checked','result'),show='headings',height=10)
+            for c,t,w in (('broker','Broker',180),('request','Request',150),('checked','Last check',150),('result','Result',230)):
+                tree.heading(c,text=t);tree.column(c,width=w)
+            for r in rows:
+                tree.insert('','end',iid=r['exposure_id'],values=(r['broker'],r['request_state'].replace('_',' '),(r['last_checked'] or 'not yet')[:16].replace('T',' '),
+                            recheck.LABELS.get(r['last_result'],'Due' if r['due'] else 'Not due yet')))
+            tree.pack(fill='both',expand=True,padx=10)
+            if not rows:ttk.Label(d,text='No listings qualify yet: record where you were found (Exposure review) and send or submit the request first.').pack(anchor='w',padx=10)
+            bar=ttk.Frame(d);bar.pack(fill='x',padx=10,pady=8)
+            from .one_folder import updater_script,launch_job
+            def open_listing():
+                sel=tree.selection()
+                if not sel:return
+                try:url=ExposureLedger(self.core.root/'exposures.vault',v.key).target(v,sel[0])
+                except Exception as e:return messagebox.showerror('Monthly re-checks',str(e),parent=d)
+                if messagebox.askyesno('Open listing','Open the recorded listing page in your browser?',parent=d):
+                    import webbrowser;webbrowser.open(url)
+            def back():
+                sel=tree.selection()
+                if not sel or not messagebox.askyesno("It's back",'Confirm that you looked at the page yourself and it shows you again. This reopens the request.',parent=d):return
+                try:r=recheck.confirm_back(self.core.root,v,self.core,sel[0],confirmed=True)
+                except (ValueError,KeyError) as e:return messagebox.showerror('Monthly re-checks',str(e),parent=d)
+                messagebox.showinfo('Monthly re-checks','Recorded. '+('The request is reopened: use One-click opt-out or the email renewal again.' if r['request_reopened'] else 'The request was not marked complete yet, so it stays open as it is.'),parent=d)
+            def turn_on():
+                if simpledialog.askstring('Monthly re-checks','Type RECHECK MONTHLY to turn it on:',parent=d)!='RECHECK MONTHLY':
+                    return messagebox.showinfo('Monthly re-checks','Not turned on.',parent=d)
+                recheck.enable(self.core.root,v,confirmed=True);d.destroy()
+                script=updater_script()
+                if script and messagebox.askyesno('Monthly re-checks','Turned on. Register the daily task now? A window opens to register it; the optional local review key must be enrolled (Maintenance).'):
+                    try:launch_job(script,'Schedule','Recheck')
+                    except Exception:messagebox.showerror('Monthly re-checks','Could not open the scheduler window.')
+            def turn_off():
+                recheck.disable(self.core.root);d.destroy()
+                script=updater_script()
+                if script and messagebox.askyesno('Monthly re-checks','Turned off. Also remove the daily task?'):
+                    try:launch_job(script,'Unschedule','Recheck')
+                    except Exception:messagebox.showerror('Monthly re-checks','Could not open the scheduler window.')
+            ttk.Button(bar,text='Open listing',command=open_listing).pack(side='left',padx=4)
+            ttk.Button(bar,text="It's back",command=back).pack(side='left',padx=4)
+            ttk.Button(bar,text='Turn off' if on else 'Turn on',command=turn_off if on else turn_on).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=d.destroy).pack(side='left')
             d.grab_set();self.w.wait_window(d)
         self.with_vault(run)
     def revoke_standing_approvals(self):
@@ -2899,6 +2952,7 @@ def main():
     parser.add_argument('--scheduled-discovery-once',action='store_true')
     parser.add_argument('--auto-send-once',action='store_true')
     parser.add_argument('--inbox-auto-once',action='store_true')
+    parser.add_argument('--recheck-once',action='store_true')
     parser.add_argument('--owner-ui-checks',type=Path,metavar='RESULTS_JSON',help='Run the automated owner checks (Q01-Q10, E01-E11, L01-L04) against a new temporary fictional vault and write results to a new file')
     parser.add_argument('--notify',action='store_true',help='With --review-once: show a local count-only reminder when items are due')
     parser.add_argument('--runtime-evidence',type=Path)
@@ -2962,6 +3016,10 @@ def main():
     if a.inbox_auto_once:
         from .inbox_auto import run_once as inbox_auto_once
         if inbox_auto_once(a.root or Path.home()/'.privacy-guardian')['status'] not in ('ok','not_enabled'):raise SystemExit(2)
+        return
+    if a.recheck_once:
+        from .recheck import run_once as recheck_once
+        if recheck_once(a.root or Path.home()/'.privacy-guardian')['status'] not in ('ok','not_enabled'):raise SystemExit(2)
         return
     if a.scheduled_backup_once:
         from .scheduled_backup import run_once as scheduled_backup
