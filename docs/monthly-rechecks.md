@@ -28,6 +28,10 @@ absence) and, if the request was claimed complete, moves it to `recurrence`: the
 or the email ledger via the attested `recurrence` review. From there the Phase 3 one-click form can submit again, or the
 existing supervised email renewal (docs/recurrence-renewal.md) can send one repeat request.
 
+The dashboard and monthly list use the same active requests. A newer observation of presence or
+explicit absence clears the return alert. Inconclusive observations leave it open. The original
+check stays in the history, and a later check can raise a new alert.
+
 ## Turning it on and off
 **Turn on** needs the typed phrase `RECHECK MONTHLY`, then offers to register the daily task
 (`overwatch.ps1 -Action Schedule -Job Recheck`, typed `REGISTER`). **Turn off** removes the setting and offers to remove

@@ -21,7 +21,11 @@ submitted. Then the app:
    - the form does not have exactly one visible submit control inside it;
    - the page, form target or profile changed, or Pause external actions was turned on.
 4. Otherwise clicks the single submit control once, waits for the result and checks again. A challenge after the
-   click is handed over and **not** recorded. Otherwise it records `record_submitted` in the Removal tracker and says
+   click is handed over and **not** recorded. Recording requires one successful main-page POST to the checked form action, no redirect,
+   no remaining email field, and an explicit receipt or email verification prompt without failure wording.
+   Timeouts, blank pages, ambiguous messages and JavaScript-only responses require owner review.
+   Check the page and email before retrying because a request may have reached the broker.
+   On a clear receipt the app records submission in the Removal tracker and says
    whether the site asked to check email (email confirmation stays with the owner, or Phase 2 inbox handling when a
    reviewed confirmation route exists).
 

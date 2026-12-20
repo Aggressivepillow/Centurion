@@ -67,6 +67,12 @@ class OneClickFormTests(unittest.TestCase):
         self.assertEqual(self.state(),'submitted');self.assertEqual(self.handed,[])
         with self.assertRaises(ValueError):self.click(Server(target('atdata-optout')))  # never resubmits by itself
 
+    def test_rejection_after_post_is_never_recorded(self):
+        s=Server(target('atdata-optout'),after='<p>Submission failed. Please try again.</p>')
+        self.assertEqual(self.click(s),'handed_over_unconfirmed')
+        self.assertEqual(len(s.posts),1);self.assertEqual(self.state(),'not_started')
+        self.assertEqual(self.handed,['handed_over_unconfirmed'])
+
     def test_check_email_page_is_reported(self):
         s=Server(target('atdata-optout'),after='<p>We have sent you an email. Please verify your email to finish.</p>')
         self.assertEqual(self.click(s),'submitted_check_email');self.assertEqual(self.state(),'submitted')

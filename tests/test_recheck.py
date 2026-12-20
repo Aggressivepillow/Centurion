@@ -61,6 +61,22 @@ class RecheckTests(unittest.TestCase):
         self.assertTrue(r['request_reopened']);self.assertEqual(self.c.delivery.list()[0]['state'],'recurrence')
         with self.assertRaises(ValueError):recheck.confirm_back(self.root,self.v,self.c,self.e)
 
+    def test_only_unresolved_hints_appear_on_dashboard(self):
+        from privacy_guardian import automation_dashboard as dash
+        def alerts(day):
+            return [r for r in dash.waiting(self.root,self.v,self.c,now=self.later(day),backend=Fake)
+                    if 'may be back' in r['what']]
+        self.status=200;self.run_at(31)
+        self.assertEqual(len(alerts(31)),1)
+        self.ledger.record(self.v,self.e,'uncertain',attested=True,now=self.later(32))
+        self.assertEqual(len(alerts(32)),1)
+        self.ledger.record(self.v,self.e,'explicit_absence',attested=True,now=self.later(33))
+        self.assertEqual(alerts(33),[])
+        self.assertEqual(self.run_at(62)['checked'],1)
+        self.assertEqual(len(alerts(62)),1)
+        recheck.confirm_back(self.root,self.v,self.c,self.e,confirmed=True,now=self.later(63))
+        self.assertEqual(alerts(63),[])
+
     def test_other_statuses_are_unknown(self):
         for status in (403,301,None,500):
             with self.subTest(status=status):

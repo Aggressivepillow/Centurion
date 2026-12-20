@@ -145,6 +145,26 @@ class InitialRequestApprovalTests(AutoSendTests):
         self.assertEqual(self.run_auto()['sent'],0);self.assertEqual(self.sent,[])
         self.assertEqual(auto_send.pending(self.root,self.v),[])
 
+    def test_dashboard_uses_only_pending_approvals(self):
+        from privacy_guardian import automation_dashboard as dash
+        def row(now):return dash.ran(self.root,vault=self.v,now=now)[0]
+        self.grant_all()
+        self.assertTrue(row(self.now)['on'])
+        self.assertFalse(row(self.now+auto_send.LIFETIME)['on'])
+        auto_send.revoke(self.root,self.v,confirmed=True)
+        self.store.disconnect('gmail')
+        s=dash.summary(self.root,self.v,self.c,now=self.now,backend=Fake)
+        self.assertFalse(s['ran'][0]['on']);self.assertFalse(s['ran'][0]['late'])
+        self.assertEqual(s['waiting'],[])
+
+    def test_consumed_approvals_keep_history_without_enabling_sends(self):
+        from privacy_guardian import automation_dashboard as dash
+        self.grant_all()
+        self.assertGreater(self.run_auto()['sent'],0)
+        job=dash.ran(self.root,vault=self.v,now=self.now+timedelta(days=5))[0]
+        self.assertFalse(job['on']);self.assertFalse(job['late'])
+        self.assertIn('sent',job['result'])
+
     def test_revoke_all_clears_initial_approvals(self):
         self.grant_all()
         auto_send.revoke(self.root,self.v,confirmed=True)

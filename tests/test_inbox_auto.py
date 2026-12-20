@@ -158,5 +158,10 @@ class InboxAutoTests(unittest.TestCase):
         msgs=[self.message('Thanks for writing. '+'x'*n) for n in range(inbox_auto.MAX_MESSAGES+3)]
         r=self.handle(msgs)
         self.assertEqual(r['checked'],inbox_auto.MAX_MESSAGES)
+        second=self.handle(msgs)
+        self.assertEqual((second['checked'],second['already_seen']),(3,inbox_auto.MAX_MESSAGES))
+        self.assertEqual(self.handle(msgs)['checked'],0)
+        with self.c.delivery.connect() as db:
+            self.assertEqual(db.execute('SELECT count(*) FROM inbox_findings').fetchone()[0],len(msgs))
 
 if __name__=='__main__':unittest.main()

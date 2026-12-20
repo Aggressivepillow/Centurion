@@ -64,7 +64,8 @@ class DashboardTests(unittest.TestCase):
             db.execute('CREATE TABLE listing_rechecks(id INTEGER PRIMARY KEY, exposure_id TEXT NOT NULL, checked TEXT NOT NULL, result TEXT NOT NULL, http_status INTEGER)')
             db.execute("INSERT INTO listing_rechecks(exposure_id,checked,result,http_status) VALUES ('e1','t','still_gone',404),('e1','t2','may_be_back',200),('e2','t','still_gone',404)")
         w=self.whats()
-        self.assertIn('1 broker reply needs you',w);self.assertIn('1 listing may be back',w);self.assertIn('1 email request need review',w)
+        self.assertIn('1 broker reply needs you',w);self.assertNotIn('1 listing may be back',w)  # orphaned hint has no actionable listing
+        self.assertIn('1 email request need review',w)
 
     def test_due_list_is_sorted_and_marks_overdue(self):
         self.c.operations.start('atdata-optout');self.c.operations.record('atdata-optout','record_submitted',attested=True)
@@ -76,6 +77,22 @@ class DashboardTests(unittest.TestCase):
         self.assertIn('AtData',{r['who'] for r in rows})
 
 class DashboardUiTests(unittest.TestCase):
+    def test_close_cancels_pending_layout_and_poll(self):
+        from privacy_guardian import desktop
+        try:window=tk.Tk()
+        except tk.TclError as e:raise unittest.SkipTest('No Tk display: '+str(e))
+        with tempfile.TemporaryDirectory() as root:
+            try:
+                app=desktop.App(window,DesktopCore(Path(root)))
+                app.schedule_fit()
+                pending=set(window.tk.call('after','info'))
+                self.assertIn(app._poll_id,pending);self.assertIn(app._fit_id,pending)
+                layouts={token for token in pending if 'initial_layout' in str(window.tk.call('after','info',token))}
+                self.assertTrue(layouts)
+                owned=layouts|{app._poll_id,app._fit_id}
+            finally:window.destroy()
+            self.assertFalse(owned.intersection(window.tk.call('after','info')))
+
     def test_dashboard_window_opens_with_three_lists(self):
         from privacy_guardian import desktop
         try:window=tk.Tk()
