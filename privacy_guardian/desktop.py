@@ -546,13 +546,42 @@ class App:
             progress=self.tree(overview,[('Area',155),('Tracked metric',260),('Count',70),('Local total',90),('Interpretation',460)])
             tree=self.tree(actions,[('Priority',100),('Issue',330),('Count',70),('Suggested next action',530)])
             detail=self.tree(counts,[('Category',280),('Metric',580),('Count',100)])
+            from .profile_progress import progress as build_progress,draw
+            activity=ttk.Frame(notebook);by_broker=ttk.Frame(notebook);timeline=ttk.Frame(notebook)
+            notebook.add(activity,text='90-day activity');notebook.add(by_broker,text='Brokers and deadlines');notebook.add(timeline,text='Timeline')
+            scope=tk.StringVar()
+            ttk.Label(activity,textvariable=scope,wraplength=930).pack(anchor='w',padx=10,pady=4)
+            chart=tk.Canvas(activity,height=208,bg='#24252d',highlightthickness=0)
+            chart.pack(fill='x',padx=10)
+            ttk.Label(activity,text='Events per 15 days, grouped by start date (UTC). Zero means no matching retained events. Claims include provider and adult reports.',wraplength=950).pack(anchor='w',padx=10,pady=5)
+            chart_data=[None]
+            chart.bind('<Configure>',lambda e:draw(chart,chart_data[0]))
+            ttk.Label(by_broker,text='Next local review, earliest first. A completion claim is separate from a listing observation.').pack(anchor='w',padx=6,pady=4)
+            broker_rows=self.tree(by_broker,[('Review date',155),('Broker',260),('Source',155),('Current status',365)])
+            events=self.tree(timeline,[('UTC',160),('Broker',250),('Source',175),('Activity',360)])
             def clear():
+                chart_data[0]=None;draw(chart,None);scope.set('')
+                broker_rows.delete(*broker_rows.get_children());events.delete(*events.get_children())
                 for panel,value in metrics:panel.configure(text='Unavailable');value.set('—')
                 for t in (tree,detail,progress):t.delete(*t.get_children())
+            from .consent_overview import status as consent_status
+            permission=[None]
             def refresh():
                 clear()
                 try:
+                    permission[0]=consent_status(v,profile)
                     data=snapshot(self.core.root,v,self.core.registry,self.core.delivery,profile)
+                    report=build_progress(self.core,v,profile)
+                    chart_data[0]=report;draw(chart,report)
+                    scope.set(report['scope']+(' Earlier events omitted: '+str(report['omitted']) if report['omitted'] else ''))
+                    for when,domain,kind,state in report['brokers']:
+                        due=when[:10] if when else 'Unscheduled'
+                        if when and when[:10]<=report['today']:due+=' (due)'
+                        broker_rows.insert('','end',values=(due,domain,kind,state))
+                    for at,domain,kind,state in report['events']:
+                        events.insert('','end',values=(at[:16].replace('T',' '),domain,kind.replace('_',' '),state.replace('_',' ')))
+                    if not report['events']:events.insert('','end',values=('','','','No activity recorded in this period'))
+                    if not report['brokers']:broker_rows.insert('','end',values=('','','','No current cases available'))
                     header.set(data['headline']+' • '+data['as_of'])
                     for (panel,value),item in zip(metrics,data['metrics']):
                         panel.configure(text=item['label']);value.set(str(item['value']))
@@ -570,6 +599,18 @@ class App:
             bar=ttk.Frame(dialog);bar.pack(fill='x',padx=10,pady=6)
             ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
             ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
+            def check_permission():
+                nonlocal timer
+                timer=None
+                try:current=consent_status(v,profile)
+                except Exception:current=None
+                if current is None or current!=permission[0]:
+                    clear();header.set('Permissions changed. Refresh to check access.')
+                timer=dialog.after(30000,check_permission)
+            def cancel(event):
+                if event.widget is dialog and timer is not None:dialog.after_cancel(timer)
+            timer=dialog.after(30000,check_permission)
+            dialog.bind('<Destroy>',cancel,add='+')
             dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)
         self.with_vault(show)
     def clear_report(self):
@@ -2517,7 +2558,7 @@ class App:
                 if not messagebox.askyesno('Withdraw local permission','Withdraw '+('both history and case permissions' if scope=='history_and_cases' else 'case permission only')+' for this selected adult? Stored encrypted records remain, but the withdrawn scopes cannot be read or updated until new consent is recorded. No provider records change.',parent=dialog):return
                 try:consent.withdraw(v,i,scope,expected=indexed[i],confirmed=True);refresh()
                 except Exception:messagebox.showerror('Consent overview','Withdrawal rejected; refresh and verify the selected profile.',parent=dialog)
-            def select_profile():
+            def select_profile(open_dashboard=False):
                 i=self.selected(tree)
                 if not i:return
                 try:
@@ -2526,8 +2567,10 @@ class App:
                     if not self.pt.exists(i):raise ValueError('Unavailable')
                     self.pt.selection_set(i);self.pt.see(i)
                     dialog.destroy()
+                    if open_dashboard:self.selected_profile_report()
                 except Exception:messagebox.showerror('Consent overview','Profile changed; refresh.',parent=dialog)
             bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
+            ttk.Button(bar,text='Selected person report',command=lambda:select_profile(True)).pack(side='left',padx=4)
             ttk.Button(bar,text='Select in identity vault',command=select_profile).pack(side='left',padx=4)
             ttk.Button(bar,text='Withdraw history + cases',command=lambda:withdraw('history_and_cases')).pack(side='left',padx=4)
             ttk.Button(bar,text='Withdraw cases only',command=lambda:withdraw('cases_only')).pack(side='left',padx=4)
