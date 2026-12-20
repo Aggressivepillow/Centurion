@@ -13,7 +13,7 @@ broker's terms; follow arbitrary links from emails or pages; send real data from
 |---|---|---|---|
 | 1 | Scheduled automatic email requests | Merged to `main` Dec 19, 2026; awaiting owner test on a Release build | PR #18, docs/auto-send.md |
 | 2 | Inbox handling and reviewed confirmation links | Merged to `main` Dec 19, 2026; awaiting owner test | PR #20, docs/inbox-automation.md |
-| 3 | One-click forms for the 4 prefill brokers | PR open (#21), see docs/HANDOFF.md "Open work at handoff" | PR #21, docs/one-click-forms.md |
+| 3 | One-click forms for the 4 prefill brokers | Merged to `main` Dec 19, 2026 | PR #21, docs/one-click-forms.md |
 | 4 | Monthly re-checks | Conflicts resolved Dec 19, 2026; awaiting CI and merge | PR #22, docs/monthly-rechecks.md |
 | 5 | Single dashboard | PR open (#23), see docs/HANDOFF.md "Open work at handoff" | PR #23, docs/automation-dashboard.md |
 
@@ -39,7 +39,7 @@ Goal: read broker replies automatically and keep the tracker current.
 - Acceptance: synthetic mailbox fixtures for each class, spoofed-sender and lookalike-host tests, pause stops it,
   no message bodies or PII in logs, new doc `docs/inbox-automation.md`.
 
-## Phase 3: one-click forms for the 4 prefill brokers
+## Phase 3: one-click forms for the 4 prefill brokers (built, see docs/one-click-forms.md)
 Goal: one click fills **and submits** the reviewed form for the four procedures in `playwright_assist.SUPPORTED`:
 Epsilon DMS, People Data Labs sale/sharing opt-out, PeopleConnect suppression and AtData opt-out
 (see docs/desktop-browser.md, docs/browser-prefill-expansion.md, docs/atdata-prefill.md).

@@ -1,4 +1,6 @@
-"""Supervised opt-out form prefill. No automated submission or CAPTCHA interaction."""
+"""Supervised opt-out form prefill and, since roadmap Phase 3 (owner-approved December 19, 2026), opt-in one-click
+submission for the same reviewed forms. Never touches a CAPTCHA, login, identity or code check: those hand the visible
+browser to the owner."""
 from urllib.parse import urlsplit
 from .browser_assist import reviewed_url
 from importlib.util import find_spec
@@ -105,8 +107,57 @@ def prefill_name(page,expected,name,*,confirm,guard=None):
     field.fill(name,timeout=5000)
     return True
 
-def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,confirm_name=None,today=None,procedure_id=PROCEDURE,finish=None,channel=None,playwright_factory=None):
+# Phase 3: one-click submission. Detection is conservative: any sign of a challenge stops before the click.
+CHALLENGE=('iframe[src*="recaptcha"], iframe[src*="hcaptcha"], iframe[src*="challenges.cloudflare.com"], iframe[src*="arkoselabs"], '
+           '.g-recaptcha, .h-captcha, .cf-turnstile, [data-sitekey], input[type="password"], input[autocomplete="one-time-code"]')
+# Inspect the email field's own form: native validity (required fields, checkboxes, selects the owner must choose)
+# and the submit controls that belong to it (including buttons outside it that name it with form=).
+SUBMIT_INFO="""el => {
+    const form = el.form;
+    if (!form) return null;
+    const visible = e => !!(e.offsetWidth || e.offsetHeight || e.getClientRects().length) && getComputedStyle(e).visibility !== 'hidden';
+    const submits = Array.from(form.elements).filter(e =>
+        (e.tagName === 'BUTTON' && (e.getAttribute('type') || 'submit').toLowerCase() === 'submit') ||
+        (e.tagName === 'INPUT' && ['submit', 'image'].includes((e.type || '').toLowerCase())));
+    const shown = submits.filter(e => visible(e) && !e.disabled);
+    return {valid: form.checkValidity(), submits: submits.length, shown: shown.length};
+}"""
+SUBMIT_CONTROL='xpath=ancestor::form[1]//*[(self::button and (not(@type) or translate(@type,"SUBMIT","submit")="submit")) or (self::input and (translate(@type,"SUBMIT","submit")="submit" or translate(@type,"IMAGE","image")="image"))]'
+AFTER_SUBMIT_EMAIL=('check your email','check your inbox','verify your email','confirm your email','verification email','we sent','we have sent','we\'ve sent')
+SUBMITTED=('submitted','submitted_check_email')
+
+def challenge_present(page):
+    try:return page.locator(CHALLENGE).count()>0
+    except Exception:return True  # cannot tell: treat as a challenge
+
+def submit_form(page,expected,*,guard=None):
+    """Click the reviewed form's single submit control after prefill. Returns an outcome; outcomes other than
+    SUBMITTED mean nothing was clicked (or the site raised a challenge) and the owner takes over."""
+    field=page.locator('input[type="email"]:visible')
+    if field.count()!=1 or not field.input_value() or not same_page(page.url,expected) or not safe_field_form(field,expected):
+        return 'handed_over_changed_page'
+    if challenge_present(page):return 'handed_over_challenge'
+    try:info=field.evaluate(SUBMIT_INFO,timeout=5000)
+    except Exception:info=None
+    if not isinstance(info,dict):return 'handed_over_changed_page'
+    if info.get('valid') is not True:return 'handed_over_incomplete'
+    if info.get('submits')!=1 or info.get('shown')!=1:return 'handed_over_no_single_submit'
+    button=field.locator(SUBMIT_CONTROL)
+    if button.count()!=1:return 'handed_over_no_single_submit'
+    if guard is not None:guard()
+    if not same_page(page.url,expected) or challenge_present(page) or not safe_field_form(field,expected):return 'handed_over_changed_page'
+    button.click(timeout=10000)
+    try:page.wait_for_load_state('domcontentloaded',timeout=30000)
+    except Exception:pass
+    page.wait_for_timeout(2000)
+    if challenge_present(page):return 'handed_over_challenge_after_click'
+    try:text=' '.join(page.locator('body').inner_text(timeout=5000).casefold().split())[:20000]
+    except Exception:text=''
+    return 'submitted_check_email' if any(x in text for x in AFTER_SUBMIT_EMAIL) else 'submitted'
+
+def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,confirm_name=None,today=None,procedure_id=PROCEDURE,finish=None,channel=None,playwright_factory=None,submit=False,handover=None):
     if approved is not True or not callable(confirm): raise ValueError('Explicit browser session and disclosure approval required')
+    if submit and not callable(handover):raise ValueError('A hand-over callback is required for one-click submission')
     vault.require_external_actions()
     url=target(procedure_id,today)
     profile=vault.get(profile_id)
@@ -141,6 +192,10 @@ def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,confirm
                 result=prefill(page,url,email,confirmed=True,guard=guard)
                 if name is not None and prefill_name(page,url,name,confirm=confirm_name,guard=guard):
                     result='prefilled_email_and_name_not_submitted'
+                if submit:
+                    outcome=submit_form(page,url,guard=guard)
+                    if outcome not in SUBMITTED:handover(outcome)  # visible browser stays open until the owner is done
+                    return outcome
                 if finish is not None:finish()
                 else:
                     print('Approved fields entered into the reviewed form. Complete any remaining fields, review, submit and verify yourself. No submission has been recorded.')
