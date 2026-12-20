@@ -79,7 +79,8 @@ def waiting(root,vault,core,*,now=None,backend=None,jobs=None):
     with core.delivery.connect() as db:
         tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if 'inbox_findings' in tables:
-            n=db.execute("SELECT count(*) FROM inbox_findings WHERE action LIKE 'owner_%' AND seen>=?",((now-timedelta(days=30)).isoformat(),)).fetchone()[0]
+            from .inbox_auto import pending_reviews
+            n=len(pending_reviews(core.delivery,vault))
             if n:rows.append((str(n)+' broker repl'+('y needs' if n==1 else 'ies need')+' you','Unclear, unverified or confirmation replies','Removal plan > Automatic inbox handling'))
     if 'listing_rechecks' in tables:
         from .recheck import listings

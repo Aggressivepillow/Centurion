@@ -477,6 +477,11 @@ class App:
                 if not data['due']:due.insert('','end',values=('Nothing due','','',''))
             bar=ttk.Frame(d);bar.pack(fill='x',padx=10,pady=6)
             ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
+            def go(action):
+                d.destroy()
+                action()
+            for title,action in [('Inbox queue',self.automatic_inbox_handling),('Returning listings',self.monthly_rechecks),('Due follow-ups',self.show_review_queue)]:
+                ttk.Button(bar,text=title,command=lambda fn=action:go(fn)).pack(side='left',padx=4)
             ttk.Button(bar,text='Close',command=d.destroy).pack(side='left',padx=4)
             refresh();d.grab_set();self.w.wait_window(d)
         self.with_vault(show)
@@ -2170,10 +2175,29 @@ class App:
                       str(inbox_auto.MAX_MESSAGES)+' per run). Replies Gmail confirms came from the broker are recorded in the tracker when they clearly say received, done, '
                       'or need something. Confirmation links are opened only on a reviewed broker address. Everything unclear is left for you. A broker saying done is not proof of removal. '
                       'Pause external actions to stop it.',wraplength=720,justify='left').pack(anchor='w',padx=10,pady=6)
-            box=tk.Text(d,width=90,height=12,wrap='word');box.pack(fill='both',expand=True,padx=10)
-            rows=inbox_auto.findings(self.core.delivery)
+            ttk.Label(d,text='Waiting for your review',font=('Segoe UI',12,'bold')).pack(anchor='w',padx=10)
+            queue=self.tree(d,[('Received UTC',155),('Broker',240),('Review needed',420)])
+            pending={}
+            def refresh_queue():
+                pending.clear();queue.delete(*queue.get_children())
+                for item in inbox_auto.pending_reviews(self.core.delivery,v):
+                    label=PROCEDURES.get(item['procedure_id'],{}).get('sender_domain','Unknown')
+                    key=queue.insert('','end',values=(item['seen'][:16],label,inbox_auto.LABELS.get(item['action'],'Review reply')))
+                    pending[key]=item
+            def reviewed():
+                item=pending.get(self.selected(queue))
+                if not item:return
+                if not messagebox.askyesno('Finish local review','Have you reviewed this reply in the original mailbox? This clears only the reminder. It does not follow a link, send email or change a removal claim.',parent=d):return
+                try:inbox_auto.mark_reviewed(self.core.delivery,v,item,confirmed=True)
+                except ValueError:messagebox.showinfo('Review changed','Refresh and check this reply again.',parent=d)
+                refresh_queue()
+            refresh_queue()
+            ttk.Button(d,text='Mark selected reply reviewed',command=reviewed).pack(anchor='w',padx=10)
+            ttk.Label(d,text='Recent inbox activity').pack(anchor='w',padx=10)
+            box=tk.Text(d,width=90,height=6,wrap='word');box.pack(fill='both',expand=True,padx=10)
+            rows=inbox_auto.findings(self.core.delivery,vault=v)
             for r in rows:
-                box.insert('end',r['seen'][:16].replace('T',' ')+'  '+PROCEDURES.get(r['procedure_id'],{}).get('target',r['procedure_id'])+': '+inbox_auto.LABELS.get(r['action'],r['action'])+'\n')
+                box.insert('end',r['seen'][:16].replace('T',' ')+'  '+PROCEDURES.get(r['procedure_id'],{}).get('target',r['procedure_id'])+': '+('Reviewed' if r['action'].startswith('reviewed_') else inbox_auto.LABELS.get(r['action'],'Check reply'))+'\n')
             if not rows:box.insert('end','Nothing handled yet.\n')
             box.configure(state='disabled')
             row=ttk.Frame(d);row.pack(fill='x',padx=10,pady=8)
@@ -2195,6 +2219,8 @@ class App:
                     except Exception:messagebox.showerror('Automatic inbox handling','Could not open the scheduler window.')
             ttk.Button(row,text='Turn off' if on else 'Turn on',command=turn_off if on else turn_on).pack(side='left',padx=4)
             ttk.Button(row,text='Close',command=d.destroy).pack(side='left')
+            d.grab_set();self.w.wait_window(d)
+        self.with_vault(run)
     def monthly_rechecks(self):
         """Phase 4: turn monthly listing re-checks on or off, see the hints, and confirm a listing that came back."""
         def run(v):
@@ -2981,6 +3007,8 @@ class App:
         outbound=self.core.outbound_due()
         self.notice.set(('EXTERNAL ACTIONS PAUSED • ' if self.core.is_paused() else '')+f'{len(due)} manual follow-up(s) • {len(outbound)} email review(s) due • {len(self.records)} research candidates')
         signature=tuple((x['procedure_id'],x['due']) for x in due)+tuple((x['id'],x['state'],x['next_review']) for x in outbound)
+        from datetime import date
+        if signature:signature=(date.today(),*signature)
         if signature and signature!=self.due_signature:self.w.bell()
         self.due_signature=signature
     def poll(self):

@@ -40,7 +40,7 @@ EVENTS={'possible_acknowledgment':'acknowledged','possible_completion_claim':'co
         'information_requested':'manual_review','possible_denial':'manual_review'}
 LABELS={'recorded_acknowledged':'Broker acknowledged (recorded)','recorded_completion_claimed':'Broker says done (recorded, not proof)',
         'recorded_manual_review':'Broker needs something from you','link_opened':'Confirmation link opened',
-        'owner_unauthenticated':'Could not confirm sender: check it yourself','owner_confirmation':'Confirmation needed: open it yourself',
+        'owner_unauthenticated':'Could not confirm sender: check it yourself','owner_confirmation':'Confirmation needed. Verify the original message independently',
         'owner_unclear':'Unclear reply: read it yourself','owner_state':'Reply needs your review','owner_link':'Link not opened: check it yourself'}
 
 def _key(vault_key,info):
@@ -115,10 +115,28 @@ def _table(ledger):
     with ledger.connect() as db:
         db.execute('CREATE TABLE IF NOT EXISTS inbox_findings(key TEXT PRIMARY KEY, request_id TEXT NOT NULL REFERENCES delivery(id), category TEXT NOT NULL, authenticated INTEGER NOT NULL, action TEXT NOT NULL, seen TEXT NOT NULL)')
 
-def findings(ledger,limit=50):
+def findings(ledger,limit=50,*,vault=None):
     with ledger.connect() as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inbox_findings'").fetchone():return []
-        return [dict(r) for r in db.execute('SELECT f.request_id,d.procedure_id,f.category,f.authenticated,f.action,f.seen FROM inbox_findings f JOIN delivery d ON d.id=f.request_id ORDER BY f.seen DESC,f.rowid DESC LIMIT ?',(limit,))]
+        active=set(vault.active_self_ids()) if vault is not None else None
+        rows=db.execute('SELECT d.profile_id,f.request_id,d.procedure_id,f.category,f.authenticated,f.action,f.seen FROM inbox_findings f JOIN delivery d ON d.id=f.request_id ORDER BY f.seen DESC,f.rowid DESC LIMIT ?',(limit,))
+        return [{k:r[k] for k in r.keys() if k!='profile_id'} for r in rows if active is None or r['profile_id'] in active]
+
+def pending_reviews(ledger,vault):
+    # Keep every unreviewed item visible even after it ages out of the recent activity list.
+    active=set(vault.active_self_ids())
+    with ledger.connect() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inbox_findings'").fetchone():return []
+        return [dict(r) for r in db.execute(
+            "SELECT f.key,f.seen,f.action,d.profile_id,d.procedure_id FROM inbox_findings f JOIN delivery d ON d.id=f.request_id "
+            "WHERE f.action GLOB 'owner_*' ORDER BY f.seen,f.rowid") if r['profile_id'] in active]
+
+def mark_reviewed(ledger,vault,item,*,confirmed=False):
+    if confirmed is not True or item not in pending_reviews(ledger,vault):raise ValueError('Refresh the inbox queue')
+    with ledger.connect() as db:
+        changed=db.execute("UPDATE inbox_findings SET action='reviewed_'||action WHERE key=? AND action=? AND seen=?",
+                           (item['key'],item['action'],item['seen']))
+        if changed.rowcount!=1:raise ValueError('Reply changed during review')
 
 def _fetch(connection,uid):
     from .reply_detail import MAX_MESSAGE
@@ -147,6 +165,9 @@ def _handle(root,vault,ledger,raw,request_id,links_left,opener,now):
     if category=='confirmation_requested':
         host,path=procedure.get('confirmation_host'),procedure.get('confirmation_path')
         if not host or not path:return category,True,'owner_confirmation',0
+        from .outbound import procedure as reviewed_procedure
+        try:reviewed_procedure(row['procedure_id'],now.date())
+        except ValueError:return category,True,'owner_link',0
         rule=MailPolicy(procedure['recipient'],host,path)
         allowed=[u for u in _links(message) if rule.permits(u)]
         if len(allowed)!=1 or links_left<1:return category,True,'owner_link',0
