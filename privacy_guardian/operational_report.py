@@ -11,7 +11,7 @@ from .outbound import PROCEDURES as EMAILS
 from .planning import ROUTES
 from .review_queue import queue
 from .controls import paused
-from .playwright_assist import SUPPORTED
+from .playwright_assist import PREFILL as SUPPORTED
 
 EXPOSURE_STATES=('observed_present','observed_recurrence','operator_observed_absent','identity_review_required','review_required','authorization_unavailable')
 EMAIL_STATES=('reserved','followup_reserved','smtp_accepted','delivery_uncertain','acknowledged','completion_claimed','manual_review','recurrence','authorization_unavailable')

@@ -15,10 +15,11 @@ class OperationalTests(unittest.TestCase):
         self.id='lexisnexis-marketing'
         self.now=datetime(2026,12,13,tzinfo=timezone.utc)
     def test_catalog(self):
-        self.assertEqual(len(self.op.catalog(date(2026,12,13))),26)
+        self.assertEqual(len(self.op.catalog(date(2026,12,13))),46)
         self.assertEqual(sum(x['review_status']=='current' for x in self.op.catalog(date(2026,12,13))),12)
         self.assertEqual(sum(x['review_status']=='current' for x in self.op.catalog(date(2026,12,14))),25)
-        self.assertTrue(all(x['review_status']=='current' for x in self.op.catalog(date(2026,12,15))))
+        self.assertEqual(sum(x['review_status']=='current' for x in self.op.catalog(date(2026,12,15))),26)
+        self.assertTrue(all(x['review_status']=='current' for x in self.op.catalog(date(2026,12,20))))
         self.assertTrue(all(x['review_status']=='revalidation_required' for x in self.op.catalog(date(2027,4,1))))
     def test_attestation_and_idempotence(self):
         self.op.start(self.id,self.now)

@@ -19,6 +19,11 @@ MANUAL={
     'pdl-sale-optout':'Select your actual state or territory and required acknowledgments yourself. If the form separates first and last name, enter those accurately yourself.',
 }
 
+from .expanded_routes import ASSISTED
+for _pid in ASSISTED:
+    FIELDS[_pid]=('email',)
+    MANUAL[_pid]='Review the exact form and purpose. Complete all other fields, confirmation and submission yourself.'
+
 def prepare(root,vault,profile_id,procedure_id,*,confirmed=False,email_index=0,today=None):
     if confirmed is not True:raise ValueError('Explicit local display approval required')
     if Path(root).resolve()!=vault.path.parent.resolve():raise ValueError('Data directory mismatch')

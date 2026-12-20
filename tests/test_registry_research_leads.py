@@ -32,7 +32,9 @@ class RegistryResearchLeadTests(unittest.TestCase):
     def test_import_adds_both_and_is_idempotent(self):
         r=Registry(self.root/'r.db');r.seed()
         first=import_research(r)
-        self.assertEqual([s['license'] for s in first['sources']],['CC BY 4.0','MIT'])
+        self.assertEqual([s['license'] for s in first['sources']],['CC BY 4.0','MIT','Mixed research notices'])
+        self.assertGreaterEqual(first['coverage']['known'],2000)
+        self.assertGreater(first['sources'][2]['added'],350)
         self.assertGreater(first['sources'][1]['added'],600)
         self.assertEqual(first['coverage']['live_integrations'],0)
         self.assertEqual(first['mode'],'unverified_research_only')

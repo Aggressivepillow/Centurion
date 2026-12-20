@@ -8,9 +8,10 @@ DATA=Path(__file__).parent/'data'
 SOURCE=DATA/'research_candidates.json'
 # Second, additive source: registry-derived leads whose hosts are not in SOURCE. Names, hosts and provenance only.
 REGISTRY_SOURCE=DATA/'research_candidates_registries.json'
-SOURCES=(SOURCE,REGISTRY_SOURCE)
+ADDITIONAL_SOURCE=DATA/'research_candidates_additional.json'
+SOURCES=(SOURCE,REGISTRY_SOURCE,ADDITIONAL_SOURCE)
 # Each bundled source must carry its licence and, where the licence requires it, the notice text.
-LICENSES={'CC BY 4.0':('license_url',),'MIT':('license_url','license_text')}
+LICENSES={'Mixed research notices':('license_url','license_text'),'CC BY 4.0':('license_url',),'MIT':('license_url','license_text')}
 COLUMNS=['name','domain','category']
 
 def load(path=SOURCE):
@@ -20,7 +21,7 @@ def load(path=SOURCE):
         raise ValueError('Unexpected directory metadata')
     if any(not isinstance(obj.get(k),str) or not obj[k].strip() for k in LICENSES[license_name]):
         raise ValueError('Licence attribution missing')
-    if license_name=='MIT' and 'Permission is hereby granted' not in obj['license_text']:
+    if license_name in ('MIT','Mixed research notices') and 'Permission is hereby granted' not in obj['license_text']:
         raise ValueError('MIT notice text missing')
     rows=obj['rows']
     if not isinstance(rows,list) or len(rows)>10000: raise ValueError('Unexpected directory size')
@@ -34,7 +35,7 @@ def load(path=SOURCE):
         records.append(item)
     return obj,records
 
-def import_research(registry,path=SOURCE,extra=(REGISTRY_SOURCE,)):
+def import_research(registry,path=SOURCE,extra=SOURCES[1:]):
     """Import the primary directory, then each additive source, as unverified research candidates only."""
     known={(b.name.casefold().replace(' ',''),b.domain.removeprefix('www.')) for b in registry.list()}
     hosts={b.domain.removeprefix('www.') for b in registry.list()}

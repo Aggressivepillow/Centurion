@@ -63,6 +63,14 @@ Goal: one screen showing what ran, what waits on the owner, and what is due next
 - No invented "privacy score" or deletion percentage; unknown is shown as unknown.
 - Acceptance: Tk layout/accessibility tests under xvfb, dark theme only.
 
-## After the five phases (ideas, not approved)
+## Follow-on work approved December 20, 2026
+
+6. Windows release validation. PRs #25 and #26 merged at 3f94265. Synthetic validation only.
+7. [Coverage expansion](coverage-expansion.md). Added 481 research entries, 47 individually supervised email choices and 21 supervised form options.
+8. Owner review queue, confirmation handling and follow-up reminders.
+9. Per-profile history graphs, progress and deadlines.
+10. Family consent and individual case reports.
+
+## Longer-term ideas
 More reviewed email routes and form adapters from the research catalogs, per-jurisdiction letters for more places
 (`laws.py`), friends' profiles (each with recorded consent).

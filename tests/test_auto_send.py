@@ -110,7 +110,11 @@ class InitialRequestApprovalTests(AutoSendTests):
     def test_candidates_cover_unused_reviewed_routes(self):
         rows=auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i)
         from privacy_guardian.outbound import PROCEDURES
-        self.assertEqual([r['procedure_id'] for r in rows],sorted(PROCEDURES))
+        from privacy_guardian.expanded_routes import EMAILS
+        self.assertEqual([r['procedure_id'] for r in rows],sorted(set(PROCEDURES)-set(EMAILS)))
+        self.assertEqual(len(rows),3)
+        for pid in EMAILS:
+            with self.assertRaises(ValueError):auto_send._initial_message(self.v,self.store,self.i,pid,None)
         for r in rows:self.assertEqual(str(r['message']['To']),PROCEDURES[r['procedure_id']]['recipient'])
 
     def test_sends_each_previewed_message_once_within_cap(self):

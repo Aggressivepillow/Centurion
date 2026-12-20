@@ -24,9 +24,15 @@ class OperationalReportTests(unittest.TestCase):
         self.assertEqual(r['coverage']['current_documented_email_procedures'],3)
         self.assertFalse((self.root/'exposures.vault').exists())
         self.assertEqual(self.report(now=self.now+timedelta(days=1))['coverage']['current_documented_form_procedures'],25)
-        self.assertEqual(self.report(now=self.now+timedelta(days=91))['coverage']['current_documented_form_procedures'],14)
-        self.assertEqual(self.report(now=self.now+timedelta(days=92))['coverage']['current_documented_form_procedures'],1)
-        self.assertEqual(self.report(now=self.now+timedelta(days=93))['coverage']['current_documented_form_procedures'],0)
+        self.assertEqual(self.report(now=self.now+timedelta(days=91))['coverage']['current_documented_form_procedures'],34)
+        self.assertEqual(self.report(now=self.now+timedelta(days=92))['coverage']['current_documented_form_procedures'],21)
+        self.assertEqual(self.report(now=self.now+timedelta(days=93))['coverage']['current_documented_form_procedures'],20)
+    def test_expanded_coverage_and_expiry(self):
+        c=self.report(now=self.now+timedelta(days=7))['coverage']
+        self.assertEqual(c['current_documented_email_procedures'],50)
+        self.assertEqual(c['current_browser_prefill_procedures'],25)
+        self.assertEqual(self.report(now=self.now+timedelta(days=98))['coverage']['current_documented_form_procedures'],0)
+
     def test_claim_and_absence_separate(self):
         l=self.c.exposure_ledger(self.v)
         e=l.add(self.v,self.i,self.c.broker('apollo'),'https://apollo.io/fictional',self.attrs,attested=True,now=self.now)

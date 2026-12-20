@@ -76,18 +76,19 @@ def _context(root,vault,registry,delivery,operations,store,exposure_id,today):
     return row,data,msg
 
 def _initial_message(vault,store,profile_id,procedure_id,today):
-    from .outbound import build_request
+    from .outbound import build_request,EXPANDED_EMAILS
+    if procedure_id in EXPANDED_EMAILS:raise ValueError('Supervised request only')
     saved=store.read('gmail')
     if saved is None:raise ValueError('Enroll a saved Gmail mailbox first')
     return build_request(vault,profile_id,procedure_id,saved[1]['mailbox'],today=today)
 
 def initial_candidates(root,vault,delivery,store,profile_id,*,today=None):
     """Reviewed email procedures with no request yet for this self profile, with exact messages."""
-    from .outbound import PROCEDURES,procedure
+    from .outbound import PROCEDURES,procedure,EXPANDED_EMAILS
     used={r['procedure_id'] for r in delivery.list() if r['profile_id']==profile_id}
     rows=[]
     for pid in sorted(PROCEDURES):
-        if pid in used:continue
+        if pid in used or pid in EXPANDED_EMAILS:continue
         try:procedure(pid,today)
         except ValueError:continue  # needs revalidation: never pre-approve a stale route
         msg=_initial_message(vault,store,profile_id,pid,today)
