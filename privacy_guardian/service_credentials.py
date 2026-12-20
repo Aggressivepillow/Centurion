@@ -105,6 +105,19 @@ def load(root,*,now=None,backend=None):
     require_running(root)
     return key
 
+def status(root,*,now=None,backend=None):
+    """Whether unattended jobs can unlock the vault, and when the local review key expires (for reminders only)."""
+    if not available(root):return {'enrolled':False,'valid':False,'expires':None}
+    backend=backend if backend is not None else select_backend()
+    try:
+        data=json.loads(backend.unprotect(_credential(_root(root)/NAME),context(_root(root))))
+        expires=datetime.fromisoformat(data['expires']).isoformat()
+    except Exception:
+        return {'enrolled':True,'valid':False,'expires':None}
+    try:load(root,now=now,backend=backend);valid=True
+    except Exception:valid=False
+    return {'enrolled':True,'valid':valid,'expires':expires}
+
 def revoke(root,*,confirmed=False,backend=None):
     if confirmed is not True:raise ValueError('Explicit revocation required')
     root=_root(root);p=root/NAME
