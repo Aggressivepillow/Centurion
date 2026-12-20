@@ -1,0 +1,163 @@
+"""Opt-in monthly re-checks of listings after a removal request (Phase 4 of the owner's December 19, 2026 plan).
+
+Off by default. When on, a daily scheduled run looks at recorded listings (exposures) of active self profiles whose
+broker has a mapped reviewed route and where a request was made (email request accepted, acknowledged or claimed
+complete; or the mapped form tracked as submitted, acknowledged or claimed complete). Each listing is checked at most
+once every 30 days, at most MAX_PER_RUN per run, with the existing one-shot HTTPS HEAD probe (listing_probe: exact
+recorded URL on the broker's own domain, no redirects, no body, no retries).
+
+The result is only a hint and is stored as such: 404/410 -> "still gone", 2xx -> "may be back", anything else ->
+"unknown". Nothing is recorded in the exposure ledger or tracker automatically, because a status code is not proof of
+presence or absence. When a listing may be back the owner is notified (counts only), opens the listing, and if it is
+really back clicks "It's back": that records the owner's observation and reopens the request (tracker `recurrence`),
+so the Phase 3 one-click form or the supervised email renewal can be used again. Pause external actions stops it.
+Stored per check: exposure id, time, hint and HTTP status. No URLs, names or page content.
+"""
+import hashlib
+import hmac
+import json
+import os
+import tempfile
+import time
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
+from cryptography.hazmat.primitives import hashes
+from cryptography.hazmat.primitives.kdf.hkdf import HKDF
+
+SETTINGS='recheck.json'
+STATUS='recheck-status.json'
+INTERVAL=timedelta(days=30)
+MAX_PER_RUN=10
+GAP_SECONDS=5
+EMAIL_STATES=('smtp_accepted','acknowledged','completion_claimed')
+FORM_STATES=('submitted','acknowledged','completion_claimed')
+HINTS={'not_found_status_hint':'still_gone','reachable_status_only':'may_be_back'}
+LABELS={'still_gone':'Still gone (page not found)','may_be_back':'May be back: check it','unknown':'Could not tell'}
+
+def _mac(key,data):
+    k=HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=b'PG-RECHECK-1').derive(key)
+    return hmac.new(k,json.dumps(data,sort_keys=True).encode(),hashlib.sha256).hexdigest()
+
+def _atomic(root,name,data):
+    fd,tmp=tempfile.mkstemp(prefix='rc-',suffix='.tmp',dir=root)
+    try:
+        with os.fdopen(fd,'w',encoding='utf-8') as f:json.dump(data,f)
+        os.replace(tmp,Path(root)/name)
+    finally:Path(tmp).unlink(missing_ok=True)
+
+def enable(root,vault,*,confirmed=False,now=None):
+    if confirmed is not True:raise ValueError('Explicit owner consent required')
+    data={'enabled':True,'granted':(now or datetime.now(timezone.utc)).isoformat()}
+    _atomic(root,SETTINGS,{'format':'PG-RECHECK-1','settings':data,'mac':_mac(vault.key,data)})
+
+def disable(root):(Path(root)/SETTINGS).unlink(missing_ok=True)
+
+def enabled(root,vault):
+    p=Path(root)/SETTINGS
+    if p.is_symlink() or not p.is_file() or p.stat().st_size>4096:return False
+    try:data=json.loads(p.read_text(encoding='utf-8'))
+    except (ValueError,UnicodeError):return False
+    s=data.get('settings') if isinstance(data,dict) else None
+    return (isinstance(s,dict) and data.get('format')=='PG-RECHECK-1' and s.get('enabled') is True
+            and hmac.compare_digest(str(data.get('mac','')),_mac(vault.key,s)))
+
+def _table(delivery):
+    with delivery.connect() as db:
+        db.execute('CREATE TABLE IF NOT EXISTS listing_rechecks(id INTEGER PRIMARY KEY, exposure_id TEXT NOT NULL, checked TEXT NOT NULL, result TEXT NOT NULL, http_status INTEGER)')
+
+def _last(delivery):
+    with delivery.connect() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='listing_rechecks'").fetchone():return {}
+        rows=db.execute('SELECT exposure_id,checked,result,http_status FROM listing_rechecks r WHERE id=(SELECT max(id) FROM listing_rechecks WHERE exposure_id=r.exposure_id)')
+        return {r['exposure_id']:dict(r) for r in rows}
+
+def _request(i,broker,delivery,operations):
+    """The request made for this listing, as (kind, procedure_id, request_id or None, state, updated), or None."""
+    from .planning import ROUTES
+    route=ROUTES.get(broker.domain)
+    if not route:return None
+    kind,pid=route
+    if kind=='email':
+        row=next((r for r in delivery.list() if r.get('exposure_id')==i and r['procedure_id']==pid and r['state'] in EMAIL_STATES),None)
+        return (kind,pid,row['id'],row['state'],row['updated']) if row else None
+    case=next((c for c in operations.status()['cases'] if c['procedure_id']==pid and c['state'] in FORM_STATES),None)
+    return (kind,pid,None,case['state'],case['updated']) if case else None
+
+def listings(root,vault,registry,delivery,operations,*,now=None):
+    """Every listing that qualifies for re-checks, with its last hint and whether it is due."""
+    from .exposure import ExposureLedger
+    from .removal import stamp
+    root=Path(root)
+    if not (root/'exposures.vault').is_file():return []
+    now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    ledger=ExposureLedger(root/'exposures.vault',vault.key);brokers={b.id:b for b in registry.list()};last=_last(delivery)
+    out=[]
+    for row in ledger.list(vault,now):
+        if row['state']=='authorization_unavailable' or row['broker_id'] not in brokers:continue
+        broker=brokers[row['broker_id']];req=_request(row['id'],broker,delivery,operations)
+        if not req:continue
+        prior=last.get(row['id'])
+        base=prior['checked'] if prior else req[4]
+        out.append({'exposure_id':row['id'],'broker':broker.name,'kind':req[0],'procedure_id':req[1],'request_id':req[2],'request_state':req[3],
+                    'last_checked':prior['checked'] if prior else None,'last_result':prior['result'] if prior else None,
+                    'due':base<=stamp(now-INTERVAL)})
+    return out
+
+def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=None):
+    from .controls import require_running
+    from .desktop_core import DesktopCore
+    from .listing_probe import probe
+    from .removal import stamp
+    root=Path(root);now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    require_running(root)
+    core=DesktopCore(root);_table(core.delivery)
+    due=[x for x in listings(root,vault,core.registry,core.delivery,core.operations,now=now) if x['due']]
+    result={'checked':0,'still_gone':0,'may_be_back':0,'unknown':0,'waiting':max(0,len(due)-MAX_PER_RUN)}
+    for n,item in enumerate(due[:MAX_PER_RUN]):
+        if n:sleep(GAP_SECONDS)
+        require_running(root)
+        try:r=probe(root,vault,core.registry,core.delivery,item['exposure_id'],confirmed=True,transport=transport,today=today)
+        except ValueError:r={'classification':'error','http_status':None}
+        hint=HINTS.get(r['classification'],'unknown')
+        with core.delivery.connect() as db:
+            db.execute('INSERT INTO listing_rechecks(exposure_id,checked,result,http_status) VALUES (?,?,?,?)',(item['exposure_id'],stamp(now),hint,r.get('http_status')))
+        result['checked']+=1;result[hint]+=1
+    return result
+
+def confirm_back(root,vault,core,exposure_id,*,confirmed=False,now=None):
+    """The owner saw the listing again: record that observation and reopen the request in the tracker."""
+    from .exposure import ExposureLedger
+    if confirmed is not True:raise ValueError('Owner observation required')
+    item=next((x for x in listings(root,vault,core.registry,core.delivery,core.operations,now=now) if x['exposure_id']==exposure_id),None)
+    if item is None:raise ValueError('Listing is not tracked for re-checks')
+    state=ExposureLedger(Path(root)/'exposures.vault',vault.key).record(vault,exposure_id,'present',attested=True,now=now)
+    reopened=False
+    if item['request_state']=='completion_claimed':
+        if item['kind']=='form':core.operations.record(item['procedure_id'],'record_recurrence',attested=True,now=now)
+        else:core.delivery.review(item['request_id'],'recurrence',attested=True,now=now,vault=vault)
+        reopened=True
+    return {'exposure_state':state,'request_reopened':reopened}
+
+def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezone.utc),sleep=time.sleep,show=None):
+    root=Path(root).resolve();now=clock()
+    status={'format':'PG-RECHECK-STATUS-1','checked_at':now.isoformat(),'status':'unavailable'}
+    try:
+        if not (root/SETTINGS).is_file():status['status']='not_enabled'
+        else:
+            from .service_credentials import load
+            from .vault import Vault
+            vault=Vault(root/'identity.vault',load(root,now=now,backend=backend))
+            if not enabled(root,vault):status['status']='not_enabled'
+            else:
+                status.update(run_with_vault(root,vault,transport=transport,now=now,sleep=sleep),status='ok')
+                if status['may_be_back']:
+                    if show is None:
+                        from .review_notify import show_window as show
+                    try:show('Monthly re-check: '+str(status['may_be_back'])+' listing(s) may be back. Open Removal plan > Monthly re-checks, '
+                             'look at each one and click "It\'s back" only if you really see yourself there.')
+                    except Exception:pass
+    except Exception:
+        status['status']='unavailable'
+    try:_atomic(root,STATUS,status)
+    except OSError:pass
+    return status
