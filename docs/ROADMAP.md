@@ -12,7 +12,7 @@ broker's terms; follow arbitrary links from emails or pages; send real data from
 | Phase | What | Status | PR / doc |
 |---|---|---|---|
 | 1 | Scheduled automatic email requests | Merged to `main` Dec 19, 2026; awaiting owner test on a Release build | PR #18, docs/auto-send.md |
-| 2 | Inbox handling and reviewed confirmation links | Not started | - |
+| 2 | Inbox handling and reviewed confirmation links | Merged to `main` Dec 19, 2026; awaiting owner test on a Release build | PR #20, docs/inbox-automation.md |
 | 3 | One-click forms for the 4 prefill brokers | Not started | - |
 | 4 | Monthly re-checks | In review (PR open Dec 19, 2026) | PR #22, docs/monthly-rechecks.md |
 | 5 | Single dashboard | Not started | - |
@@ -28,7 +28,7 @@ AutoSend`) sends at most 3 per run from the owner's enrolled Gmail. Code: `priva
 Tests: `tests/test_auto_send.py`, `tests/test_batch_review_ui.py`, `tests/test_one_folder.py`.
 Known limit: a Google OAuth client in "Testing" status expires refresh tokens after 7 days.
 
-## Phase 2: inbox handling
+## Phase 2: inbox handling (built, see docs/inbox-automation.md)
 Goal: read broker replies automatically and keep the tracker current.
 - Poll the enrolled mailbox read-only on a schedule (reuse `mail_watch.py`, `inbox_review.py`, `mail_transport.py`).
 - Classify replies to sent requests into done / needs info / refused / unknown (start from `replies.py`,

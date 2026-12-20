@@ -21,7 +21,7 @@ read, moved or changed here. Releases are not publisher-signed: trust rests on G
 param(
     [ValidateSet('Start', 'Update', 'Rollback', 'Check', 'Schedule', 'Unschedule', 'Task')][string]$Action = 'Start',
     # Scheduled jobs that run the active build unattended (Schedule/Unschedule/Task).
-    [ValidateSet('AutoSend', 'Recheck')][string]$Job,
+    [ValidateSet('AutoSend', 'Inbox', 'Recheck')][string]$Job,
     [ValidatePattern('^([01][0-9]|2[0-3]):[0-5][0-9]$')][string]$At = '10:15',
     [switch]$Yes,
     # Test hooks for CI: update from a local release ZIP with an explicit digest instead of GitHub.
@@ -275,6 +275,9 @@ $Jobs = @{
     'AutoSend' = @{ Task = 'PrivacyGuardian-AutoSend'; Flags = @('--auto-send-once'); Confirm = 'REGISTER'
                     Warning = 'This SENDS REAL EMAILS from your saved Gmail: the removal requests you approved in Overwatch, at most 3 per day, each once. Pause external actions in the app to stop it at any time.'
                     Description = 'Overwatch: daily send of owner-approved, single-use removal emails (Phase 1); pause external actions to stop' }
+    'Inbox'    = @{ Task = 'PrivacyGuardian-InboxAuto'; Flags = @('--inbox-auto-once'); Confirm = 'REGISTER'; DefaultAt = '11:15'
+                    Warning = 'This READS broker replies in your saved Gmail (read-only), records clear ones in the tracker and opens only reviewed confirmation links. Everything else is left for you. Pause external actions in the app to stop it at any time.'
+                    Description = 'Overwatch: daily read-only handling of broker replies (Phase 2); pause external actions to stop' }
     'Recheck'  = @{ Task = 'PrivacyGuardian-Recheck'; Flags = @('--recheck-once'); Confirm = 'REGISTER'; DefaultAt = '12:15'
                     Warning = 'This checks, once a month per listing, whether broker pages you were removed from answer again (one status request each, at most 10 per day). It only notifies you. Pause external actions in the app to stop it at any time.'
                     Description = 'Overwatch: monthly per-listing re-check after removal requests (Phase 4); notifies only; pause external actions to stop' }
