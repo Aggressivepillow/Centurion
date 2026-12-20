@@ -12,10 +12,10 @@ broker's terms; follow arbitrary links from emails or pages; send real data from
 | Phase | What | Status | PR / doc |
 |---|---|---|---|
 | 1 | Scheduled automatic email requests | Merged to `main` Dec 19, 2026; awaiting owner test on a Release build | PR #18, docs/auto-send.md |
-| 2 | Inbox handling and reviewed confirmation links | Merged to `main` Dec 19, 2026; awaiting owner test on a Release build | PR #20, docs/inbox-automation.md |
-| 3 | One-click forms for the 4 prefill brokers | Not started | - |
-| 4 | Monthly re-checks | In review (PR open Dec 19, 2026) | PR #22, docs/monthly-rechecks.md |
-| 5 | Single dashboard | Not started | - |
+| 2 | Inbox handling and reviewed confirmation links | Merged to `main` Dec 19, 2026; awaiting owner test | PR #20, docs/inbox-automation.md |
+| 3 | One-click forms for the 4 prefill brokers | PR open (#21), see docs/HANDOFF.md "Open work at handoff" | PR #21, docs/one-click-forms.md |
+| 4 | Monthly re-checks | Conflicts resolved Dec 19, 2026; awaiting CI and merge | PR #22, docs/monthly-rechecks.md |
+| 5 | Single dashboard | PR open (#23), see docs/HANDOFF.md "Open work at handoff" | PR #23, docs/automation-dashboard.md |
 
 Update this table in the same PR that changes a phase.
 
