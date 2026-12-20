@@ -1,5 +1,5 @@
 [Unit]
-Description=Hourly authorized Overwatch local review
+Description=Hourly authorized Centurion local review
 [Timer]
 OnCalendar=hourly
 OnStartupSec=2min

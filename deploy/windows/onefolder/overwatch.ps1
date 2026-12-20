@@ -1,12 +1,12 @@
 <#
-Overwatch one-folder launcher, updater and rollback (Windows PowerShell 5.1 or later, x64).
+Centurion one-folder launcher, updater and rollback (Windows PowerShell 5.1 or later, x64).
 
 Folder layout (created by the release workflow; see docs/one-folder-updates.md):
-  Overwatch\Start Overwatch.cmd, Update Overwatch.cmd, Roll back Overwatch.cmd
-  Overwatch\current.txt, previous.txt          12-character build id of the active / prior version
-  Overwatch\versions\<id>\release.json         build id, full commit, package manifest SHA-256
-  Overwatch\versions\<id>\app\                 manifest-covered PrivacyGuardian.exe payload
-  Overwatch\versions\<id>\tools\overwatch.ps1  this script
+  Centurion\Start Centurion.cmd, Update Centurion.cmd, Roll back Centurion.cmd
+  Centurion\current.txt, previous.txt          12-character build id of the active / prior version
+  Centurion\versions\<id>\release.json         build id, full commit, package manifest SHA-256
+  Centurion\versions\<id>\app\                 manifest-covered PrivacyGuardian.exe payload
+  Centurion\versions\<id>\tools\overwatch.ps1  this script
 
 Every action verifies the active payload against its manifest before use. The app relies on the
 Microsoft Visual C++ runtime installed in Windows (serviced by Windows Update), not on bundled copies.
@@ -37,11 +37,11 @@ $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
 Add-Type -AssemblyName System.IO.Compression.FileSystem
 
-$Repo = 'Aggressivepillow/privacy-guardian'
-$AssetName = 'Overwatch-Windows-x64.zip'
+$Repo = 'Aggressivepillow/Centurion'
+$AssetName = 'Centurion-Windows-x64.zip'
 $RuntimeUrl = 'https://aka.ms/vc14/vc_redist.x64.exe'
 $MinRuntime = [Version]'14.52.37029.0'
-$RootFiles = @('Start Overwatch.cmd', 'Update Overwatch.cmd', 'Roll back Overwatch.cmd', 'current.txt', 'README.txt')
+$RootFiles = @('Start Centurion.cmd', 'Update Centurion.cmd', 'Roll back Centurion.cmd', 'current.txt', 'README.txt')
 $IdPattern = '^[0-9a-f]{12}$'
 
 function Say([string]$m) { Write-Host $m }
@@ -52,12 +52,12 @@ function Confirm-Step([string]$Question) {
     return ((Read-Host "$Question [y/N]") -match '^(y|yes)$')
 }
 
-if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitProcess) { throw 'Overwatch needs 64-bit Windows PowerShell.' }
+if ($env:OS -ne 'Windows_NT' -or -not [Environment]::Is64BitProcess) { throw 'Centurion needs 64-bit Windows PowerShell.' }
 $VersionDir = Split-Path -Parent $PSScriptRoot
 $VersionsDir = Split-Path -Parent $VersionDir
 $OwRoot = Split-Path -Parent $VersionsDir
-if ((Split-Path -Leaf $VersionsDir) -cne 'versions' -or (Split-Path -Leaf $PSScriptRoot) -cne 'tools') { throw 'Unexpected Overwatch folder layout.' }
-foreach ($p in @($OwRoot, $VersionsDir, $VersionDir)) { if (Test-Reparse (Get-Item -LiteralPath $p)) { throw 'Linked Overwatch folder refused.' } }
+if ((Split-Path -Leaf $VersionsDir) -cne 'versions' -or (Split-Path -Leaf $PSScriptRoot) -cne 'tools') { throw 'Unexpected Centurion folder layout.' }
+foreach ($p in @($OwRoot, $VersionsDir, $VersionDir)) { if (Test-Reparse (Get-Item -LiteralPath $p)) { throw 'Linked Centurion folder refused.' } }
 
 function Read-Id([string]$Name) {
     $path = Join-Path $OwRoot $Name
@@ -123,10 +123,10 @@ function Get-RuntimeProblem {
 
 function Install-Runtime {
     if ($SkipRuntimeInstall) { throw 'Microsoft Visual C++ runtime missing and installation was skipped.' }
-    Say 'Overwatch needs the Microsoft Visual C++ Redistributable (x64), free from Microsoft, no account needed.'
+    Say 'Centurion needs the Microsoft Visual C++ Redistributable (x64), free from Microsoft, no account needed.'
     if (-not (Confirm-Step "Download it from $RuntimeUrl and install it now?")) { throw 'The Microsoft runtime is required. Nothing was changed.' }
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('overwatch-vc_redist-' + [Guid]::NewGuid().ToString('N') + '.exe')
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('centurion-vc_redist-' + [Guid]::NewGuid().ToString('N') + '.exe')
     try {
         Invoke-WebRequest -Uri $RuntimeUrl -OutFile $tmp -UseBasicParsing
         $sig = Get-AuthenticodeSignature -LiteralPath $tmp
@@ -134,7 +134,7 @@ function Install-Runtime {
         Say 'Windows will ask for permission to install the Microsoft runtime.'
         $p = Start-Process -FilePath $tmp -ArgumentList '/install', '/passive', '/norestart' -Verb RunAs -Wait -PassThru
         if ($p.ExitCode -notin @(0, 1638, 3010)) { throw "Microsoft runtime installer failed (exit code $($p.ExitCode))." }
-        if ($p.ExitCode -eq 3010) { Say 'Microsoft asks for a restart to finish. Overwatch will try to continue now.' }
+        if ($p.ExitCode -eq 3010) { Say 'Microsoft asks for a restart to finish. Centurion will try to continue now.' }
     } finally { Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue }
     $problem = Get-RuntimeProblem
     if ($problem) { throw "Microsoft runtime still not usable: $problem" }
@@ -153,7 +153,7 @@ function Test-Build([string]$Dir) {
     $modes = @('--smoke-test', '--dpapi-smoke-test')
     if (Test-Path -LiteralPath (Join-Path $Dir 'app\browser-edition.txt')) { $modes += '--browser-smoke-test' }
     foreach ($mode in $modes) { Say "  self-test $mode ..."; Invoke-Exe $exe @($mode) 900 }
-    $json = Join-Path ([IO.Path]::GetTempPath()) ('overwatch-ui-checks-' + [Guid]::NewGuid().ToString('N') + '.json')
+    $json = Join-Path ([IO.Path]::GetTempPath()) ('centurion-ui-checks-' + [Guid]::NewGuid().ToString('N') + '.json')
     try {
         Say '  automated owner checks ...'
         Invoke-Exe $exe @('--owner-ui-checks', ('"' + $json + '"')) 900
@@ -167,14 +167,14 @@ function Assert-ZipEntries([string]$ZipPath, [string]$Id) {
     $archive = [IO.Compression.ZipFile]::OpenRead($ZipPath)
     try {
         $names = @{}
-        $prefix = "Overwatch/versions/$Id/"
+        $prefix = "Centurion/versions/$Id/"
         foreach ($e in $archive.Entries) {
             $n = $e.FullName
             if ($n -match '(^|/)\.\.(/|$)' -or $n.StartsWith('/') -or $n.Contains('\') -or $n.Contains(':')) { throw 'Unsafe name in release archive.' }
             if ($names.ContainsKey($n.ToLowerInvariant())) { throw 'Duplicate name in release archive.' }
             $names[$n.ToLowerInvariant()] = $true
-            if ($n -ceq 'Overwatch/' -or $n -ceq 'Overwatch/versions/' -or $n.StartsWith($prefix)) { continue }
-            if ($n.StartsWith('Overwatch/') -and $RootFiles -ccontains $n.Substring(10)) { continue }
+            if ($n -ceq 'Centurion/' -or $n -ceq 'Centurion/versions/' -or $n.StartsWith($prefix)) { continue }
+            if ($n.StartsWith('Centurion/') -and $RootFiles -ccontains $n.Substring('Centurion/'.Length)) { continue }
             throw "Unexpected entry in release archive: $n"
         }
     } finally { $archive.Dispose() }
@@ -182,12 +182,12 @@ function Assert-ZipEntries([string]$ZipPath, [string]$Id) {
 
 function Get-LatestRelease {
     [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
-    $headers = @{ 'Accept' = 'application/vnd.github+json'; 'User-Agent' = 'Overwatch-updater' }
+    $headers = @{ 'Accept' = 'application/vnd.github+json'; 'User-Agent' = 'Centurion-updater' }
     $r = Invoke-RestMethod -Uri "https://api.github.com/repos/$Repo/releases/latest" -Headers $headers -UseBasicParsing
-    if ($r.draft -or $r.prerelease -or [string]$r.tag_name -notmatch '^build-([0-9a-f]{12})$') { throw 'Latest release is not an Overwatch build.' }
+    if ($r.draft -or $r.prerelease -or [string]$r.tag_name -notmatch '^build-([0-9a-f]{12})$') { throw 'Latest release is not a Centurion build.' }
     $id = $Matches[1]
     $assets = @($r.assets | Where-Object { $_.name -ceq $AssetName })
-    if ($assets.Count -ne 1) { throw 'Release is missing its Overwatch ZIP.' }
+    if ($assets.Count -ne 1) { throw 'Release is missing its Centurion ZIP.' }
     $a = $assets[0]
     if ([string]$a.digest -notmatch '^sha256:([0-9a-f]{64})$') { throw 'Release ZIP has no SHA-256 digest.' }
     $sha = $Matches[1]
@@ -207,18 +207,18 @@ function Invoke-Update {
         if (-not $LocalZipSha256) { throw 'LocalZipSha256 is required with LocalZip.' }
         $zipPath = (Resolve-Path -LiteralPath $LocalZip).Path
         $probe = [IO.Compression.ZipFile]::OpenRead($zipPath)
-        try { $ids = @($probe.Entries | ForEach-Object { if ($_.FullName -match '^Overwatch/versions/([0-9a-f]{12})/release\.json$') { $Matches[1] } }) } finally { $probe.Dispose() }
+        try { $ids = @($probe.Entries | ForEach-Object { if ($_.FullName -match '^Centurion/versions/([0-9a-f]{12})/release\.json$') { $Matches[1] } }) } finally { $probe.Dispose() }
         if ($ids.Count -ne 1) { throw 'Local ZIP does not hold exactly one build.' }
         $id = $ids[0]; $download = $null
         if ((Get-Sha256 $zipPath) -cne $LocalZipSha256) { throw 'Local ZIP digest mismatch.' }
     } else {
-        Say 'Checking GitHub for the latest Overwatch release (no vault data is sent) ...'
+        Say 'Checking GitHub for the latest Centurion release (no vault data is sent) ...'
         $latest = Get-LatestRelease
         $id = $latest.Id
     }
-    if ($id -ceq $current -and -not $Reinstall) { Say "Overwatch is up to date (build $id)."; return }
+    if ($id -ceq $current -and -not $Reinstall) { Say "Centurion is up to date (build $id)."; return }
     if (-not $LocalZip) {
-        if (-not (Confirm-Step "Download and install Overwatch build $id (currently $current)?")) { Say 'No changes made.'; return }
+        if (-not (Confirm-Step "Download and install Centurion build $id (currently $current)?")) { Say 'No changes made.'; return }
         $download = Join-Path $VersionsDir ('.download-' + [Guid]::NewGuid().ToString('N') + '.zip')
     }
     $staging = Join-Path $VersionsDir ('.staging-' + [Guid]::NewGuid().ToString('N'))
@@ -231,7 +231,7 @@ function Invoke-Update {
         }
         Assert-ZipEntries $zipPath $id
         [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $staging)
-        $newDir = Join-Path $staging "Overwatch\versions\$id"
+        $newDir = Join-Path $staging "Centurion\versions\$id"
         $release = Read-Release $newDir
         $count = Assert-Payload $newDir $release
         Say "Verified build $id ($count files, commit $($release.source_commit))."
@@ -244,15 +244,15 @@ function Invoke-Update {
         } else {
             Move-Item -LiteralPath $newDir -Destination $target
         }
-        foreach ($f in @('Start Overwatch.cmd', 'Update Overwatch.cmd', 'Roll back Overwatch.cmd', 'README.txt')) {
-            $src = Join-Path $staging "Overwatch\$f"
+        foreach ($f in @('Start Centurion.cmd', 'Update Centurion.cmd', 'Roll back Centurion.cmd', 'README.txt')) {
+            $src = Join-Path $staging "Centurion\$f"
             if (Test-Path -LiteralPath $src -PathType Leaf) { Copy-Item -LiteralPath $src -Destination (Join-Path $OwRoot $f) -Force }
         }
         if ($current -and $current -cne $id) { Write-Id 'previous.txt' $current }
         Write-Id 'current.txt' $id
         $keep = @($id); $prev = Read-Id 'previous.txt'; if ($prev) { $keep += $prev }
         Remove-OldVersions $keep
-        Say "Updated to build $id. Close Overwatch if it is open and start it again."
+        Say "Updated to build $id. Close Centurion if it is open and start it again."
     } finally {
         if ($download) { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
         if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
@@ -267,20 +267,20 @@ function Invoke-Rollback {
     if (-not (Confirm-Step "Switch back from build $current to build $prev?")) { Say 'No changes made.'; return }
     Write-Id 'previous.txt' $current
     Write-Id 'current.txt' $prev
-    Say "Rolled back to build $prev. Start Overwatch again."
+    Say "Rolled back to build $prev. Start Centurion again."
 }
 
 # Scheduled jobs. The task runs whichever build current.txt names, so updates need no re-registration.
 $Jobs = @{
     'AutoSend' = @{ Task = 'PrivacyGuardian-AutoSend'; Flags = @('--auto-send-once'); Confirm = 'REGISTER'
-                    Warning = 'This SENDS REAL EMAILS from your saved Gmail: the removal requests you approved in Overwatch, at most 3 per day, each once. Pause external actions in the app to stop it at any time.'
-                    Description = 'Overwatch: daily send of owner-approved, single-use removal emails (Phase 1); pause external actions to stop' }
+                    Warning = 'This SENDS REAL EMAILS from your saved Gmail: the removal requests you approved in Centurion, at most 3 per day, each once. Pause external actions in the app to stop it at any time.'
+                    Description = 'Centurion: daily send of owner-approved, single-use removal emails (Phase 1); pause external actions to stop' }
     'Inbox'    = @{ Task = 'PrivacyGuardian-InboxAuto'; Flags = @('--inbox-auto-once'); Confirm = 'REGISTER'; DefaultAt = '11:15'
                     Warning = 'This READS broker replies in your saved Gmail (read-only), records clear ones in the tracker and opens only reviewed confirmation links. Everything else is left for you. Pause external actions in the app to stop it at any time.'
-                    Description = 'Overwatch: daily read-only handling of broker replies (Phase 2); pause external actions to stop' }
+                    Description = 'Centurion: daily read-only handling of broker replies (Phase 2); pause external actions to stop' }
     'Recheck'  = @{ Task = 'PrivacyGuardian-Recheck'; Flags = @('--recheck-once'); Confirm = 'REGISTER'; DefaultAt = '12:15'
                     Warning = 'This checks, once a month per listing, whether broker pages you were removed from answer again (one status request each, at most 10 per day). It only notifies you. Pause external actions in the app to stop it at any time.'
-                    Description = 'Overwatch: monthly per-listing re-check after removal requests (Phase 4); notifies only; pause external actions to stop' }
+                    Description = 'Centurion: monthly per-listing re-check after removal requests (Phase 4); notifies only; pause external actions to stop' }
 }
 
 function Invoke-Schedule {
@@ -321,7 +321,7 @@ function Invoke-Task {
     if ($p.ExitCode -ne 0) { throw "Scheduled run failed (exit code $($p.ExitCode))." }
 }
 
-function Exit-Overwatch([int]$Code) {
+function Exit-Centurion([int]$Code) {
     if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }
     exit $Code
 }
@@ -333,7 +333,7 @@ try {
             $n = Assert-Payload $VersionDir $r
             $problem = Get-RuntimeProblem
             Say "Build $($r.id): $n files verified. Runtime: $(if ($problem) { $problem } else { 'Microsoft runtime OK' })."
-            if ($problem) { Exit-Overwatch 1 }
+            if ($problem) { Exit-Centurion 1 }
         }
         'Start' {
             $r = Read-Release $VersionDir
@@ -347,10 +347,10 @@ try {
         'Unschedule' { Invoke-Unschedule }
         'Task' { Invoke-Task }
     }
-    Exit-Overwatch 0
+    Exit-Centurion 0
 } catch {
     Write-Host ''
-    Write-Host "Overwatch stopped: $($_.Exception.Message)" -ForegroundColor Red
+    Write-Host "Centurion stopped: $($_.Exception.Message)" -ForegroundColor Red
     Write-Host 'Nothing in your vault was changed.'
-    Exit-Overwatch 1
+    Exit-Centurion 1
 }

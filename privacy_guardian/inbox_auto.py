@@ -105,7 +105,7 @@ class _NoRedirect(urllib.request.HTTPRedirectHandler):
 def open_link(url,*,timeout=20):
     """One GET to an already-reviewed URL. Redirects are refused, nothing is submitted, the body is discarded."""
     opener=urllib.request.build_opener(_NoRedirect,urllib.request.HTTPSHandler(context=ssl.create_default_context()))
-    opener.addheaders=[('User-Agent','Overwatch')]
+    opener.addheaders=[('User-Agent','Centurion')]
     try:
         with opener.open(urllib.request.Request(url,method='GET'),timeout=timeout) as r:
             r.read(65536);return r.status

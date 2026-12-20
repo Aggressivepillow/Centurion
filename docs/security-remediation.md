@@ -1,6 +1,6 @@
 # v0.20.1 dependency remediation
 
-GitHub Actions audit run 49194605028 reported 18 advisory entries affecting two resolved packages. The detailed logs repeat advisory IDs; there are nine distinct IDs in the reported list. Source: https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49194605028 .
+GitHub Actions audit run 49194605028 reported 18 advisory entries affecting two resolved packages. The detailed logs repeat advisory IDs; there are nine distinct IDs in the reported list. Source: https://github.com/Aggressivepillow/Centurion/actions/runs/49194605028 .
 
 - cryptography 48.0.1: PYSEC-2026-3552, PYSEC-2026-3553, PYSEC-2026-3554. Highest reported patched minimum: 50.0.0.
 - pip 25.0.1: PYSEC-2026-1795, PYSEC-2026-1796, PYSEC-2026-2875, PYSEC-2026-2876, PYSEC-2026-196, PYSEC-2026-3721. Highest reported patched minimum: 26.2.

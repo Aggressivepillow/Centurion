@@ -1,4 +1,6 @@
-# Overwatch — private-use desktop pilot
+# Centurion — private-use desktop pilot
+
+Previously Overwatch. See [Windows installation and migration](docs/one-folder-updates.md) before switching builds.
 
 > **Contributors and AI assistants:** start with [AGENTS.md](AGENTS.md), then [docs/HANDOFF.md](docs/HANDOFF.md) and [docs/ROADMAP.md](docs/ROADMAP.md).
 

@@ -8,17 +8,17 @@ human contributors. This file is the single source of truth for working rules; `
 docs/architecture.md and docs/private-use-readiness.md.
 
 ## What this is
-Overwatch is a self-hosted, local-first personal data-removal tool (a private alternative to services such as
+Centurion is a self-hosted, local-first personal data-removal tool (a private alternative to services such as
 Incogni/DeleteMe) for the maintainer and individually consenting close friends and family. It is not a commercial or
 hosted service and the app is not distributed: the owner runs it only on their own Windows PC.
 
-It was called Privacy Guardian until Dec 18, 2026. Only the user-visible name changed: keep the `privacy_guardian`
+Former names were Privacy Guardian and Overwatch. Only the user-visible name changed: keep the `privacy_guardian`
 package, `PrivacyGuardian.exe`, the `PrivacyGuardian-*` bundle/folder/scheduled-task names, signing domains,
 DPAPI/keyring labels and data paths as they are, so existing vaults, installs, scheduled tasks and owner scripts keep
-working. The GitHub repository name is also unchanged.
+working. The repository is Aggressivepillow/Centurion. Keep tools/overwatch.ps1 and OVERWATCH-RELEASE-1 for compatibility.
 
 The standalone **Windows Tk desktop** (`python -m privacy_guardian.desktop`, packaged via `desktop_entry.py`, shipped
-as the one-folder `Overwatch-Windows-x64.zip` GitHub Release) is the primary target. The Docker dashboard and
+as the one-folder `Centurion-Windows-x64.zip` GitHub Release) is the primary target. The Docker dashboard and
 PostgreSQL laboratory are synthetic-only tracks that stay blocked from real data.
 
 Synthetic tests are not proof of real removals. Never describe the app, a build or a feature as finalized,
@@ -84,7 +84,7 @@ packages casually. Prefer the standard library.
   `persist-credentials: false` on checkout.
 - Sandboxed/cloud agents often cannot download Actions artifacts (blob storage is blocked). Verify exact build
   artifacts with `windows-exact-acceptance.yml` (workflow_dispatch on a branch), which checks them inside GitHub.
-- `windows-release.yml` turns each passing main browser-edition build into the one-folder `Overwatch-Windows-x64.zip`
+- `windows-release.yml` turns each passing main browser-edition build into the one-folder `Centurion-Windows-x64.zip`
   (Windows-serviced CRT, launcher/updater in `deploy/windows/onefolder/`) and publishes it as GitHub Release
   `build-<12 hex>` after testing it; see docs/one-folder-updates.md. The desktop build only triggers on
   `privacy_guardian/**` changes.

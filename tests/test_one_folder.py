@@ -12,7 +12,7 @@ ONEFOLDER = ROOT / 'deploy' / 'windows' / 'onefolder'
 
 class UpdaterLocationTests(unittest.TestCase):
     def layout(self, base, with_tools=True, with_release=True):
-        version = base / 'Overwatch' / 'versions' / '0123456789ab'
+        version = base / 'Centurion' / 'versions' / '0123456789ab'
         (version / 'app').mkdir(parents=True)
         exe = version / 'app' / 'PrivacyGuardian.exe'
         exe.write_bytes(b'')
@@ -73,6 +73,17 @@ class OneFolderScriptContractTests(unittest.TestCase):
     def setUp(self):
         self.ps = (ONEFOLDER / 'overwatch.ps1').read_text(encoding='utf-8')
 
+    def test_release_assets_match_the_centurion_updater(self):
+        from privacy_guardian import release_check
+        repo = 'Aggressivepillow/Centurion'
+        self.assertEqual(release_check.REPO, 'https://github.com/' + repo)
+        self.assertEqual(release_check.ENDPOINT, 'https://api.github.com/repos/' + repo + '/releases/latest')
+        self.assertIn("$Repo = '" + repo + "'", self.ps)
+        self.assertIn("$AssetName = 'Centurion-Windows-x64.zip'", self.ps)
+        wf = (ROOT / '.github/workflows/windows-release.yml').read_text(encoding='utf-8')
+        self.assertIn('gh release create "build-$ID" Centurion-Windows-x64.zip ', wf)
+        self.assertIn("'out/Centurion'", wf)
+
     def test_updater_verifies_before_switching(self):
         order = [self.ps.index(k) for k in (
             "function Invoke-Update", "Get-Sha256 $download) -cne $latest.Sha256", "Assert-ZipEntries $zipPath $id",
@@ -90,7 +101,7 @@ class OneFolderScriptContractTests(unittest.TestCase):
         self.assertIn('Confirm-Step "Download it from $RuntimeUrl', self.ps)
 
     def test_every_exit_path_can_pause_for_the_in_app_window(self):
-        body = self.ps.split('function Exit-Overwatch', 1)[1]
+        body = self.ps.split('function Exit-Centurion', 1)[1]
         self.assertNotRegex(body.split('\n', 4)[-1], r'(?m)^\s*exit \d')
         self.assertIn("if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }", self.ps)
 
@@ -117,8 +128,8 @@ class OneFolderScriptContractTests(unittest.TestCase):
         self.assertNotRegex(self.ps.split('#>', 1)[1], r'(?i)--root|vault\.db|Remove-Item[^\n]*\$HOME')
 
     def test_root_launchers_are_crlf_and_call_the_active_build(self):
-        for name, action in (('Start Overwatch.cmd', 'Start'), ('Update Overwatch.cmd', 'Update'),
-                             ('Roll back Overwatch.cmd', 'Rollback')):
+        for name, action in (('Start Centurion.cmd', 'Start'), ('Update Centurion.cmd', 'Update'),
+                             ('Roll back Centurion.cmd', 'Rollback')):
             raw = (ONEFOLDER / name).read_bytes()
             self.assertNotIn(b'\n', raw.replace(b'\r\n', b''), name)
             text = raw.decode('ascii')

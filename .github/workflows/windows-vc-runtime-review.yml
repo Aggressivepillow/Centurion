@@ -26,7 +26,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49473592617 --repo Aggressivepillow/privacy-guardian --name PrivacyGuardian-Windows-x64 --dir reviewed-payload
+          gh run download 49473592617 --repo Aggressivepillow/Centurion --name PrivacyGuardian-Windows-x64 --dir reviewed-payload
           if ($LASTEXITCODE -ne 0) { throw 'Reviewed artifact unavailable' }
           python -m privacy_guardian.package_integrity verify reviewed-payload --expected-commit d081b1f3153f84caf21cc1686bed5f4b99b36e53 --expected-manifest-sha256 17d83be246251d5d4469412e4f89729c72f30c5e714362a11085100389f2f662
           if ($LASTEXITCODE -ne 0) { throw 'Reviewed artifact integrity failed' }

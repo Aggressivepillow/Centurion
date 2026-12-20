@@ -6,7 +6,7 @@ from .operations import Operations
 from .assistant import analyze
 
 def main():
-    p=argparse.ArgumentParser(description='Overwatch assisted operations — manual requests only')
+    p=argparse.ArgumentParser(description='Centurion assisted operations — manual requests only')
     p.add_argument('--db',default='data/operations.db')
     sub=p.add_subparsers(dest='cmd',required=True)
     sub.add_parser('catalog')

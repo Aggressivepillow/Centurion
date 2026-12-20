@@ -1,6 +1,6 @@
-name: Overwatch one-folder release
+name: Centurion one-folder release
 # Repackages a passing main-branch Windows browser-assist build (desktop app plus supervised form
-# prefill; owner choice 2026-12-19) as the one-folder Overwatch layout
+# prefill; owner choice 2026-12-19) as the one-folder Centurion layout
 # (Windows-serviced Microsoft runtime, no bundled CRT), tests launcher, updater and tamper
 # refusal on a fresh runner, then publishes it as a public GitHub Release for the in-app updater.
 # Owner approved public Releases of app code on 2026-12-18. No vault data, keys or signing.
@@ -106,7 +106,7 @@ jobs:
           COMMIT: ${{ steps.source.outputs.commit }}
         run: |
           $id = $env:COMMIT.Substring(0,12)
-          $ow = Join-Path $PWD 'out/Overwatch'
+          $ow = Join-Path $PWD 'out/Centurion'
           $ver = Join-Path $ow "versions/$id"
           New-Item -ItemType Directory -Path $ver | Out-Null
           # Removes app-local vcruntime140*.dll, proves the frozen app loads the System32 copy,
@@ -118,12 +118,12 @@ jobs:
           New-Item -ItemType Directory -Path (Join-Path $ver 'tools') | Out-Null
           $src = 'release-tools/deploy/windows/onefolder'
           Copy-Item "$src/overwatch.ps1" (Join-Path $ver 'tools/overwatch.ps1')
-          foreach ($f in @('Start Overwatch.cmd','Update Overwatch.cmd','Roll back Overwatch.cmd','README.txt')) { Copy-Item -LiteralPath (Join-Path $src $f) -Destination (Join-Path $ow $f) }
+          foreach ($f in @('Start Centurion.cmd','Update Centurion.cmd','Roll back Centurion.cmd','README.txt')) { Copy-Item -LiteralPath (Join-Path $src $f) -Destination (Join-Path $ow $f) }
           [IO.File]::WriteAllText((Join-Path $ow 'current.txt'), "$id`r`n", [Text.Encoding]::ASCII)
           Add-Type -AssemblyName System.IO.Compression.FileSystem
-          [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $PWD 'out/Overwatch'), (Join-Path $PWD 'Overwatch-Windows-x64.zip'), [IO.Compression.CompressionLevel]::Optimal, $true)
-          $zsha = (Get-FileHash Overwatch-Windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
-          "$zsha  Overwatch-Windows-x64.zip" | Set-Content Overwatch-Windows-x64.zip.sha256 -Encoding ascii
+          [IO.Compression.ZipFile]::CreateFromDirectory((Join-Path $PWD 'out/Centurion'), (Join-Path $PWD 'Centurion-Windows-x64.zip'), [IO.Compression.CompressionLevel]::Optimal, $true)
+          $zsha = (Get-FileHash Centurion-Windows-x64.zip -Algorithm SHA256).Hash.ToLowerInvariant()
+          "$zsha  Centurion-Windows-x64.zip" | Set-Content Centurion-Windows-x64.zip.sha256 -Encoding ascii
           Copy-Item (Join-Path $ver 'release.json') release.json
           Get-Content release.json
           "id=$id" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -135,15 +135,15 @@ jobs:
         run: |
           Add-Type -AssemblyName System.IO.Compression.FileSystem
           $t = Join-Path $env:RUNNER_TEMP 'ow-test'
-          [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $PWD 'Overwatch-Windows-x64.zip'), $t)
-          $ow = Join-Path $t 'Overwatch'
+          [IO.Compression.ZipFile]::ExtractToDirectory((Join-Path $PWD 'Centurion-Windows-x64.zip'), $t)
+          $ow = Join-Path $t 'Centurion'
           $ps = Join-Path $ow "versions/$env:ID/tools/overwatch.ps1"
           $ps51 = "$env:SystemRoot\System32\WindowsPowerShell\v1.0\powershell.exe"
           function Run([string[]]$a) { & $ps51 -NoProfile -ExecutionPolicy Bypass -File $ps @a | Out-Host; return $LASTEXITCODE }
           if ((Run @('-Action','Check')) -ne 0) { throw 'Check failed on a fresh layout' }
-          if ((Run @('-Action','Update','-LocalZip',(Join-Path $PWD 'Overwatch-Windows-x64.zip'),'-LocalZipSha256',$env:ZIP_SHA,'-Reinstall','-Yes','-SkipRuntimeInstall')) -ne 0) { throw 'Update pipeline failed' }
+          if ((Run @('-Action','Update','-LocalZip',(Join-Path $PWD 'Centurion-Windows-x64.zip'),'-LocalZipSha256',$env:ZIP_SHA,'-Reinstall','-Yes','-SkipRuntimeInstall')) -ne 0) { throw 'Update pipeline failed' }
           if ((Get-Content (Join-Path $ow 'current.txt') -Raw).Trim() -cne $env:ID) { throw 'current.txt not set' }
-          if ((Run @('-Action','Update','-LocalZip',(Join-Path $PWD 'Overwatch-Windows-x64.zip'),'-LocalZipSha256',('0'*64),'-Reinstall','-Yes','-SkipRuntimeInstall')) -eq 0) { throw 'Wrong digest was accepted' }
+          if ((Run @('-Action','Update','-LocalZip',(Join-Path $PWD 'Centurion-Windows-x64.zip'),'-LocalZipSha256',('0'*64),'-Reinstall','-Yes','-SkipRuntimeInstall')) -eq 0) { throw 'Wrong digest was accepted' }
           if ((Run @('-Action','Rollback','-Yes')) -eq 0) { throw 'Rollback without a previous build was accepted' }
           # Simulate an older install: a second copy under a fake id must be refused (record/folder mismatch).
           $fake = Join-Path $ow 'versions/000000000000'
@@ -188,10 +188,10 @@ jobs:
           exit 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
-          name: Overwatch-one-folder-release
+          name: Centurion-one-folder-release
           path: |
-            Overwatch-Windows-x64.zip
-            Overwatch-Windows-x64.zip.sha256
+            Centurion-Windows-x64.zip
+            Centurion-Windows-x64.zip.sha256
             release.json
           if-no-files-found: error
           retention-days: 14
@@ -212,11 +212,11 @@ jobs:
         run: |
           set -euo pipefail
           [[ "$ID" =~ ^[0-9a-f]{12}$ && "$COMMIT" =~ ^[0-9a-f]{40}$ && "$COMMIT" == "$ID"* ]]
-          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n Overwatch-one-folder-release -D rel
+          gh run download "$GITHUB_RUN_ID" -R "$GITHUB_REPOSITORY" -n Centurion-one-folder-release -D rel
           cd rel
-          sha256sum -c Overwatch-Windows-x64.zip.sha256
+          sha256sum -c Centurion-Windows-x64.zip.sha256
           if gh api "repos/$GITHUB_REPOSITORY/releases/tags/build-$ID" >/dev/null 2>&1; then echo "Release build-$ID already exists"; exit 0; fi
-          printf 'Overwatch one-folder Windows build %s (commit %s).\n\nDownload Overwatch-Windows-x64.zip, extract it and double-click "Start Overwatch.cmd". Existing installs: use "Update Overwatch.cmd" or Maintenance > Check for updates.\n\nZIP SHA-256: %s\n\nTested on a fresh Windows runner (self-tests, automated owner checks, updater, rollback and tamper refusal) with fictional data only. Not publisher-signed. Personal pilot, not a finished product.\n' \
-            "$ID" "$COMMIT" "$(cut -d' ' -f1 Overwatch-Windows-x64.zip.sha256)" > notes.md
-          gh release create "build-$ID" Overwatch-Windows-x64.zip Overwatch-Windows-x64.zip.sha256 release.json \
-            -R "$GITHUB_REPOSITORY" --target "$COMMIT" --title "Overwatch build $ID" --notes-file notes.md --latest
+          printf 'Centurion one-folder Windows build %s (commit %s).\n\nDownload Centurion-Windows-x64.zip, extract it and double-click "Start Centurion.cmd". For the first switch from Overwatch, extract into a new folder and re-register scheduled jobs there. Existing Centurion installs: use "Update Centurion.cmd" or Maintenance > Check for updates.\n\nZIP SHA-256: %s\n\nTested on a fresh Windows runner (self-tests, automated owner checks, updater, rollback and tamper refusal) with fictional data only. Not publisher-signed. Personal pilot, not a finished product.\n' \
+            "$ID" "$COMMIT" "$(cut -d' ' -f1 Centurion-Windows-x64.zip.sha256)" > notes.md
+          gh release create "build-$ID" Centurion-Windows-x64.zip Centurion-Windows-x64.zip.sha256 release.json \
+            -R "$GITHUB_REPOSITORY" --target "$COMMIT" --title "Centurion build $ID" --notes-file notes.md --latest

@@ -20,7 +20,7 @@ def operations_router(token,path):
     def guard(request):
         if not token: return Response('Operations requires a configured dashboard token.',status_code=403)
         if not authorized(request.headers.get('authorization'),token):
-            return Response('Authentication required',status_code=401,headers={'WWW-Authenticate':'Basic realm="Overwatch"'})
+            return Response('Authentication required',status_code=401,headers={'WWW-Authenticate':'Basic realm="Centurion"'})
         return None
     @router.get('/operations',response_class=HTMLResponse)
     def view(request:Request):

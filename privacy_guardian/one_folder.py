@@ -1,4 +1,4 @@
-"""Find the one-folder Overwatch updater beside a frozen build and open it in its own window.
+"""Find the one-folder Centurion updater beside a frozen build and open it in its own window.
 
 The updater (deploy/windows/onefolder/overwatch.ps1) does the network, verification, self-test and
 switch steps and asks before installing; this module never downloads or touches vault data."""

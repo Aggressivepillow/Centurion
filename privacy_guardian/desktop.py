@@ -42,14 +42,14 @@ class App:
     def __init__(self,window,core):
         self.w=window;self.core=core;self.due_signature=()
         self.monitor_thread=None;self.monitor_stop=None;self.monitor_events=None
-        window.title(f'Overwatch {__version__} — local development pilot')
+        window.title(f'Centurion {__version__} — local development pilot')
         window.geometry('1250x800');window.minsize(1000,620)
         self.theme_mode=load_theme(core.root)
         from .desktop_theme import apply
         apply(window,self.theme_mode)
         outer=ttk.Frame(window,padding=12);outer.pack(fill='both',expand=True)
         header=ttk.Frame(outer);header.pack(fill='x')
-        ttk.Label(header,text='Overwatch',font=('Segoe UI',22,'bold')).pack(side='left')
+        ttk.Label(header,text='Centurion',font=('Segoe UI',22,'bold')).pack(side='left')
         self.theme_button=ttk.Button(header,text='Switch to '+('dark' if self.theme_mode=='light' else 'light')+' mode',command=self.toggle_theme)
         self.theme_button.pack(side='right')
         ttk.Label(outer,text='Assisted requests only • No automatic live removals • Use synthetic profiles until validated').pack(anchor='w',pady=(0,12))
@@ -371,7 +371,7 @@ class App:
         if profile:self.with_vault(show)
         else:show(None)
     def open_breach_guide(self,kind):
-        if not messagebox.askyesno('Have I Been Pwned','Open the official provider website? Enter only your own email address there. Notification enrollment requires email verification and the provider stores the address. No profile data is sent by Overwatch.'):return
+        if not messagebox.askyesno('Have I Been Pwned','Open the official provider website? Enter only your own email address there. Notification enrollment requires email verification and the provider stores the address. No profile data is sent by Centurion.'):return
         try:
             from .breach import open_guide
             open_guide(self.core.root,kind,confirmed=True)
@@ -730,7 +730,7 @@ class App:
         if i not in SUPPORTED or not profile:
             return messagebox.showinfo('One-click opt-out','Select your own profile and one of: '+', '.join(SUPPORTED.values()))
         if not available():
-            return messagebox.showinfo('One-click opt-out','This needs the browser edition of Overwatch (included in the one-folder release).')
+            return messagebox.showinfo('One-click opt-out','This needs the browser edition of Centurion (included in the one-folder release).')
         def run(v):
             values=v.get(profile)['attributes'].get('emails',[])
             if isinstance(values,str):values=[values]
@@ -2333,9 +2333,9 @@ class App:
         from .one_folder import updater_script,launch_update
         script=updater_script()
         if script is None:return self.check_release_version()
-        if not messagebox.askyesno('Check for updates','Open the Overwatch updater in a new window? It checks the public GitHub Releases, verifies and self-tests any new build on fictional data and asks before switching. Your vault is not read or changed.'):return
-        try:launch_update(script);self.health_text.set('Updater opened in a separate window. When it finishes, close Overwatch and start it again.')
-        except Exception:messagebox.showerror('Check for updates','Could not open the updater. Run "Update Overwatch.cmd" in the Overwatch folder instead.')
+        if not messagebox.askyesno('Check for updates','Open the Centurion updater in a new window? It checks the public GitHub Releases, verifies and self-tests any new build on fictional data and asks before switching. Your vault is not read or changed.'):return
+        try:launch_update(script);self.health_text.set('Updater opened in a separate window. When it finishes, close Centurion and start it again.')
+        except Exception:messagebox.showerror('Check for updates','Could not open the updater. Run "Update Centurion.cmd" in the Centurion folder instead.')
     def check_release_version(self):
         if not messagebox.askyesno('Release check','Check the public GitHub release version? GitHub will receive your network metadata, but no vault data. Nothing will be downloaded or installed.'):return
         try:
@@ -2952,7 +2952,7 @@ class App:
         if not parent:return
         name=simpledialog.askstring('Backup','New folder name (letters, digits, hyphens only)',parent=self.w)
         if not name or not name.isascii() or not all(c.isalnum() or c=='-' for c in name):return
-        if not messagebox.askyesno('Backup','Close other Overwatch instances first. Create an encrypted identity and exposure backup set, including the wrapped key?'):return
+        if not messagebox.askyesno('Backup','Close other Centurion instances first. Create an encrypted identity and exposure backup set, including the wrapped key?'):return
         include=messagebox.askyesnocancel('Optional operational backup','Include broker registry, request history and email delivery ledgers? These contain sensitive metadata and are NOT separately encrypted. Use an encrypted destination with restrictive permissions. Yes: include; No: identity/exposure only; Cancel: stop.',parent=self.w)
         if include is None:return
         secret=self.ask_secret('Vault passphrase')
