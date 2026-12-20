@@ -67,7 +67,7 @@ def create_app(store,bootstrap,*,synthetic_confirmed=False,clock=time.monotonic,
     if totp is not None and scheme!='https':raise ValueError('Authenticator verification requires local TLS')
     sessions=Sessions(bootstrap,clock=clock,single_use=single_use,totp=totp)
     from .lab_dashboard import HTML,CSS,JS
-    app=FastAPI(title='Overwatch synthetic subject API',docs_url=None,redoc_url=None,openapi_url=None)
+    app=FastAPI(title='Centurion synthetic subject API',docs_url=None,redoc_url=None,openapi_url=None)
     app.state.sessions=sessions
     @app.middleware('http')
     async def boundary(request,call_next):

@@ -153,7 +153,7 @@ tests/test_profile_edit_backup.py adds synthetic regressions: an authenticated b
 | Native runtime | SQLite 3.55.0 restricted; cryptography 51.0.1 / OpenSSL 4.1.1; Tk 9.0.5; libffi 3.8.3; Microsoft CRT 14.51.36247.0 |
 | Separate installer artifact | 16936951750; independently verified SHA256 d8ccd76a4c329df0251375c60ca5ef910a760a92076eed9c599d33939106bf28 (28,641,353 bytes); all payload files byte-identical to desktop archive |
 
-Artifact: https://github.com/Aggressivepillow/privacy-guardian/actions/runs/49658860937/artifacts/16936485784 . Retention is finite; if missing, do not substitute another archive with these hashes. No Authenticode publisher signature for the app; CI digest verifies identity against independently obtained evidence, not publisher authenticity.
+Artifact: https://github.com/Aggressivepillow/Centurion/actions/runs/49658860937/artifacts/16936485784 . Retention is finite; if missing, do not substitute another archive with these hashes. No Authenticode publisher signature for the app; CI digest verifies identity against independently obtained evidence, not publisher authenticity.
 
 From PowerShell, use the actual downloaded archive path. Stop on any mismatch. Extract only after digest verification and into a fresh directory:
 
@@ -205,7 +205,7 @@ Record only pass/fail/blocked, test date, application commit, and nonsensitive o
 | A11 | Offline pause and external-action refusal | No submission, credentials, or network access | Not run locally |
 | A12 | Cleanup | Unregister test task; remove only explicitly identified test data and package after records are saved | Not run locally |
 
-Use the existing detailed test instructions below where relevant. The installed task's root/executable must match the disposable account's test data; do not target an existing real vault. If a task helper requires the default root, use a separate disposable Windows account with no real Overwatch data rather than silently redirecting a live task.
+Use the existing detailed test instructions below where relevant. The installed task's root/executable must match the disposable account's test data; do not target an existing real vault. If a task helper requires the default root, use a separate disposable Windows account with no real Centurion data rather than silently redirecting a live task.
 
 ## Qualification boundary
 

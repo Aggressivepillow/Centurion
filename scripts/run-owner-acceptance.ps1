@@ -1,5 +1,5 @@
 <#
-Owner-run synthetic acceptance for an Overwatch portable Windows build.
+Owner-run synthetic acceptance for a Centurion portable Windows build.
 
 Verifies the downloaded ZIP and every extracted file against pinned digests, runs the
 packaged synthetic smoke tests and the automated owner checks (Q01-Q10, E01-E11, L01-L04,

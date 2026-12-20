@@ -1,4 +1,4 @@
-name: Overwatch tests
+name: Centurion tests
 on:
   push:
   pull_request:

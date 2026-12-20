@@ -1,7 +1,7 @@
 # Architecture and delivery gates
 
 ## Approved working scope
-Personal and consenting family profiles; self-hosted Ubuntu; browser dashboard and eventual Windows client; no mandatory paid APIs; optional local AI; private source repository recommended; possible future commercialization. Working name: Overwatch.
+Personal and consenting family profiles; self-hosted Ubuntu; browser dashboard and eventual Windows client; no mandatory paid APIs; optional local AI; private source repository recommended; possible future commercialization. Working name: Centurion.
 
 ## Release sequence
 1. Foundation: synthetic state machine, persistent job schedule, event history, read-only local web dashboard, tests. No actual personal data or broker actions.

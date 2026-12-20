@@ -1,11 +1,11 @@
 @echo off
-rem Overwatch one-folder Start. Runs the verified script of the active build; see README.txt.
+rem Centurion one-folder Start. Runs the verified script of the active build; see README.txt.
 setlocal
 set "OW=%~dp0"
 set "CUR="
 set /p CUR=<"%OW%current.txt"
 if not exist "%OW%versions\%CUR%\tools\overwatch.ps1" (
-  echo Overwatch folder is incomplete. Download it again from the GitHub Releases page.
+  echo Centurion folder is incomplete. Download it again from the GitHub Releases page.
   pause
   exit /b 1
 )

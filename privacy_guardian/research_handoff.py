@@ -8,7 +8,7 @@ LEADS={
     "form":"https://www.peoplewhiz.com/remove-my-info",
     "source":"https://databrokerfiles.com/people-search-opt-out-list",
     "secondary":"https://support.norton.com/sp/en/us/home/current/solutions/v2023040613553951",
-    "note":"Independent November 2026 review and Norton guidance identify a record-selection route; identity verification may be required. Direct official form retrieval failed December 15. Check current requirements and scope manually, never upload identity documents into Overwatch. No automated submission.",
+    "note":"Independent November 2026 review and Norton guidance identify a record-selection route; identity verification may be required. Direct official form retrieval failed December 15. Check current requirements and scope manually, never upload identity documents into Centurion. No automated submission.",
     "research_date":"2026-12-15","evidence_level":"secondary_corroborated","official_policy_access":"unavailable","live_form_verified":False
  },
  "usa-people-search.com":{

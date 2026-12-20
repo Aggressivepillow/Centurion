@@ -1,8 +1,8 @@
 """Static same-origin dashboard. Synthetic records only; never stores a token."""
 HTML="""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Overwatch | Synthetic laboratory</title><link rel="stylesheet" href="/dashboard.css"><script src="/dashboard.js" defer></script></head>
-<body><main><header><p class="eyebrow">OVERWATCH / LABORATORY</p><h1>Subject records</h1><p>Local synthetic fixtures only. No real personal information or external removal requests.</p></header>
+<title>Centurion | Synthetic laboratory</title><link rel="stylesheet" href="/dashboard.css"><script src="/dashboard.js" defer></script></head>
+<body><main><header><p class="eyebrow">CENTURION / LABORATORY</p><h1>Subject records</h1><p>Local synthetic fixtures only. No real personal information or external removal requests.</p></header>
 <section><h2>Session</h2><form id="login"><label for="bootstrap">Local bootstrap token</label><input id="bootstrap" type="password" autocomplete="off" required maxlength="43"><!-- MFA --><button>Sign in</button></form>
 <button id="logout" disabled>Revoke session</button><p id="status" role="status" aria-live="polite">Locked</p></section>
 <section><h2>Encrypted fixtures</h2><div class="actions"><button id="refresh" disabled>Refresh</button></div>

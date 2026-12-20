@@ -1,4 +1,13 @@
-# One-folder Overwatch build and click-to-update
+# One-folder Centurion build and click-to-update
+
+## Switching from Overwatch
+
+Older updaters expect the old repository address and ZIP name. Once a Centurion release is published,
+close the old app and extract Centurion-Windows-x64.zip into a new folder. Keep the old folder for rollback.
+Start Centurion under the same Windows account. The vault remains in %USERPROFILE%\.privacy-guardian.
+Existing scheduled tasks still point to the old installation. Unregister them there before switching,
+then register only the jobs you want from the new installation. Do not run both copies at once.
+The internal updater filename and release format remain unchanged.
 
 Owner decisions, 2026-12-18: use the Microsoft Visual C++ runtime installed in Windows (serviced by
 Windows Update) instead of bundled copies; no Microsoft account or Visual Studio licence; one
@@ -11,8 +20,8 @@ not a finished product.
 ## Layout
 
 ```
-Overwatch\
-  Start Overwatch.cmd   Update Overwatch.cmd   Roll back Overwatch.cmd   README.txt
+Centurion\
+  Start Centurion.cmd   Update Centurion.cmd   Roll back Centurion.cmd   README.txt
   current.txt           previous.txt            (12-character build ids)
   versions\<id>\release.json          OVERWATCH-RELEASE-1: id, full commit, manifest SHA-256
   versions\<id>\app\                  PrivacyGuardian.exe payload, PG-PACKAGE-1 manifest-covered
@@ -34,7 +43,7 @@ PowerShell and `-ExecutionPolicy Bypass` for that process only.
   /norestart`) and checks again.
 - **Update** (also Maintenance > Check for updates, which opens the same script in its own window):
   reads `releases/latest` of this repository; accepts only a stable `build-<12 hex>` tag with exactly
-  one `Overwatch-Windows-x64.zip` at the expected GitHub download address and a GitHub SHA-256
+  one `Centurion-Windows-x64.zip` at the expected GitHub download address and a GitHub SHA-256
   digest; asks before downloading; checks size and digest; rejects unsafe, duplicate or unexpected
   ZIP entries; verifies the release record and every file; checks the runtime; runs
   `--smoke-test`, `--dpapi-smoke-test` and `--owner-ui-checks` (fictional data, network and browser
@@ -65,6 +74,6 @@ branch packages and tests but never publishes.
 
 ## Owner first install
 
-Download `Overwatch-Windows-x64.zip` from the latest release on the repository's Releases page,
-extract it (for example to the Desktop) and double-click `Start Overwatch.cmd`. Later updates:
-double-click `Update Overwatch.cmd` or use Maintenance > Check for updates.
+Download `Centurion-Windows-x64.zip` from the latest release on the repository's Releases page,
+extract it (for example to the Desktop) and double-click `Start Centurion.cmd`. Later updates:
+double-click `Update Centurion.cmd` or use Maintenance > Check for updates.

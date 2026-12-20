@@ -1,4 +1,4 @@
-# Overwatch 0.68 — historical release-candidate pilot checklist
+# Centurion 0.68 — historical release-candidate pilot checklist
 
 For current scope, see [private-use-readiness.md](private-use-readiness.md). The standalone Windows desktop pilot is now a separate qualification track from experimental Docker/PostgreSQL; the checks below describe earlier broader release criteria. This does not approve real-data use.
 

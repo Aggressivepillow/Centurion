@@ -7,8 +7,8 @@ from urllib.error import HTTPError,URLError
 from . import __version__
 from .controls import require_running
 
-REPO='https://github.com/Aggressivepillow/privacy-guardian'
-ENDPOINT='https://api.github.com/repos/Aggressivepillow/privacy-guardian/releases/latest'
+REPO='https://github.com/Aggressivepillow/Centurion'
+ENDPOINT='https://api.github.com/repos/Aggressivepillow/Centurion/releases/latest'
 MAX_RESPONSE=512*1024
 BUILD_TAG=re.compile(r'build-[0-9a-f]{12}')
 VERSION=re.compile(r'v?(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})\.(0|[1-9][0-9]{0,5})')
