@@ -21,7 +21,7 @@ def launch_update(script,popen=subprocess.Popen,system_root=None):
     return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Update','-PauseAtEnd'],
                  creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True)
 
-JOBS=('AutoSend',)
+JOBS=('AutoSend','Inbox')
 
 def launch_job(script,action,job,popen=subprocess.Popen,system_root=None):
     """Open the one-folder script in its own window to register or remove a scheduled job."""
