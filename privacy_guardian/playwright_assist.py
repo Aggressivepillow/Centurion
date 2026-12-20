@@ -1,6 +1,7 @@
 """Supervised opt-out form prefill and, since roadmap Phase 3 (owner-approved December 19, 2026), opt-in one-click
 submission for the same reviewed forms. Never touches a CAPTCHA, login, identity or code check: those hand the visible
 browser to the owner."""
+import re
 from urllib.parse import urlsplit
 from .browser_assist import reviewed_url
 from importlib.util import find_spec
@@ -34,16 +35,19 @@ FIELD_FORM="""el => {
                 e.hasAttribute('formtarget'))};
 }"""
 
-def safe_field_form(field,expected):
+def _checked_action(field,expected):
     try:
         info=field.evaluate(FIELD_FORM,timeout=5000)
         if not isinstance(info,dict) or info.get('method','').lower()!='post' or info.get('target') not in ('','_self') or info.get('overrides') is not False:return False
         action=info.get('action')
         if not isinstance(action,str) or not action.isascii() or any(ord(c)<33 or ord(c)==127 for c in action) or '\\' in action:return False
         a,b=urlsplit(action),urlsplit(expected)
-        return (a.scheme=='https' and a.hostname==b.hostname and a.netloc in (b.hostname,b.hostname+':443')
-                and not a.query and not a.fragment and bool(a.path))
+        if (a.scheme=='https' and a.hostname==b.hostname and a.netloc in (b.hostname,b.hostname+':443')
+                and not a.query and not a.fragment and a.path):return action
     except (ValueError,TypeError,AttributeError):return False
+
+def safe_field_form(field,expected):
+    return bool(_checked_action(field,expected))
 
 def validate_email(email):
     if not isinstance(email,str) or not 1<=len(email)<=254 or email.count('@')!=1 or any(c.isspace() or not c.isprintable() for c in email):
@@ -123,7 +127,10 @@ SUBMIT_INFO="""el => {
     return {valid: form.checkValidity(), submits: submits.length, shown: shown.length};
 }"""
 SUBMIT_CONTROL='xpath=ancestor::form[1]//*[(self::button and (not(@type) or translate(@type,"SUBMIT","submit")="submit")) or (self::input and (translate(@type,"SUBMIT","submit")="submit" or translate(@type,"IMAGE","image")="image"))]'
-AFTER_SUBMIT_EMAIL=('check your email','check your inbox','verify your email','confirm your email','verification email','we sent','we have sent','we\'ve sent')
+# A click alone is not an acknowledgement. Prefer handing off unfamiliar wording.
+RECEIPT=re.compile(r"(?:^|[.!?]\s+)(?:your (?:opt[- ]out )?request (?:was|has been) (?:successfully )?(?:received|submitted)|we (?:received|have received) your (?:opt[- ]out )?request)[.!]?(?:\s|$)")
+EMAIL_STEP=re.compile(r"(?:^|[.!?]\s+)(?:please )?(?:check your (?:email|inbox) (?:to confirm|to verify|for a confirmation)|(?:verify|confirm) your email to (?:finish|complete|continue))\b")
+FAILURE=re.compile(r"\b(?:error|errors|fail\w*|invalid|unable|not|cannot|couldn.t|wasn.t|denied|rejected|try again|something went wrong)\b")
 SUBMITTED=('submitted','submitted_check_email')
 
 def challenge_present(page):
@@ -131,8 +138,7 @@ def challenge_present(page):
     except Exception:return True  # cannot tell: treat as a challenge
 
 def submit_form(page,expected,*,guard=None):
-    """Click the reviewed form's single submit control after prefill. Returns an outcome; outcomes other than
-    SUBMITTED mean nothing was clicked (or the site raised a challenge) and the owner takes over."""
+    """Click once. Ambiguous results after a click require owner review, just like challenges."""
     field=page.locator('input[type="email"]:visible')
     if field.count()!=1 or not field.input_value() or not same_page(page.url,expected) or not safe_field_form(field,expected):
         return 'handed_over_changed_page'
@@ -145,15 +151,36 @@ def submit_form(page,expected,*,guard=None):
     button=field.locator(SUBMIT_CONTROL)
     if button.count()!=1:return 'handed_over_no_single_submit'
     if guard is not None:guard()
-    if not same_page(page.url,expected) or challenge_present(page) or not safe_field_form(field,expected):return 'handed_over_changed_page'
-    button.click(timeout=10000)
-    try:page.wait_for_load_state('domcontentloaded',timeout=30000)
-    except Exception:pass
-    page.wait_for_timeout(2000)
-    if challenge_present(page):return 'handed_over_challenge_after_click'
-    try:text=' '.join(page.locator('body').inner_text(timeout=5000).casefold().split())[:20000]
-    except Exception:text=''
-    return 'submitted_check_email' if any(x in text for x in AFTER_SUBMIT_EMAIL) else 'submitted'
+    if not same_page(page.url,expected) or challenge_present(page):return 'handed_over_changed_page'
+    action=_checked_action(field,expected)
+    if not action:return 'handed_over_changed_page'
+    navigations=[]
+    def capture(response):
+        request=response.request
+        if request.is_navigation_request() and request.frame==page.main_frame:
+            navigations.append((request.method,response.url,response.status))
+    uncertain='handed_over_unconfirmed'
+    page.on('response',capture)
+    try:
+        button.click(timeout=10000)
+        page.wait_for_load_state('domcontentloaded',timeout=30000)
+        page.wait_for_timeout(2000)
+        if challenge_present(page):return 'handed_over_challenge_after_click'
+        if len(navigations)!=1:return uncertain
+        method,url,status=navigations[0]
+        if method!='POST' or not 200<=status<300 or url!=action or page.url!=action:return uncertain
+        if page.locator('input[type="email"]:visible').count():return uncertain
+        body=page.locator('body').inner_text(timeout=5000)
+        if len(body)>20000:return uncertain
+        text=' '.join(body.casefold().split())
+    except Exception:
+        # A timeout can happen after the request left the browser. Never retry here.
+        return uncertain
+    finally:
+        page.remove_listener('response',capture)
+    if FAILURE.search(text):return uncertain
+    if EMAIL_STEP.search(text):return 'submitted_check_email'
+    return 'submitted' if RECEIPT.search(text) else uncertain
 
 def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,confirm_name=None,today=None,procedure_id=PROCEDURE,finish=None,channel=None,playwright_factory=None,submit=False,handover=None):
     if approved is not True or not callable(confirm): raise ValueError('Explicit browser session and disclosure approval required')

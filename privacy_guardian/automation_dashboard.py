@@ -31,11 +31,16 @@ def _when(value):
     try:return datetime.fromisoformat(str(value)).astimezone(timezone.utc)
     except (ValueError,TypeError):return None
 
-def ran(root,*,now=None):
+def ran(root,*,now=None,vault=None):
     """What each automatic job did on its last run."""
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc);out=[]
+    from . import auto_send
     for job,setting,status_file,what in JOBS:
-        on=(Path(root)/setting).is_file()
+        if setting==auto_send.APPROVALS:
+            # A signed empty list remains on disk after revocation or consumption.
+            try:on=vault is not None and bool(auto_send.pending(root,vault,now=now))
+            except (ValueError,TypeError,KeyError,OSError):on=False
+        else:on=(Path(root)/setting).is_file()
         st=_status(root,status_file)
         when=_when(st.get('checked_at') or st.get('completed_at') or st.get('finished_at')) if st else None
         if st is None:result='Never ran' if on else 'Off'
@@ -50,15 +55,15 @@ def ran(root,*,now=None):
         out.append({'job':job,'what':what,'on':on,'last_run':when.isoformat() if when else None,'result':result,'late':late})
     return out
 
-def waiting(root,vault,core,*,now=None,backend=None):
+def waiting(root,vault,core,*,now=None,backend=None,jobs=None):
     """What needs the owner, most important first. Each row: (what, why, where)."""
     from .controls import paused
     from .oauth_store import OAuthStore
     from .service_credentials import status as key_status
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc);rows=[]
     if paused(root):rows.append(('External actions are paused','No automatic job sends, reads or checks anything','Maintenance > Resume'))
-    any_on=any((Path(root)/s).is_file() for _,s,_,_ in JOBS)
-    if any_on:
+    if jobs is None:jobs=ran(root,now=now,vault=vault)
+    if any(j['on'] for j in jobs):
         try:k=key_status(root,now=now,backend=backend)
         except Exception:k={'enrolled':False,'valid':False,'expires':None}
         exp=_when(k['expires'])
@@ -67,18 +72,20 @@ def waiting(root,vault,core,*,now=None,backend=None):
         elif exp and exp-now<KEY_WARNING:rows.append(('Local review key expires '+exp.date().isoformat(),'Renew it so scheduled jobs keep running','Maintenance > Local review key'))
     try:gmail=OAuthStore(root,vault).read('gmail')
     except Exception:gmail=None
-    if any((Path(root)/s).is_file() for _,s,_,_ in JOBS[:2]) and gmail is None:
+    if any(j['on'] for j in jobs[:2]) and gmail is None:
         rows.append(('Gmail not connected','Automatic emails and inbox handling need it','Mailbox authorization'))
-    for j in ran(root,now=now):
+    for j in jobs:
         if j['late']:rows.append((j['job']+' has not run recently','The scheduled task may be off or failing','Removal plan > '+j['job']))
     with core.delivery.connect() as db:
         tables={r[0] for r in db.execute("SELECT name FROM sqlite_master WHERE type='table'")}
         if 'inbox_findings' in tables:
             n=db.execute("SELECT count(*) FROM inbox_findings WHERE action LIKE 'owner_%' AND seen>=?",((now-timedelta(days=30)).isoformat(),)).fetchone()[0]
             if n:rows.append((str(n)+' broker repl'+('y needs' if n==1 else 'ies need')+' you','Unclear, unverified or confirmation replies','Removal plan > Automatic inbox handling'))
-        if 'listing_rechecks' in tables:
-            n=db.execute("SELECT count(*) FROM listing_rechecks r WHERE result='may_be_back' AND id=(SELECT max(id) FROM listing_rechecks WHERE exposure_id=r.exposure_id)").fetchone()[0]
-            if n:rows.append((str(n)+' listing'+(' may be' if n==1 else 's may be')+' back','Look at the page and confirm only if you see yourself','Removal plan > Monthly re-checks'))
+    if 'listing_rechecks' in tables:
+        from .recheck import listings
+        current=listings(root,vault,core.registry,core.delivery,core.operations,now=now)
+        n=sum(row['last_result']=='may_be_back' for row in current)
+        if n:rows.append((str(n)+' listing'+(' may be' if n==1 else 's may be')+' back','Look at the page and confirm only if you see yourself','Removal plan > Monthly re-checks'))
     email=[r for r in core.delivery.list() if r['state'] in ('manual_review','delivery_uncertain','recurrence')]
     if email:rows.append((str(len(email))+' email request'+('' if len(email)==1 else 's')+' need review','Needs info, refused, uncertain delivery or listing came back','Email requests'))
     forms=[c for c in core.operations.status(now=now)['cases'] if c['state'] in ('manual_review','recurrence')]
@@ -107,5 +114,6 @@ def due(root,vault,core,*,now=None,days=14):
     return [{'when':w,'overdue':w<=t,'who':b,'what':a,'where':c} for w,b,a,c in rows]
 
 def summary(root,vault,core,*,now=None,backend=None):
-    return {'ran':ran(root,now=now),'waiting':waiting(root,vault,core,now=now,backend=backend),'due':due(root,vault,core,now=now),
+    jobs=ran(root,now=now,vault=vault)
+    return {'ran':jobs,'waiting':waiting(root,vault,core,now=now,backend=backend,jobs=jobs),'due':due(root,vault,core,now=now),
             'note':'Local records only. A submission or a broker saying "done" is not proof of removal. Unknown stays unknown.'}

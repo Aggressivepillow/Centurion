@@ -41,6 +41,8 @@ def save_theme(root,mode):
 class App:
     def __init__(self,window,core):
         self.w=window;self.core=core;self.due_signature=()
+        self._poll_id=self._fit_id=None
+        window.bind('<Destroy>',self._cancel_callbacks,add='+')
         self.monitor_thread=None;self.monitor_stop=None;self.monitor_events=None
         window.title(f'Centurion {__version__} — local development pilot')
         window.geometry('1250x800');window.minsize(1000,620)
@@ -84,6 +86,13 @@ class App:
         from .desktop_theme import flow_rows
         for page,_ in self.pages.values():flow_rows(page,self.schedule_fit)
         self.refresh_requests();self.poll()
+
+    def _cancel_callbacks(self,event):
+        if event.widget is not self.w:return
+        for token in (self._poll_id,self._fit_id):
+            if token is not None:self.w.after_cancel(token)
+        self._poll_id=self._fit_id=None
+
     def navigate(self,key):
         if key not in self.pages:return
         if self.active_page:
@@ -97,12 +106,11 @@ class App:
         if hasattr(self,'page_canvas'):self.page_canvas.yview_moveto(0);self.page_host.update_idletasks();self.fit_page()
 
     def schedule_fit(self):
-        if not getattr(self,'_fit_pending',False):
-            self._fit_pending=True
+        if self._fit_id is None:
             def run():
-                self._fit_pending=False
+                self._fit_id=None
                 if self.page_canvas.winfo_exists():self.fit_page()
-            self.w.after_idle(run)
+            self._fit_id=self.w.after_idle(run)
     def fit_page(self,_event=None):
         canvas=self.page_canvas;need=self.page_host.winfo_reqheight();height=max(need,canvas.winfo_height())
         canvas.itemconfigure(self.page_window,width=canvas.winfo_width(),height=height)
@@ -746,6 +754,11 @@ class App:
                     'Confirm that the current terms of this site allow it. If the page changed, needs other fields or choices, shows a CAPTCHA, '
                     'a login or an identity check, nothing is submitted and the browser is handed to you. Pause external actions stops it.'):return
             def handover(outcome):
+                if outcome=='handed_over_unconfirmed':
+                    messagebox.showinfo('Check the result before retrying','The app tried to submit the form once but could not confirm receipt. '
+                                        'Check the open page and your email before trying again. Nothing was recorded. '
+                                        'If you verify submission, use Record actual action. Click OK to close the browser.')
+                    return
                 reasons={'handed_over_challenge':'The page shows a CAPTCHA or sign-in check.','handed_over_challenge_after_click':'The site asked for a CAPTCHA or check after submitting.',
                          'handed_over_incomplete':'The form needs more fields or choices from you.','handed_over_no_single_submit':'The submit button could not be identified safely.',
                          'handed_over_changed_page':'The page differs from the reviewed form.'}
@@ -2215,6 +2228,8 @@ class App:
                 if not sel or not messagebox.askyesno("It's back",'Confirm that you looked at the page yourself and it shows you again. This reopens the request.',parent=d):return
                 try:r=recheck.confirm_back(self.core.root,v,self.core,sel[0],confirmed=True)
                 except (ValueError,KeyError) as e:return messagebox.showerror('Monthly re-checks',str(e),parent=d)
+                if r['request_reopened']:tree.delete(sel[0])
+                else:tree.set(sel[0],'result',recheck.LABELS['reviewed'])
                 messagebox.showinfo('Monthly re-checks','Recorded. '+('The request is reopened: use One-click opt-out or the email renewal again.' if r['request_reopened'] else 'The request was not marked complete yet, so it stays open as it is.'),parent=d)
             def turn_on():
                 if simpledialog.askstring('Monthly re-checks','Type RECHECK MONTHLY to turn it on:',parent=d)!='RECHECK MONTHLY':
@@ -2970,7 +2985,7 @@ class App:
         self.due_signature=signature
     def poll(self):
         try:self.refresh_due()
-        finally:self.w.after(60000,self.poll)
+        finally:self._poll_id=self.w.after(60000,self.poll)
 
 def main():
     parser=argparse.ArgumentParser()

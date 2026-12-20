@@ -9,6 +9,7 @@ from privacy_guardian.desktop_core import DesktopCore
 class Locator:
     def __init__(self,page,selector):self.page=page;self.selector=selector
     def count(self):
+        if 'email' in self.selector and self.page.clicked:return 0
         if self.selector==pa.CHALLENGE:return self.page.challenge
         if self.selector==pa.SUBMIT_CONTROL:return self.page.buttons
         return 1
@@ -17,12 +18,22 @@ class Locator:
         if script==pa.FIELD_FORM:return {'action':self.page.url+'/submit','method':'post','target':'','overrides':False}
         return self.page.info
     def locator(self,selector):return Locator(self.page,selector)
-    def click(self,timeout):self.page.clicked+=1
+    def click(self,timeout):
+        p=self.page;p.clicked+=1
+        if p.status is None:raise TimeoutError
+        p.url+='/submit'
+        request=mock.Mock(method='POST',frame=p.main_frame)
+        request.is_navigation_request.return_value=True
+        p.listener(mock.Mock(request=request,url=p.url,status=p.status))
     def inner_text(self,timeout):return self.page.after
 
 class Page:
     url='https://instantdata.atdata.com/optout'
-    def __init__(self,challenge=0,info=None,buttons=1,after='Thanks'):
+    main_frame=object()
+    def on(self,event,listener):self.listener=listener
+    def remove_listener(self,event,listener):self.listener=None
+    def __init__(self,challenge=0,info=None,buttons=1,after='Thank you. Your request was received.',status=200):
+        self.status=status
         self.challenge=challenge;self.info=info or {'valid':True,'submits':1,'shown':1};self.buttons=buttons;self.after=after;self.clicked=0
     def locator(self,selector):return Locator(self,selector)
     def wait_for_load_state(self,*a,**k):pass
@@ -33,6 +44,13 @@ class SubmitFormTests(unittest.TestCase):
     def test_clean_form_clicks_once(self):
         self.assertEqual(self.outcome(Page()),('submitted',1))
         self.assertEqual(self.outcome(Page(after='Please check your email to confirm')),('submitted_check_email',1))
+    def test_rejected_and_uncertain_posts_require_review(self):
+        for page in (Page(after='Submission failed. Please try again.'),Page(after=''),Page(after='Thanks'),
+                     Page(after='Error. Please check your email to confirm.'),Page(status=503),Page(status=None)):
+            with self.subTest(body=page.after,status=page.status):
+                self.assertEqual(self.outcome(page),('handed_over_unconfirmed',1))
+                self.assertIsNone(page.listener)
+
     def test_stops_without_clicking(self):
         for page,expected in ((Page(challenge=1),'handed_over_challenge'),(Page(info={'valid':False,'submits':1,'shown':1}),'handed_over_incomplete'),
                               (Page(info={'valid':True,'submits':2,'shown':2}),'handed_over_no_single_submit'),(Page(buttons=0),'handed_over_no_single_submit')):
@@ -58,6 +76,7 @@ class OneClickRecordingTests(unittest.TestCase):
         return r
     def state(self):return next(r['state'] for r in self.core.operations.status()['cases'] if r['procedure_id']=='atdata-optout')
     def test_hand_over_records_nothing(self):
+        self.assertEqual(self.click('handed_over_unconfirmed'),'handed_over_unconfirmed');self.assertEqual(self.state(),'not_started')
         self.assertEqual(self.click('handed_over_challenge'),'handed_over_challenge');self.assertEqual(self.state(),'not_started')
     def test_submission_is_recorded_and_never_repeated(self):
         self.click('submitted_check_email');self.assertEqual(self.state(),'submitted')

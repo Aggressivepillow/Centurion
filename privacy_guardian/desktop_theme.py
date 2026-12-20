@@ -119,7 +119,15 @@ def flow(frame,on_change=None):
             if on_change is not None:on_change()
     frame.configure(height=max(w.winfo_reqheight()+t+b for w,_,(t,b) in items))
     frame.bind('<Configure>',reflow,add='+')
-    frame.after_idle(reflow)
+    # Destroying a row before the idle pass removes its Tcl command but not the queued event.
+    def initial_layout():
+        nonlocal pending
+        pending=None
+        reflow()
+    def cancel_layout(event):
+        if event.widget is frame and pending is not None:frame.after_cancel(pending)
+    pending=frame.after_idle(initial_layout)
+    frame.bind('<Destroy>',cancel_layout,add='+')
     return True
 
 def flow_rows(container,on_change=None):

@@ -32,7 +32,7 @@ GAP_SECONDS=5
 EMAIL_STATES=('smtp_accepted','acknowledged','completion_claimed')
 FORM_STATES=('submitted','acknowledged','completion_claimed')
 HINTS={'not_found_status_hint':'still_gone','reachable_status_only':'may_be_back'}
-LABELS={'still_gone':'Still gone (page not found)','may_be_back':'May be back: check it','unknown':'Could not tell'}
+LABELS={'reviewed':'Reviewed since last check','still_gone':'Still gone (page not found)','may_be_back':'May be back: check it','unknown':'Could not tell'}
 
 def _mac(key,data):
     k=HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=b'PG-RECHECK-1').derive(key)
@@ -98,8 +98,12 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
         if not req:continue
         prior=last.get(row['id'])
         base=prior['checked'] if prior else req[4]
+        hint=prior['result'] if prior else None
+        if hint=='may_be_back' and row['state'] in ('observed_present','observed_recurrence','operator_observed_absent'):
+            # A later conclusive observation supersedes this hint without changing its audit trail or due date.
+            if ledger.get(row['id'])['updated']>prior['checked']:hint='reviewed'
         out.append({'exposure_id':row['id'],'broker':broker.name,'kind':req[0],'procedure_id':req[1],'request_id':req[2],'request_state':req[3],
-                    'last_checked':prior['checked'] if prior else None,'last_result':prior['result'] if prior else None,
+                    'last_checked':prior['checked'] if prior else None,'last_result':hint,
                     'due':base<=stamp(now-INTERVAL)})
     return out
 

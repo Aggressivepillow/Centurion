@@ -177,7 +177,9 @@ def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=ope
     with connect('gmail',mailbox,token,mail_factory) as connection:
         candidates=[c for c in review_connection(connection,ledger,SCAN) if c['classification']=='possible_reply']
         attempts=0  # link attempts count against the cap whatever their outcome
-        for c in candidates[-MAX_MESSAGES:]:
+        # Scan oldest first so a backlog drains in order. Seen messages do not use the handling budget.
+        for c in sorted(candidates,key=lambda item:int(item['uid'])):
+            if result['checked']>=MAX_MESSAGES:break
             require_running(root)
             try:raw=_fetch(connection,c['uid'])
             except ValueError:result['unreadable']+=1;continue
