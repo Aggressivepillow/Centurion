@@ -97,5 +97,13 @@ class ScheduledDiscoveryTests(unittest.TestCase):
         self.t[0]=self.now+timedelta(days=31)
         self.assertEqual(self.run_discovery()['status'],'unavailable');self.assertEqual(self.payloads,[])
 
+
+
+    def test_revoked_while_waiting(self):
+        enroll_key(self.root,self.secret,confirmed=True,backend=Fake,now=self.now)
+        enroll(self.root,self.v,self.i,'fake',confirmed=True,billing_confirmed=True,backend=Fake,now=self.now)
+        self.sleep=lambda _:revoke(self.root,confirmed=True)
+        self.assertEqual(self.run_discovery()['status'],'unavailable')
+        self.assertEqual(len(self.payloads),1)
 if __name__=='__main__':
     unittest.main()
