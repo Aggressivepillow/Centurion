@@ -571,10 +571,14 @@ class App:
             chart.bind('<Configure>',lambda e:draw(chart,chart_data[0]))
             ttk.Label(by_broker,text='Next local review, earliest first. A completion claim is separate from a listing observation.').pack(anchor='w',padx=6,pady=4)
             broker_rows=self.tree(by_broker,[('Review date',155),('Broker',260),('Source',155),('Current status',365)])
+            outcomes_tab=ttk.Frame(notebook);notebook.add(outcomes_tab,text='Outcomes')
+            ttk.Label(outcomes_tab,text='Linked claims for this self profile. Ranked by repeated observed absence, adjusted for small samples. Rate = repeated / claimed listings. Pending includes overdue checks. No proof of backend deletion.',wraplength=940).pack(anchor='w',padx=8,pady=6)
+            ranked=self.tree(outcomes_tab,[('Broker',245),('Claimed listings',120),('Repeated',100),('Single',90),('Present',95),('Pending',95),('Rate',75)])
             events=self.tree(timeline,[('UTC',160),('Broker',250),('Source',175),('Activity',360)])
             def clear():
                 chart_data[0]=None;draw(chart,None);scope.set('');score.set('')
                 broker_rows.delete(*broker_rows.get_children());events.delete(*events.get_children())
+                ranked.delete(*ranked.get_children())
                 for panel,value in metrics:panel.configure(text='Unavailable');value.set('—')
                 for t in (tree,detail,progress):t.delete(*t.get_children())
             from .consent_overview import status as consent_status
@@ -591,6 +595,10 @@ class App:
                         due=when[:10] if when else 'Unscheduled'
                         if when and when[:10]<=report['today']:due+=' (due)'
                         broker_rows.insert('','end',values=(due,domain,kind,state))
+                    if report['mode']=='self':
+                        from .broker_outcomes import outcomes
+                        for row in outcomes(self.core,v,profile):ranked.insert('','end',values=row)
+                    if not ranked.get_children():ranked.insert('','end',values=('No eligible linked claims',))
                     for at,domain,kind,state in report['events']:
                         events.insert('','end',values=(at[:16].replace('T',' '),domain,kind.replace('_',' '),state.replace('_',' ')))
                     if not report['events']:events.insert('','end',values=('','','','No activity recorded in this period'))
