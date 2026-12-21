@@ -2297,12 +2297,12 @@ class App:
             ttk.Label(d,text=('On. ' if on else 'Off. ')+'When on, a daily task checks each listing you asked a broker to remove, once every 30 days and at most '+
                       str(recheck.MAX_PER_RUN)+' per day, with one status request to the exact page. It only notifies you: a status code is not proof. '
                       'If a listing may be back, open it, and click "It\'s back" only if you really see yourself there; that reopens the request.',wraplength=720,justify='left').pack(anchor='w',padx=10,pady=6)
-            tree=ttk.Treeview(d,columns=('broker','request','checked','result'),show='headings',height=10)
-            for c,t,w in (('broker','Broker',180),('request','Request',150),('checked','Last check',150),('result','Result',230)):
+            tree=ttk.Treeview(d,columns=('broker','request','checked','result','evidence'),show='headings',height=10)
+            for c,t,w in (('broker','Broker',180),('request','Request',150),('checked','Last check',150),('result','Result',205),('evidence','Guided verification',300)):
                 tree.heading(c,text=t);tree.column(c,width=w)
             for r in rows:
                 tree.insert('','end',iid=r['exposure_id'],values=(r['broker'],r['request_state'].replace('_',' '),(r['last_checked'] or 'not yet')[:16].replace('T',' '),
-                            recheck.LABELS.get(r['last_result'],'Due' if r['due'] else 'Not due yet')))
+                            recheck.LABELS.get(r['last_result'],'Due' if r['due'] else 'Not due yet'),('Due - ' if r['verify_due'] else '')+r['verification']))
             tree.pack(fill='both',expand=True,padx=10)
             if not rows:ttk.Label(d,text='No listings qualify yet: record where you were found (Exposure review) and send or submit the request first.').pack(anchor='w',padx=10)
             bar=ttk.Frame(d);bar.pack(fill='x',padx=10,pady=8)
@@ -2314,6 +2314,12 @@ class App:
                 except Exception as e:return messagebox.showerror('Monthly re-checks',str(e),parent=d)
                 if messagebox.askyesno('Open listing','Open the recorded listing page in your browser?',parent=d):
                     import webbrowser;webbrowser.open(url)
+            def verify():
+                sel=tree.selection()
+                if sel:
+                    d.destroy()
+                    self.verify_original_listing(sel[0])
+            ttk.Button(bar,text='Verify selected',command=verify).pack(side='left',padx=4)
             def back():
                 sel=tree.selection()
                 if not sel or not messagebox.askyesno("It's back",'Confirm that you looked at the page yourself and it shows you again. This reopens the request.',parent=d):return

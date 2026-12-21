@@ -15,7 +15,7 @@ JOBS=(('Automatic email requests','auto-send-approvals.json','auto-send-status.j
       ('Scheduled discovery','scheduled-discovery.vault','scheduled-discovery-status.json','looks for new listings'),
       ('Scheduled backup','scheduled-backup.json','scheduled-backup-status.json','backs up your encrypted data'))
 COUNTS=(('sent','sent'),('uncertain','uncertain'),('recorded','replies recorded'),('needs_owner','need you'),
-        ('links_opened','links opened'),('checked','checked'),('may_be_back','may be back'),('still_gone','still gone'),
+        ('links_opened','links opened'),('checked','checked'),('may_be_back','may be back'),('still_gone','missing pages'),('possible_returns','possible returns'),
         ('searches','searches'),('new_candidates','new possible listings'),('failed','failed'))
 STALE=timedelta(days=3)
 KEY_WARNING=timedelta(days=7)

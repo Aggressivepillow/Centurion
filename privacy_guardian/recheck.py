@@ -6,7 +6,7 @@ complete; or the mapped form tracked as submitted, acknowledged or claimed compl
 once every 30 days, at most MAX_PER_RUN per run, with the existing one-shot HTTPS HEAD probe (listing_probe: exact
 recorded URL on the broker's own domain, no redirects, no body, no retries).
 
-The result is only a hint and is stored as such: 404/410 -> "still gone", 2xx -> "may be back", anything else ->
+The result is only a hint and is stored as such: 404/410 -> "page missing", 2xx -> "may be back", anything else ->
 "unknown". Nothing is recorded in the exposure ledger or tracker automatically, because a status code is not proof of
 presence or absence. When a listing may be back the owner is notified (counts only), opens the listing, and if it is
 really back clicks "It's back": that records the owner's observation and reopens the request (tracker `recurrence`),
@@ -32,7 +32,7 @@ GAP_SECONDS=5
 EMAIL_STATES=('smtp_accepted','acknowledged','completion_claimed')
 FORM_STATES=('submitted','acknowledged','completion_claimed')
 HINTS={'not_found_status_hint':'still_gone','reachable_status_only':'may_be_back'}
-LABELS={'reviewed':'Reviewed since last check','still_gone':'Still gone (page not found)','may_be_back':'May be back: check it','unknown':'Could not tell'}
+LABELS={'reviewed':'Reviewed since last check','still_gone':'Page missing (404 or 410)','may_be_back':'May be back: check it','unknown':'Could not tell'}
 
 def _mac(key,data):
     k=HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=b'PG-RECHECK-1').derive(key)
@@ -103,9 +103,16 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
             # A later conclusive observation supersedes this hint without changing its audit trail or due date.
             if ledger.get(row['id'])['updated']>prior['checked']:hint='reviewed'
         out.append({'exposure_id':row['id'],'broker':broker.name,'kind':req[0],'procedure_id':req[1],'request_id':req[2],'request_state':req[3],
+                    'was_absent':row['state']=='operator_observed_absent',
                     'last_checked':prior['checked'] if prior else None,'last_result':hint,
                     'due':base<=stamp(now-INTERVAL)})
-    return out
+    from .listing_verification import all_followup_rows
+    reviews={r['id']:r for r in all_followup_rows(root,vault,registry,delivery,now=now)}
+    for item in out:
+        review=reviews.get(item['exposure_id'])
+        item['verification']=review['status'].replace('_',' ') if review else 'No linked claim'
+        item['verify_due']=bool(review and review['is_due'])
+    return sorted(out,key=lambda r:(not r['verify_due'],r['last_result']!='may_be_back',r['broker']))
 
 def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=None):
     from .controls import require_running
@@ -116,7 +123,7 @@ def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=N
     require_running(root)
     core=DesktopCore(root);_table(core.delivery)
     due=[x for x in listings(root,vault,core.registry,core.delivery,core.operations,now=now) if x['due']]
-    result={'checked':0,'still_gone':0,'may_be_back':0,'unknown':0,'waiting':max(0,len(due)-MAX_PER_RUN)}
+    result={'possible_returns':0,'checked':0,'still_gone':0,'may_be_back':0,'unknown':0,'waiting':max(0,len(due)-MAX_PER_RUN)}
     for n,item in enumerate(due[:MAX_PER_RUN]):
         if n:sleep(GAP_SECONDS)
         require_running(root)
@@ -125,6 +132,8 @@ def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=N
         hint=HINTS.get(r['classification'],'unknown')
         with core.delivery.connect() as db:
             db.execute('INSERT INTO listing_rechecks(exposure_id,checked,result,http_status) VALUES (?,?,?,?)',(item['exposure_id'],stamp(now),hint,r.get('http_status')))
+        if hint=='may_be_back' and (item['was_absent'] or item['last_result']=='still_gone'):
+            result['possible_returns']+=1
         result['checked']+=1;result[hint]+=1
     return result
 
@@ -157,7 +166,7 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
                 if status['may_be_back']:
                     if show is None:
                         from .review_notify import show_window as show
-                    try:show('Monthly re-check: '+str(status['may_be_back'])+' listing(s) may be back. Open Removal plan > Monthly re-checks, '
+                    try:show('Monthly re-check: '+str(status['may_be_back'])+' listing(s) may be back. '+str(status['possible_returns'])+' followed a missing page or observed absence. Open Removal plan > Monthly re-checks, '
                              'look at each one and click "It\'s back" only if you really see yourself there.')
                     except Exception:pass
     except Exception:
