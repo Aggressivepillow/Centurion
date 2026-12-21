@@ -21,7 +21,7 @@ read, moved or changed here. Releases are not publisher-signed: trust rests on G
 param(
     [ValidateSet('Start', 'Update', 'Rollback', 'Check', 'Schedule', 'Unschedule', 'Task')][string]$Action = 'Start',
     # Scheduled jobs that run the active build unattended (Schedule/Unschedule/Task).
-    [ValidateSet('AutoSend', 'Inbox', 'Recheck')][string]$Job,
+    [ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery')][string]$Job,
     [ValidatePattern('^([01][0-9]|2[0-3]):[0-5][0-9]$')][string]$At = '10:15',
     [switch]$Yes,
     # Test hooks for CI: update from a local release ZIP with an explicit digest instead of GitHub.
@@ -346,6 +346,9 @@ function Invoke-Rollback {
 
 # Scheduled jobs. The task runs whichever build current.txt names, so updates need no re-registration.
 $Jobs = @{
+    'Discovery' = @{ Task = 'PrivacyGuardian-ScheduledDiscovery'; Flags = @('--scheduled-discovery-once'); Confirm = 'REGISTER'; DefaultAt = '13:15'
+                     Warning = 'Sends your enrolled name and broker domains to Brave Search (up to five due watches). Requires separate local review enrollment. Check your provider spending limit.'
+                     Description = 'Centurion daily discovery for enrolled watches, notification only' }
     'AutoSend' = @{ Task = 'PrivacyGuardian-AutoSend'; Flags = @('--auto-send-once'); Confirm = 'REGISTER'
                     Warning = 'This SENDS REAL EMAILS from your saved Gmail: the removal requests you approved in Centurion, at most 3 per day, each once. Pause external actions in the app to stop it at any time.'
                     Description = 'Centurion: daily send of owner-approved, single-use removal emails (Phase 1); pause external actions to stop' }

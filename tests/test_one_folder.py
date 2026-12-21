@@ -106,7 +106,7 @@ class OneFolderScriptContractTests(unittest.TestCase):
         self.assertIn("if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }", self.ps)
 
     def test_scheduled_send_needs_typed_consent_and_follows_current_build(self):
-        self.assertIn("[ValidateSet('AutoSend', 'Inbox', 'Recheck')][string]$Job", self.ps)
+        self.assertIn("[ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery')][string]$Job", self.ps)
         self.assertIn("Flags = @('--inbox-auto-once')", self.ps)
         self.assertIn("'PrivacyGuardian-InboxAuto'", self.ps)
         self.assertIn("$AtGiven = $PSBoundParameters.ContainsKey('At')", self.ps)

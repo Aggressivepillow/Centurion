@@ -105,6 +105,8 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
             try:
                 for index,item in enumerate(session.items()[:cfg['limit']]):
                     if index:sleep(GAP_SECONDS)
+                    if _load(root,backend,clock()) != cfg:
+                        raise ValueError('Discovery enrollment changed')
                     status['searches']+=1
                     try:
                         r=session.run_one(item['id'],cfg['api_key'],confirmed=True,billing_confirmed=True,now=clock(),transport=transport)
