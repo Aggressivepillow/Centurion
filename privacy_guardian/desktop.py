@@ -2113,7 +2113,7 @@ class App:
                 state['items']={i['exposure_id']:i for i in result['items'] if i['exposure_id'] not in state['skipped']}
                 t.delete(*t.get_children())
                 for i in state['items'].values():
-                    t.insert('','end',iid=i['exposure_id'],values=(i['broker'],'Email' if i['method']=='email' else 'Official form',i['procedure_id']))
+                    t.insert('','end',iid=i['exposure_id'],values=(i['priority']+' | '+i['broker'],'Email' if i['method']=='email' else 'Official form',i['procedure_id']))
                 held={}
                 for h in result['held']:held[h['reason']]=held.get(h['reason'],0)+1
                 summary.set('Status: '+result['status'].replace('_',' ')+' | '+str(len(state['items']))+' ready | held: '+(', '.join(k.replace('_',' ')+' '+str(n) for k,n in sorted(held.items())) or 'none')+(' | skipped this session: '+str(len(state['skipped'])) if state['skipped'] else ''))

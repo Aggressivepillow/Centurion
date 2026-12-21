@@ -68,10 +68,13 @@ class BatchReviewUiTests(unittest.TestCase):
     def test_individual_approval_cancel_send_and_form(self):
         d=self.dialog()
         tree,rows=self.rows(d)
-        self.assertEqual([r[1] for r in rows],['Email','Official form'])
+        self.assertEqual([r[1] for r in rows],['Official form','Email'])
+        self.assertIn('Public listing',rows[0][0])
+        tree.selection_set(tree.get_children()[1])
         # Declining the exact message sends nothing and reserves nothing.
         self.answers.append(False);self.press(d,'Review and approve selected')
         self.assertEqual(self.sent,[]);self.assertEqual(self.core.delivery.list(),[])
+        tree.selection_set(tree.get_children()[1])
         # Approving sends exactly one message through the existing guarded path.
         self.answers.append(True);self.press(d,'Review and approve selected')
         self.assertEqual(len(self.sent),1)
