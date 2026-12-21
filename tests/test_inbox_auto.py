@@ -77,6 +77,19 @@ class InboxAutoTests(unittest.TestCase):
         with self.assertRaises(ValueError):inbox_auto.enable(self.root,self.v)
         inbox_auto.disable(self.root);self.assertFalse(inbox_auto.enabled(self.root,self.v))
 
+    def test_disable_while_fetching(self):
+        original=inbox_auto._fetch
+        def fetch(*args):
+            raw=original(*args)
+            inbox_auto.disable(self.root)
+            return raw
+        with mock.patch.object(inbox_auto,'_fetch',fetch):
+            r=self.handle([self.message('Deletion completed for this profile.')])
+        self.assertEqual(r['status'],'unavailable')
+        self.assertEqual(self.state(),'smtp_accepted')
+        self.assertFalse(self.opened)
+        self.assertFalse(inbox_auto.findings(self.c.delivery))
+
     def test_each_class_of_authenticated_reply(self):
         r=self.handle([self.message('We have received your request. Your request is being processed.')])
         self.assertEqual((r['status'],r['recorded'],r['needs_owner']),('ok',1,0))

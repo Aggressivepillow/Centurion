@@ -149,7 +149,7 @@ def _fetch(connection,uid):
     if not isinstance(raw,bytes) or len(sizes)!=1 or int(sizes[0])!=len(raw) or len(raw)>MAX_MESSAGE:raise ValueError('Incomplete or oversized message')
     return raw
 
-def _handle(root,vault,ledger,raw,request_id,links_left,opener,now):
+def _handle(root,vault,ledger,raw,request_id,links_left,opener,now,guard):
     from .controls import require_running
     from .outbound import PROCEDURES
     from .mail import MailPolicy
@@ -172,16 +172,19 @@ def _handle(root,vault,ledger,raw,request_id,links_left,opener,now):
         allowed=[u for u in _links(message) if rule.permits(u)]
         if len(allowed)!=1 or links_left<1:return category,True,'owner_link',0
         require_running(root)
+        guard()
+        active_self(vault,row['profile_id'])
         try:code=opener(allowed[0])
         except Exception:code=0
         return category,True,('link_opened' if 200<=code<300 else 'owner_link'),1
     event=EVENTS.get(category)
     if not event:return category,True,'owner_unclear',0
+    guard()
     try:ledger.inbox_update(request_id,event,now=now,expected=row,vault=vault)
     except ValueError:return category,True,'owner_state',0
     return category,True,'recorded_'+event,0
 
-def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=open_link,now=None):
+def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=open_link,now=None,scheduled=False):
     from .controls import require_running
     from .mail_review import review_connection
     from .mail_transport import connect
@@ -190,26 +193,35 @@ def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=ope
     from .outbound import DeliveryLedger,PROCEDURES
     root=Path(root);now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     require_running(root)
+    def guard():
+        require_running(root)
+        if scheduled and not enabled(root,vault):
+            raise ValueError('Inbox permission withdrawn')
+    guard()
     ledger=DeliveryLedger(root/'delivery.db');_table(ledger)
     store=OAuthStore(root,vault)
     mailbox,token=token_for_review(store,'gmail',confirmed=True,refresh_google=refresh_google)
     hkey=_key(vault.key,b'PG-INBOX-SEEN-1')
     result={'checked':0,'recorded':0,'needs_owner':0,'links_opened':0,'already_seen':0,'unreadable':0}
+    guard()
     with connect('gmail',mailbox,token,mail_factory) as connection:
+        guard()
         candidates=[c for c in review_connection(connection,ledger,SCAN) if c['classification']=='possible_reply']
         attempts=0  # link attempts count against the cap whatever their outcome
         # Scan oldest first so a backlog drains in order. Seen messages do not use the handling budget.
         for c in sorted(candidates,key=lambda item:int(item['uid'])):
             if result['checked']>=MAX_MESSAGES:break
-            require_running(root)
+            guard()
             try:raw=_fetch(connection,c['uid'])
             except ValueError:result['unreadable']+=1;continue
+            guard()
             key=hmac.new(hkey,raw,hashlib.sha256).hexdigest()
             with ledger.connect() as db:
                 if db.execute('SELECT 1 FROM inbox_findings WHERE key=?',(key,)).fetchone():result['already_seen']+=1;continue
             result['checked']+=1
-            try:category,auth,action,tried=_handle(root,vault,ledger,raw,c['request_id'],MAX_LINKS-attempts,opener,now)
+            try:category,auth,action,tried=_handle(root,vault,ledger,raw,c['request_id'],MAX_LINKS-attempts,opener,now,guard)
             except (ValueError,KeyError,LookupError,StopIteration):category,auth,action,tried='unreadable',False,'owner_unclear',0
+            guard()
             attempts+=tried
             if action=='link_opened':result['links_opened']+=1
             elif action.startswith('recorded_'):result['recorded']+=1
@@ -229,7 +241,7 @@ def run_once(root,*,backend=None,refresh_google=None,mail_factory=None,opener=op
             vault=Vault(root/'identity.vault',load(root,now=now,backend=backend))
             if not enabled(root,vault):status['status']='not_enabled'
             else:
-                status.update(run_with_vault(root,vault,refresh_google=refresh_google,mail_factory=mail_factory,opener=opener,now=now),status='ok')
+                status.update(run_with_vault(root,vault,refresh_google=refresh_google,mail_factory=mail_factory,opener=opener,now=now,scheduled=True),status='ok')
                 if status['recorded'] or status['needs_owner'] or status['links_opened']:
                     text=('Inbox handling: '+str(status['recorded'])+' broker repl'+('y' if status['recorded']==1 else 'ies')+' recorded, '+
                           str(status['links_opened'])+' confirmation link(s) opened, '+str(status['needs_owner'])+' need you. '
