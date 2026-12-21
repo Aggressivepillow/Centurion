@@ -12,6 +12,20 @@ GROUPS=({'observed_present','present','excerpt_corroborated_presence','identity_
         {'completion_claimed','provider_claimed','subject_reported_completed','reported_removed'},
         {'explicit_absence','observed_listing_absent'})
 
+def exposure_score(rows):
+    """Share present among current conclusive checks. Never extrapolate to untracked sites."""
+    present=absent=returns=0
+    for r in rows:
+        if r['confidence']!='high_confidence' or r['due']:continue
+        if r['state'] in ('observed_present','observed_recurrence'):
+            present+=1
+            returns+=int(r['state']=='observed_recurrence')
+        elif r['state']=='operator_observed_absent':absent+=1
+    total=present+absent
+    score=str(round(100*present/total))+'/100' if total else 'Unknown'
+    return (f'Tracked exposure   {score}     {present} present of {total} current checks     '
+            f'{returns} returns     {len(rows)-total} overdue or uncertain')
+
 def progress(core,vault,profile_id,*,now=None):
     now=now or datetime.now(timezone.utc)
     if now.tzinfo is None or core.root.resolve()!=vault.path.parent.resolve():raise ValueError('Invalid scope')
@@ -19,7 +33,7 @@ def progress(core,vault,profile_id,*,now=None):
     initial=vault.get(profile_id)
     mode=consent_state(initial,today=today)
     if mode not in ('self','local_only'):raise ValueError('Current permission required')
-    brokers=[];events=[];omitted=0
+    brokers=[];events=[];omitted=0;listings=[]
     def add(domain,kind,state,due):
         brokers.append((due or '',domain,kind,state.replace('_',' ')))
     if mode=='self':
@@ -36,6 +50,7 @@ def progress(core,vault,profile_id,*,now=None):
             from .service_cases import ServiceCases
             domains={b.id:b.domain for b in core.registry.list()}
             for r in core.exposure_ledger(vault).list(vault,now,profile_id=profile_id):
+                listings.append(r)
                 add(domains.get(r['broker_id'],'Unknown'),'Listing',r['state'],r['next_review'])
             ledger=ServiceCases(core.root,vault)
             for r in ledger.list(now,profile_id=profile_id):
@@ -64,7 +79,7 @@ def progress(core,vault,profile_id,*,now=None):
         for index,group in enumerate(GROUPS):
             if state in group:buckets[(date.fromisoformat(at[:10])-start).days//15][index]+=1
     if vault.get(profile_id)!=initial:raise ValueError('Refresh permissions')
-    return dict(scope=scope,mode=mode,brokers=sorted(brokers,key=lambda x:(not x[0],x)),events=events,
+    return dict(score=exposure_score(listings) if mode=="self" else "Local reports only. Exposure score unavailable.",scope=scope,mode=mode,brokers=sorted(brokers,key=lambda x:(not x[0],x)),events=events,
                 buckets=buckets,labels=[(start+timedelta(days=15*i)).isoformat()[5:] for i in range(6)],
                 omitted=omitted,today=today.isoformat())
 
