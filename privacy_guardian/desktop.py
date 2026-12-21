@@ -1029,9 +1029,9 @@ class App:
             messagebox.showinfo('Unverified reply candidates',detail or 'No matching recent headers. This does not prove that there are no replies.')
         except Exception:messagebox.showerror('Mailbox','Review failed. Check token, scope and provider settings. No case changes made.')
     def build_exposures(self):
-        ttk.Label(self.exposures,text='Inspect your own public listings. Select a broker and a self profile in the other tabs.',wraplength=900).pack(anchor='w')
+        ttk.Label(self.exposures,text='Found a page about yourself? Click Add a listing and paste its address. The searches and watches below use the broker and self profile selected on the other pages.',wraplength=900).pack(anchor='w')
         bar=ttk.Frame(self.exposures);bar.pack(fill='x',pady=8)
-        for name,fn in [('Search Google',lambda:self.search_exposure('google')),('Search Bing',lambda:self.search_exposure('bing')),('Record listing',self.add_exposure),('List / due',self.list_exposures),('All due reviews',self.show_review_queue),('Open listing',self.open_exposure),('History',self.exposure_history)]:
+        for name,fn in [('Search Google',lambda:self.search_exposure('google')),('Search Bing',lambda:self.search_exposure('bing')),('Add a listing',self.add_listing),('List / due',self.list_exposures),('All due reviews',self.show_review_queue),('Open listing',self.open_exposure),('History',self.exposure_history)]:
             ttk.Button(bar,text=name,command=fn).pack(side='left',padx=3)
         self.xt=self.tree(self.exposures,[('Broker ID',230),('State',220),('Confidence',160),('Next review UTC',230),('Due',80)])
         row=ttk.Frame(self.exposures);row.pack(fill='x',pady=8)
@@ -1640,21 +1640,10 @@ class App:
             messagebox.showinfo('Unverified candidates — Brave Search API',
                 '\n'.join(result['urls']) or 'No matching-domain candidates returned. This does not establish absence.')
         self.with_vault(run)
-    def add_exposure(self):
-        selected=self.exposure_selection()
-        if not selected:return
-        if not messagebox.askyesno('Attestation','Confirm that you actually inspected this public listing and believe it contains your own information. Do not enter other people’s data.'):return
-        url=self.ask_secret('Exact HTTPS listing URL (no query or fragment)')
-        if not url:return
-        attrs={}
-        for name in ('legal_name','emails','phones','addresses','birth_date'):
-            value=self.ask_secret('Observed '+name+' (optional, hidden)')
-            if value is None:return
-            if value.strip():attrs[name]=value.strip()
-        def add(v):
-            self.core.add_listing(v,*selected,url,attrs,confirmed=True)
-            self.render_exposures(v)
-        self.with_vault(add)
+    def show_info(self,title,text):messagebox.showinfo(title,text,parent=self.w)
+    def add_listing(self):
+        from .first_listing import dialog
+        dialog(self)
     def render_exposures(self,v):
         self.xt.delete(*self.xt.get_children())
         for r in self.core.exposure_ledger(v).list(v):
@@ -1841,11 +1830,14 @@ class App:
         ttk.Label(self.planning,text='Select a planned exposure to review a linked email request or open an official form. No unattended submissions.',wraplength=900).pack(anchor='w')
         bar=ttk.Frame(self.planning);bar.pack(fill='x',pady=8)
         ttk.Button(bar,text='Refresh plan',command=self.refresh_plan).pack(side='left',padx=4)
+        ttk.Button(bar,text='Add a listing',command=self.add_listing).pack(side='left',padx=4)
         ttk.Button(bar,text='Batch review queue',command=self.batch_review_queue).pack(side='left',padx=4)
         ttk.Button(bar,text='Pause new external actions',command=lambda:self.change_pause(True)).pack(side='left',padx=4)
         ttk.Button(bar,text='Resume external actions',command=lambda:self.change_pause(False)).pack(side='left',padx=4)
         self.pause_status=tk.StringVar()
         ttk.Label(self.planning,textvariable=self.pause_status).pack(anchor='w',pady=4)
+        self.plan_hint=tk.StringVar(value='Click Refresh plan to show your saved listings, or Add a listing to save your first one.')
+        ttk.Label(self.planning,textvariable=self.plan_hint,wraplength=900).pack(anchor='w',pady=4)
         self.plan_tree=self.tree(self.planning,[('Broker ID',230),('Procedure',220),('Recommended review',260),('Exposure state',210)])
         actions=ttk.Frame(self.planning);actions.pack(fill='x',pady=8)
         ttk.Button(actions,text='Review selected email',command=self.send_selected_plan).pack(side='left',padx=4)
@@ -2118,6 +2110,7 @@ class App:
         self.plan_tree.delete(*self.plan_tree.get_children())
         for r in rows:
             self.plan_tree.insert('','end',iid=r['exposure_id'],values=(r['broker_id'],r['procedure_id'] or '—',r['recommended_action'],r['state']))
+        self.plan_hint.set(str(len(rows))+' saved listing'+('' if len(rows)==1 else 's')+'. Batch review queue gathers the ones that are ready.' if rows else 'No listings are saved yet. Click Add a listing to save a page you found about yourself.')
         self.refresh_pause_status()
     def batch_review_queue(self):
         """Prepare all ready items for one sitting; every item is still approved individually."""
@@ -2127,6 +2120,10 @@ class App:
             dialog=tk.Toplevel(self.w);dialog.title('Batch review queue — local only');dialog.geometry('1080x620')
             ttk.Label(dialog,text='Prepared locally from the Removal plan. Nothing is sent or opened until you approve each item. Email items show the exact message before sending; forms open the official page for you to fill in manually.',wraplength=1020).pack(anchor='w',padx=12,pady=8)
             summary=tk.StringVar();ttk.Label(dialog,textvariable=summary,wraplength=1020).pack(anchor='w',padx=12)
+            from .first_listing import next_step
+            guide=ttk.Frame(dialog);guide.pack(fill='x',padx=12)
+            advice=tk.StringVar();ttk.Label(guide,textvariable=advice,wraplength=800,font=('Segoe UI',11,'bold')).pack(side='left')
+            advance=ttk.Button(guide)
             body=ttk.Frame(dialog);body.pack(fill='both',expand=True,padx=12,pady=6)
             t=ttk.Treeview(body,columns=('Broker','Route','Procedure'),show='headings',height=12,selectmode='browse')
             for name,width in (('Broker',300),('Route',140),('Procedure',260)):t.heading(name,text=name);t.column(name,width=width,anchor='w')
@@ -2150,6 +2147,11 @@ class App:
                 held={}
                 for h in result['held']:held[h['reason']]=held.get(h['reason'],0)+1
                 summary.set('Status: '+result['status'].replace('_',' ')+' | '+str(len(state['items']))+' ready | held: '+(', '.join(k.replace('_',' ')+' '+str(n) for k,n in sorted(held.items())) or 'none')+(' | skipped this session: '+str(len(state['skipped'])) if state['skipped'] else ''))
+                text,label,action=next_step(result['status'],result['held'])
+                advice.set(text);advance.pack_forget()
+                if action:
+                    advance.configure(text=label,command=lambda:(close(),self.add_listing() if action=='listing' else self.navigate(action)))
+                    advance.pack(side='right',padx=4)
                 children=t.get_children()
                 if children:t.selection_set(children[0]);t.focus(children[0])
                 show_preview()
