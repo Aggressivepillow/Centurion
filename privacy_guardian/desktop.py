@@ -2635,7 +2635,7 @@ class App:
         def profile():
             nonlocal unlocked
             try:
-                v=self.open_desktop_vault()
+                v=self.open_desktop_vault(dialog)
                 if v is None:return
                 if v.list_profiles():
                     self.render_profiles(v);unlocked=True;refresh()
@@ -2849,17 +2849,18 @@ class App:
         except Exception:
             messagebox.showerror('Vault','Could not change the saved unlock. Check your passphrase and Windows account.',parent=self.w)
 
-    def open_desktop_vault(self):
+    def open_desktop_vault(self,dialog=None):
         from .vault import Vault
         root=self.core.root
         key=desktop_unlock.restore(root)
         if key is not None:return Vault(self.core.vaultfile,key)
-        secret=self.ask_secret('Vault passphrase')
+        secret=(simpledialog.askstring('Unlock vault','Vault passphrase',show='*',parent=dialog)
+                if dialog is not None else self.ask_secret('Vault passphrase'))
         if secret is None:return
         vault=self.core.unlock_vault(secret)
         if desktop_unlock.state(root) in ('new','saved'):
             choice=messagebox.askyesnocancel('Windows desktop unlock',desktop_unlock.WARNING,
-                                            default=messagebox.YES,parent=self.w)
+                                            default=messagebox.YES,parent=dialog or self.w)
             if choice is None:return
             try:
                 if choice:desktop_unlock.remember(root,secret,confirmed=True)
