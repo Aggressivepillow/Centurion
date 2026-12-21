@@ -226,13 +226,49 @@ function Get-LatestRelease {
     return [pscustomobject]@{ Id = $id; Url = $a.browser_download_url; Size = [long]$a.size; Sha256 = $sha; Headers = $headers }
 }
 
-function Remove-OldVersions([string[]]$Keep) {
-    foreach ($d in Get-ChildItem -LiteralPath $VersionsDir -Directory -Force) {
-        if ($d.Name -match $IdPattern -and $Keep -notcontains $d.Name -and -not (Test-Reparse $d)) { Remove-Item -LiteralPath $d.FullName -Recurse -Force }
+function Assert-RegularTree([string]$Directory) {
+    if (Test-Reparse (Get-Item -LiteralPath $Directory -Force)) { throw 'Linked folder.' }
+    foreach ($entry in Get-ChildItem -LiteralPath $Directory -Force) {
+        if (Test-Reparse $entry) { throw 'Linked item.' }
+        if ($entry.PSIsContainer) { Assert-RegularTree $entry.FullName }
     }
 }
 
+function Remove-RetiredVersion([string]$Id) {
+    if ($Id -cnotmatch $IdPattern) { return }
+    try {
+        $active = Read-Id 'current.txt'
+        $prior = Read-Id 'previous.txt'
+        if (-not $active -or -not $prior -or $Id -in @($active, $prior)) { return }
+        $dir = Join-Path $VersionsDir $Id
+        if (-not (Test-Path -LiteralPath $dir -PathType Container)) { return }
+        if ((Resolve-Path -LiteralPath $dir).Path -cne $dir) { throw 'Unexpected location.' }
+        Assert-RegularTree $dir
+        $entries = @(Get-ChildItem -LiteralPath $dir -Force)
+        $tools = @(Get-ChildItem -LiteralPath (Join-Path $dir 'tools') -Force)
+        if ($entries.Count -ne 3 -or $tools.Count -ne 1 -or $tools[0].PSIsContainer -or
+            $tools[0].Name -cne 'overwatch.ps1') { throw 'Extra files.' }
+        [void](Assert-Payload $dir (Read-Release $dir))
+        if ((Read-Id 'current.txt') -cne $active -or (Read-Id 'previous.txt') -cne $prior) { return }
+        Remove-Item -LiteralPath $dir -Recurse -Force
+    } catch { Say "Automatic cleanup skipped or incomplete for $Id. Review the folder manually." }
+}
+
+function Show-RollbackStatus {
+    try {
+        $prev = Read-Id 'previous.txt'
+        if (-not $prev) { Say 'Rollback unavailable. No previous build recorded.'; return }
+        if ($prev -ceq (Read-Id 'current.txt')) { throw 'Duplicate pointer.' }
+        $dir = Join-Path $VersionsDir $prev
+        Assert-RegularTree $dir
+        if (-not (Test-Path -LiteralPath (Join-Path $dir 'tools\overwatch.ps1') -PathType Leaf)) { throw 'Missing launcher.' }
+        [void](Assert-Payload $dir (Read-Release $dir))
+        Say "Rollback available. Build $prev passed payload verification."
+    } catch { Say 'Rollback unavailable. The previous build could not be verified.' }
+}
+
 function Invoke-Update {
+    try { $retired = Read-Id 'previous.txt' } catch { $retired = $null }
     $current = Read-Id 'current.txt'
     if ($LocalZip) {
         if (-not $LocalZipSha256) { throw 'LocalZipSha256 is required with LocalZip.' }
@@ -252,6 +288,7 @@ function Invoke-Update {
         try {
             [void](Assert-Payload $installed (Read-Release $installed))
             Say "Centurion is up to date (build $id)."
+            Show-RollbackStatus
             return
         } catch {
             if (-not (Confirm-Step "Installed files failed verification. Repair build $id from the release?")) { throw 'Repair declined.' }
@@ -285,8 +322,8 @@ function Invoke-Update {
             if (Test-Path -LiteralPath $src -PathType Leaf) { Copy-Item -LiteralPath $src -Destination (Join-Path $OwRoot $f) -Force }
         }
         Write-Id 'current.txt' $id
-        $keep = @($id); $prev = Read-Id 'previous.txt'; if ($prev) { $keep += $prev }
-        Remove-OldVersions $keep
+        Remove-RetiredVersion $retired
+        Show-RollbackStatus
         Say "Updated to build $id. Close Centurion if it is open and start it again."
     } finally {
         if ($download) { Remove-Item -LiteralPath $download -Force -ErrorAction SilentlyContinue }
@@ -298,6 +335,9 @@ function Invoke-Rollback {
     $current = Read-Id 'current.txt'; $prev = Read-Id 'previous.txt'
     if (-not $prev -or -not (Test-Path -LiteralPath (Join-Path $VersionsDir $prev))) { throw 'There is no previous version to roll back to.' }
     $dir = Join-Path $VersionsDir $prev
+    if ($prev -ceq $current) { throw 'Rollback points to the active build.' }
+    Assert-RegularTree $dir
+    if (-not (Test-Path -LiteralPath (Join-Path $dir 'tools\overwatch.ps1') -PathType Leaf)) { throw 'Missing previous launcher.' }
     [void](Assert-Payload $dir (Read-Release $dir))
     if (-not (Confirm-Step "Switch back from build $current to build ${prev}?")) { Say 'No changes made.'; return }
     Write-Id 'current.txt' $prev
@@ -374,6 +414,7 @@ try {
             $n = Assert-Payload $VersionDir $r
             $problem = Get-RuntimeProblem
             Say "Build $($r.id): $n files verified. Runtime: $(if ($problem) { $problem } else { 'Microsoft runtime OK' })."
+            Show-RollbackStatus
             if ($problem) { Exit-Centurion 1 }
         }
         'Start' {
