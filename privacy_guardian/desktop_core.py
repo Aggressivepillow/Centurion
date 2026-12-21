@@ -39,7 +39,7 @@ class DesktopCore:
             checked_file(self.root/name,missing_ok=True)
         self.registry=Registry(self.root/'registry.db')
         self.registry.seed()
-        self.import_info=import_research(self.registry)
+        self.import_info=import_research(self.registry,coverage=False)
         from .incogni_benchmark import import_benchmark_gaps
         import_benchmark_gaps(self.registry)
         self.import_info['coverage']=self.registry.coverage()
@@ -110,7 +110,7 @@ class DesktopCore:
     def exposure_ledger(self,vault):
         return ExposureLedger(self.root/'exposures.vault',vault.key)
     def broker(self,broker_id):
-        item=next((b for b in self.registry.list() if b.id==broker_id),None)
+        item=self.registry.find(broker_id)
         if item is None:raise ValueError('Unknown broker')
         return item
     def search_listing(self,vault,profile_id,broker_id,engine='google',*,confirmed=False,opener=None,approved_names=None,approved_addresses=None,address_confirmed=False):

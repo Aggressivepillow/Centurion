@@ -9,6 +9,13 @@ class RegistryTests(unittest.TestCase):
         self.tmp=tempfile.TemporaryDirectory()
         self.addCleanup(self.tmp.cleanup)
         self.r=Registry(Path(self.tmp.name)/'registry.db')
+    def test_index_lookup(self):
+        self.r.seed()
+        self.assertEqual(self.r.find('apollo').domain,'apollo.io')
+        self.assertIsNone(self.r.find('absent'))
+        self.r._execute("UPDATE broker_registry SET id='changed' WHERE id='apollo'")
+        with self.assertRaises(ValueError):self.r.find('changed')
+
     def test_seed_idempotent(self):
         self.r.seed()
         self.r.seed()
