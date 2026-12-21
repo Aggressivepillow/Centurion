@@ -40,8 +40,13 @@ class BatchReviewTests(unittest.TestCase):
         self.assertEqual(result['held'][0]['reason'],'research_procedure')
         text=repr(result)
         for value in self.attrs.values():self.assertNotIn(value,text)
-        # Email items come first for a single sitting.
-        self.assertEqual(result['items'][0]['method'],'email')
+        self.assertEqual(result['items'][0]['exposure_id'],form)
+        self.assertEqual(by_id[form]['priority'],'Public listing')
+        from privacy_guardian.batch_review import priority
+        data={'confidence':'high_confidence','state':'observed_recurrence'}
+        self.assertEqual(priority(data,self.c.broker('apollo')),'Returned')
+        data['confidence']='manual_review'
+        self.assertEqual(priority(data,self.c.broker('apollo')),'Verify identity')
         # Preparing never reserves requests or trackers.
         self.assertEqual(self.c.delivery.list(),[]);self.assertEqual(self.c.operations.status()['cases'],[])
 
