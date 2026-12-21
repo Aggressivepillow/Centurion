@@ -157,6 +157,8 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
                 if status['may_be_back']:
                     if show is None:
                         from .review_notify import show_window as show
+                        from .monitoring import settings
+                        if not settings(root)['recheck']:show=lambda text:None
                     try:show('Monthly re-check: '+str(status['may_be_back'])+' listing(s) may be back. Open Removal plan > Monthly re-checks, '
                              'look at each one and click "It\'s back" only if you really see yourself there.')
                     except Exception:pass
