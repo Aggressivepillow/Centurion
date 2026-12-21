@@ -26,7 +26,7 @@ class UpdaterLocationTests(unittest.TestCase):
     def test_found_only_in_frozen_windows_one_folder_layout(self):
         with tempfile.TemporaryDirectory() as d:
             exe, version = self.layout(Path(d))
-            self.assertEqual(updater_script(exe, 'win32', True), version / 'tools' / 'overwatch.ps1')
+            self.assertEqual(updater_script(exe, 'win32', True), version.resolve() / 'tools' / 'overwatch.ps1')
             self.assertIsNone(updater_script(exe, 'win32', False))
             self.assertIsNone(updater_script(exe, 'linux', True))
 
