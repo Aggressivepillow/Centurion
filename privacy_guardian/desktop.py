@@ -61,6 +61,13 @@ class App:
         ttk.Label(outer,textvariable=self.notice).pack(anchor='w',pady=(0,8))
         nav=ttk.Frame(outer);nav.pack(fill='x',pady=(0,8))
         self.nav_buttons={};self.pages={};self.active_page=None
+        self.nav_history=[]
+        from .quick_navigation import picker
+        ttk.Button(header,text='Jump to   Ctrl+K',command=lambda:picker(self)).pack(side='right',padx=4)
+        self.back_button=ttk.Button(header,text='Back',command=self.go_back,state='disabled')
+        self.back_button.pack(side='right')
+        window.bind('<Control-k>',lambda event:picker(self))
+        window.bind('<Alt-Left>',lambda event:self.go_back())
         self.page_title=tk.StringVar()
         content=ttk.Frame(outer);content.pack(fill='both',expand=True)
         ttk.Label(content,textvariable=self.page_title,font=('Segoe UI',16,'bold')).pack(anchor='w',pady=(2,4))
@@ -96,8 +103,20 @@ class App:
             if token is not None:self.w.after_cancel(token)
         self._poll_id=self._fit_id=None
 
-    def navigate(self,key):
+    def go_back(self):
+        if self.nav_history and not self.w.grab_current():
+            key,position=self.nav_history.pop()
+            self.navigate(key,remember=False)
+            self.page_canvas.yview_moveto(position)
+            self.nav_buttons[key].focus_set()
+        return 'break'
+
+    def navigate(self,key,remember=True):
         if key not in self.pages:return
+        if remember and self.active_page and self.active_page!=key:
+            self.nav_history.append((self.active_page,self.page_canvas.yview()[0]))
+            self.nav_history=self.nav_history[-20:]
+        self.back_button.configure(state='normal' if self.nav_history else 'disabled')
         if self.active_page:
             self.pages[self.active_page][0].pack_forget()
             self.nav_buttons[self.active_page].configure(style='Nav.TButton')
