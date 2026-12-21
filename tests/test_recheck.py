@@ -35,6 +35,14 @@ class RecheckTests(unittest.TestCase):
             revoke_key(self.root,confirmed=True,backend=Fake);enroll_key(self.root,self.secret,confirmed=True,now=self.later(days),backend=Fake)
         return recheck.run_once(self.root,backend=Fake,transport=self.transport,clock=lambda:self.later(days),sleep=lambda s:None,show=self.shown.append)
 
+    def test_return_after_temporary_failure(self):
+        self.assertEqual(self.run_at(31)['still_gone'],1)
+        self.status=503
+        self.assertEqual(self.run_at(62)['unknown'],1)
+        self.status=200
+        self.assertEqual(self.run_at(93)['possible_returns'],1)
+        self.assertEqual(self.run_at(124)['possible_returns'],0)
+
     def test_muting_keeps_checks(self):
         from privacy_guardian.monitoring import save,DEFAULTS
         save(self.root,dict(DEFAULTS,recheck=False))
