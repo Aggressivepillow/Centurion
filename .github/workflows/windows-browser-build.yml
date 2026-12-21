@@ -3,27 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths:
-      - 'privacy_guardian/**'
-      - '.github/workflows/windows-browser-build.yml'
-      - 'desktop_entry.py'
-      - 'deploy/windows/manage-install.ps1'
-      - 'scripts/package-sqlite-restricted.ps1'
-      - 'scripts/sqlite_restricted_source.py'
-      - 'scripts/build-sqlite-restricted.cmd'
-      - 'scripts/benchmark-windows-executable.ps1'
-      - 'scripts/inventory-windows-native.ps1'
-      - 'scripts/native_pe_imports.py'
-      - 'scripts/native_provenance.py'
-      - 'scripts/package_libffi.py'
-      - 'scripts/test-windows-install-lifecycle.ps1'
-      - 'scripts/install_lifecycle_fixture.py'
-      - 'requirements-browser.txt'
-      - 'requirements-build.txt'
-      - 'requirements-oauth.txt'
-      - 'requirements.txt'
-      - 'requirements-constraints.txt'
-      - 'requirements-lock-windows.txt'
+    # Every main head needs a matching artifact, including launcher and documentation merges.
 permissions:
   contents: read
 jobs:
@@ -113,6 +93,7 @@ jobs:
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: PrivacyGuardian-Windows-x64-browser
+          overwrite: true
           path: dist/PrivacyGuardian/
           retention-days: 14
           if-no-files-found: error

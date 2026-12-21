@@ -24,12 +24,9 @@ on:
         default: false
 permissions:
   contents: read
-concurrency:
-  group: overwatch-release
-  cancel-in-progress: false
 jobs:
   package:
-    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push')
+    if: github.event_name == 'workflow_dispatch' || github.event_name == 'pull_request' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' && github.event.workflow_run.head_sha == github.sha)
     runs-on: windows-latest
     timeout-minutes: 40
     permissions:
@@ -53,6 +50,8 @@ jobs:
           if ($run -notmatch '^[0-9]+$') { throw 'No build run' }
           $info = gh api "repos/$env:GITHUB_REPOSITORY/actions/runs/$run" | ConvertFrom-Json
           if ($info.conclusion -cne 'success' -or $info.name -cne 'Optional Windows browser build') { throw 'Source run is not a successful Windows browser build' }
+          if ($info.head_branch -cne 'main' -or $info.head_repository.full_name -cne $env:GITHUB_REPOSITORY -or
+              $info.path -cne '.github/workflows/windows-browser-build.yml' -or $info.event -notin @('push','workflow_dispatch')) { throw 'Unexpected source workflow or branch' }
           if ($info.head_sha -notmatch '^[0-9a-f]{40}$') { throw 'Bad commit' }
           "run=$run" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
           "commit=$($info.head_sha)" | Out-File -FilePath $env:GITHUB_OUTPUT -Append -Encoding utf8
@@ -212,6 +211,9 @@ jobs:
           retention-days: 14
   publish:
     needs: package
+    concurrency:
+      group: overwatch-release
+      queue: max
     if: (github.event_name == 'workflow_run' || (github.event_name == 'workflow_dispatch' && inputs.publish)) && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -233,5 +235,12 @@ jobs:
           if gh api "repos/$GITHUB_REPOSITORY/releases/tags/build-$ID" >/dev/null 2>&1; then echo "Release build-$ID already exists"; exit 0; fi
           printf 'Centurion one-folder Windows build %s (commit %s).\n\nDownload Centurion-Windows-x64.zip, extract it and double-click "Start Centurion.cmd". For the first switch from Overwatch, extract into a new folder and re-register scheduled jobs there. Existing Centurion installs: use "Update Centurion.cmd" or Maintenance > Check for updates.\n\nZIP SHA-256: %s\n\nTested on a fresh Windows runner (self-tests, automated owner checks, updater, rollback and tamper refusal) with fictional data only. Not publisher-signed. Personal pilot, not a finished product.\n' \
             "$ID" "$COMMIT" "$(cut -d' ' -f1 Centurion-Windows-x64.zip.sha256)" > notes.md
+          # Only the serialized publisher can advance latest. Re-read main after waiting.
+          head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          [[ "$head" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$head" != "$COMMIT" ]]; then
+            echo "Skipping superseded build $ID. Current main is $head." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
           gh release create "build-$ID" Centurion-Windows-x64.zip Centurion-Windows-x64.zip.sha256 release.json \
             -R "$GITHUB_REPOSITORY" --target "$COMMIT" --title "Centurion build $ID" --notes-file notes.md --latest
