@@ -194,6 +194,15 @@ class ExposureLedger:
             row=db.execute('SELECT payload FROM exposures WHERE id=?',(i,)).fetchone()
             if not row:raise KeyError(i)
             return self.decode(i,row['payload'])
+    def active_snapshot(self,vault):
+        # Per-operation decrypted rows for read-only correlation. Never an action grant.
+        self.check_vault(vault)
+        active=vault.active_self_ids()
+        with self.db() as db:
+            for row in db.execute('SELECT id,payload FROM exposures ORDER BY id'):
+                data=self.decode(row['id'],row['payload'])
+                if data['profile_id'] in active:yield row['id'],data
+
     def list(self,vault,now=None,*,profile_id=None):
         self.check_vault(vault)
         t=stamp(now or now_utc())

@@ -110,6 +110,16 @@ class RecheckTests(unittest.TestCase):
         ids=[x['exposure_id'] for x in recheck.listings(self.root,self.v,self.c.registry,self.c.delivery,self.c.operations,now=self.later(31))]
         self.assertEqual(sorted(ids),sorted([self.e,other]))
 
+    def test_ambiguous_forms_and_mismatched_mail_are_not_probed(self):
+        other=self.v.put(self.attrs,'self')
+        self.ledger.add(self.v,self.i,self.c.broker('intelius'),'https://intelius.com/example',self.attrs,attested=True,now=self.start)
+        self.c.operations.start('peopleconnect-suppression')
+        self.c.operations.record('peopleconnect-suppression','record_submitted',attested=True)
+        with self.c.delivery.connect() as db:
+            db.execute('UPDATE delivery SET profile_id=? WHERE id=?',(other,self.req))
+        self.assertEqual(self.run_at(31)['checked'],0)
+        self.assertFalse(self.calls)
+
     def test_cap_and_stored_data(self):
         for n in range(recheck.MAX_PER_RUN+2):
             e=self.ledger.add(self.v,self.i,self.c.broker('intelius'),'https://intelius.com/fictional-'+str(n),self.attrs,attested=True,now=self.start)

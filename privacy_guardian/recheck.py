@@ -68,19 +68,19 @@ def _table(delivery):
 def _last(delivery):
     with delivery.connect() as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='listing_rechecks'").fetchone():return {}
-        rows=db.execute('SELECT exposure_id,checked,result,http_status FROM listing_rechecks r WHERE id=(SELECT max(id) FROM listing_rechecks WHERE exposure_id=r.exposure_id)')
+        rows=db.execute('SELECT exposure_id,checked,result,http_status FROM listing_rechecks WHERE id IN (SELECT max(id) FROM listing_rechecks GROUP BY exposure_id)')
         return {r['exposure_id']:dict(r) for r in rows}
 
-def _request(i,broker,delivery,operations):
+def _request(i,broker,profile_id,emails,forms):
     """The request made for this listing, as (kind, procedure_id, request_id or None, state, updated), or None."""
     from .planning import ROUTES
     route=ROUTES.get(broker.domain)
     if not route:return None
     kind,pid=route
     if kind=='email':
-        row=next((r for r in delivery.list() if r.get('exposure_id')==i and r['procedure_id']==pid and r['state'] in EMAIL_STATES),None)
+        row=emails.get((i,profile_id,pid))
         return (kind,pid,row['id'],row['state'],row['updated']) if row else None
-    case=next((c for c in operations.status()['cases'] if c['procedure_id']==pid and c['state'] in FORM_STATES),None)
+    case=forms.get(pid)
     return (kind,pid,None,case['state'],case['updated']) if case else None
 
 def listings(root,vault,registry,delivery,operations,*,now=None):
@@ -92,16 +92,22 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     ledger=ExposureLedger(root/'exposures.vault',vault.key);brokers={b.id:b for b in registry.list()};last=_last(delivery)
     out=[]
-    for row in ledger.list(vault,now):
-        if row['state']=='authorization_unavailable' or row['broker_id'] not in brokers:continue
-        broker=brokers[row['broker_id']];req=_request(row['id'],broker,delivery,operations)
+    emails={(r['exposure_id'],r['profile_id'],r['procedure_id']):r for r in delivery.list()
+            if r.get('exposure_id') and r['state'] in EMAIL_STATES}
+    # Legacy forms lack profile keys. Never apply one to a multi-profile vault.
+    forms={c['procedure_id']:c for c in operations.status()['cases'] if c['state'] in FORM_STATES} if len(vault.list_profiles())==1 else {}
+    for i,data in ledger.active_snapshot(vault):
+        row={'id':i,'state':data['state']}
+        broker=brokers.get(data['broker_id'])
+        if broker is None:continue
+        req=_request(i,broker,data['profile_id'],emails,forms)
         if not req:continue
         prior=last.get(row['id'])
         base=prior['checked'] if prior else req[4]
         hint=prior['result'] if prior else None
         if hint=='may_be_back' and row['state'] in ('observed_present','observed_recurrence','operator_observed_absent'):
             # A later conclusive observation supersedes this hint without changing its audit trail or due date.
-            if ledger.get(row['id'])['updated']>prior['checked']:hint='reviewed'
+            if data['updated']>prior['checked']:hint='reviewed'
         out.append({'exposure_id':row['id'],'broker':broker.name,'kind':req[0],'procedure_id':req[1],'request_id':req[2],'request_state':req[3],
                     'was_absent':row['state']=='operator_observed_absent',
                     'last_checked':prior['checked'] if prior else None,'last_result':hint,
@@ -127,6 +133,7 @@ def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=N
     for n,item in enumerate(due[:MAX_PER_RUN]):
         if n:sleep(GAP_SECONDS)
         require_running(root)
+        if item['kind']=='form' and len(vault.list_profiles())!=1:continue
         try:r=probe(root,vault,core.registry,core.delivery,item['exposure_id'],confirmed=True,transport=transport,today=today)
         except ValueError:r={'classification':'error','http_status':None}
         hint=HINTS.get(r['classification'],'unknown')

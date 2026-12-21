@@ -2309,7 +2309,6 @@ class App:
         """Phase 4: turn monthly listing re-checks on or off, see the hints, and confirm a listing that came back."""
         def run(v):
             from . import recheck
-            from .exposure import ExposureLedger
             on=recheck.enabled(self.core.root,v)
             rows=recheck.listings(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations)
             d=tk.Toplevel(self.w);d.title('Monthly re-checks');d.transient(self.w)
@@ -2329,10 +2328,10 @@ class App:
             def open_listing():
                 sel=tree.selection()
                 if not sel:return
-                try:url=ExposureLedger(self.core.root/'exposures.vault',v.key).target(v,sel[0])
-                except Exception as e:return messagebox.showerror('Monthly re-checks',str(e),parent=d)
+                from .listing_verification import open_original
                 if messagebox.askyesno('Open listing','Open the recorded listing page in your browser?',parent=d):
-                    import webbrowser;webbrowser.open(url)
+                    try:open_original(self.core.root,v,self.core.registry,self.core.delivery,sel[0],confirmed=True)
+                    except Exception:messagebox.showerror('Monthly re-checks','Listing unavailable or external actions paused.',parent=d)
             def verify():
                 sel=tree.selection()
                 if sel:

@@ -7,9 +7,13 @@ their own PC before the next phase starts. Everything else in AGENTS.md still ap
 **Never, in any phase:** solve or bypass CAPTCHAs; fake or automate ID, selfie, SMS or phone-code checks; break a
 broker's terms; follow arbitrary links from emails or pages; send real data from tests or CI.
 
-## Desktop extensions under review
+## Desktop pilot review
 
-The baseline through phase 11 is build 5e2f4130ee33. Follow the individual feature PRs for test status. Each document below lives on its corresponding branch until merged.
+Build eb1f50fcc267 includes phases 12–18 and the health check. The installed Windows build passed the synthetic phase 19 checks. Changes under review are release ordering, guided setup, privacy home, action inbox, supervised broker assistance, Windows tray controls and the phase 25 audit. See pilot-audit.md for scope and limitations.
+
+## Desktop extensions
+
+The baseline through phase 11 is build 5e2f4130ee33. The following changes shipped in eb1f50fcc267.
 
 | Phase | Scope | Document |
 |---|---|---|
