@@ -547,6 +547,12 @@ class App:
             notebook=ttk.Notebook(dialog);notebook.pack(fill='both',expand=True,padx=10,pady=6)
             overview=ttk.Frame(notebook);actions=ttk.Frame(notebook);counts=ttk.Frame(notebook)
             notebook.add(overview,text='Progress overview');notebook.add(actions,text='What needs attention');notebook.add(counts,text='Detailed statistics')
+            score=tk.StringVar()
+            ttk.Label(overview,textvariable=score,font=('Segoe UI',13,'bold'),foreground='#9ccafd',wraplength=970).pack(anchor='w',padx=8,pady=6)
+            links=ttk.Frame(overview);links.pack(fill='x',padx=6)
+            def jump(index):notebook.select(index)
+            for label,index in [('Review actions',1),('90-day trend',3),('Upcoming checks',4)]:
+                ttk.Button(links,text=label,command=lambda i=index:jump(i)).pack(side='left',padx=3)
             ttk.Label(overview,text='Each count has its own local denominator. Rows overlap across trackers; do not sum them or interpret them as a removal percentage.',wraplength=1010).pack(anchor='w',padx=6,pady=5)
             progress=self.tree(overview,[('Area',155),('Tracked metric',260),('Count',70),('Local total',90),('Interpretation',460)])
             tree=self.tree(actions,[('Priority',100),('Issue',330),('Count',70),('Suggested next action',530)])
@@ -565,7 +571,7 @@ class App:
             broker_rows=self.tree(by_broker,[('Review date',155),('Broker',260),('Source',155),('Current status',365)])
             events=self.tree(timeline,[('UTC',160),('Broker',250),('Source',175),('Activity',360)])
             def clear():
-                chart_data[0]=None;draw(chart,None);scope.set('')
+                chart_data[0]=None;draw(chart,None);scope.set('');score.set('')
                 broker_rows.delete(*broker_rows.get_children());events.delete(*events.get_children())
                 for panel,value in metrics:panel.configure(text='Unavailable');value.set('—')
                 for t in (tree,detail,progress):t.delete(*t.get_children())
@@ -577,7 +583,7 @@ class App:
                     permission[0]=consent_status(v,profile)
                     data=snapshot(self.core.root,v,self.core.registry,self.core.delivery,profile)
                     report=build_progress(self.core,v,profile)
-                    chart_data[0]=report;draw(chart,report)
+                    chart_data[0]=report;draw(chart,report);score.set(report['score'])
                     scope.set(report['scope']+(' Earlier events omitted: '+str(report['omitted']) if report['omitted'] else ''))
                     for when,domain,kind,state in report['brokers']:
                         due=when[:10] if when else 'Unscheduled'

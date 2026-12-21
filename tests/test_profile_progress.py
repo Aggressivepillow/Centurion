@@ -37,6 +37,14 @@ class ProgressTests(unittest.TestCase):
         v.revoke(self.i)
         with self.assertRaises(ValueError):progress(c,v,self.i)
 
+    def test_score_excludes_uncertain_and_overdue(self):
+        from privacy_guardian.profile_progress import exposure_score
+        def row(s,due=False):return dict(state=s,confidence='high_confidence',due=due)
+        self.assertIn('Unknown',exposure_score([row('review_required')]))
+        text=exposure_score([row('observed_recurrence'),row('operator_observed_absent'),
+                             row('observed_present',True),row('completion_claimed')])
+        self.assertIn('50/100',text);self.assertIn('2 overdue',text)
+
     def test_subject_reports_never_become_observations(self):
         i=self.v.put(self.attrs,'explicit_subject_consent')
         day=self.now.date()
