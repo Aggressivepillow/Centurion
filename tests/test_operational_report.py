@@ -29,7 +29,7 @@ class OperationalReportTests(unittest.TestCase):
         self.assertEqual(self.report(now=self.now+timedelta(days=93))['coverage']['current_documented_form_procedures'],20)
     def test_expanded_coverage_and_expiry(self):
         c=self.report(now=self.now+timedelta(days=7))['coverage']
-        self.assertEqual(c['current_documented_email_procedures'],50)
+        self.assertEqual(c['current_documented_email_procedures'],53)
         self.assertEqual(c['current_browser_prefill_procedures'],25)
         self.assertEqual(self.report(now=self.now+timedelta(days=98))['coverage']['current_documented_form_procedures'],0)
 

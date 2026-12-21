@@ -64,7 +64,7 @@ def classify_snapshot(i,data,broker,requests,cases,observations,*,now):
     broker.validate()
     if broker.id!=data['broker_id'] or listing_url(data['url'],broker)!=data['url'] or data['updated']>t:
         raise ValueError('Listing or registry changed, or future observation')
-    from .planning import ROUTES
+    from .planning import PLANNING_ROUTES as ROUTES
     route=ROUTES.get(broker.domain)
     claims=[]
     for r in requests:
