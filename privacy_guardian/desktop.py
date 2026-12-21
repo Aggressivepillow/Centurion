@@ -2471,9 +2471,11 @@ class App:
         except Exception:messagebox.showerror('Review runs','Run history unavailable.')
     def find_backup(self):
         from .scheduled_backup import recovery_candidate
-        secret=self.ask_secret('Check up to three recent scheduled backups with the backup passphrase')
+        limit=simpledialog.askinteger('Recovery','Recent scheduled copies to verify, newest first (1-12)',initialvalue=3,minvalue=1,maxvalue=12,parent=self.w)
+        if limit is None:return
+        secret=self.ask_secret('Backup passphrase for local verification')
         if secret is None:return
-        try:r=recovery_candidate(self.core.root,secret)
+        try:r=recovery_candidate(self.core.root,secret,limit=limit)
         except Exception:return messagebox.showerror('Recovery','No authenticated copy found. Check your backup folder and passphrase.')
         self.health_text.set('Verified '+r['folder']+' ('+str(r['files'])+' files). Newer copies that did not verify: '+str(r['skipped'])+'. No restore performed.')
     def toggle_updates(self):
