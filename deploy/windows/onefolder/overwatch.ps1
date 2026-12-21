@@ -264,7 +264,7 @@ function Invoke-Rollback {
     if (-not $prev -or -not (Test-Path -LiteralPath (Join-Path $VersionsDir $prev))) { throw 'There is no previous version to roll back to.' }
     $dir = Join-Path $VersionsDir $prev
     [void](Assert-Payload $dir (Read-Release $dir))
-    if (-not (Confirm-Step "Switch back from build $current to build $prev?")) { Say 'No changes made.'; return }
+    if (-not (Confirm-Step "Switch back from build $current to build ${prev}?")) { Say 'No changes made.'; return }
     Write-Id 'previous.txt' $current
     Write-Id 'current.txt' $prev
     Say "Rolled back to build $prev. Start Centurion again."
