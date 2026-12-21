@@ -20,7 +20,7 @@ LISTING_EVENTS={'observed_present','identity_review_required','identity_corrobor
 EMAIL_EVENTS={'reserved','smtp_accepted','delivery_uncertain','renewal_reserved','followup_reserved','followup_smtp_accepted','followup_delivery_uncertain','acknowledged','completion_claimed','manual_review','recurrence'}
 LIMIT=500
 
-def snapshot(root,vault,registry,delivery,profile_id,*,days=90,now=None):
+def snapshot(root,vault,registry,delivery,profile_id,*,days=90,now=None,monthly=False):
     if type(days) is not int or days not in (30,90,365):raise ValueError('Select a supported time window')
     root=Path(root);checked_directory(root);root=root.resolve()
     if any(p.resolve()!=root for p in (vault.path.parent,registry.path.parent,delivery.path.parent)):
@@ -30,12 +30,14 @@ def snapshot(root,vault,registry,delivery,profile_id,*,days=90,now=None):
     brokers={b.id:b.validate() for b in registry.list()}
     domains={b.domain for b in brokers.values()}
     events=[];counts=Counter();sequence=0;legacy_unbound=0;watch_dropped=0;future_events=0
+    monthly_counts=Counter()
     def emit(at,kind,label,outcome,source,allowed):
         nonlocal sequence,future_events
         if outcome not in allowed or not isinstance(at,str) or stamp(datetime.fromisoformat(at))!=at:
             raise ValueError('Invalid timeline event')
         if at>end:future_events+=1;return
         if at<start:return
+        if monthly:monthly_counts[(at[:7],kind,outcome)]+=1
         counts[kind]+=1;sequence+=1
         row={'at':at,'kind':kind,'provider':label,'outcome':outcome,'source':source}
         entry=(at,sequence,row)
@@ -94,6 +96,7 @@ def snapshot(root,vault,registry,delivery,profile_id,*,days=90,now=None):
             label=pid if pid in PROCEDURES else 'Unresolved email procedure'
             emit(occurred,'email_request',label,state,'local_delivery_metadata',EMAIL_EVENTS)
     if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed; refresh timeline')
+    if monthly:return monthly_counts
     rows=[item[2] for item in sorted(events,key=lambda x:x[:2],reverse=True)]
     return {'rows':rows,'counts':dict(counts),'total_events':sum(counts.values()),'display_omitted':sum(counts.values())-len(rows),
             'legacy_unbound_omitted':legacy_unbound,'older_watch_events_dropped':watch_dropped,'future_events_omitted':future_events,
