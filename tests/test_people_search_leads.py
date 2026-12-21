@@ -7,8 +7,10 @@ from privacy_guardian.research_handoff import lead
 from privacy_guardian.discovery_workbench import routes
 from privacy_guardian.planning import ROUTES
 from privacy_guardian.operations import PROCEDURES
+from privacy_guardian.expanded_routes import MANUAL_FORMS
 
 DOMAINS=["cyberbackgroundchecks.com","truepeoplesearch.com","mylife.com","thatsthem.com","usphonebook.com","searchpeoplefree.com","peoplesearchnow.com"]
+PROMOTED={"mylife.com","searchpeoplefree.com","peoplesearchnow.com"}
 
 class PeopleSearchLeadsTests(unittest.TestCase):
     def test_research_only_and_time_bounded(self):
@@ -23,7 +25,10 @@ class PeopleSearchLeadsTests(unittest.TestCase):
                     self.assertEqual(item['classification'],'unverified_research_lead')
                     self.assertFalse(item['submission_enabled'])
                     self.assertNotIn(d,ROUTES)
-                    self.assertNotIn(item['form'],[p['form'] for p in PROCEDURES.values()])
+                    # Forms inspected December 21 became manual routes. The rest must stay out of the procedures.
+                    pids=[k for k,p in PROCEDURES.items() if p['form'].replace('://www.','://')==item['form'].replace('://www.','://')]
+                    self.assertEqual(bool(pids),d in PROMOTED)
+                    self.assertTrue(set(pids)<=set(MANUAL_FORMS))
                     self.assertIn(d,domains(day,True))
                     self.assertNotIn(d,domains(day))
                     self.assertNotIn(d,domains(date(2026,12,13),True))

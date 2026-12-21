@@ -89,6 +89,16 @@ ASSISTED={
 
 # These forms require owner input, including the choice of professional address.
 MANUAL_FORMS = {
+    'mylife-deletion': ('MyLife', 'https://www.mylife.com/privacyrequest', 'profile deletion and sale opt-out'),
+    'usapeoplesearch-optout': ('USA People Search', 'https://www.usa-people-search.com/removal', 'people search record opt-out'),
+    'searchpeoplefree-optout': ('Search People FREE', 'https://www.searchpeoplefree.com/opt-out', 'people search record removal'),
+    'peoplesearchnow-optout': ('People Search Now', 'https://www.peoplesearchnow.com/opt-out', 'people search record opt-out'),
+    'advancedbackgroundchecks-optout': ('Advanced Background Checks', 'https://www.advancedbackgroundchecks.com/opt-out', 'sale and sharing opt-out where state law applies'),
+    'checkpeople-suppression': ('CheckPeople', 'https://checkpeople.com/opt-out', 'people search suppression, not account deletion'),
+    'ufind-removal': ('uFind.name', 'https://ufind.name/opt-out', 'public page removal by URL'),
+    'infotracer-optout': ('InfoTracer', 'https://infotracer.com/do-not-sell-share-my-personal-information/', 'selected search records only'),
+    'recordsfinder-optout': ('RecordsFinder', 'https://recordsfinder.com/do-not-sell-share-my-personal-information/', 'selected search records only'),
+    'courtcasefinder-optout': ('CourtCaseFinder', 'https://courtcasefinder.com/do-not-sell-share-my-personal-information', 'selected search records only'),
     'whitepages-suppression': ('Whitepages', 'https://www.whitepages.com/suppression-requests', 'public listing removal for one profile URL'),
     'rocketreach-removal': ('RocketReach', 'https://rocketreach.co/remove-profile', 'professional profile removal'),
     'swordfish-removal': ('Swordfish AI', 'https://swordfish.ai/Optout', 'professional profile removal'),
