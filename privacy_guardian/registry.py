@@ -115,6 +115,15 @@ class Registry:
     def save(self,broker):
         broker.validate()
         self._execute('INSERT INTO broker_registry VALUES (?,?) ON CONFLICT(id) DO UPDATE SET payload=excluded.payload',(broker.id,json.dumps(asdict(broker))))
+    def find(self, broker_id):
+        rows = self._execute('SELECT payload FROM broker_registry WHERE id=?', (broker_id,))
+        if not rows:
+            return None
+        broker = Broker(**json.loads(rows[0][0])).validate()
+        if broker.id != broker_id:
+            raise ValueError('Registry key mismatch')
+        return broker
+
     def list(self):
         return [Broker(**json.loads(x[0])) for x in self._execute('SELECT payload FROM broker_registry ORDER BY id')]
     def import_candidates(self,records):
@@ -131,5 +140,6 @@ class Registry:
                 return db.total_changes-before
         finally: db.close()
     def coverage(self):
-        rows=self.list()
-        return {'known':len(rows),'documented':sum(x.readiness() in ('procedure_documented','adapter_review_required') for x in rows),'live_integrations':0,'unverified':sum(x.readiness()=='unverified' for x in rows)}
+        states = [broker.readiness() for broker in self.list()]
+        return {'known':len(states),'documented':sum(s in ('procedure_documented','adapter_review_required') for s in states),
+                'live_integrations':0,'unverified':states.count('unverified')}
