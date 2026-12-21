@@ -59,8 +59,8 @@ jobs:
           docker image inspect pg-audit:local --format '{{.Id}}' > container-audit/image-id.txt
           if [ "$TARGET" = dashboard ]; then
             # Inspect the actual installed metadata without networking or writable image files.
-            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local /usr/local/bin/python -m pip list --format=json > container-audit/base-python-inventory.json
-            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local /opt/guardian-venv/bin/python -m pip list --format=json > container-audit/runtime-python-inventory.json
+            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local /usr/local/bin/python -c 'import importlib.metadata as m, importlib.util as u, json; assert all(u.find_spec(n) is None for n in ("pip","setuptools","ensurepip")); print(json.dumps([dict(name=d.name, version=d.version) for d in m.distributions()]))' > container-audit/base-python-inventory.json
+            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local /opt/guardian-venv/bin/python -c 'import importlib.metadata as m, importlib.util as u, json; assert all(u.find_spec(n) is None for n in ("pip","setuptools","ensurepip")); print(json.dumps([dict(name=d.name, version=d.version) for d in m.distributions()]))' > container-audit/runtime-python-inventory.json
           fi
       - name: Collect dashboard merged filesystem package evidence
         if: matrix.target == 'dashboard'

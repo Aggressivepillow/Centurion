@@ -14,6 +14,12 @@ class LabImages(unittest.TestCase):
         self.assertIn("--target integration -f deploy/postgres/Dockerfile.security-candidate", lab)
         self.assertIn("gosu nobody", candidate)
 
+    def test_runtime_has_no_package_installers(self):
+        docker = (ROOT / "Dockerfile").read_text()
+        self.assertIn("COPY --from=builder /opt/guardian-venv", docker)
+        self.assertEqual(docker.count("pip uninstall -y pip"), 2)
+        self.assertIn("USER 10001:10001", docker)
+
     def test_scans_include_unfixed(self):
         audit = (ROOT / ".github/workflows/container-audit.yml").read_text()
         self.assertIn("ignore-unfixed: 'false'", audit)

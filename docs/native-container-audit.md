@@ -4,6 +4,8 @@ Both database targets use the same digest-pinned PostgreSQL 16 Alpine base, apk 
 
 The dashboard uses Python 3.12 Alpine with hash-locked wheels. Native cffi, cryptography and pydantic-core hashes come from the respective PyPI release JSON for x86_64 musllinux. Keep versions aligned with the main Linux constraints. Rebuild and repeat the offline import check and all scans after a change.
 
+The previous Alpine scan reported setuptools 70.3.0 from a component inventory and 84.2.1 from installed metadata. A matching declaration occurs in pip/_vendor/bom.cdx.json. Treat this as build-tool evidence. The runtime requires neither installers nor a compiler. Keep pip in the builder, strip the base bootstrap tooling, and assert that neither interpreter can import pip, ensurepip or setuptools. Record installed distributions via importlib.metadata and keep the full filesystem and Trivy scans.
+
 Both workflows run on image PRs. Review each image separately. All high and critical findings including those without a listed fix remain blocking. Earlier Debian evidence below is historical.
 
 # Native/container vulnerability audit
