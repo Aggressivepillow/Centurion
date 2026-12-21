@@ -89,6 +89,8 @@ ASSISTED={
 
 # These forms require owner input, including the choice of professional address.
 MANUAL_FORMS = {
+    'publicinfoservices-deletion': ('Public Information Services', 'https://www.publicinfoservices.com/help-center/privacy-requests', 'personal information deletion with manual verification'),
+    'getcontact-visibility': ('Getcontact', 'https://www.getcontact.com/manage', 'phone search visibility only, no deletion claim'),
     'leadiq-removal': ('LeadIQ', 'https://privacy.leadiq.com/request-removal', 'personal data removal'),
     'uplead-deletion': ('UpLead', 'https://www.uplead.com/opt-out/', 'delete my information'),
     'hunter-claim': ('Hunter', 'https://hunter.io/claim', 'professional email removal'),
