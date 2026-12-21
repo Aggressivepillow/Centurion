@@ -34,6 +34,18 @@ class ScheduledDiscoveryTests(unittest.TestCase):
         enroll_key(self.root,self.secret,confirmed=True,now=self.now,backend=Fake)
         enroll(self.root,self.v,self.i,'synthetic-api-key',limit=limit,confirmed=True,billing_confirmed=True,backend=Fake,now=self.now)
 
+    def test_prior_absence_alert_does_not_record_presence(self):
+        self.full_enroll()
+        ledger=self.c.exposure_ledger(self.v)
+        for b in ('apollo','zoominfo'):
+            broker=self.c.broker(b)
+            i=ledger.add(self.v,self.i,broker,'https://'+broker.domain+'/fictional-new',self.attrs,attested=True,now=self.now)
+            ledger.record(self.v,i,'explicit_absence',attested=True,now=self.now)
+        result=self.run_discovery()
+        self.assertEqual((result['new_candidates'],result['possible_returns']),(0,2))
+        self.assertIn('previously absent',self.shown[0])
+        self.assertEqual(ledger.get(i)['state'],'operator_observed_absent')
+
     def test_off_by_default(self):
         self.assertEqual(self.run_discovery()['status'],'not_enrolled')
         self.assertEqual(self.payloads,[])

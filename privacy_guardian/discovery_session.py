@@ -48,7 +48,7 @@ class Session:
         b=self.guard(i,now)
         # Count failures as session attempts; no automatic retry or delay loop.
         self.attempted.add(i)
-        r=search(self.root,self.vault,self.profile_id,b,key,confirmed=True,billing_confirmed=True,transport=transport,now=now)
+        r=search(self.root,self.vault,self.profile_id,b,key,confirmed=True,billing_confirmed=True,transport=transport,now=now,rank=True)
         self.guard(i,now,after=True)
         ledger=ExposureLedger(self.root/'exposures.vault',self.vault.key)
         known={}
@@ -57,9 +57,9 @@ class Session:
             if data['profile_id']==self.profile_id:
                 known[data['url']]=data['state']
         candidates=[{'url':u,'classification':'previously_tracked' if u in known else 'new_unverified_candidate',
-                     'prior_state':known.get(u)} for u in r['urls']]
+                     'signals':r.get('signals',{}).get(u),'prior_state':known.get(u)} for u in r['urls']]
         # New leads first; previously absent targets next, then other known URLs.
-        candidates.sort(key=lambda c:(0 if c['prior_state'] is None else 1 if c['prior_state']=='operator_observed_absent' else 2))
+        candidates.sort(key=lambda c:(0 if c['prior_state'] is None else 1 if c['prior_state']=='operator_observed_absent' else 2,-(c['signals'] or 0)))
         return {'candidates':candidates,'broker_id':b.id,'monthly_attempts':r['monthly_attempts'],
                 'remaining_session_attempts':self.limit-len(self.attempted),'watch_completed':False,'exposure_verified':False}
     def close(self):

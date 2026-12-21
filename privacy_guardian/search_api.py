@@ -61,7 +61,18 @@ class SearchBudget:
                 db.execute('INSERT INTO budget VALUES (1,?,?,?) ON CONFLICT(id) DO UPDATE SET month=excluded.month,attempts=excluded.attempts,last_at=excluded.last_at',(month,count+1,now.isoformat()))
         return count+1
 
-def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=False,transport=None,now=None):
+def signal_score(profile,item):
+    # Search results can combine several people. Only rank leads, never attest presence.
+    from .evidence import assess
+    values=[item.get(k) for k in ('title','description')]
+    text=' '.join(x[:2000] for x in values if isinstance(x,str))
+    if not text.strip():return None
+    try:r=assess(profile,text)
+    except (ValueError,UnicodeError):return None
+    if not r['name_match'] or r['conflicting_contacts']:return 0
+    return 1+int(r['phone_match'])+int(r['email_match'])
+
+def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=False,transport=None,now=None,rank=False):
     if confirmed is not True or billing_confirmed is not True:
         raise ValueError('Explicit self-search consent and provider billing limit confirmation required')
     root=Path(root)
@@ -93,14 +104,17 @@ def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=
     web=data.get('web',{})
     if not isinstance(web,dict) or not isinstance(web.get('results',[]),list):
         raise ValueError('Invalid search results')
-    urls=[]
+    urls=[];scores={}
     for item in web.get('results',[])[:20]:
         if not isinstance(item,dict):continue
         try:url=listing_url(item.get('url'),broker)
         except (ValueError,TypeError):continue
-        if url not in urls:urls.append(url)
-    # Only transient URLs, no snippets, names of other individuals or identity confidence.
+        if url not in urls:
+            urls.append(url)
+            if rank:scores[url]=signal_score(profile,item)
+        if len(urls)==10:break
+    # Keep only transient URLs and optional counts. Never retain result text.
     # No claim that the returned pages contain the profile's data.
     return {'mode':'unverified_search_candidates','provider':'Brave Search API',
-            'urls':urls[:10],'monthly_attempts':used,'monthly_limit':MAX_MONTHLY,
+            **({'signals':scores} if rank else {}),'urls':urls[:10],'monthly_attempts':used,'monthly_limit':MAX_MONTHLY,
             'exposure_verified':False,'removal_verified':False}

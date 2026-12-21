@@ -1273,7 +1273,7 @@ class App:
                 results.delete(0,'end')
                 try:
                     r=session.run_one(i,key,confirmed=True,billing_confirmed=True)
-                    for c in r['candidates']:results.insert('end',c['classification']+' | '+c['url'])
+                    for c in r['candidates']:results.insert('end',c['classification']+' | '+('No text' if c['signals'] is None else str(c['signals'])+'/3 matching signals')+' | '+c['url'])
                     messagebox.showinfo('Discovery','Candidates: '+str(len(r['candidates']))+'. Remaining session attempts: '+str(r['remaining_session_attempts'])+'. Review actual listings in your normal workflow. Watch remains due.',parent=dialog)
                 except Exception:messagebox.showerror('Discovery','Search rejected or unavailable. No retry; session attempt may be consumed.',parent=dialog)
                 finally:refresh()
