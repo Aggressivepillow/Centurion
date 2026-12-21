@@ -2,6 +2,7 @@
 from tkinter import ttk, Toplevel
 from .first_run import status
 from .controls import present,RECOVERY
+from .first_listing import count as saved_listings
 
 def attention(manual, email):
     """Group each due item once. Never copy free text or identifiers to Home."""
@@ -29,6 +30,7 @@ def snapshot(core,manual,email):
         count, label, _, _ = attention(manual, email)[0]
         hint = f"{label} ({count})"
         action = "review"
+    elif saved_listings(core.root)==0:hint='Add a page you found about yourself';action='listing'
     else:hint='Choose a profile for your exposure history';action='profiles'
     return ('Paused' if blocked else 'Available',str(len(manual)),str(len(email)),hint,action)
 
@@ -99,5 +101,6 @@ class Overview:
         label,fn={'setup':('Start setup',self.app.show_first_run),
                   'maintenance':('Check storage',lambda:self.app.navigate('maintenance')),
                   'review':('Needs attention',self.show_attention),
+                  'listing':('Add a listing',self.app.add_listing),
                   'profiles':('Choose profile',self.app.identify_profiles)}[action]
         self.next.configure(text=label,command=fn)

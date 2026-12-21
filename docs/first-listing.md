@@ -1,0 +1,25 @@
+# Add a listing
+
+**Add a listing** saves a page you found about yourself in one window. It is on Home (until a first listing exists),
+Exposure review, Removal plan, an empty Batch review queue and Jump to (Ctrl+K). It replaces Record listing.
+
+1. Paste the page's HTTPS address. Centurion finds the site from the address, so no Broker directory selection is needed.
+2. Enter only what the page shows about you, confirm that you looked at it, and save.
+
+With one active self profile, that profile is used. With several, select one on Home / Identity vault first. Entries are
+hidden unless **Show what I type** is ticked.
+
+The matching rules are unchanged. A confirmed match needs the name plus two other details that match the profile, and at
+least one must be an email or phone number. Anything less, or a detail that differs from the profile, is saved but held
+for review. Add the same address again with more details to update it. A name that does not match is not saved.
+Addresses with a query or fragment, home pages and sites outside the Broker directory are refused with a reason.
+
+The window is local. It opens no site, sends nothing and does not lift a pause. Observed details are matched in memory and
+are not stored.
+
+## Empty screens
+
+Removal plan says how many listings are saved, or how to add one. Batch review queue explains why nothing is ready and
+offers one button to the page that helps. It never resumes external actions itself.
+
+Tests use fictional profiles only and are not evidence of a real removal.

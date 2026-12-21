@@ -7,7 +7,11 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 - Reviewed December 21, 2026 against main at da76ef6b5098. Phases 26–37 merged in PRs #55–66. See ROADMAP.md and
   authorization-audit.md. CI, desktop and browser builds passed on that commit and it is published as Release
   build-da76ef6b5098, tested with fictional data only.
-- No roadmap phase is left unbuilt. The next step is owner testing. New work needs an owner decision first.
+- PRs #68 and #69 added twelve manual broker forms (Release build-a0a516debab2). The owner installed that build on
+  December 21 and could not find Batch review queue or a way to fill it, so [Add a listing](first-listing.md) and
+  clearer empty screens followed.
+- No roadmap phase is left unbuilt. The owner will test manually later and asked for work to continue meanwhile on
+  parts that need no manual testing.
 - All five automation phases merged in PRs #18 and #20–23. Remembered Windows unlock requires local confirmation.
 - Centurion (previously Overwatch) is the Windows Tk desktop app. The internal package remains privacy_guardian.
   See [one-folder updates](one-folder-updates.md) for the first switch to a Centurion build.
