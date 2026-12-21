@@ -91,7 +91,8 @@ class App:
 
     def _cancel_callbacks(self,event):
         if event.widget is not self.w:return
-        for token in (self._poll_id,self._fit_id):
+        if getattr(self,'tray_icon',None):self.tray_icon.close()
+        for token in (self._poll_id,self._fit_id,getattr(self,'tray_timer',None)):
             if token is not None:self.w.after_cancel(token)
         self._poll_id=self._fit_id=None
 
@@ -2397,6 +2398,8 @@ class App:
         ttk.Button(servicebar,text='Toggle daily update checks',command=self.toggle_updates).pack(side='left',padx=4)
         ttk.Label(self.maintenance,textvariable=self.update_note).pack(anchor='w')
         auditbar=ttk.Frame(self.maintenance);auditbar.pack(fill='x',pady=4)
+        from .windows_tray import install
+        install(self,auditbar)
         ttk.Button(auditbar,text='Authenticate local databases',command=self.authenticate_databases).pack(side='left',padx=4)
         ttk.Button(auditbar,text='Scheduled run history',command=self.show_run_history).pack(side='left',padx=4)
         ttk.Button(auditbar,text='Compare recovery copy',command=self.compare_recovery_copy).pack(side='left',padx=4)
