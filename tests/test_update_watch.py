@@ -16,6 +16,8 @@ class WatchTests(unittest.TestCase):
             self.assertEqual(w.poll(),'no newer release')
             w.poll();check.assert_called_once()
             w.toggle();self.assertFalse(w.enabled)
+            other=Watch(Path(t));other.toggle(confirmed=True)
+            self.assertIn('Already checked',other.poll());check.assert_called_once()
     def test_build_comparison(self):
         result={'status':'one_folder_build_published','latest':'build-123456789abc'}
         self.assertIn('Running',describe(result,Path('123456789abc/tools/overwatch.ps1')))

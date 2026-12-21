@@ -1,5 +1,11 @@
 """Opt-in, session-only release checks with no installation authority."""
+from datetime import datetime,timezone,timedelta
+from pathlib import Path
 from queue import SimpleQueue
+from .scheduled_backup import _write_json
+from .automation_dashboard import _status,_when
+
+STATUS='release-watch-status.json'
 from threading import Thread
 from time import monotonic
 from .release_check import check
@@ -29,12 +35,29 @@ class Watch:
         if clock()<self.next or (self.worker and self.worker.is_alive()):return
         try:require_running(self.root)
         except (ValueError,OSError):return
+        now=datetime.now(timezone.utc)
+        try:
+            previous=_when((_status(self.root,STATUS) or {}).get('checked_at'))
+            if previous and now-previous<timedelta(days=1):
+                self.next=clock()+min(86400,(previous+timedelta(days=1)-now).total_seconds())
+                return 'Already checked in the last 24 hours. See Check for updates for manual review.'
+            record={'checked_at':now.isoformat(),'status':'started'}
+            _write_json(Path(self.root)/STATUS,record)
+        except (OSError,ValueError):
+            self.next=clock()+86400
+            return 'Could not record release check. No request made.'
         self.next=clock()+86400
         generation=self.generation
         def run():
             if generation!=self.generation or not self.enabled:return
-            try:message=describe(check(self.root,confirmed=True),updater_script())
-            except Exception:message='Release check unavailable.'
+            try:
+                message=describe(check(self.root,confirmed=True),updater_script())
+                record['status']='ok'
+            except Exception:
+                message='Release check unavailable.'
+                record['status']='unavailable'
+            try:_write_json(Path(self.root)/STATUS,record)
+            except OSError:pass
             self.queue.put((generation,message))
         self.worker=Thread(target=run,daemon=True);self.worker.start()
         return 'Checking published release...'
