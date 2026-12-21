@@ -4,7 +4,7 @@ This repository is set up so that Claude, ChatGPT (Codex), Grok or another assis
 GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md](ROADMAP.md).
 
 ## Current state (update this section when it changes)
-- Through PR #38 merged in eb1f50fcc267. Installed release passed offline Windows checks. Pipeline and phases 20–25 are separate branches. Live owner checks remain outstanding.
+- Through PR #46 merged in 1db7f31598d8. Windows release passed offline checks. Follow-up PRs cover lab images (#47), update recovery (#48), four manual forms (#49) and optional read-only local inspection. No live submissions established.
 - Reviewed December 20, 2026 against main at 00df35d. All five automation phases merged in PRs #18 and #20–23.
 - Centurion (previously Overwatch) is the Windows Tk desktop app. The internal package remains privacy_guardian.
   See [one-folder updates](one-folder-updates.md) for the first switch to a Centurion build.
