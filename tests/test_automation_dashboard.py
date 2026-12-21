@@ -93,6 +93,19 @@ class DashboardUiTests(unittest.TestCase):
             finally:window.destroy()
             self.assertFalse(owned.intersection(window.tk.call('after','info')))
 
+    def test_inbox_command_opens_review_queue(self):
+        from privacy_guardian import desktop
+        try:window=tk.Tk()
+        except tk.TclError as e:raise unittest.SkipTest(str(e))
+        self.addCleanup(window.destroy)
+        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
+        core=DesktopCore(Path(t.name));v=core.initialize_vault('synthetic-inbox-ui-passphrase')
+        app=desktop.App(window,core)
+        with mock.patch.object(app,'with_vault',side_effect=lambda fn:fn(v)),mock.patch.object(window,'wait_window') as wait:
+            app.automatic_inbox_handling()
+            wait.assert_called_once()
+            self.assertEqual(wait.call_args.args[0].title(),'Automatic inbox handling')
+
     def test_dashboard_window_opens_with_three_lists(self):
         from privacy_guardian import desktop
         try:window=tk.Tk()

@@ -11,7 +11,7 @@ One window with three lists:
    count-only status file. Automatic email requests count as on only with an authenticated, unexpired pending approval. A job that is on but has not run for 3 days is marked late.
 2. **Waiting on you.** In order: external actions paused; local review key missing, not working or expiring within
    7 days (scheduled jobs need it; it lasts 30 days); Gmail not connected while email or inbox jobs are on; late
-   jobs; broker replies that inbox handling left for you in the last 30 days; eligible listings with a return hint still awaiting a conclusive observation; email
+   jobs; unreviewed inbox replies for active self profiles; eligible listings with a return hint still awaiting a conclusive observation; email
    requests in manual review, uncertain delivery or recurrence; form requests in manual review or recurrence.
    Each row says where in the app to act.
 3. **Due in the next 14 days.** Form tracker follow-ups, email request reviews and listing reviews, soonest first,

@@ -154,6 +154,34 @@ class InboxAutoTests(unittest.TestCase):
         self.assertIn('inbox_findings',validate_ledger(self.root/'delivery.db'))
         self.assertEqual(set(self.box.commands),{'fetch','uid'})
 
+    def test_confirmation_review_is_scoped_and_does_not_change_delivery(self):
+        messages=[self.message('Please verify your email: https://apollo.io/confirm/abc')]
+        self.handle(messages)
+        def pending():return inbox_auto.pending_reviews(self.c.delivery,self.v)
+        item,=pending()
+        self.assertEqual(item['action'],'owner_confirmation')
+        self.assertNotIn('/confirm/',str(item))
+        with self.assertRaises(ValueError):inbox_auto.mark_reviewed(self.c.delivery,self.v,item)
+        inbox_auto.mark_reviewed(self.c.delivery,self.v,item,confirmed=True)
+        with self.assertRaises(ValueError):inbox_auto.mark_reviewed(self.c.delivery,self.v,item,confirmed=True)
+        self.assertEqual(self.handle(messages)['already_seen'],1)
+        self.assertEqual(pending(),[]);self.assertEqual(self.state(),'smtp_accepted')
+        self.assertEqual(self.opened,[])
+
+    def test_revocation_hides_review_and_activity(self):
+        self.handle([self.message('Please verify your email: https://apollo.io/confirm/abc')])
+        item,=inbox_auto.pending_reviews(self.c.delivery,self.v)
+        self.v.revoke(self.i)
+        self.assertEqual(inbox_auto.pending_reviews(self.c.delivery,self.v),[])
+        self.assertEqual(inbox_auto.findings(self.c.delivery,vault=self.v),[])
+        with self.assertRaises(ValueError):inbox_auto.mark_reviewed(self.c.delivery,self.v,item,confirmed=True)
+
+    def test_expired_confirmation_policy_never_opens(self):
+        route=dict(PROCEDURES['apollo-privacy'],reviewed='2020-01-01',confirmation_host='privacy.apollo.io',confirmation_path='/confirm')
+        with mock.patch.dict(PROCEDURES,{'apollo-privacy':route}):
+            r=self.handle([self.message('Please verify your email: https://privacy.apollo.io/confirm/abc')])
+        self.assertEqual((r['links_opened'],r['needs_owner']),(0,1));self.assertEqual(self.opened,[])
+
     def test_cap_per_run(self):
         msgs=[self.message('Thanks for writing. '+'x'*n) for n in range(inbox_auto.MAX_MESSAGES+3)]
         r=self.handle(msgs)

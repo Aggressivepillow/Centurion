@@ -56,3 +56,12 @@ bodies, subjects, addresses or links. `inbox-auto-status.json` and the notificat
 - A GET on a confirmation link does not prove the request was confirmed; some pages need a click, which stays with
   the owner. No CAPTCHA, login or identity step is ever attempted.
 - Tests use fictional profiles, a fake read-only IMAP mailbox and a fake link opener. No real mailbox was read.
+
+## Owner review queue
+
+Open the Automation dashboard for Inbox queue, Returning listings and Due follow-ups.
+Confirmation requests without a current reviewed destination stay in the local queue.
+A matching route must also pass the procedure freshness check. No live confirmation path is enabled.
+Review the original message independently. Marking a reply reviewed clears its reminder while keeping
+the original classification and duplicate guard. It cannot mark a request complete or open a link.
+While the app stays open, the reminder bell repeats each new local day for pending form or email reviews.
