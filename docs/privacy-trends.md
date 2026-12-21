@@ -1,0 +1,2 @@
+# Privacy score
+Open the selected self-profile dashboard. The higher-is-better score counts explicitly absent checks as a percentage of conclusive listing checks in each 30-day UTC window. Repeat checks count individually. The separate exposure measure counts currently present listings. Scope can change between periods. Neither metric proves erasure. Partial history and empty samples cannot establish improvement.
