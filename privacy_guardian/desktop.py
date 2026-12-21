@@ -2353,6 +2353,8 @@ class App:
     def build_maintenance(self):
         ttk.Label(self.maintenance,text='Local application health and key maintenance',font=('Segoe UI',16,'bold')).pack(anchor='w')
         bar=ttk.Frame(self.maintenance);bar.pack(fill='x',pady=10)
+        from .health_check import panel
+        ttk.Button(bar,text='Health check',command=lambda:panel(self)).pack(side='left',padx=4)
         ttk.Button(bar,text='Run local diagnostics',command=self.refresh_health).pack(side='left',padx=4)
         ttk.Button(bar,text='Change vault passphrase',command=self.change_passphrase).pack(side='left',padx=4)
         ttk.Button(bar,text='Stage migration copy',command=self.stage_rotation).pack(side='left',padx=4)

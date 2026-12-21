@@ -7,6 +7,21 @@ their own PC before the next phase starts. Everything else in AGENTS.md still ap
 **Never, in any phase:** solve or bypass CAPTCHAs; fake or automate ID, selfie, SMS or phone-code checks; break a
 broker's terms; follow arbitrary links from emails or pages; send real data from tests or CI.
 
+## Desktop extensions under review
+
+The baseline through phase 11 is build 5e2f4130ee33. Follow the individual feature PRs for test status. Each document below lives on its corresponding branch until merged.
+
+| Phase | Scope | Document |
+|---|---|---|
+| 12 | Scheduled recipient safeguards | send-guard.md |
+| 13 | Discovery confidence | match-signals.md |
+| 14 | Listing verification | return-alerts.md |
+| 15 | Exposure dashboard | exposure-score.md |
+| 16 | Monitoring preferences | monitoring.md |
+| 17 | Broker outcomes | broker-outcomes.md |
+| 18 | Recovery and update checks | recovery-checks.md |
+| Health | Local diagnostics and weekly route reports | health-check.md |
+
 ## Status
 
 | Phase | What | Status | PR / doc |
