@@ -92,6 +92,108 @@ JURISDICTIONS={
   'complaint_url':'https://www.oag.state.va.us/consumer-protection/index.php/file-a-complaint',
   'sources':('https://law.lis.virginia.gov/vacodefull/title59.1/chapter53/',),
  },
+ 'delaware':{
+  'label':'Delaware',
+  'law':'Delaware Personal Data Privacy Act',
+  'paragraph':'I am a Delaware resident and a consumer under the Delaware Personal Data Privacy Act, 6 Del. C. ch. 12D. '
+              'Under 6 Del. C. 12D-104(a)(3) I request that you delete personal data provided by or obtained about me. '
+              'Under 12D-104(a)(6) I opt out of the processing of my personal data for targeted advertising, the sale of personal data and profiling. '+US_TAIL,
+  'deadline_days':45,
+  'regulator':'Delaware Department of Justice',
+  'complaint_url':'https://attorneygeneral.delaware.gov/fraud/privacy-complaint-form/',
+  'sources':('https://delcode.delaware.gov/title6/c012d/index.html',),
+ },
+ 'kentucky':{
+  'label':'Kentucky',
+  'law':'Kentucky Consumer Data Protection Act',
+  'paragraph':'I am a Kentucky resident and a consumer under the Kentucky Consumer Data Protection Act, KRS 367.3611 to 367.3629. '
+              'Under KRS 367.3615(2)(c) I request that you delete personal data provided by or obtained about me. '
+              'Under KRS 367.3615(2)(e) I opt out of the processing of my personal data for targeted advertising, the sale of personal data and profiling. '+US_TAIL,
+  'deadline_days':45,
+  'regulator':'Kentucky Attorney General',
+  'complaint_url':'https://www.ag.ky.gov/Resources/Consumer-Resources/Consumers/Pages/Consumer-Complaints.aspx',
+  'sources':('https://apps.legislature.ky.gov/law/statutes/statute.aspx?id=55838',),
+ },
+ 'maryland':{
+  'label':'Maryland',
+  'law':'Maryland Online Data Privacy Act',
+  'paragraph':'I am a Maryland resident and a consumer under the Maryland Online Data Privacy Act, Md. Code, Com. Law 14-4701 et seq. '
+              'Under Com. Law 14-4705(b)(4) I request that you delete personal data provided by or obtained about me. '
+              'Under Com. Law 14-4705(b)(7) I opt out of the processing of my personal data for targeted advertising, the sale of personal data and profiling. '+US_TAIL,
+  'deadline_days':45,
+  'regulator':'Maryland Attorney General',
+  'complaint_url':'https://oag.maryland.gov/i-need-to/Pages/business-complaints.aspx',
+  'sources':('https://mgaleg.maryland.gov/mgawebsite/Laws/StatuteText?article=gcl&section=14-4705&enactments=false',
+             'https://oag.maryland.gov/resources-info/Pages/data-privacy.aspx'),
+ },
+ 'minnesota':{
+  'label':'Minnesota',
+  'law':'Minnesota Consumer Data Privacy Act',
+  'paragraph':'I am a Minnesota resident and a consumer under the Minnesota Consumer Data Privacy Act, Minn. Stat. 325M.10 to 325M.21. '
+              'Under Minn. Stat. 325M.14, subd. 1(d) I request that you delete personal data concerning me. '
+              'Under subd. 1(f) I opt out of the processing of my personal data for targeted advertising, the sale of personal data and profiling. '+US_TAIL,
+  'deadline_days':45,
+  'regulator':'Minnesota Attorney General',
+  'complaint_url':'https://ag.state.mn.us/Data-Privacy/Complaint/',
+  'sources':('https://www.revisor.mn.gov/statutes/cite/325M.14',),
+ },
+ 'montana':{
+  'label':'Montana',
+  'law':'Montana Consumer Data Privacy Act',
+  'paragraph':'I am a Montana resident and a consumer under the Montana Consumer Data Privacy Act, Mont. Code Ann. 30-14-2801 et seq. '
+              'Under 30-14-2808(1)(c) I request that you delete personal data about me. '
+              'Under 30-14-2808(1)(e) I opt out of the processing of my personal data for targeted advertising, the sale of personal data and profiling. '+US_TAIL,
+  'deadline_days':45,
+  'regulator':'Montana Office of Consumer Protection',
+  'complaint_url':'https://dojmt.gov/office-of-consumer-protection/consumer-complaints/',
+  'sources':('https://mca.legmt.gov/bills/mca/title_0300/chapter_0140/part_0280/section_0080/0300-0140-0280-0080.html',),
+ },
+ 'nebraska':{
+  'label':'Nebraska',
+  'law':'Nebraska Data Privacy Act',
+  'paragraph':'I am a Nebraska resident and a consumer under the Nebraska Data Privacy Act, Neb. Rev. Stat. 87-1101 et seq. '
+              'Under 87-1107(2)(c) I request that you delete personal data provided by or obtained about me. '
+              'Under 87-1107(2)(e) I opt out of the processing of my personal data for targeted advertising, the sale of personal data and profiling. '+US_TAIL,
+  'deadline_days':45,
+  'regulator':'Nebraska Attorney General',
+  'complaint_url':'https://protectthegoodlife.nebraska.gov/rights-consumers',
+  'sources':('https://nebraskalegislature.gov/laws/statutes.php?statute=87-1107',
+             'https://nebraskalegislature.gov/laws/statutes.php?statute=87-1108'),
+ },
+ 'new_hampshire':{
+  'label':'New Hampshire',
+  'law':'New Hampshire consumer privacy law',
+  'paragraph':'I am a New Hampshire resident and a consumer under the New Hampshire consumer privacy law, RSA chapter 507-H. '
+              'Under RSA 507-H:4, I(c) I request that you delete personal data provided by or obtained about me. '
+              'Under RSA 507-H:4, I(e) I opt out of the processing of my personal data for targeted advertising, the sale of personal data and profiling. '+US_TAIL,
+  'deadline_days':45,
+  'regulator':'New Hampshire Department of Justice',
+  'complaint_url':'https://www.doj.nh.gov/citizens/consumer-protection-antitrust-bureau/consumer-complaints',
+  'sources':('https://gc.nh.gov/rsa/html/LII/507-H/507-H-4.htm',),
+ },
+ 'new_jersey':{
+  'label':'New Jersey',
+  'law':'New Jersey Data Privacy Act',
+  'paragraph':'I am a New Jersey resident and a consumer under the New Jersey Data Privacy Act, N.J.S.A. 56:8-166.4 et seq. '
+              'Under N.J.S.A. 56:8-166.10(a)(3) I request that you delete personal data concerning me. '
+              'Under 56:8-166.10(a)(5) I opt out of the processing of my personal data for targeted advertising, the sale of personal data and profiling. '+US_TAIL,
+  'deadline_days':45,
+  'regulator':'New Jersey Division of Consumer Affairs',
+  'complaint_url':'https://dca.njoag.gov/file-a-complaint/',
+  'sources':('https://pub.njleg.state.nj.us/Bills/2022/PL23/266_.HTM',),
+ },
+ 'rhode_island':{
+  'label':'Rhode Island',
+  'law':'Rhode Island Data Transparency and Privacy Protection Act',
+  'paragraph':'I am a Rhode Island resident and a customer under the Rhode Island Data Transparency and Privacy Protection Act, R.I. Gen. Laws 6-48.1-1 et seq. '
+              'Under 6-48.1-5(e)(2) I request that you delete personal data provided by or obtained about me. '
+              'Under 6-48.1-5(e)(4) I opt out of the processing of my personal data for targeted advertising, the sale of personal data and profiling. '+US_TAIL,
+  'deadline_days':45,
+  'regulator':'Rhode Island Attorney General',
+  'complaint_url':'https://riag.ri.gov/forms/consumer-complaint',
+  'sources':('https://webserver.rilegislature.gov/Statutes/TITLE6/6-48.1/6-48.1-5.htm',
+             'https://webserver.rilegislature.gov/Statutes/TITLE6/6-48.1/6-48.1-6.htm'),
+ },
  'us_other':{
   'label':'Another US state',
   'law':'state privacy law',
