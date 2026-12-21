@@ -1,6 +1,8 @@
 name: PostgreSQL synthetic queue integration
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ['deploy/postgres/**', '.github/workflows/postgres-lab.yml', '.github/workflows/container-audit.yml', 'Dockerfile', 'scripts/build-gosu-candidate.sh']
   push:
     branches: [main]
     paths:
@@ -37,7 +39,7 @@ jobs:
     timeout-minutes: 15
     services:
       postgres:
-        image: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
+        image: postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
         env:
           POSTGRES_DB: pg_guardian_lab
           POSTGRES_USER: guardian_lab

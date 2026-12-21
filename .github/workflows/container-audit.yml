@@ -1,6 +1,8 @@
 name: Container vulnerability audit
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ['deploy/postgres/**', '.github/workflows/postgres-lab.yml', '.github/workflows/container-audit.yml', 'Dockerfile', 'scripts/build-gosu-candidate.sh']
   schedule:
     - cron: '13 9 * * 1'
   push:
@@ -53,7 +55,7 @@ jobs:
             image=$(python - <<'PY'
           import re
           from pathlib import Path
-          matches=re.findall(r'^\s+image: (postgres:16@sha256:[0-9a-f]{64})$',Path('.github/workflows/postgres-lab.yml').read_text(),re.M)
+          matches=re.findall(r'^\s+image: (postgres:16-alpine@sha256:[0-9a-f]{64})$',Path('.github/workflows/postgres-lab.yml').read_text(),re.M)
           if len(matches)!=1:raise SystemExit('Expected one pinned PostgreSQL service image')
           print(matches[0])
           PY
