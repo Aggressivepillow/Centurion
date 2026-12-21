@@ -89,6 +89,7 @@ ASSISTED={
 
 # These forms require owner input, including the choice of professional address.
 MANUAL_FORMS = {
+    'whitepages-suppression': ('Whitepages', 'https://www.whitepages.com/suppression-requests', 'public listing removal for one profile URL'),
     'rocketreach-removal': ('RocketReach', 'https://rocketreach.co/remove-profile', 'professional profile removal'),
     'swordfish-removal': ('Swordfish AI', 'https://swordfish.ai/Optout', 'professional profile removal'),
     'salesintel-optout': ('SalesIntel', 'https://salesintel.io/opt-out/', 'hide, delete or do not sell professional data'),

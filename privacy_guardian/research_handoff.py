@@ -59,7 +59,7 @@ LEADS={
     "form":"https://www.whitepages.com/suppression-requests",
     "source":"https://databrokerfiles.com/people-search-opt-out-list",
     "secondary":"https://www.keepinfohome.com/p/how-to-stop-data-brokers-from-selling-your-information",
-    "note":"Independent guides identify listing suppression and phone verification; the official Help Center article was inaccessible on December 14. Confirm current official procedure and scope before entering information.",
+    "note":"Independent guides identify listing suppression and phone verification; the official Help Center article was inaccessible on December 14. Confirm current official procedure and scope before entering information. The official form was inspected December 21 and is a supervised manual route, see docs/broker-assist.md.",
     "research_date":"2026-12-14"},
  "peoplefinders.com":{
     "form": "https://www.peoplefinders.com/opt-out",
