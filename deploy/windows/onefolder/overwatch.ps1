@@ -62,14 +62,42 @@ foreach ($p in @($OwRoot, $VersionsDir, $VersionDir)) { if (Test-Reparse (Get-It
 function Read-Id([string]$Name) {
     $path = Join-Path $OwRoot $Name
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { return $null }
+    if (Test-Reparse (Get-Item -LiteralPath $path -Force)) { throw "Linked $Name refused." }
     $value = (Get-Content -LiteralPath $path -Raw).Trim()
     if ($value -notmatch $IdPattern) { throw "$Name is damaged." }
     return $value
 }
 function Write-Id([string]$Name, [string]$Value) {
-    $tmp = Join-Path $OwRoot ".$Name.tmp"
-    [IO.File]::WriteAllText($tmp, $Value + "`r`n", [Text.Encoding]::ASCII)
-    Move-Item -LiteralPath $tmp -Destination (Join-Path $OwRoot $Name) -Force
+    if ($Name -cne 'current.txt' -or $Value -cnotmatch $IdPattern) { throw 'Invalid build pointer.' }
+    $active = Join-Path $OwRoot $Name
+    $prior = Join-Path $OwRoot 'previous.txt'
+    $old = Read-Id $Name
+    if ($old -ceq $Value) { return }
+    if (Test-Path -LiteralPath $prior) {
+        $item = Get-Item -LiteralPath $prior -Force
+        if ($item.PSIsContainer -or (Test-Reparse $item)) { throw 'Unsafe previous build pointer.' }
+    }
+    $tmp = Join-Path $OwRoot ([IO.Path]::GetRandomFileName())
+    try {
+        [IO.File]::WriteAllText($tmp, $Value + "`r`n", [Text.Encoding]::ASCII)
+        if ($old) { [IO.File]::Replace($tmp, $active, $prior) }
+        else { [IO.File]::Move($tmp, $active) }
+    } finally {
+        if ([IO.File]::Exists($tmp)) { [IO.File]::Delete($tmp) }
+    }
+}
+
+function Install-VerifiedDirectory([string]$Source, [string]$Target) {
+    if (-not (Test-Path -LiteralPath $Target)) { [IO.Directory]::Move($Source, $Target); return }
+    if (Test-Reparse (Get-Item -LiteralPath $Target -Force)) { throw 'Linked build refused.' }
+    $saved = Join-Path $VersionsDir ('.replaced-' + [Guid]::NewGuid().ToString('N'))
+    [IO.Directory]::Move($Target, $saved)
+    try { [IO.Directory]::Move($Source, $Target) }
+    catch {
+        [IO.Directory]::Move($saved, $Target)
+        throw
+    }
+    Say "Previous copy retained for recovery at $saved."
 }
 
 function Read-Release([string]$Dir) {
@@ -82,6 +110,9 @@ function Read-Release([string]$Dir) {
 }
 
 function Assert-Payload([string]$Dir, $Release) {
+    foreach ($part in @($Dir, (Join-Path $Dir 'app'), (Join-Path $Dir 'release.json'))) {
+        if (Test-Reparse (Get-Item -LiteralPath $part -Force)) { throw 'Linked build component refused.' }
+    }
     $app = Join-Path $Dir 'app'
     $manifestPath = Join-Path $app 'package-manifest.json'
     if ((Get-Sha256 $manifestPath) -cne $Release.manifest_sha256) { throw 'Package manifest does not match the release record.' }
@@ -216,7 +247,16 @@ function Invoke-Update {
         $latest = Get-LatestRelease
         $id = $latest.Id
     }
-    if ($id -ceq $current -and -not $Reinstall) { Say "Centurion is up to date (build $id)."; return }
+    if ($id -ceq $current -and -not $Reinstall) {
+        $installed = Join-Path $VersionsDir $id
+        try {
+            [void](Assert-Payload $installed (Read-Release $installed))
+            Say "Centurion is up to date (build $id)."
+            return
+        } catch {
+            if (-not (Confirm-Step "Installed files failed verification. Repair build $id from the release?")) { throw 'Repair declined.' }
+        }
+    }
     if (-not $LocalZip) {
         if (-not (Confirm-Step "Download and install Centurion build $id (currently $current)?")) { Say 'No changes made.'; return }
         $download = Join-Path $VersionsDir ('.download-' + [Guid]::NewGuid().ToString('N') + '.zip')
@@ -239,16 +279,11 @@ function Invoke-Update {
         Say 'Running self-tests on fictional data before switching ...'
         Test-Build $newDir
         $target = Join-Path $VersionsDir $id
-        if (Test-Path -LiteralPath $target) {
-            if ($id -cne $current -or $Reinstall) { [void](Assert-Payload $target (Read-Release $target)) }
-        } else {
-            Move-Item -LiteralPath $newDir -Destination $target
-        }
+        Install-VerifiedDirectory $newDir $target
         foreach ($f in @('Start Centurion.cmd', 'Update Centurion.cmd', 'Roll back Centurion.cmd', 'README.txt')) {
             $src = Join-Path $staging "Centurion\$f"
             if (Test-Path -LiteralPath $src -PathType Leaf) { Copy-Item -LiteralPath $src -Destination (Join-Path $OwRoot $f) -Force }
         }
-        if ($current -and $current -cne $id) { Write-Id 'previous.txt' $current }
         Write-Id 'current.txt' $id
         $keep = @($id); $prev = Read-Id 'previous.txt'; if ($prev) { $keep += $prev }
         Remove-OldVersions $keep
@@ -265,7 +300,6 @@ function Invoke-Rollback {
     $dir = Join-Path $VersionsDir $prev
     [void](Assert-Payload $dir (Read-Release $dir))
     if (-not (Confirm-Step "Switch back from build $current to build ${prev}?")) { Say 'No changes made.'; return }
-    Write-Id 'previous.txt' $current
     Write-Id 'current.txt' $prev
     Say "Rolled back to build $prev. Start Centurion again."
 }
@@ -321,12 +355,19 @@ function Invoke-Task {
     if ($p.ExitCode -ne 0) { throw "Scheduled run failed (exit code $($p.ExitCode))." }
 }
 
+$script:UpdateLock = $null
 function Exit-Centurion([int]$Code) {
+    if ($script:UpdateLock) { $script:UpdateLock.Dispose() }
     if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }
     exit $Code
 }
 
 try {
+    if ($Action -in @('Update','Rollback')) {
+        $lockPath = Join-Path $OwRoot '.centurion-update.lock'
+        if ((Test-Path -LiteralPath $lockPath) -and (Test-Reparse (Get-Item -LiteralPath $lockPath -Force))) { throw 'Linked update lock refused.' }
+        $script:UpdateLock = [IO.File]::Open($lockPath, 'OpenOrCreate', 'ReadWrite', 'None')
+    }
     switch ($Action) {
         'Check' {
             $r = Read-Release $VersionDir

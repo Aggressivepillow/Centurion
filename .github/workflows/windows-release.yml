@@ -198,7 +198,9 @@ jobs:
           Add-Content -LiteralPath $victim -Value 'x'
           if ((Run @('-Action','Check')) -eq 0) { throw 'Tampered payload was accepted' }
           if ((Run @('-Action','Start','-SkipRuntimeInstall')) -eq 0) { throw 'Tampered payload was started' }
-          Write-Host 'One-folder launcher, updater, rollback and tamper tests passed.'
+          if ((Run @('-Action','Update','-LocalZip',(Join-Path $PWD 'Centurion-Windows-x64.zip'),'-LocalZipSha256',$env:ZIP_SHA,'-Yes','-SkipRuntimeInstall')) -ne 0) { throw 'Repair failed' }
+          if ((Run @('-Action','Check')) -ne 0) { throw 'Repaired payload failed validation' }
+          Write-Host 'One-folder launcher, updater, rollback, tamper and repair tests passed.'
           exit 0
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
         with:
