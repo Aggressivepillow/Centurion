@@ -26,6 +26,24 @@ def exposure_score(rows):
     return (f'Tracked exposure   {score}     {present} present of {total} current checks     '
             f'{returns} returns     {len(rows)-total} overdue or uncertain')
 
+def privacy_trend(events, today, omitted=0):
+    if omitted:
+        return "Privacy trend unavailable (partial history)"
+    samples = [[0, 0], [0, 0]]
+    for at, _, kind, outcome in events:
+        age = (today - date.fromisoformat(at[:10])).days
+        if kind != "listing_observation" or not 0 <= age < 60:
+            continue
+        if outcome in GROUPS[0] or outcome == "explicit_absence":
+            sample = samples[age // 30]
+            sample[1] += 1
+            sample[0] += int(outcome == "explicit_absence")
+    def label(pair):
+        absent, total = pair
+        return f"{round(100*absent/total)}/100 ({absent}/{total})" if total else "Unknown"
+    return f"Privacy score by absent checks   Last 30 days {label(samples[0])}   Prior 30 days {label(samples[1])}"
+
+
 def progress(core,vault,profile_id,*,now=None):
     now=now or datetime.now(timezone.utc)
     if now.tzinfo is None or core.root.resolve()!=vault.path.parent.resolve():raise ValueError('Invalid scope')
@@ -79,7 +97,7 @@ def progress(core,vault,profile_id,*,now=None):
         for index,group in enumerate(GROUPS):
             if state in group:buckets[(date.fromisoformat(at[:10])-start).days//15][index]+=1
     if vault.get(profile_id)!=initial:raise ValueError('Refresh permissions')
-    return dict(score=exposure_score(listings) if mode=="self" else "Local reports only. Exposure score unavailable.",scope=scope,mode=mode,brokers=sorted(brokers,key=lambda x:(not x[0],x)),events=events,
+    return dict(score=exposure_score(listings)+"\n"+privacy_trend(events,today,omitted) if mode=="self" else "Local reports only. Exposure score unavailable.",scope=scope,mode=mode,brokers=sorted(brokers,key=lambda x:(not x[0],x)),events=events,
                 buckets=buckets,labels=[(start+timedelta(days=15*i)).isoformat()[5:] for i in range(6)],
                 omitted=omitted,today=today.isoformat())
 
