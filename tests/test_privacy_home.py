@@ -13,3 +13,24 @@ class Overview(unittest.TestCase):
             (core.root/'RECOVERY_REVIEW_REQUIRED').touch()
             row=snapshot(core,[],[])
             self.assertEqual((row[0],row[-1]),('Paused','maintenance'))
+
+    def test_attention_priorities_and_privacy(self):
+        from privacy_guardian.privacy_home import attention
+        rows = [dict(state=s, profile_id='private') for s in
+                ('recurrence','reserved','followup_reserved','manual_review',
+                 'delivery_uncertain','smtp_accepted')]
+        groups = attention([{'procedure_id':'private'}], rows)
+        self.assertEqual([g[0] for g in groups], [3,1,1,1,1])
+        self.assertEqual(groups[0][1], 'Unconfirmed delivery')
+        self.assertEqual(groups[3][-1], 'requests')
+        self.assertNotIn('private', str(groups))
+        self.assertEqual(attention([], []), [])
+
+    def test_recovery_overrides_due_work(self):
+        with tempfile.TemporaryDirectory() as t:
+            core = DesktopCore(t)
+            core.initialize_vault('fictional-long-passphrase')
+            rows = [{'state':'recurrence'}]
+            self.assertEqual(snapshot(core, [], rows)[3], 'Possible return (1)')
+            (core.root/'RECOVERY_REVIEW_REQUIRED').touch()
+            self.assertEqual(snapshot(core, [], rows)[-1], 'maintenance')
