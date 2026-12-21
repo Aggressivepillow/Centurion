@@ -1,7 +1,11 @@
 # Synthetic-only rebuild of the CI service with current Alpine packages.
-FROM postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93
+FROM postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93 AS integration
 RUN apk upgrade --no-cache
 
 # Replace only the synthetic candidate's gosu with the CI-built exact-source binary.
 COPY --chmod=0755 gosu /usr/local/bin/gosu
 RUN test "$(apk --print-arch)" = x86_64 && gosu --version && gosu nobody true && test "$(gosu nobody id -u)" = 65534
+
+# Also check a variant that starts without entrypoint root privileges.
+FROM integration AS candidate
+USER postgres

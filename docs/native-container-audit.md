@@ -1,6 +1,8 @@
 ## Lab image refresh after the December audit
 
-The integration service and candidate now share a digest-pinned PostgreSQL 16 Alpine base. Only disposable databases are supported. Never mount an existing Debian data directory. Test locale behaviour with the full integration workflow. The candidate upgrades Alpine packages and retains the independently built gosu and SQL checks. The dashboard stays on glibc for the hash-locked wheels, with a refreshed Trixie base, all available upgrades and explicit shadow package floors.
+Both database targets use the same digest-pinned PostgreSQL 16 Alpine base, apk upgrades and source-verified gosu. CI builds the integration stage for local SQL and browser tests on loopback. The candidate additionally starts as postgres. Use fresh disposable volumes only. Never mount existing Debian data directories.
+
+The dashboard uses Python 3.12 Alpine with hash-locked wheels. Native cffi, cryptography and pydantic-core hashes come from the respective PyPI release JSON for x86_64 musllinux. Keep versions aligned with the main Linux constraints. Rebuild and repeat the offline import check and all scans after a change.
 
 Both workflows run on image PRs. Review each image separately. All high and critical findings including those without a listed fix remain blocking. Earlier Debian evidence below is historical.
 
