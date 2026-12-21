@@ -48,7 +48,7 @@ PowerShell and `-ExecutionPolicy Bypass` for that process only.
   ZIP entries; verifies the release record and every file; checks the runtime; runs
   `--smoke-test`, `--dpapi-smoke-test` and `--owner-ui-checks` (fictional data, network and browser
   refused) and, for the browser edition, `--browser-smoke-test` on the new build; only then moves it into `versions\`, refreshes the root `.cmd` files and
-  switches `current.txt`, keeping the previous build. Older builds are pruned.
+  switches `current.txt`, keeping the previous build. Only the previous rollback target is eligible for cleanup.
 - **Roll back**: verifies the previous build the same way and swaps `current.txt`/`previous.txt`.
 - **Schedule / Unschedule -Job AutoSend** (opt-in, typed `REGISTER`): registers or removes the
   daily `PrivacyGuardian-AutoSend` task (limited rights, interactive user only). The task reads
@@ -77,6 +77,10 @@ branch packages and tests but never publishes.
 Download `Centurion-Windows-x64.zip` from the latest release on the repository's Releases page,
 extract it (for example to the Desktop) and double-click `Start Centurion.cmd`. Later updates:
 double-click `Update Centurion.cmd` or use Maintenance > Check for updates.
+
+## Rollback status and cleanup
+
+Check and Update display rollback availability after inspecting the previous launcher and validating the previous payload. An unavailable rollback does not invalidate a good active build. After a successful switch, cleanup considers only the version previously recorded in previous.txt. It keeps both current pointers, unrelated directories and repair copies. Linked entries, unexpected files, failed payload checks or changed pointers stop cleanup. Inspect skipped folders before reclaiming space.
 
 ## Repair and rollback
 
