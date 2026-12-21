@@ -107,6 +107,19 @@ class InitialRequestApprovalTests(AutoSendTests):
         auto_send.grant_initial(self.root,self.v,self.c.delivery,self.store,self.i,{r['procedure_id']:r['digest'] for r in rows},confirmed=True,now=self.now)
         return rows
 
+    def test_one_grant_per_route_across_both_paths(self):
+        self.approve();self.grant_all()
+        self.assertEqual(len(auto_send.pending(self.root,self.v,now=self.now)),3)
+        self.approve()
+        self.assertEqual(len(auto_send.pending(self.root,self.v,now=self.now)),3)
+        self.assertEqual(self.run_auto()['sent'],3)
+
+    def test_destination_and_limits(self):
+        msg=self.approve()
+        msg['Bcc']='test@example.invalid'
+        with self.assertRaises(ValueError):auto_send._checked('apollo-privacy',msg)
+        with self.assertRaises(ValueError):auto_send.run_with_vault(self.root,self.v,limit=4)
+
     def test_candidates_cover_unused_reviewed_routes(self):
         rows=auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i)
         from privacy_guardian.outbound import PROCEDURES
