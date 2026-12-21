@@ -43,12 +43,12 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(r['databases']['identity.vault'],'sqlite_ok')
         self.assertFalse(r['database_payloads_verified'])
         # New reviews are unavailable before Dec 20, including at these historical snapshots.
-        later=50+20+4
+        later=50+20+6
         self.assertEqual(r['stale_procedures'],14+later)
         self.assertEqual(health(self.root,date(2026,12,14))['stale_procedures'],1+later)
         self.assertEqual(health(self.root,date(2026,12,15))['stale_procedures'],later)
-        self.assertEqual(health(self.root,date(2026,12,20))['stale_procedures'],4)
-        self.assertEqual(health(self.root,date(2027,4,1))['stale_procedures'],103)
+        self.assertEqual(health(self.root,date(2026,12,20))['stale_procedures'],6)
+        self.assertEqual(health(self.root,date(2027,4,1))['stale_procedures'],105)
         ExposureLedger(self.root/'exposures.vault',self.key)
         with self.assertRaises(ValueError):self.v.rotate(generate_key())
         (self.root/'RECOVERY_REVIEW_REQUIRED').touch()
