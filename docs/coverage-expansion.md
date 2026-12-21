@@ -6,8 +6,8 @@ See THIRD_PARTY_NOTICES.md and the dataset metadata for provenance and input has
 
 ## Reviewed email choices
 
-Email requests > Send reviewed email and Send new request with saved Gmail offer 50 destinations.
-The 47 new choices are supervised only. Each has an exact mailbox, first-party source and purpose in
+Email requests > Send reviewed email and Send new request with saved Gmail offer 53 destinations.
+The 50 added choices, including three from [supervised planning](broker-assist.md), are supervised only. Each has an exact mailbox, first-party source and purpose in
 [expanded_routes.py](../privacy_guardian/expanded_routes.py). Reviewed means that the provider published
 this contact channel for privacy requests or the narrower purpose shown. It does not establish eligibility,
 delivery, list membership or an outcome. Review the displayed scope and exact letter for your situation.

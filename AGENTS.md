@@ -63,7 +63,7 @@ python3.12 -m venv .venv
 .venv/bin/python -m pip install --no-index --find-links .verified-wheels --only-binary=:all: --upgrade 'pip==26.3.1'
 .venv/bin/python -m pip install --no-index --find-links .verified-wheels --only-binary=:all: -r requirements-dev.txt
 .venv/bin/python -m pip check
-.venv/bin/python -m unittest discover -s tests -v          # full suite (~730 tests), a few minutes
+.venv/bin/python -m unittest discover -s tests -v          # full suite (~820 tests), a few minutes
 xvfb-run -a .venv/bin/python -m unittest tests.test_desktop_layout_accessibility tests.test_batch_review_ui -v
 .venv/bin/python -m compileall -q privacy_guardian
 ```
