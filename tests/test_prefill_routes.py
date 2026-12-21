@@ -34,6 +34,21 @@ class PrefillTests(unittest.TestCase):
         with self.assertRaises(ValueError):target('pdl-privacy',self.today)
         for pid in SUPPORTED:
             with self.assertRaises(ValueError):target(pid,date(2027,4,1))
+    def test_supervised_additions_never_auto_submit(self):
+        from privacy_guardian.expanded_routes import ASSISTED
+        from privacy_guardian.playwright_assist import PREFILL
+        self.assertEqual(len(PREFILL),25)
+        self.assertTrue(set(ASSISTED).isdisjoint(SUPPORTED))
+        for pid,(_,url,_) in ASSISTED.items():
+            with self.subTest(pid=pid):
+                self.assertEqual(target(pid,date(2026,12,20)),url)
+                with self.assertRaises(ValueError):target(pid,date(2027,4,1))
+                with self.assertRaisesRegex(ValueError,'Supervised prefill only'):
+                    session(None,None,approved=True,confirm=lambda _:True,procedure_id=pid,submit=True,handover=lambda _:None)
+                p=Page(url);prefill(p,url,'self@example.invalid',confirmed=True)
+                self.assertEqual(p.inputs.first.value,'self@example.invalid')
+                with self.assertRaises(ValueError):prefill(Page(url,2),url,'self@example.invalid',confirmed=True)
+
     def test_exact_page_and_approval(self):
         for pid in SUPPORTED:
             url=target(pid,self.today);p=Page(url)

@@ -1,0 +1,84 @@
+"""Individually reviewed public contact channels. Do not derive recipients from imported data."""
+
+REVIEWED='2026-12-20'
+# Address, first-party source, applicable request scope.
+CHANNELS=(
+    ('dataprivacy@pulsepoint.com', 'https://www.pulsepoint.com/legal/platform-privacy-policy', 'personal information deletion where applicable'),
+    ('dataprivacy@siteimpact.com', 'https://www.siteimpact.com/privacypolicy.php', 'personal information deletion where applicable'),
+    ('privacy@adprime.com', 'https://www.adprime.com/privacy-policy', 'NPI database removal'),
+    ('privacy@affinity.co', 'https://www.affinity.co/legal/privacy-policy', 'correction or deletion of inaccurate transferred data'),
+    ('privacy@aidentified.com', 'https://www.aidentified.com/privacy--policy', 'privacy rights request'),
+    ('privacy@allantgroup.com', 'https://allantgroup.com/privacy-policy', 'personal information deletion where applicable'),
+    ('privacy@aviato.co', 'https://www.aviato.co/legal/privacy', 'sale and sharing opt-out'),
+    ('privacy@azira.com', 'https://azira.com/privacy-policy', 'personal information deletion where applicable'),
+    ('privacy@biscience.com', 'https://biscience.com/privacy-policy', 'personal information deletion where applicable'),
+    ('privacy@brooksim.com', 'https://www.brooksim.com/privacy-policy', 'personal information deletion where applicable'),
+    ('privacy@carneydirect.com', 'https://www.carneydirect.com/privacy-policy/', 'marketing database suppression'),
+    ('privacy@circana.com', 'https://www.circana.com/the-circana-group-global-privacy-policy-and-notice', 'personal information deletion where applicable'),
+    ('privacy@clearcompany.com', 'https://www.clearcompany.com/privacy-policy/', 'California privacy rights request'),
+    ('privacy@clickagy.com', 'https://www.clickagy.com/privacy-center/', 'personal information deletion where applicable'),
+    ('privacy@convergemarketing.com', 'https://www.convergemarketing.com/privacy/', 'personal information deletion where applicable'),
+    ('privacy@datasys.com', 'https://datasys.com/privacy-policy', 'personal information deletion where applicable'),
+    ('privacy@enigma.com', 'https://enigma.com/company/privacy-policy', 'personal information deletion where applicable'),
+    ('privacy@evertrue.com', 'https://www.evertrue.com/privacy-policy/', 'mailing list removal'),
+    ('privacy@evorra.com', 'https://evorra.com/privacy-data-policies/product-privacy-policy/', 'personal information deletion where applicable'),
+    ('privacy@experience.com', 'https://www.experience.com/privacy-notice', 'personal information deletion where applicable'),
+    ('privacy@getliminal.com', 'https://getliminal.com/privacypolicy', 'personal information deletion where applicable'),
+    ('privacy@grayhairsoftware.com', 'https://grayhairsoftware.com/privacy-policy/', 'personal information deletion where applicable'),
+    ('privacy@intentiq.com', 'https://www.intentiq.com/opt-out/', 'advertising data deletion'),
+    ('privacy@irys.us', 'https://irys.us/do-not-sell-ccpa', 'personal information deletion where applicable'),
+    ('privacy@ispot.tv', 'https://www.ispot.tv/privacy', 'personal information deletion where applicable'),
+    ('privacy@matchbookdata.com', 'https://www.matchbookdata.com/privacy-policy/', 'marketing opt-out'),
+    ('privacy@media.net', 'https://www.media.net/privacy-policy/', 'personal information deletion where applicable'),
+    ('privacy@medprosystems.com', 'https://www.medprosystems.com/privacy-policy/', 'deletion of information supplied directly'),
+    ('privacy@mmslists.com', 'https://www.mmslists.com/privacy-policy', 'sale opt-out'),
+    ('privacy@outlogic.io', 'https://outlogic.io/opt-out-form/', 'personal information deletion where applicable'),
+    ('privacy@outwardmedia.com', 'https://outwardmedia.com/privacypolicy', 'California privacy rights request'),
+    ('privacy@persistent.id', 'https://persistent.id/privacy-policy', 'personal information deletion where applicable'),
+    ('privacy@placeexchange.com', 'https://www.placeexchange.com/privacy', 'personal information deletion where applicable'),
+    ('privacy@podscribe.com', 'https://podscribe.com/privacy', 'sale opt-out'),
+    ('privacy@quadrant.io', 'https://www.quadrant.io/manage-my-data', 'personal information deletion where applicable'),
+    ('privacy@realsourcedata.com', 'https://www.realsourcedata.com/privacy-policy', 'marketing database suppression'),
+    ('privacy@redidata.com', 'https://www.redidata.com/privacy-policy/', 'personal information deletion where applicable'),
+    ('privacy@revcontent.com', 'https://www.revcontent.com/policy/privacy-policy#your-privacy-rights-and-choices', 'personal information deletion where applicable'),
+    ('privacy@revenuebase.ai', 'https://revenuebase.ai/privacy-policy', 'personal information deletion where applicable'),
+    ('privacy@simiocloud.com', 'https://simiocloud.com/simiocloud-products-services-privacy-policy/', 'state privacy rights request'),
+    ('privacy@statsocial.com', 'https://www.statsocial.com/privacy-policy', 'account deletion'),
+    ('privacy@steppingblocks.com', 'https://www.steppingblocks.com/privacy-ccpa', 'California privacy rights request'),
+    ('privacy@theorg.com', 'https://theorg.com/do-not-sell', 'professional profile opt-out'),
+    ('privacy@trestleiq.com', 'https://trestleiq.com/privacy-policy/', 'personal information deletion where applicable'),
+    ('privacy@unacast.com', 'https://www.unacast.com/privacy-policy', 'personal information deletion where applicable'),
+    ('privacy@usmarketinggrp.com', 'https://usmarketinggrp.com/privacy-policy', 'deletion and suppression'),
+    ('privacy@venntel.com', 'https://www.venntel.com/privacy-policy', 'personal information deletion where applicable'),
+)
+
+EMAILS={}
+for recipient,source,scope in CHANNELS:
+    domain=recipient.split('@')[1]
+    pid='privacy-'+domain.replace('.','-')
+    EMAILS[pid]=dict(recipient=recipient,source=source,reviewed=REVIEWED,scope=scope,target=domain,sender_domain=domain)
+
+# Fixed, first-party forms. The owner must review and submit each one.
+ASSISTED={
+    'freepeoplesearch-assisted': ('FreePeopleSearch', 'https://freepeoplesearch.com/remove-info/', 'listing suppression'),
+    'information-assisted': ('Information.com', 'https://information.com/opt-out', 'listing suppression'),
+    'quickpublicrecords-assisted': ('QuickPublicRecords', 'https://www.quickpublicrecords.com/help-center/privacy-requests', 'privacy request'),
+    'attribits-assisted': ('Attribits', 'https://www.attribits.com/do-not-sell', 'sale opt-out'),
+    'bdex-assisted': ('BDEX', 'https://www.bdex.com/privacy-policy/data-sharing-opt-out/', 'sharing opt-out'),
+    'leadspace-assisted': ('Leadspace', 'https://www.leadspace.com/do-not-sell-form/', 'sale opt-out'),
+    'onpointdatastrategy-assisted': ('OnPoint Data Strategy', 'https://onpointdatastrategy.com/opt-out/', 'marketing opt-out'),
+    'bigdbm-assisted': ('BIGDBM', 'https://optout.bigdbm.com/', 'marketing opt-out'),
+    'publicdatacheck-assisted': ('Public Data Check', 'https://www.publicdatacheck.com/help-center/privacy-requests', 'privacy request'),
+    'adttribution-assisted': ('Adttribution', 'https://www.adttribution.com/opt-out/', 'email advertising opt-out'),
+    'agedsolarleads-assisted': ('Aged Solar Leads', 'https://agedsolarleads.com/do-not-sell-or-share-my-information/', 'sale and sharing opt-out'),
+    'arounddeal-assisted': ('AroundDeal', 'https://www.arounddeal.com/remove-profile', 'professional profile removal'),
+    'finalscout-assisted': ('FinalScout', 'https://finalscout.com/do-not-sell-my-info', 'professional data opt-out'),
+    'muraena-assisted': ('Muraena', 'https://muraena.ai/optout', 'professional profile opt-out'),
+    'sprouts-assisted': ('Sprouts.ai', 'https://sprouts.ai/privacy-request', 'work email privacy request'),
+    'phonevalidator-assisted': ('PhoneValidator', 'https://www.phonevalidator.com/privacy-request', 'phone suppression'),
+    'zoominfo-assisted': ('ZoomInfo', 'https://privacyrequest.zoominfo.com/remove/verify', 'profile removal'),
+    'syncme-remove-info': ('Sync.ME', 'https://sync.me/unsubscribe/', 'service information removal'),
+    'accurateappend-assisted': ('Accurate Append', 'https://clients.accurateappend.com/public/optout/capture', 'marketing opt-out'),
+    'signalhire-assisted': ('SignalHire', 'https://www.signalhire.com/opt-out', 'business profile removal'),
+    'idcrawl-assisted': ('IDCrawl', 'https://www.idcrawl.com/remove-my-information', 'listing removal'),
+}

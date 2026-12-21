@@ -12,8 +12,11 @@ def available():
 PROCEDURE='epsilon-dms'
 SUPPORTED={'epsilon-dms':'Epsilon DMS','pdl-sale-optout':'People Data Labs sale/sharing opt-out','peopleconnect-suppression':'PeopleConnect suppression','atdata-optout':'AtData privacy opt-out'}
 
+from .expanded_routes import ASSISTED
+PREFILL={**SUPPORTED,**{pid:row[0] for pid,row in ASSISTED.items()}}
+
 def target(procedure_id,today=None):
-    if procedure_id not in SUPPORTED:raise ValueError('No supported prefill adapter; complete manually')
+    if procedure_id not in PREFILL:raise ValueError('No supported prefill adapter; complete manually')
     return reviewed_url(procedure_id,today)
 def same_page(actual,expected):
     try:
@@ -185,6 +188,7 @@ def submit_form(page,expected,*,guard=None):
 def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,confirm_name=None,today=None,procedure_id=PROCEDURE,finish=None,channel=None,playwright_factory=None,submit=False,handover=None):
     if approved is not True or not callable(confirm): raise ValueError('Explicit browser session and disclosure approval required')
     if submit and not callable(handover):raise ValueError('A hand-over callback is required for one-click submission')
+    if submit and procedure_id not in SUPPORTED:raise ValueError('Supervised prefill only')
     vault.require_external_actions()
     url=target(procedure_id,today)
     profile=vault.get(profile_id)
@@ -214,8 +218,10 @@ def session(vault,profile_id,email_index=0,*,approved=False,confirm=None,confirm
                 page.goto(url,wait_until='domcontentloaded',timeout=30000)
                 if not same_page(page.url,url): raise ValueError('Unexpected redirect; use normal browser manually')
                 guard()
+                if procedure_id in ASSISTED and challenge_present(page):raise ValueError('Verification required. Complete manually.')
                 if confirm(email) is not True: return 'cancelled'
                 guard()
+                if procedure_id in ASSISTED and challenge_present(page):raise ValueError('Verification required. Complete manually.')
                 result=prefill(page,url,email,confirmed=True,guard=guard)
                 if name is not None and prefill_name(page,url,name,confirm=confirm_name,guard=guard):
                     result='prefilled_email_and_name_not_submitted'

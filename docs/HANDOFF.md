@@ -9,7 +9,8 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
   See [one-folder updates](one-folder-updates.md) for the first switch to a Centurion build.
 - Owner testing of the five phases remains unconfirmed. Synthetic checks do not establish real removals.
 - Last reported owner progress was vault and profile creation and a supervised PeopleConnect request in progress.
-- Review follow-ups include ambiguous form outcomes, inbox backlog handling and stale dashboard alerts.
+- PRs #25 and #26 merged at 3f94265. Form receipt checks, inbox backlog, dashboard alerts and Tk cleanup are included.
+- See coverage-expansion.md for the next directory, email and supervised prefill additions.
 - The PostgreSQL lab can encounter Docker Hub rate limits. Use windows-exact-acceptance.yml for artifact checks.
 
 - No reviewed broker confirmation-link route exists yet (Phase 2 leaves all confirmations to the owner); add one

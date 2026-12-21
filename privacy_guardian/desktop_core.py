@@ -85,6 +85,8 @@ class DesktopCore:
         """Roadmap Phase 3: fill and submit a reviewed form once. Allowed only while the tracked request has not been
         submitted (or a listing came back), so it can never resubmit by itself. Records the submission it observed."""
         from .playwright_assist import session,SUBMITTED
+        from .expanded_routes import ASSISTED
+        if procedure_id in ASSISTED:raise ValueError('Supervised prefill only')
         if vault.path.parent.resolve()!=self.root.resolve():raise ValueError('Vault directory mismatch')
         self.operations.start(procedure_id)
         row=next(r for r in self.operations.status()['cases'] if r['procedure_id']==procedure_id)

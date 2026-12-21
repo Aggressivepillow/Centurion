@@ -35,6 +35,13 @@ PROCEDURES={
  'atdata-optout':{'broker':'AtData','scope':'marketing_and_data_sharing_opt_out','guide':'https://instantdata.atdata.com/optout','form':'https://instantdata.atdata.com/optout','reviewed':'2026-12-13','note':'Official form offers choices involving sale, targeted advertising, profiling and direct marketing. Review jurisdiction requirements and required contact fields yourself. Other rights use a separate privacy request form.'},
  'transunion-privacy':{'broker':'TransUnion','scope':'consumer_privacy_request','guide':'https://www.transunion.com/consumer-privacy','form':'https://www.transunion.com/consumer-privacy','reviewed':'2026-12-13','note':'Use applicable US state privacy options. Account, guest or telephone routes may be available; select the appropriate request yourself. This is not a credit report deletion, freeze, dispute or prescreen opt-out. FCRA and other statutory exemptions apply.'}
 }
+from .expanded_routes import ASSISTED,REVIEWED
+for _pid,(_name,_url,_scope) in ASSISTED.items():
+    if _pid=='syncme-remove-info':
+        PROCEDURES[_pid]['note']+=' Supervised email prefill is optional. Review and submit manually.'
+        continue
+    PROCEDURES[_pid]=dict(broker=_name,scope=_scope,form=_url,guide=_url,reviewed=REVIEWED,
+        note='Supervised email prefill only. Inspect the scope, terms and field yourself. Complete other details, verification and submission manually. No automatic submission.')
 ACTIONS={
  'not_started':{'record_submitted':'submitted'},
  'submitted':{'record_acknowledged':'acknowledged','record_completion_claim':'completion_claimed','record_denied':'manual_review','record_followup':'submitted'},

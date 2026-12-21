@@ -12,7 +12,7 @@ class WorksheetTests(unittest.TestCase):
         self.root=Path(t.name);self.core=DesktopCore(self.root)
         self.v=Vault(self.root/'identity.vault',generate_key())
         self.i=self.v.put({'legal_name':'Synthetic Two Names','emails':['one@example.invalid','two@example.invalid'],'addresses':'Synthetic private address','phones':'5555550100','birth_date':'2000-01-01'},'self')
-        self.today=date(2026,12,14)
+        self.today=date(2026,12,20)
     def prepare(self,pid,**kwargs):
         return prepare(self.root,self.v,self.i,pid,**({'confirmed':True,'today':self.today}|kwargs))
     def test_minimal_fields_and_no_requests(self):

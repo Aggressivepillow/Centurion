@@ -5,7 +5,7 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from .vault import Vault
 from .local_keys import unlock
-from .playwright_assist import session,SUPPORTED,PROCEDURE
+from .playwright_assist import session,PREFILL as SUPPORTED,PROCEDURE
 
 def main():
     p=argparse.ArgumentParser()

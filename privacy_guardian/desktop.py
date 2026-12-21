@@ -705,7 +705,7 @@ class App:
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(run)
     def prefill_selected_form(self):
-        from .playwright_assist import SUPPORTED,available
+        from .playwright_assist import PREFILL as SUPPORTED,available
         i=self.selected(self.rt);profile=self.selected(self.pt)
         if i not in SUPPORTED or not profile:
             return messagebox.showinfo('Browser assistance','Select an active self profile and one of the supported supervised procedures: '+', '.join(SUPPORTED.values()))
@@ -723,7 +723,7 @@ class App:
                 if picked is None:return
                 email_index=picked-1
             def confirm(email):
-                return messagebox.askyesno('Approve email disclosure','Inspect the exact form in the opened browser. Enter this email: '+email+'? Site scripts may receive it before submission. No submission will be performed by the app.')
+                return messagebox.askyesno('Approve email disclosure','Inspect the '+SUPPORTED[i]+' privacy form in the browser. Confirm the field is for your privacy request and not a subscription or search. Enter this email: '+email+'? Site scripts may receive it before submission. No submission will be performed by the app.')
             def confirm_name(name):
                 return messagebox.askyesno('Approve separate name disclosure','A unique full-name field was found. Inspect it in the browser. Enter this legal name: '+name+'? Site scripts may receive it before submission. If the form uses separate names, complete manually instead.')
             def finish():
@@ -803,7 +803,7 @@ class App:
         if action=='initial':
             i=self.selected(self.pt)
             if not i:return messagebox.showinfo('Saved Gmail','Select a self profile first.')
-            proc=simpledialog.askstring('Procedure','Type one of: '+', '.join(PROCEDURES),parent=self.w)
+            proc=self.choose_email_route()
             if proc not in PROCEDURES:return
         elif action=='exposure':i=self.selected(self.plan_tree)
         else:i=self.selected(self.dt)
@@ -843,18 +843,42 @@ class App:
         token=self.ask_secret('Current OAuth access token (not password)')
         if not token:return None
         return provider,sender,token
+    def choose_email_route(self):
+        from .outbound import procedure
+        ids=sorted(PROCEDURES,key=lambda k:PROCEDURES[k]['sender_domain'])
+        d=tk.Toplevel(self.w);d.title('Choose one email destination');d.transient(self.w)
+        ttk.Label(d,text='Review the recipient, scope and source. Only continue if this request applies to you.').pack(padx=12,pady=8)
+        choice=ttk.Combobox(d,state='readonly',width=75,values=[PROCEDURES[k]['recipient'] for k in ids])
+        choice.pack(fill='x',padx=12)
+        info=tk.StringVar();result=[]
+        ttk.Label(d,textvariable=info,wraplength=590,justify='left').pack(anchor='w',padx=12,pady=10)
+        def show(event):
+            p=PROCEDURES[ids[choice.current()]]
+            info.set(p['scope']+'\nReviewed '+p['reviewed']+'\n'+p['source'])
+        def select():
+            if choice.current()<0:return
+            pid=ids[choice.current()]
+            try:procedure(pid)
+            except ValueError:return messagebox.showerror('Unavailable','This destination requires revalidation.',parent=d)
+            result.append(pid);d.destroy()
+        choice.bind('<<ComboboxSelected>>',show)
+        ttk.Button(d,text='Continue to exact message review',command=select).pack(side='left',padx=12,pady=8)
+        ttk.Button(d,text='Cancel',command=d.destroy).pack(side='right',padx=12,pady=8)
+        d.grab_set();self.w.wait_window(d)
+        return result[0] if result else None
+
     def send_email(self):
         profile=self.selected(self.pt)
         if not profile:
             return messagebox.showinfo('Select profile','Open Identity Vault, list IDs and select an active self profile first.')
-        proc=simpledialog.askstring('Procedure','Type one of: '+', '.join(PROCEDURES),parent=self.w)
+        proc=self.choose_email_route()
         if proc not in PROCEDURES:return
         inputs=self.mailbox_inputs()
         if not inputs:return
         provider,sender,token=inputs
         def execute(v):
             def approve(msg):
-                return messagebox.askyesno('Review exact email','To: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact request?')
+                return messagebox.askyesno('Review exact email','From: '+str(msg['From'])+'\nTo: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact request?')
             result=self.core.send_email(v,profile,proc,provider,sender,token,approved=approve,dedicated_confirmed=True)
             self.refresh_delivery();self.refresh_due()
             messagebox.showinfo('Delivery state',result['state']+' — not verified removal. Inspect the ledger before any further attempt.')

@@ -1,0 +1,2426 @@
+{
+  "source": "Public registration facts, PersProtect and cvs0",
+  "source_url": "https://cppa.ca.gov/data_broker_registry/",
+  "license": "Mixed research notices",
+  "license_text": "Additional research directory, 2026-12-20\n\nCalifornia Privacy Protection Agency, public registration facts from https://cppa.ca.gov/data_broker_registry/ (2026, 2024 and 2020-23). Historical names and hosts do not establish current status.\nPersProtect, https://persprotect.com, https://github.com/Persprotect/data-broker-opt-out-list (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/).\ncvs0, https://github.com/cvs0/data-brokers-list (MIT, notice below). Rows attributed to The Markup excluded.\nAdapted to deduplicated names, hosts and research categories only. No endorsement or validation implied.\n\nMIT License\n\nCopyright (c) 2026 cvs0\n\nPermission is hereby granted, free of charge, to any person obtaining a copy\nof this software and associated documentation files (the \"Software\"), to deal\nin the Software without restriction, including without limitation the rights\nto use, copy, modify, merge, publish, distribute, sublicense, and/or sell\ncopies of the Software, and to permit persons to whom the Software is\nfurnished to do so, subject to the following conditions:\n\nThe above copyright notice and this permission notice shall be included in all\ncopies or substantial portions of the Software.\n\nTHE SOFTWARE IS PROVIDED \"AS IS\", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR\nIMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,\nFITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE\nAUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER\nLIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,\nOUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE\nSOFTWARE.\n",
+  "license_url": "https://creativecommons.org/licenses/by/4.0/",
+  "columns": [
+    "name",
+    "domain",
+    "category"
+  ],
+  "sha256": {
+    "ca.csv": "9a465f1104a55eec20fd733d7f7fa395b10f87d8c974ef7f291e553a567b870d",
+    "ca24.csv": "9947df2a94183cb45a9447bd805ad054e380273bbd7d97533ac10a8d70a66a3b",
+    "ca23.csv": "3fe2d4e0b736d69a8106ea6934ff33dfa755fa5240e6e53d63a98264c272f44c",
+    "pers.json": "22c85d471fad4027e2bd0212b4964ec136035be1d50f3e7b1ae66410ed085c57",
+    "opt.csv": "4604c82b89a7f721c1248424a22189d23148c3759802987d3f5c94a2ca65215a"
+  },
+  "rows": [
+    [
+      "Apollo Interactive, LLC",
+      "nationalautoquotes.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "affordablehealthquotesforyou.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "online-health-insurance.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "healthplansamerica.org",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "medicarecoveragefinder.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "medicareinfo.org",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "medicare-providers.net",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "direct-mortgage-quotes.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "insuranceplanmarket.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "petinsurancemarket.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "autopolicymarket.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "healthplanmarket.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "yourpolicyguide.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "medicaremarket.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Apollo Interactive, LLC",
+      "medicareplan.net",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Intelius, LLC",
+      "freebackgroundchecksusa.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Intelius, LLC",
+      "onlinesearches.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Intelius, LLC",
+      "peoplelookup.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Intelius, LLC",
+      "publicrecords360.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "BeenVerified, LLC and its subsidiaries and affiliates",
+      "wingmate.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Solar Connect, LLC",
+      "betterhousenow.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Solar Connect, LLC",
+      "kwikroofs.com",
+      "California registry 2026 (research only)"
+    ],
+    [
+      "Compile, Inc.",
+      "compile.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "DataDirect Marketing Solutions, Inc.",
+      "datadirectmarketing.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Email Marketing Services, INC",
+      "listmatch.co",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Wisdom Media Group LLC",
+      "wisdommediagroupllc.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Minerva BI Inc.",
+      "minervadata.xyz",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Greenhouse Software, Inc.",
+      "greenhouse.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Martin Data LLC",
+      "usinfosearch.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "AppScience, Inc.",
+      "appscience.inc",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Harmon Research Group, LLC",
+      "harmonresearch.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "FlashIntel",
+      "flashintel.ai",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "All Global Resources, LLC",
+      "agrgroupinc.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "eSite Analytics, Inc.",
+      "esiteanalytics.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Kyber Health Data LLC",
+      "cowen.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "NC Ventures, LLC",
+      "ncsolutions.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Frontier Financial Group, Inc.",
+      "newfrontierdata.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Machintel Inc.",
+      "machintel.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Rooftop Digital, LLC",
+      "rooftopdigital.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Gravy Analytics, Inc.",
+      "gravyanalytics.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Proxima Platform",
+      "proximaplatform.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Digion Inc",
+      "structure.ac",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Health is Wealth Marketing LLC",
+      "pickmedicare.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Infortal Associates Inc.",
+      "infortal.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Neustar, Inc.",
+      "home.neustar",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Effyis, Inc.",
+      "socialgist.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Key Opinion Leaders",
+      "keyopinionleaders.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "CoStar Group",
+      "costar.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "GetConversionData Inc.",
+      "getenriched.io",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Jigyasa Analytics LLC",
+      "jigyasaanalytics.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "National Search Association Corp",
+      "absolutepeoplesearch.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Near North America Inc.",
+      "near.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Moody's Analytics, Inc.",
+      "moodysanalytics.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "X-Mode Social, Inc.",
+      "xmode.io",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Integrated Medical Data, LLC.",
+      "integratedmedicaldata.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Granite Media, LLC",
+      "firmfuel.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "MediaSoft, LLC",
+      "mediasoftstudio.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "JKID Consulting Inc.",
+      "jkidconsulting.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Redbird Direct LLC",
+      "redbirddirect.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Hero Group, Inc.",
+      "s2smarketing.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Preferred Communications Data LLC",
+      "preferredcommunications.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Monevo, Inc.",
+      "monevo.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "PureCars Technologies, LLC",
+      "purecars.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Helmer Printing, Inc.",
+      "helmerprinting.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Scraping Robot LLC",
+      "scrapingrobot.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "American City Business Journals, Inc.",
+      "acbj.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "BrightCheck Inc",
+      "brightcheck.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "iWave Information Systems Inc.",
+      "iwave.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "GeoDataScience Inc.",
+      "refinition.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "4Eyes.ai Inc.",
+      "4-eyes.ai",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "idEngine LLC",
+      "idengine.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Arrakis Technologies Corp.",
+      "arrakis.ai",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Data Management LLC",
+      "data-management.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "CrawlBee Corp",
+      "crawlbee.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Infocore, Inc",
+      "infocore.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "IDG Communications Limited",
+      "idg.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "True Opulence Corporation",
+      "trueopulence.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "ProdPro Inc",
+      "prodpro.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Background Alert",
+      "backgroundalert.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Car Market Solutions LLC",
+      "carmarketsolutions.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Hunt Club Inc.",
+      "huntclub.com",
+      "California registry 2024 (research only)"
+    ],
+    [
+      "Response Solutions Group LLC",
+      "responsesoulutionsllc.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Stat Resource Group LLC DBA Statlistics",
+      "statlistics.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "RecruitBot, Inc.",
+      "therecruitbot.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Sawyer Lists, LLC",
+      "sawyerlists.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "ACE Agents Inc.",
+      "degree.me",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Cortera, Inc.",
+      "cortera.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "SourceIT Technologies, Inc",
+      "sourceitmarketing.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Email Marketing Services, Inc",
+      "listmatch.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "SafeGraph Inc.",
+      "safegraph.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Adstra LLC",
+      "alc.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "InMobi",
+      "trufactor.io",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Media Direct, Inc.",
+      "digdevdirect.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Merkle Inc.",
+      "merkleinc.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Adrea Rubin Marketing, Inc.",
+      "adrearubin.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Adrea Rubin Media, Inc. dba Calibrant Digital",
+      "calibrant.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Ubermedia",
+      "ubermedia.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Windfall Data, Inc.",
+      "windfalldata.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Martin Data LLC",
+      "martin-data.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Hybrid Theory",
+      "hybridtheory.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "TowerData, Inc.",
+      "towerdata.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Spectrum Mailing Lists",
+      "spectrumlists.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Tymax Media",
+      "tymaxmedia.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Infinite Media Concepts Inc",
+      "mlxp.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "L2, Inc.",
+      "l2political.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Ipreo",
+      "ipreo.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Lusha Systems Inc",
+      "lusha.co",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "V12 Privacy",
+      "v12data.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "GetEmails, LLC",
+      "getemails.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "SMA Communications, LLC.",
+      "smacomm.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "listsOnline",
+      "listsonline.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Monocl",
+      "monocl.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Valassis Communications, Inc.",
+      "valassis.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "LeadLoft Inc.",
+      "leadloft.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "NEAR PTE LTD",
+      "near.co",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "STEP2SUCCESS Marketing",
+      "step2successmarketing.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "LOTaDATA, Inc.",
+      "lotadata.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Indiemark LLC",
+      "emailindustries.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Zipstorm LLC",
+      "seekout.io",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Anexinet Corp.",
+      "anexinet.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Cappex.com, LLC",
+      "cappex.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Madison Logic, Inc.",
+      "madisonlogic.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Wholesale Mail",
+      "domymail.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Ipsos",
+      "ipsos.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Bliss Point Media, Inc.",
+      "blisspointmedia.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Infomatics LLC",
+      "privatereports.com-mugshotlook.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Good Boy Studios, Inc",
+      "parade.pet",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Connect Computer LLC",
+      "calltruth.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "MatchAndAppend.com LLC",
+      "matchandappend.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Customer Communications Group, Inc.",
+      "customer.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Onemata Corporation",
+      "onemata.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Perf Labs, Inc. d/b/a Interseller",
+      "interseller.io",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Lucid Holdings, LLC",
+      "luc.id",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Sterling Data Company LLC",
+      "sterlingstrategies.co",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Bureau van Dijk Electronic Publishing Ltd.",
+      "bvdinfo.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Acquire Media U.S., LLC",
+      "newsedge.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Logiq, Inc",
+      "logiq.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "AppScience",
+      "appsci.io",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Skyhook Holding, Inc.",
+      "skyhook.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Contentgine Inc.",
+      "contentgine.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Yobi Ventures, LLC",
+      "yobi.ventures",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Listings, Information, Systems and Tabulation Services, Inc",
+      "lists-inc.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "5X5 US, LLC",
+      "join5x5.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "BrightSwipe Inc",
+      "brightswipe.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "DrivenIQ Corporation",
+      "driveniq.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Atlantic Fox Technologies, Inc.",
+      "atlanticfox.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "stefan certic",
+      "myflashcloud.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "HomeData",
+      "homedata.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Acuant, Inc.",
+      "acuant.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "IDology, Inc.",
+      "idology.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Saha Ventures LLC",
+      "findtrueowner.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Precisely Software/PlaceIQ",
+      "placeiq.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Imprint Analytics LLC",
+      "imprintanalytics.io",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Alliant Cooperative Data Solutions, LLC",
+      "alliantdata.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "Nymblr, Inc.",
+      "nymblr.com",
+      "California registry 2020-23 (research only)"
+    ],
+    [
+      "24Counter",
+      "24counter.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "411Locate",
+      "411locate.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Intelius / PeopleConnect",
+      "address.us.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Advanced People Search",
+      "advanced-people-search.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "AllAreaCodes",
+      "allareacodes.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "AllHighSchools.com",
+      "allhighschools.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Amedisys, Inc.",
+      "amedisys.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Ancestry.com UK Limited",
+      "ancestry.co.uk",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "AnswerLady (PeopleFinders)",
+      "answerlady.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Archives.com (Ancestry)",
+      "archives.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Arivify (property data)",
+      "arivify.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "ArrestFacts (BeenVerified-related)",
+      "arrestfacts.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Arrests.org",
+      "arrests.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "azerch.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Veriforia/Dataveria network",
+      "backgroundcheck.run",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "BackgroundChecks.org (BeenVerified data)",
+      "backgroundchecks.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "BestHistorySites",
+      "besthistorysites.net",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Oracle BlueKai",
+      "bluekai.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Arrests.org-style site",
+      "californiaarrestrecords.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "California Criminal Records Search",
+      "californiacriminalrecords.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "CallerCenter",
+      "callercenter.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Caller Name",
+      "callername.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "CellRevealer",
+      "cellrevealer.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "CheckThem",
+      "checkthem.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "InfoTracer network",
+      "clicksearch.us",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Veriforia/Dataveria network",
+      "clubset.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "CocoFinder.net",
+      "cocofinder.net",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Veriforia/Dataveria network",
+      "councilon.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "CourtRecordFinder.com",
+      "courtrecordfinder.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Crime Informer",
+      "crimeinformer.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "CriminalPages (InfoTracer-linked)",
+      "criminalpages.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Cubib",
+      "cubib.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Veriforia/Dataveria network",
+      "dataveria.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Epieos",
+      "epieos.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "First Advantage Corporation",
+      "fadv.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "FamilySearch",
+      "familysearch.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Fandom, Inc.",
+      "fandom.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "FindPeopleSearch",
+      "findpeoplesearch.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "FindWhoCallsYou",
+      "findwhocallsyou.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Foller.me",
+      "foller.me",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "FreeBackgroundCheck.org",
+      "freebackgroundcheck.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "FreePeopleSearch.io",
+      "freepeoplesearch.io",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "FuryForums.com (VerticalScope)",
+      "furyforums.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Genius Media Group, Inc.",
+      "genius.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "GetEmail.io",
+      "getemail.io",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "GoLookUp",
+      "golookup.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "GovernmentRegistry family",
+      "govregistry.us",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Houston Association of REALTORS",
+      "har.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "HireRight, LLC",
+      "hireright.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Hodges Directory",
+      "hodges-directory.us",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Homemetry (property-directory network)",
+      "homemetry.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "HomeOwnershipReport",
+      "homeownershipreport.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "HPCC-USA (Online Phone Directory)",
+      "hpcc-usa.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "IDnotify",
+      "idnotify.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "IDTrue",
+      "idtrue.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Illinois Prison Talk",
+      "illinoisprisontalk.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Veriforia/Dataveria network",
+      "inforver.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "IPQualityScore LLC",
+      "ipqualityscore.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Saavn Media Limited",
+      "jiosaavn.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Kiwi Searches",
+      "kiwisearches.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Veriforia/Dataveria network",
+      "kwold.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Lenso AI",
+      "lenso.ai",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "LicensePlateData",
+      "licenseplatedata.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Locate-Friend",
+      "locate-friend.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "LocatePeople",
+      "locatepeople.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "MansionQuest.com",
+      "mansionquest.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "MarriedDivorce",
+      "marrieddivorce.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "mashpanel.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "MediFind",
+      "medifind.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Mississippi People Records",
+      "mississippipeoplerecords.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Modern Hire",
+      "modernhire.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PropertyRecs",
+      "mypropertyrecs.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Names and Facts",
+      "namesandfacts.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Native American Netroots",
+      "nativeamericannetroots.net",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "ncprofiles.com",
+      "ncprofiles.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "NCTUE (Telecom & Utilities Exchange)",
+      "nctue.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Neustar (TransUnion)",
+      "neustar.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "NewEnglandFacts",
+      "newenglandfacts.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "NoCallerName",
+      "nocallername.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Numbercom",
+      "number.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Numberville",
+      "numberville.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "NumLooker",
+      "numlooker.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "OldPhoneBook",
+      "oldphonebook.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "SeeThroughNY",
+      "opengovny.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeepsLocator",
+      "peepslocator.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "People-Background-Check",
+      "people-background-check.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleSearcher",
+      "people-searchers.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "people-wizard.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "YellowPages People (Intelius data)",
+      "people.yellowpages.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleByPhone",
+      "peoplebyphone.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleFinder.Info",
+      "peoplefinder.info",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleSearchSite",
+      "peoplesearchsite.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "peopleswhized.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "peopleswhizr.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "peopleswiz.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "peopleswizard.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "peoplewhiz.net",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "peoplewhized.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "peoplewhized.net",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "peoplewhizr.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "peoplewhizr.net",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "peoplewiz.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "peoplewizard.net",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PeopleWhiz network",
+      "peoplewizr.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PhoneOwner, Inc.",
+      "phoneowner.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PLCom.net",
+      "plcom.net",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Point Digital Finance, Inc.",
+      "pointcom.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Poshmark, Inc.",
+      "poshmark.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "ProPeopleSearch",
+      "propeoplesearch.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Pub360",
+      "pub360.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PublicDataDigger",
+      "publicdatadigger.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PublicFinders",
+      "publicfinders.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PublicRecordsSearcher.com",
+      "publicrecordssearcher.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "PublicReports (Intelius)",
+      "publicreports.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Radaris Germany",
+      "radaris.de",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Redfin Corporation",
+      "redfin.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Reunion.com (MyLife)",
+      "reunion.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "RevealName",
+      "revealname.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Reverse Caller Lookup",
+      "reversecallerlookup.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "RhodeIslandPeopleRecords.org",
+      "rhodeislandpeoplerecords.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "RoboKiller",
+      "robokiller.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "SageStream, LLC",
+      "sagestreamllc.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Salary.com, LLC",
+      "salary.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Scribd, Inc.",
+      "scribd.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "SearchMobileNumber.com",
+      "searchmobilenumber.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Search Systems (directory of links)",
+      "searchsystems.net",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Searqle",
+      "searqle.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "SeekHD",
+      "seekhd.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Subsplash",
+      "subsplash.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "TeamUnify, LLC",
+      "teamunify.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Telguarder AS",
+      "telguarder.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "The Dots Global Limited",
+      "the-dots.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "The Bump",
+      "thebump.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "The Georgia Gazette, LLC",
+      "thegeorgiagazette.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Ladders, Inc.",
+      "theladders.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Topwa.org",
+      "topwa.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Torre Labs, Inc.",
+      "torre.ai",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Transparent Nevada",
+      "transparentnevada.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Trulia, LLC",
+      "trulia.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Veriforia/Dataveria network",
+      "trustifo.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Deepdy Ltd",
+      "unknownphone.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "USAPeopleData (Intelius)",
+      "usapeopledata.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "User-Searcher",
+      "user-searcher.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "USPhoneLookup",
+      "usphonelookup.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Veriforia/Dataveria network",
+      "verecor.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Veriforia/Dataveria network",
+      "vericora.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Veriforia/Dataveria network",
+      "veriforia.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "InfoTracer network",
+      "verifythem.org",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Veriforia/Dataveria network",
+      "virtory.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "WebMD Health Corp.",
+      "webmd.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Veriforia/Dataveria network",
+      "wellnut.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "X-Ray Contact",
+      "x-ray.contact",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "YellowBook (BeenVerified data)",
+      "yellowbook.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "YellowPages (YP/Thryv)",
+      "yellowpages.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "YouMail, Inc.",
+      "youmail.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "ZipRecruiter, Inc.",
+      "ziprecruiter.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "ZoSearch",
+      "zosearch.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "Zumper, Inc.",
+      "zumper.com",
+      "PersProtect directory (research only)"
+    ],
+    [
+      "ChexSystems",
+      "chexsystems.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Ancestry",
+      "ancestry.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "CourtListener",
+      "courtlistener.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "DataX",
+      "dataxltd.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Delvepoint",
+      "delvepoint.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Equifax Canada",
+      "equifax.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "FaceCheck",
+      "facecheck.id",
+      "Public directory and privacy research"
+    ],
+    [
+      "First American",
+      "firstam.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "GEDmatch",
+      "gedmatch.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "GetContact",
+      "getcontact.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Hiya",
+      "hiya.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "IRBsearch",
+      "irbsearch.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "MicroBilt",
+      "microbilt.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "MyHeritage",
+      "myheritage.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "PimEyes",
+      "pimeyes.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "PropertyShark",
+      "propertyshark.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Skopenow",
+      "skopenow.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "The Trade Desk",
+      "adsrvr.org",
+      "Public directory and privacy research"
+    ],
+    [
+      "TransUnion Canada",
+      "transunion.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "VoteRef",
+      "voteref.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Whoscall",
+      "whoscall.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Yellow Pages opt-out",
+      "optoutyp.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "White Pages Canada",
+      "whitepagescanada.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Canada Post",
+      "canadapost-postescanada.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Environics Analytics",
+      "environicsanalytics.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "411 Reverse Lookup Canada",
+      "411reverselookup.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Anymail Finder",
+      "anymailfinder.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Affluense.ai",
+      "affluense.ai",
+      "Public directory and privacy research"
+    ],
+    [
+      "AllPeople.biz",
+      "allpeople.biz",
+      "Public directory and privacy research"
+    ],
+    [
+      "Brady List",
+      "giglio-bradylist.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Buzzfile",
+      "buzzfile.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Cause IQ",
+      "causeiq.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Equilar",
+      "equilar.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "FinalScout",
+      "finalscout.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "GetProspect",
+      "getprospect.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "LA County Arrest Records",
+      "lacountyarrestrecords.org",
+      "Public directory and privacy research"
+    ],
+    [
+      "Muraena",
+      "muraena.ai",
+      "Public directory and privacy research"
+    ],
+    [
+      "NPIR.org",
+      "npir.org",
+      "Public directory and privacy research"
+    ],
+    [
+      "PublicRecordsCenter",
+      "publicrecordscenter.org",
+      "Public directory and privacy research"
+    ],
+    [
+      "USAPhonesBook",
+      "usaphonesbook.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Valid Number",
+      "validnumber.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "VoilaNorbert",
+      "voilanorbert.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "SBA Loan Data",
+      "sbaloandata.org",
+      "Public directory and privacy research"
+    ],
+    [
+      "ThisNumber",
+      "thisnumber.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Data Axle Canada",
+      "dataaxlecanada.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Prospects Influential",
+      "prospectsinfluential.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Openroom",
+      "openroom.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Landlord Credit Bureau",
+      "landlordcreditbureau.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "FrontLobby",
+      "frontlobby.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Echovita",
+      "echovita.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "InMemoriam",
+      "inmemoriam.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Nécrologie.ca",
+      "necrologie.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Geni",
+      "geni.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "FQSG Avis de décès",
+      "federationgenealogie.qc.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Domaine funéraire (Corporation des thanatologues du Québec)",
+      "domainefuneraire.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Canadian Obituaries",
+      "canadianobituaries.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Coopérative funéraire du Grand Montréal",
+      "cfgrandmontreal.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Coopérative funéraire des Deux Rives",
+      "coopfuneraire2rives.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Alliance funéraire du Royaume",
+      "afdr.coop",
+      "Public directory and privacy research"
+    ],
+    [
+      "Coopérative funéraire de l'Abitibi",
+      "cfa.coop",
+      "Public directory and privacy research"
+    ],
+    [
+      "Coopérative funéraire Haute-Côte-Nord - Manicouagan",
+      "cfhcn.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Coopérative funéraire de l'Outaouais",
+      "cfo.coop",
+      "Public directory and privacy research"
+    ],
+    [
+      "Coopérative funéraire de l'Estrie",
+      "coopfuneraireestrie.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Résidence funéraire Lac St-Jean",
+      "residencefunerairelacstjean.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Coopérative funéraire Brunet",
+      "coopfbrunet.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Coopérative funéraire Matawinie-Montcalm",
+      "cfmm.coop",
+      "Public directory and privacy research"
+    ],
+    [
+      "Coopérative funéraire des Laurentides",
+      "coopfunerairelaurentides.org",
+      "Public directory and privacy research"
+    ],
+    [
+      "Résidence Funéraire Maska",
+      "rfmaska.coop",
+      "Public directory and privacy research"
+    ],
+    [
+      "Dignity Memorial",
+      "dignitymemorial.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Interment.net",
+      "interment.net",
+      "Public directory and privacy research"
+    ],
+    [
+      "Mount Pleasant Group",
+      "mountpleasantgroup.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Kearney Funeral Services",
+      "kearneyfs.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Basic Funerals",
+      "basicfunerals.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Le Nécrologue",
+      "lenecrologue.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Das Örtliche",
+      "dasoertliche.de",
+      "Public directory and privacy research"
+    ],
+    [
+      "Das Telefonbuch",
+      "dastelefonbuch.de",
+      "Public directory and privacy research"
+    ],
+    [
+      "Hitta.se",
+      "hitta.se",
+      "Public directory and privacy research"
+    ],
+    [
+      "PagineBianche",
+      "paginebianche.it",
+      "Public directory and privacy research"
+    ],
+    [
+      "Libra Memoria",
+      "libramemoria.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "North Data",
+      "northdata.de",
+      "Public directory and privacy research"
+    ],
+    [
+      "Mugshots.com",
+      "mugshots.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "BlockShopper",
+      "blockshopper.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "ObitsArchive",
+      "obitsarchive.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "NPINo",
+      "npino.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "NPI Number Lookup",
+      "npinumberlookup.org",
+      "Public directory and privacy research"
+    ],
+    [
+      "SunshineList.ca",
+      "sunshinelist.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "NPI Lookup (npi-lookup.org)",
+      "npi-lookup.org",
+      "Public directory and privacy research"
+    ],
+    [
+      "CampaignMoney.com",
+      "campaignmoney.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "AircraftOne",
+      "aircraftone.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Coopérative funéraire du Témiscamingue",
+      "cftemiscamingue.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Funeral Co-operative of Ottawa",
+      "fco-cfo.coop",
+      "Public directory and privacy research"
+    ],
+    [
+      "Timiskaming Funeral Cooperative",
+      "timiskamingfc.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Passage Funeral Co-operative",
+      "funerairepassagefuneral.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Coopérative funéraire des Eaux Vives",
+      "eauxvives.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Castanet Obituaries",
+      "castanet.net",
+      "Public directory and privacy research"
+    ],
+    [
+      "Remembering.ca (Postmedia Obituaries)",
+      "remembering.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "SooToday Obituaries (Village Media)",
+      "sootoday.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "PublicSalaries.com",
+      "publicsalaries.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Canada Sunshine List (canadasunshinelist.ca)",
+      "canadasunshinelist.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Legacy.com",
+      "legacy.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "search.ch Telefonbuch",
+      "search.ch",
+      "Public directory and privacy research"
+    ],
+    [
+      "118 000 (118000.fr)",
+      "118000.fr",
+      "Public directory and privacy research"
+    ],
+    [
+      "1881.no",
+      "1881.no",
+      "Public directory and privacy research"
+    ],
+    [
+      "Sudbury.com Obituaries",
+      "sudbury.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "BayToday Obituaries",
+      "baytoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "GuelphToday Obituaries",
+      "guelphtoday.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "BarrieToday Obituaries",
+      "barrietoday.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "TimminsToday Obituaries",
+      "timminstoday.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "NewmarketToday Obituaries",
+      "newmarkettoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "CambridgeToday Obituaries",
+      "cambridgetoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "OrilliaMatters Obituaries",
+      "orilliamatters.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "CollingwoodToday Obituaries",
+      "collingwoodtoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "ElliotLakeToday Obituaries",
+      "elliotlaketoday.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "BradfordToday Obituaries",
+      "bradfordtoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "InnisfilToday Obituaries",
+      "innisfiltoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "MidlandToday Obituaries",
+      "midlandtoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "St. Albert Gazette Obituaries",
+      "stalbertgazette.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Canada Company Registry (canadacompanyregistry.ca)",
+      "canadacompanyregistry.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Open Compensation (opencompensation.org)",
+      "opencompensation.org",
+      "Public directory and privacy research"
+    ],
+    [
+      "local.ch",
+      "local.ch",
+      "Public directory and privacy research"
+    ],
+    [
+      "HEROLD Telefonbuch (herold.at)",
+      "herold.at",
+      "Public directory and privacy research"
+    ],
+    [
+      "PagesBlanches (pagesjaunes.fr)",
+      "pagesjaunes.fr",
+      "Public directory and privacy research"
+    ],
+    [
+      "Merinfo.se",
+      "merinfo.se",
+      "Public directory and privacy research"
+    ],
+    [
+      "AirdrieToday Obituaries",
+      "airdrietoday.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "CochraneToday Obituaries",
+      "cochranetoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "OkotoksToday Obituaries",
+      "okotokstoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Rocky Mountain Outlook Obituaries",
+      "rmoutlook.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "LakelandToday Obituaries",
+      "lakelandtoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Town & Country Today Obituaries",
+      "townandcountrytoday.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "MountainViewToday Obituaries",
+      "mountainviewtoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "SaskToday Obituaries",
+      "sasktoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "MooseJawToday Obituaries",
+      "moosejawtoday.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "TBNewsWatch Obituaries",
+      "tbnewswatch.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "BurlingtonToday Obituaries",
+      "burlingtontoday.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "MiltonToday Obituaries",
+      "miltontoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "ThoroldToday Obituaries",
+      "thoroldtoday.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Eniro.se (personer)",
+      "eniro.se",
+      "Public directory and privacy research"
+    ],
+    [
+      "Gule Sider (gulesider.no, personer)",
+      "gulesider.no",
+      "Public directory and privacy research"
+    ],
+    [
+      "Krak (krak.dk, personer)",
+      "krak.dk",
+      "Public directory and privacy research"
+    ],
+    [
+      "Ratsit (ratsit.se)",
+      "ratsit.se",
+      "Public directory and privacy research"
+    ],
+    [
+      "Federal Corporation Directors (federalcorporation.ca)",
+      "federalcorporation.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Companies of Canada (companiesofcanada.com)",
+      "companiesofcanada.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Mysask411 (DirectWest Saskatchewan white pages)",
+      "mysask411.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Alberta Sunshine List (albertasunshinelist.ca)",
+      "albertasunshinelist.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "The Sunshine List (thesunshinelist.ca)",
+      "thesunshinelist.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Ontario Sunshine List (ontariosunshinelist.ca)",
+      "ontariosunshinelist.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "CharityData.ca director search",
+      "charitydata.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "OpenCorporates officers, Canada (opencorporates.com)",
+      "opencorporates.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "EmailSherlock",
+      "emailsherlock.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Teranet GeoWarehouse (Ontario property records)",
+      "teranet.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Biluppgifter.se",
+      "biluppgifter.se",
+      "Public directory and privacy research"
+    ],
+    [
+      "411.ca",
+      "411.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "YellowPages.ca",
+      "yellowpages.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Infobel Canada",
+      "infobel.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Canadian Who's Who",
+      "canadianwhoswho.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Arbor Memorial",
+      "arbormemorial.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Urgel Bourgie",
+      "urgelbourgie.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Lépine Cloutier",
+      "lepinecloutier.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Magnus Poirier",
+      "magnuspoirier.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "ISC Saskatchewan Land Registry",
+      "isc.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Personpages",
+      "personpages.com",
+      "Public directory and privacy research"
+    ],
+    [
+      "Property.ca",
+      "property.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "MédiAT nécrologie",
+      "mediat.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Catholic Cemeteries & Funeral Services Toronto",
+      "catholic-cemeteries.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Alternatives Funeral & Cremation",
+      "myalternatives.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "East Coast Memorial",
+      "eastcoastmemorial.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "mySteinbach obituaries",
+      "mysteinbach.ca",
+      "Public directory and privacy research"
+    ],
+    [
+      "Phone Validator",
+      "phonevalidator.com",
+      "Public directory and privacy research"
+    ]
+  ]
+}

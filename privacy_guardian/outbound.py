@@ -43,6 +43,8 @@ PROCEDURES={
   'sender_domain':'zoominfo.com',
  }
 }
+from .expanded_routes import EMAILS as EXPANDED_EMAILS
+PROCEDURES.update(EXPANDED_EMAILS)
 HOSTS={'gmail':'smtp.gmail.com','outlook':'smtp.office365.com'}
 
 def procedure(key,today=None):
@@ -89,6 +91,8 @@ def build_request(vault,profile_id,procedure_id,sender,*,email_index=0,today=Non
     msg['Subject']='Personal information privacy request'
     msg['Message-ID']=make_msgid(domain=sender.split('@')[1])
     request='I am requesting removal of my individual Professional Profile from your Directory, and deletion of associated personal information where applicable.' if procedure_id=='zoominfo-profile' else f'I am requesting deletion of personal information about me that your {p["target"]} maintains, where applicable or voluntarily available.'
+    if procedure_id in EXPANDED_EMAILS:
+        request=f'Please process the following request for my own information at {p["target"]}, where applicable: {p["scope"]}.'
     if law:request+='\n\n'+law['paragraph']+'\n\n'
     else:request+=' '
     msg.set_content(f"""Hello,\n\n{request}Please let me know your process and any lawful limitations. If you need to verify my identity, please provide your official verification procedure.\n\nName: {name}\nAssociated email: {subject_email}\n\nPlease confirm the scope and outcome of the request. Thank you.\n""")
