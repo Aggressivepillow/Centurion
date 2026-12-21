@@ -35,6 +35,13 @@ class RecheckTests(unittest.TestCase):
             revoke_key(self.root,confirmed=True,backend=Fake);enroll_key(self.root,self.secret,confirmed=True,now=self.later(days),backend=Fake)
         return recheck.run_once(self.root,backend=Fake,transport=self.transport,clock=lambda:self.later(days),sleep=lambda s:None,show=self.shown.append)
 
+    def test_muting_keeps_checks(self):
+        from privacy_guardian.monitoring import save,DEFAULTS
+        save(self.root,dict(DEFAULTS,recheck=False))
+        self.status=200
+        self.assertEqual(self.run_at(31)['may_be_back'],1)
+        self.assertEqual(self.shown,[])
+
     def test_off_by_default_and_tampered_setting_is_off(self):
         self.assertEqual(recheck.run_once(self.root,backend=Fake)['status'],'not_enabled')
         recheck.enable(self.root,self.v,confirmed=True)

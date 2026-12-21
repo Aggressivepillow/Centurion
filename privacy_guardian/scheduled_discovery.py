@@ -114,11 +114,10 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
                     if count:new[r['broker_id']]=count
             finally:session.close()
             status.update(status='ok',new_candidates=sum(new.values()),brokers_with_new=sorted(new))
-            if status['new_candidates']:
+            from .monitoring import settings
+            if status['new_candidates'] and settings(root)['discovery']:
                 if show is None:
                     from .review_notify import show_window as show
-                    from .monitoring import settings
-                    if not settings(root)['discovery']:show=lambda text:None
                 try:show(message(status))
                 except Exception:pass
     except Exception:
