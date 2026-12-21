@@ -13,7 +13,7 @@ from .followup import send as followup
 from .renewal import send as renewal,eligible as renewal_eligible
 
 def send(root,vault,registry,delivery,operations,store,action,identifier,*,procedure_id=None,
-         approve,confirmed=False,mailbox_reviewed=False,refresh_google=None,transport=None,today=None):
+         approve,confirmed=False,mailbox_reviewed=False,refresh_google=None,transport=None,today=None,approval_guard=None):
     if confirmed is not True:raise ValueError('Explicit saved Gmail send authorization required')
     root=Path(root).resolve()
     if store.vault is not vault or any(p.resolve()!=root for p in (vault.path.parent,registry.path.parent,delivery.path.parent,operations.path.parent,store.root)):
@@ -24,8 +24,10 @@ def send(root,vault,registry,delivery,operations,store,action,identifier,*,proce
     # The send function still rechecks after token retrieval and approval.
     if action=='renewal':
         renewal_eligible(root,vault,registry,delivery,operations,identifier,today=today)
+    if approval_guard is not None:approval_guard()
     mailbox,token,revision=token_for_review(store,'gmail',confirmed=True,refresh_google=refresh_google,include_revision=True)
     def guard():
+        if approval_guard is not None:approval_guard()
         current=store.read('gmail')
         if current is None or current[0]!=revision or current[1]['mailbox']!=mailbox:
             raise ValueError('Saved mailbox changed or disconnected')

@@ -35,6 +35,18 @@ class AutoSendTests(unittest.TestCase):
         return auto_send.run_once(self.root,backend=Fake,refresh_google=lambda d:('fresh',dict(d,token='fresh')),
                                   transport=lambda *a:self.sent.append(a),clock=lambda:self.now+timedelta(minutes=1),show=self.shown.append,**kw)
 
+    def test_revoke_during_refresh(self):
+        self.approve()
+        def refresh(data):
+            auto_send.revoke(self.root,self.v,confirmed=True)
+            return 'fresh',dict(data,token='fresh')
+        result=auto_send.run_with_vault(self.root,self.v,refresh_google=refresh,
+                                        transport=lambda *a:self.sent.append(a),now=self.now)
+        self.assertEqual(result['sent'],0)
+        self.assertEqual(self.sent,[])
+        self.assertFalse(auto_send.pending(self.root,self.v))
+        self.assertEqual(self.c.delivery.list(),[])
+
     def test_off_by_default(self):
         self.assertEqual(auto_send.run_once(self.root,backend=Fake)['status'],'not_enabled')
 

@@ -93,3 +93,22 @@ Goal: one screen showing what ran, what waits on the owner, and what is due next
 ## Longer-term ideas
 More reviewed email routes and form adapters from the research catalogs, per-jurisdiction letters for more places
 (`laws.py`), friends' profiles (each with recorded consent).
+
+## December 21 review branches
+
+Phases 26–37 extend the Windows pilot. Check the PR and its CI status before using a feature. Testing is synthetic and no additional external action is authorized by this list.
+
+| Phase | Scope |
+|---|---|
+|26|Schedule search watches and stop on revoked enrollment|
+|27|Compare 30-day privacy check scores|
+|28|Rank high-confidence returns and sensitive listings|
+|29|Detect possible reappearance across outages|
+|30|Flag verification, refusal and deadline language|
+|31|Count-only Windows tray alerts|
+|32|Preserve backup generations and extend recovery checks|
+|33|Manual directory deletion and phone visibility controls|
+|34|Printable calendar-month reports|
+|35|Searchable navigation and Back|
+|36|Registry startup and indexed lookups|
+|37|Credential, approval and failure-path audit|

@@ -179,19 +179,27 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
             result['skipped']+=1;remaining.append(a);continue
         attempts+=1
         try:
+            def current_approval(item=a):
+                from .controls import require_running
+                require_running(root)
+                if item not in _read(root,vault.key):
+                    raise ValueError('Approval withdrawn')
             approve=lambda m,d=a['digest']:hmac.compare_digest(message_digest(_checked(pair[1],m)),d)
             if initial:
                 r=send(root,vault,core.registry,core.delivery,core.operations,store,'initial',a['profile_id'],procedure_id=a['procedure_id'],
-                       approve=approve,confirmed=True,refresh_google=refresh_google,transport=transport,today=today)
+                       approve=approve,confirmed=True,approval_guard=current_approval,refresh_google=refresh_google,transport=transport,today=today)
             else:
                 r=send(root,vault,core.registry,core.delivery,core.operations,store,'exposure',a['exposure_id'],
-                       approve=approve,confirmed=True,refresh_google=refresh_google,transport=transport,today=today)
+                       approve=approve,confirmed=True,approval_guard=current_approval,refresh_google=refresh_google,transport=transport,today=today)
         except Exception:
             result['skipped']+=1;continue  # consumed: a refused attempt is not retried automatically
         if r['state']=='smtp_accepted':result['sent']+=1
         elif r['state']=='delivery_uncertain':result['uncertain']+=1
         else:result['skipped']+=1
-    _write(root,vault.key,remaining)
+    # Reconcile only consumed approvals. Do not restore revoked entries or lose new grants.
+    latest=_read(root,vault.key)
+    kept=[item for item in latest if item not in approvals or item in remaining]
+    if kept!=latest:_write(root,vault.key,kept)
     return result
 
 def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda:datetime.now(timezone.utc),show=None):
