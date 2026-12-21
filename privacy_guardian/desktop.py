@@ -3208,6 +3208,8 @@ class App:
             counts=recent(self.core.root)
             self.notice.set(self.notice.get()+' • Latest runs (24h): '+str(sum(counts[:2]))+' mail alerts, '+str(counts[2])+' possible returns, '+str(counts[3])+' leads')
             if any(counts):signature=(*signature,counts)
+        from .windows_tray import notify_due
+        notify_due(self,len(due)+len(outbound),prefs.get('tray',False))
         if prefs['bell'] and signature and signature!=self.due_signature:self.w.bell()
         self.due_signature=signature
     def poll(self):
