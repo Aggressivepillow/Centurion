@@ -22,6 +22,21 @@ class ScheduledBackupTests(unittest.TestCase):
     def enroll(self):enroll(self.root,self.secret,confirmed=True,now=self.now,backend=Fake)
     def run_backup(self,offset=0):return run_once(self.root,backend=Fake,now=self.now+timedelta(minutes=offset))
 
+    def test_unverified_folder_cannot_displace_new_copy(self):
+        self.enroll();enable(self.root,self.dest,keep=1,confirmed=True)
+        (self.dest/'PG-auto-29990101T000000Z').mkdir()
+        r=self.run_backup(1)
+        self.assertTrue((self.dest/r['latest']).is_dir())
+
+    def test_recovery_fallback(self):
+        from privacy_guardian.scheduled_backup import recovery_candidate
+        self.enroll();enable(self.root,self.dest,confirmed=True)
+        older=self.run_backup(1)['latest'];newer=self.run_backup(2)['latest']
+        (self.dest/newer/'manifest.json').write_text('{}')
+        result=recovery_candidate(self.root,self.secret)
+        self.assertEqual((result['folder'],result['skipped']),(older,1))
+        self.assertTrue((self.dest/newer).exists())
+
     def test_off_by_default_and_requires_enrollment(self):
         self.assertEqual(self.run_backup()['status'],'not_enabled')
         enable(self.root,self.dest,keep=2,confirmed=True)

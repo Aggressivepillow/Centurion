@@ -62,6 +62,22 @@ def config(root):
     if type(data.get('keep')) is not int or not 1<=data['keep']<=60 or type(data.get('include_operations')) is not bool:raise ValueError('Invalid scheduled backup configuration')
     return data
 
+def recovery_candidate(root,passphrase):
+    # Bound expensive passphrase checks, newest first. Never open the active vault.
+    from .backup_set import verify_backup
+    cfg=config(root)
+    if not cfg:raise ValueError('No scheduled backup folder')
+    dest=_destination(root,cfg['destination'])
+    copies=sorted((p for p in dest.iterdir() if NAME_RE.fullmatch(p.name) and not p.is_symlink()
+                   and not getattr(p,'is_junction',lambda:False)() and p.is_dir()),reverse=True)
+    for index,folder in enumerate(copies[:3]):
+        try:
+            result=verify_backup(folder,passphrase)
+            if result['verified'] and result['manifest_authenticated']:
+                return {'folder':folder.name,'skipped':index,'files':len(result['files'])}
+        except Exception:continue
+    raise ValueError('No authenticated backup found among latest three')
+
 def run_once(root,*,backend=None,now=None):
     """Create, verify and prune. Returns a status dict that is also written to the data directory."""
     root=Path(root);now=now or datetime.now(timezone.utc)
@@ -76,14 +92,20 @@ def run_once(root,*,backend=None,now=None):
             dest=_destination(root,cfg['destination'])
             target=dest/(PREFIX+now.strftime('%Y%m%dT%H%M%SZ'))
             create_backup_with_key(root,target,key,include_operations=cfg['include_operations'])
-            ours=sorted((p for p in dest.iterdir() if NAME_RE.fullmatch(p.name) and p.is_dir() and not p.is_symlink()),key=lambda p:p.name)
-            pruned=0
-            for old in ours[:-cfg['keep']]:
+            if not verify_backup_with_key(target,key)['manifest_authenticated']:
+                raise ValueError('New copy requires an authenticated manifest before retention')
+            ours=sorted((p for p in dest.iterdir() if NAME_RE.fullmatch(p.name) and p.is_dir() and not p.is_symlink() and not getattr(p,'is_junction',lambda:False)()),key=lambda p:p.name)
+            pruned=0;kept=1
+            for old in reversed(ours):
+                if old.name>=target.name:continue
                 # Delete only backups this feature created and that still verify as backups.
-                try:verify_backup_with_key(old,key)
+                try:
+                    if not verify_backup_with_key(old,key)['manifest_authenticated']:continue
                 except Exception:continue
+                if kept<cfg['keep']:
+                    kept+=1;continue
                 shutil.rmtree(old);pruned+=1
-            status.update(status='ok',kept=min(len(ours),cfg['keep']),pruned=pruned,latest=target.name)
+            status.update(status='ok',kept=kept,pruned=pruned,latest=target.name)
     except Exception:
         status['status']='unavailable'
     try:_write_json(root/STATUS,status)
