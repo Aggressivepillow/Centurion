@@ -45,13 +45,16 @@ def queue(root,vault,now=None):
         from .verification_enrollment import due_entry
         from .registry import Registry
         brokers={b.id:b for b in Registry(root/'registry.db').list()} if (root/'registry.db').is_file() else {}
-        for item in ledger.list(vault,now):
-            if item['due']:
-                rows.append({'kind':'listing_review','id':item['id'],'state':item['state'],'due':item['next_review']})
-                data=ledger.get(item['id'])
-                broker=brokers.get(data['broker_id'])
-                if broker is not None and due_entry(data['profile_id'],vault.get(data['profile_id']),item['id'],data,broker,now=now):
-                    rows.append({'kind':'enrolled_listing_review','id':item['id'],'state':'local_enrollment_due','due':item['next_review']})
+        from .removal import stamp
+        profiles={};at=stamp(now)
+        for i,data in ledger.active_snapshot(vault):
+            if not data.get('next_review') or data['next_review']>at:continue
+            rows.append({'kind':'listing_review','id':i,'state':data['state'],'due':data['next_review']})
+            broker=brokers.get(data['broker_id']);pid=data['profile_id']
+            if pid not in profiles:profiles[pid]=vault.get(pid)
+            if broker is not None and due_entry(pid,profiles[pid],i,data,broker,now=now):
+                rows.append({'kind':'enrolled_listing_review','id':i,'state':'local_enrollment_due','due':data['next_review']})
+        if active_ids!=vault.active_self_ids():raise ValueError('Profile authorization changed during review')
         from .listing_verification import all_followup_rows
         from .registry import Registry
         if (root/'registry.db').is_file():
