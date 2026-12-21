@@ -9,7 +9,7 @@ broker's terms; follow arbitrary links from emails or pages; send real data from
 
 ## Desktop pilot review
 
-Build eb1f50fcc267 includes phases 12–18 and the health check. The installed Windows build passed the synthetic phase 19 checks. Changes under review are release ordering, guided setup, privacy home, action inbox, supervised broker assistance, Windows tray controls and the phase 25 audit. See pilot-audit.md for scope and limitations.
+Build 1db7f31598d8 includes release ordering, guided setup, privacy home, action inbox, supervised broker assistance, Windows tray controls and the phase 25 audit. The packaged offline checks passed. Follow-up work includes lab image remediation, repair on update, four manual forms and a read-only pilot. See pilot-audit.md for scope and limitations.
 
 ## Desktop extensions
 

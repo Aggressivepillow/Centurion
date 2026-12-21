@@ -1,6 +1,14 @@
 # Desktop pilot review
 
-## Scope and evidence
+## December 21 follow-up
+
+[Build 1db7f31598d8](https://github.com/Aggressivepillow/Centurion/releases/tag/build-1db7f31598d8) passed packaged smoke tests and 25 offline owner UI checks. A separate 56-test source rehearsal exercised simulated delivery, inbox handling, recurrence, recovery and duplicate protection. The [three image scans](https://github.com/Aggressivepillow/Centurion/actions/runs/50744691786) and [database integration](https://github.com/Aggressivepillow/Centurion/actions/runs/50744691627) passed on the proposed lab refresh. Those results apply only to that revision. The labs remain synthetic-only.
+
+## Optional read-only inspection
+
+Close Centurion first. From a trusted source checkout with dependencies installed, run `python -B -m privacy_guardian.readonly_pilot`. Use only the local prompt to unlock. Confirm your own profile or cancel. The tool reads the default vault using SQLite read-only mode and refuses sidecar files. It uses the vault profile list locally to offer self profiles, then reports field presence, the selected profile's delivery count and pause and recovery flags. A missing delivery ledger gives an unknown count. No message bodies, names, profile identifiers or credentials belong in reports. No scheduling, network activity, profile writes or export is performed. This cannot verify real removal.
+
+## Earlier scope and evidence
 
 Reviewed the Windows desktop, authorization checks, outbound controls, queue access, recovery, distribution and background operation against baseline eb1f50fcc267. This is an engineering review with synthetic fixtures. No live broker, mailbox, personal vault, or production deployment was tested.
 
