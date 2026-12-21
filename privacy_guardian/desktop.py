@@ -76,7 +76,7 @@ class App:
         self.page_canvas.bind('<Configure>',self.fit_page,add='+');self.page_host.bind('<Configure>',self.fit_page,add='+')
         window.bind_all('<MouseWheel>',self.wheel_page,add='+')
         window.bind_all('<FocusIn>',self.reveal_focus,add='+')
-        entries=[('profiles','Identity vault'),('brokers','Broker directory'),('exposures','Exposure review'),('planning','Removal plan'),('requests','Removal tracker'),('delivery','Email requests'),('mailauth','Mailbox authorization'),('privacy_services','Privacy services'),('reports','Reports'),('maintenance','Maintenance')]
+        entries=[('profiles','Home / Identity vault'),('brokers','Broker directory'),('exposures','Exposure review'),('planning','Removal plan'),('requests','Removal tracker'),('delivery','Email requests'),('mailauth','Mailbox authorization'),('privacy_services','Privacy services'),('reports','Reports'),('maintenance','Maintenance')]
         for i,(key,label) in enumerate(entries):
             nav.columnconfigure(i%5,weight=1,uniform='navigation')
             button=ttk.Button(nav,text=label,style='Nav.TButton',command=lambda k=key:self.navigate(k))
@@ -2570,6 +2570,8 @@ class App:
             self.refresh_health()
         except Exception:messagebox.showerror('Passphrase','Change rejected or failed. Check the current passphrase and backup. Do not remove a stale lock until all instances are closed.')
     def build_profiles(self):
+        from .privacy_home import Overview
+        self.overview=Overview(self)
         ttk.Label(self.profiles,text='Profiles are encrypted locally. Passphrase required for each operation. No profile data is transmitted.').pack(anchor='w')
         bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)
         for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Identify profiles',self.identify_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Edit addresses',self.edit_addresses),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
@@ -3118,6 +3120,7 @@ class App:
     def refresh_due(self):
         due=self.core.due()
         outbound=self.core.outbound_due()
+        self.overview.update(due,outbound)
         self.notice.set(('EXTERNAL ACTIONS PAUSED • ' if self.core.is_paused() else '')+f'{len(due)} manual follow-up(s) • {len(outbound)} email review(s) due • {len(self.records)} research candidates')
         signature=tuple((x['procedure_id'],x['due']) for x in due)+tuple((x['id'],x['state'],x['next_review']) for x in outbound)
         from datetime import date
