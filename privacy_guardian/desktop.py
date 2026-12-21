@@ -1,7 +1,7 @@
 """Native local desktop development pilot. All actual requests remain user-assisted."""
 import argparse
 import sys
-from . import __version__
+from . import __version__, desktop_unlock
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import tkinter as tk
@@ -2570,13 +2570,21 @@ class App:
         if new!=self.ask_secret('Repeat new passphrase'):return messagebox.showerror('Passphrase','Passphrases differ.')
         try:
             self.core.change_passphrase(old,new,confirmed=True)
+            if desktop_unlock.state(self.core.root)=='saved':
+                try:desktop_unlock.remember(self.core.root,new,confirmed=True)
+                except Exception:messagebox.showwarning('Vault','Unlock needs your new passphrase next time.',parent=self.w)
             messagebox.showinfo('Passphrase','Passphrase changed. Older backups still require their original passphrase.')
             self.refresh_health()
         except Exception:messagebox.showerror('Passphrase','Change rejected or failed. Check the current passphrase and backup. Do not remove a stale lock until all instances are closed.')
     def build_profiles(self):
         from .privacy_home import Overview
         self.overview=Overview(self)
-        ttk.Label(self.profiles,text='Profiles are encrypted locally. Passphrase required for each operation. No profile data is transmitted.').pack(anchor='w')
+        row=ttk.Frame(self.profiles);row.pack(fill='x')
+        ttk.Label(row,text='Profiles are encrypted locally.').pack(side='left')
+        if desktop_unlock.location(self.core.root):
+            self.unlock_button=ttk.Button(row,command=self.configure_unlock)
+            self.unlock_button.pack(side='left',padx=12)
+            self.refresh_unlock()
         bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)
         for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Identify profiles',self.identify_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Edit addresses',self.edit_addresses),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
             ttk.Button(bar,text=name,command=cmd).pack(side='left',padx=3)
@@ -2626,10 +2634,9 @@ class App:
             except Exception:refresh();messagebox.showerror('Setup','Initialization rejected or incomplete. Do not overwrite existing files.',parent=dialog)
         def profile():
             nonlocal unlocked
-            password=simpledialog.askstring('Unlock vault','Vault passphrase',show='*',parent=dialog)
-            if password is None:return
             try:
-                v=self.core.unlock_vault(password)
+                v=self.open_desktop_vault()
+                if v is None:return
                 if v.list_profiles():
                     self.render_profiles(v);unlocked=True;refresh()
                     messagebox.showinfo('Setup','Existing profiles preserved. Select the appropriate profile in Identity vault.',parent=dialog)
@@ -2824,10 +2831,48 @@ class App:
 
     def ask_secret(self,prompt):
         return simpledialog.askstring('Vault',prompt,show='*',parent=self.w)
-    def with_vault(self,fn):
+    def refresh_unlock(self):
+        if hasattr(self,'unlock_button'):
+            saved=desktop_unlock.state(self.core.root)=='saved'
+            self.unlock_button.configure(text='Forget saved unlock' if saved else 'Remember on this PC')
+
+    def configure_unlock(self):
+        root=self.core.root
+        try:
+            if desktop_unlock.state(root)=='saved':
+                desktop_unlock.forget(root)
+                messagebox.showinfo('Vault','Saved desktop unlock removed. Close open sessions to clear active views.',parent=self.w)
+            elif messagebox.askyesno('Windows desktop unlock',desktop_unlock.WARNING,parent=self.w):
+                secret=self.ask_secret('Vault passphrase')
+                if secret is not None:desktop_unlock.remember(root,secret,confirmed=True)
+            self.refresh_unlock()
+        except Exception:
+            messagebox.showerror('Vault','Could not change the saved unlock. Check your passphrase and Windows account.',parent=self.w)
+
+    def open_desktop_vault(self):
+        from .vault import Vault
+        root=self.core.root
+        key=desktop_unlock.restore(root)
+        if key is not None:return Vault(self.core.vaultfile,key)
         secret=self.ask_secret('Vault passphrase')
         if secret is None:return
-        try:fn(self.core.unlock_vault(secret))
+        vault=self.core.unlock_vault(secret)
+        if desktop_unlock.state(root) in ('new','saved'):
+            choice=messagebox.askyesnocancel('Windows desktop unlock',desktop_unlock.WARNING,
+                                            default=messagebox.YES,parent=self.w)
+            if choice is None:return
+            try:
+                if choice:desktop_unlock.remember(root,secret,confirmed=True)
+                else:desktop_unlock.forget(root)
+                self.refresh_unlock()
+            except Exception:
+                messagebox.showwarning('Vault','Windows could not update saved unlock. This operation can still continue.',parent=self.w)
+        return vault
+
+    def with_vault(self,fn):
+        try:
+            vault=self.open_desktop_vault()
+            if vault is not None:fn(vault)
         except Exception:messagebox.showerror('Vault','Operation rejected or authentication failed. No details logged.')
     def init_vault(self):
         a=self.ask_secret('New unique passphrase (12+ characters)')

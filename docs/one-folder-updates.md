@@ -83,3 +83,11 @@ double-click `Update Centurion.cmd` or use Maintenance > Check for updates.
 Close the app before updating. Update verifies the installed payload even when the latest ID matches. Accept the repair prompt to stage the release again and run its offline checks. If replacement fails during the move the updater attempts to restore the original directory. Replaced copies remain under versions with a .replaced- prefix for manual recovery. They can consume disk space. A reinstall of the same ID preserves the last different rollback target.
 
 Update and rollback take an exclusive local file lock. The lock file can remain after exit. Windows releases its handle on process termination. Switching builds uses Windows file replacement to save the former current pointer as previous in the same operation. For a missing launcher or power loss during directory replacement, extract a verified release to a clean folder as described above. Never copy a damaged executable into a fresh installation.
+
+## Remember desktop unlock on Windows
+
+On first interactive unlock of the default vault, Yes is the default choice in a separate confirmation. No keeps manual entry across launches. Change this anytime in Identity vault using **Remember on this PC** or **Forget saved unlock**. Forgetting removes the saved key for future operations. Close active sessions to clear existing views.
+
+Windows current-user DPAPI protects the vault key in %LOCALAPPDATA%/Centurion/desktop-unlock.bin outside the installation and backups. The passphrase is never saved by this feature. Stable paths allow access across upgrades and rollbacks to builds that support it. Anyone using the unlocked account or software running as that account may gain access, including to saved mail credentials. Use only on a trusted personal account. A copied credential may still work under the same account. Rotate the vault key if you suspect compromise.
+
+Keep the passphrase for backups, key changes and recovery. Failed validation falls back to manual entry. A passphrase change from the app refreshes the saved unlock. Custom roots, migration and recovery inspections cannot use it. This does not enroll unattended jobs or give permission to send requests.
