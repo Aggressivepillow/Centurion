@@ -10,6 +10,7 @@ on:
     paths:
       - 'privacy_guardian/route_check.py'
       - 'privacy_guardian/operations.py'
+      - 'privacy_guardian/expanded_routes.py'
       - 'privacy_guardian/outbound.py'
       - '.github/workflows/route-check.yml'
 permissions:
