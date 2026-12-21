@@ -48,6 +48,15 @@ class RecheckTests(unittest.TestCase):
         self.assertEqual(self.run_at(45)['checked'],0)  # checked 14 days ago
         self.assertEqual(self.run_at(62)['checked'],1)
 
+    def test_transition_and_due_guidance(self):
+        self.run_at(31)
+        self.status=200
+        self.assertEqual(self.run_at(62)['possible_returns'],1)
+        rows=recheck.listings(self.root,self.v,self.c.registry,self.c.delivery,self.c.operations,now=self.later(62))
+        self.assertTrue(rows[0]['verify_due'])
+        self.assertEqual(self.c.delivery.list()[0]['state'],'completion_claimed')
+        self.assertEqual(self.run_at(93)['possible_returns'],0)
+
     def test_may_be_back_only_notifies(self):
         self.status=200
         r=self.run_at(31)

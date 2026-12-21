@@ -15,7 +15,7 @@ domain, no redirects, no page body, no retries. The result is stored as a hint:
 
 | HTTP status | Hint |
 |---|---|
-| 404 or 410 | Still gone (page not found) |
+| 404 or 410 | Page missing (404 or 410) |
 | 2xx | May be back: check it |
 | anything else, or no answer | Could not tell |
 
