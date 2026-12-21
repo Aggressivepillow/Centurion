@@ -30,6 +30,9 @@ def recent(root,now=None):
         count=st.get(key)
         if st.get('status')=='ok' and at and timedelta(0)<=now-at<timedelta(days=1) and type(count) is int and count>0:
             totals[index]=count
+        if key=='new_candidates' and st.get('status')=='ok' and at and timedelta(0)<=now-at<timedelta(days=1):
+            extra=st.get('possible_returns')
+            if type(extra) is int and extra>0:totals[2]+=extra
     return tuple(totals)
 
 

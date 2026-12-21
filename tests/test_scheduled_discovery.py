@@ -38,6 +38,13 @@ class ScheduledDiscoveryTests(unittest.TestCase):
         self.assertEqual(self.run_discovery()['status'],'not_enrolled')
         self.assertEqual(self.payloads,[])
 
+    def test_discovery_silence(self):
+        from privacy_guardian.monitoring import DEFAULTS,save
+        save(self.root,dict(DEFAULTS,discovery=False))
+        self.full_enroll()
+        self.assertEqual(self.run_discovery()['new_candidates'],2)
+        self.assertEqual(self.shown,[])
+
     def test_requires_both_confirmations(self):
         with self.assertRaises(ValueError):enroll(self.root,self.v,self.i,'k',confirmed=True,backend=Fake)
         with self.assertRaises(ValueError):enroll(self.root,self.v,self.i,'k',billing_confirmed=True,backend=Fake)
