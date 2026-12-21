@@ -71,7 +71,9 @@ class BrokerExpansionTests(unittest.TestCase):
             self.assertTrue(open_lead(*args,'form',confirmed=True,today=today,opener=lambda u:seen.append(u) or True))
             self.assertEqual(seen,[info['form']])
             self.assertNotIn('fictional',seen[0])
-            self.assertEqual(self.c.inspect_plan_item(self.v,i,today=today)['recommended_action'],'research_procedure')
+            # RocketReach gained a manual route reviewed Dec 21, which is not yet current on this date.
+            expected='revalidate_procedure' if domain=='rocketreach.co' else 'research_procedure'
+            self.assertEqual(self.c.inspect_plan_item(self.v,i,today=today)['recommended_action'],expected)
         self.assertEqual(self.c.delivery.list(),[])
 
     def test_provider_documented_new_routes(self):

@@ -16,7 +16,11 @@ class PrivateResearchExpansionTests(unittest.TestCase):
         self.assertEqual(date.fromisoformat(row['research_date']),date(2026,12,14))
         self.assertEqual(public_url('socialcatfish.com',row['form']),row['form'])
         self.assertNotIn('socialcatfish.com',ROUTES)
-        self.assertNotIn('socialcatfish.com',FORM_HOSTS.values())
+        # The official form was reviewed later as a manual route. It must never gain prefill or a scheduled route.
+        from privacy_guardian.planning import PLANNING_ROUTES
+        from privacy_guardian.playwright_assist import PREFILL
+        self.assertEqual(PLANNING_ROUTES['socialcatfish.com'],('form','socialcatfish-optout'))
+        self.assertNotIn('socialcatfish-optout',PREFILL)
     def test_unverified_existing_routes_remain_research_only(self):
         for domain in ('spokeo.com','peoplefinders.com','whitepages.com','nuwber.com','beenverified.com'):
             self.assertFalse(lead(domain)['submission_enabled'])

@@ -1,6 +1,6 @@
 # Supervised planning
 
-Batch review prepares 50 supervised email routes and 19 additional form routes from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://www.clay.com/privacy), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The three scheduled recipients, automated probe list and one-click forms remain unchanged.
+Batch review prepares 50 supervised email routes and 38 additional form routes from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://www.clay.com/privacy), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The three scheduled recipients, automated probe list and one-click forms remain unchanged.
 
 ## Manual forms reviewed December 21, 2026
 
@@ -15,4 +15,22 @@ Batch review prepares 50 supervised email routes and 19 additional form routes f
 - [Public Information Services](https://www.publicinfoservices.com/help-center/privacy-requests) handles deletion requests with verification by the owner.
 - [Getcontact](https://www.getcontact.com/manage) offers [phone search visibility controls](https://support.getcontact.com/hc/en-us/articles/40414563631762-How-can-I-make-my-number-unsearchable-on-Getcontact). Hiding a phone number does not establish deletion.
 
-Only an exact listing domain selects a route. All eight use manual input, verification and submission. No recurring search, prefill or email authorization is added.
+## Manual forms added later on December 21, 2026
+
+Each official page was opened in a normal browser and its wording read. Nothing was filled in or submitted, so field behaviour, eligibility and outcomes are untested.
+
+- [RocketReach](https://rocketreach.co/remove-profile) emails a verification link to the address on the profile.
+- [Swordfish AI](https://swordfish.ai/Optout) asks for name and email to remove a professional profile.
+- [SalesIntel](https://salesintel.io/opt-out/) offers view, hide, delete or do not sell, and change choices, and verifies identity.
+- [Coresignal](https://coresignal.com/privacy-rights/) asks for a LinkedIn URL and residency. Choose opt-out or deletion yourself.
+- [hireEZ](https://hireez.com/ccpa/) describes a California sale opt-out and links to its form. The form did not render during review. No deletion claim.
+- [Social Catfish](https://socialcatfish.com/opt-out/) states that it accepts requests from every US state. Ignore the paid Privacy Lock offer.
+- [Spy Dialer](https://www.spydialer.com/optout) needs a human check, then emails a link to the actual form.
+- [Searchbug](https://www.searchbug.com/privacy-requests.aspx) suppresses the public search record without photo ID. Its separate deletion request is for account holders and asks for ID, so do not use it for a listing.
+- [Pipl](https://pipl.com/personal-information-removal-request) offers deletion or disclosure. Choose Deletion.
+- [Wiland](https://wiland.com/privacy-choices/) has separate opt-out and deletion links for marketing data.
+- [Melissa](https://apps.melissa.com/user/consumerprivacy.aspx) emails a one-time code. Rights depend on the state.
+
+NumLookup was not added because its opt-out page stopped at a human check. Spokeo refused the page with HTTP 403. Whitepages and BeenVerified were not opened. They stay research leads.
+
+Only an exact listing domain selects a route. All nineteen manual forms use manual input, verification and submission. No recurring search, prefill or email authorization is added.

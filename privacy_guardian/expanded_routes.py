@@ -89,6 +89,17 @@ ASSISTED={
 
 # These forms require owner input, including the choice of professional address.
 MANUAL_FORMS = {
+    'rocketreach-removal': ('RocketReach', 'https://rocketreach.co/remove-profile', 'professional profile removal'),
+    'swordfish-removal': ('Swordfish AI', 'https://swordfish.ai/Optout', 'professional profile removal'),
+    'salesintel-optout': ('SalesIntel', 'https://salesintel.io/opt-out/', 'hide, delete or do not sell professional data'),
+    'coresignal-privacy': ('Coresignal', 'https://coresignal.com/privacy-rights/', 'sale opt-out or personal information deletion'),
+    'hireez-sale-optout': ('hireEZ', 'https://hireez.com/ccpa/', 'California sale opt-out only, no deletion claim'),
+    'socialcatfish-optout': ('Social Catfish', 'https://socialcatfish.com/opt-out/', 'people search sale opt-out'),
+    'spydialer-optout': ('Spy Dialer', 'https://www.spydialer.com/optout', 'phone lookup sale opt-out'),
+    'searchbug-optout': ('Searchbug', 'https://www.searchbug.com/privacy-requests.aspx', 'public people search suppression, not deletion'),
+    'pipl-removal': ('Pipl', 'https://pipl.com/personal-information-removal-request', 'personal information deletion'),
+    'wiland-privacy': ('Wiland', 'https://wiland.com/privacy-choices/', 'marketing opt-out or personal information deletion'),
+    'melissa-privacy': ('Melissa', 'https://apps.melissa.com/user/consumerprivacy.aspx', 'consumer privacy request where state law applies'),
     'publicinfoservices-deletion': ('Public Information Services', 'https://www.publicinfoservices.com/help-center/privacy-requests', 'personal information deletion with manual verification'),
     'getcontact-visibility': ('Getcontact', 'https://www.getcontact.com/manage', 'phone search visibility only, no deletion claim'),
     'leadiq-removal': ('LeadIQ', 'https://privacy.leadiq.com/request-removal', 'personal data removal'),
@@ -112,7 +123,7 @@ def supervised_routes():
             routes[domain]=('email',pid)
     for pid,(_,url,_) in {**ASSISTED, **MANUAL_FORMS}.items():
         domain=urlsplit(url).hostname.removeprefix('www.')
-        domain={'privacy.leadiq.com':'leadiq.com','optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com'}.get(domain,domain)
+        domain={'privacy.leadiq.com':'leadiq.com','optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com','apps.melissa.com':'melissa.com'}.get(domain,domain)
         if pid not in ('syncme-remove-info','zoominfo-assisted'):
             routes[domain]=('form',pid)
     return routes
