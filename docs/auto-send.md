@@ -18,6 +18,8 @@ Added December 16, 2026 at the owner's explicit request. I advised against it, a
 
 **Gmail sign-in expiry:** if your Google OAuth client is in "Testing" publishing status, Google expires its refresh tokens after 7 days. A scheduled run then cannot send and records nothing as sent; sign in again under Mailbox authorization. See Google's OAuth 2.0 documentation on refresh token expiration.
 
+**Main window line:** the line under the title says whether automatic emails are off, approved or paused. It counts unexpired approvals in the approvals file. It is display only: it cannot authenticate the file without the vault key, and it does not know whether the daily task is registered.
+
 **Stop it:** Removal plan > Revoke standing approvals, pause external actions, revoke the local review key, or unregister the `PrivacyGuardian-AutoSend` task (one-folder: `overwatch.ps1 -Action Unschedule -Job AutoSend`).
 
 **After a send:** a count-only reminder appears. SMTP acceptance is not removal. Review replies and record outcomes as usual.

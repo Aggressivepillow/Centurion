@@ -108,6 +108,7 @@ class BatchReviewUiTests(unittest.TestCase):
             with mock.patch.object(desktop.simpledialog,'askstring',return_value=typed):
                 [w for w in walk(self.app.planning) if isinstance(w,ttk.Button) and w.cget('text')=='Standing approval (auto-send)'][0].invoke()
             self.assertEqual(len(auto_send.pending(self.core.root,self.core.unlock_vault(self.secret))),expected)
+            self.assertIn('1 approved' if expected else 'Automatic emails: off',self.app.mode.get())
         self.assertEqual(self.sent,[]);self.assertEqual(self.errors,[])
 
 if __name__=='__main__':

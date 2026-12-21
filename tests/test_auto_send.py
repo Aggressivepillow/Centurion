@@ -35,6 +35,17 @@ class AutoSendTests(unittest.TestCase):
         return auto_send.run_once(self.root,backend=Fake,refresh_google=lambda d:('fresh',dict(d,token='fresh')),
                                   transport=lambda *a:self.sent.append(a),clock=lambda:self.now+timedelta(minutes=1),show=self.shown.append,**kw)
 
+    def test_summary_states_what_is_on_without_granting_anything(self):
+        off=auto_send.summary(self.root,False)
+        self.assertIn('Automatic emails: off',off);self.assertIn('fictional data only',off)
+        self.approve();path=self.root/auto_send.APPROVALS;before=path.read_bytes()
+        self.assertIn('1 approved',auto_send.summary(self.root,False,self.now))
+        self.assertIn('paused, 1 approved',auto_send.summary(self.root,True,self.now))
+        self.assertIn('Automatic emails: off',auto_send.summary(self.root,False,self.now+timedelta(days=31)))
+        self.assertEqual(path.read_bytes(),before);self.assertEqual(self.sent,[])
+        for bad in ('{','[]','{"approvals":[{}]}','{"approvals":[{"expires":"2027-01-01"}]}'):
+            path.write_text(bad,encoding='utf-8');self.assertIn('unreadable',auto_send.summary(self.root,False,self.now),bad)
+
     def test_revoke_during_refresh(self):
         self.approve()
         def refresh(data):
