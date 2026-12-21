@@ -83,6 +83,15 @@ def create_icon(window):
     class Handle:
         restore=False
         active=False
+        open_home=False
+        def alert(self,count):
+            if not self.active or type(count) is not int or count<1:return False
+            data.flags=16
+            data.info=f'{count} local reviews due. Click to open Home.'
+            data.title='Centurion'
+            data.info_flags=1
+            try:return bool(notify(1,c.byref(data)))
+            finally:data.flags=7
         def close(self):
             if self.active:
                 self.active=False
@@ -91,6 +100,10 @@ def create_icon(window):
     handle=Handle()
     @callback
     def dispatch(hwnd,msg,wp,lp,ident,ref):
+        if msg==data.message and wp==1 and lp==0x405:
+            handle.restore=True
+            handle.open_home=True
+            return 0
         if msg==data.message and wp==1 and lp in (0x202,0x205,0x400):
             handle.restore=True
             return 0
@@ -104,6 +117,16 @@ def create_icon(window):
         raise OSError('Tray unavailable')
     return handle
 
+def notify_due(app,count,enabled):
+    icon=getattr(app,'tray_icon',None)
+    if not icon or not enabled:
+        app.tray_count=0
+        return
+    if count>getattr(app,'tray_count',0):
+        icon.alert(count)
+    app.tray_count=count
+
+
 def hide(app,factory=create_icon):
     win=app.w
     if win.grab_current() or any(w.winfo_toplevel()==w and w.winfo_viewable() for w in win.winfo_children()):
@@ -111,11 +134,12 @@ def hide(app,factory=create_icon):
     if getattr(app,'tray_icon',None):return
     try:handle=factory(win)
     except Exception:return messagebox.showerror('Tray','Windows notification area unavailable. Centurion will stay visible.')
-    app.tray_icon=handle
+    app.tray_icon=handle;app.tray_count=0
     def poll():
         if handle.restore:
             win.deiconify();win.lift()
             handle.close();app.tray_icon=None;app.tray_timer=None
+            if handle.open_home is True:app.navigate('profiles')
         else:app.tray_timer=win.after(250,poll)
     win.withdraw();poll()
 
