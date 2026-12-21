@@ -34,3 +34,33 @@ class Overview(unittest.TestCase):
             self.assertEqual(snapshot(core, [], rows)[3], 'Possible return (1)')
             (core.root/'RECOVERY_REVIEW_REQUIRED').touch()
             self.assertEqual(snapshot(core, [], rows)[-1], 'maintenance')
+
+    def test_attention_opens_delivery_without_modifying_it(self):
+        import gc
+        import tkinter as tk
+        from tkinter import ttk
+        from privacy_guardian.desktop import App
+        try:
+            window = tk.Tk()
+        except tk.TclError:
+            self.skipTest('Tk display unavailable')
+        self.addCleanup(gc.collect)
+        self.addCleanup(window.destroy)
+        with tempfile.TemporaryDirectory() as folder:
+            core = DesktopCore(folder)
+            vault = core.initialize_vault('fictional-long-passphrase')
+            pid = vault.put({'legal_name':'Fictional Owner'}, 'self')
+            core.delivery.reserve(pid, 'apollo-privacy')
+            before = core.delivery.list()
+            app = App(window, core)
+            app.refresh_due()
+            self.assertEqual(app.overview.next.cget('text'), 'Needs attention')
+            app.overview.next.invoke()
+            dialog = next(w for w in window.winfo_children()
+                          if isinstance(w, tk.Toplevel) and w.title() == 'Needs attention')
+            buttons = [w for frame in dialog.winfo_children() for w in frame.winfo_children()
+                       if isinstance(w, ttk.Button) and w.cget('text') == 'View ledger']
+            self.assertEqual(len(buttons), 1)
+            buttons[0].invoke()
+            self.assertEqual(app.active_page, 'delivery')
+            self.assertEqual(core.delivery.list(), before)
