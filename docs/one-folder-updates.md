@@ -77,3 +77,9 @@ branch packages and tests but never publishes.
 Download `Centurion-Windows-x64.zip` from the latest release on the repository's Releases page,
 extract it (for example to the Desktop) and double-click `Start Centurion.cmd`. Later updates:
 double-click `Update Centurion.cmd` or use Maintenance > Check for updates.
+
+## Repair and rollback
+
+Close the app before updating. Update verifies the installed payload even when the latest ID matches. Accept the repair prompt to stage the release again and run its offline checks. If replacement fails during the move the updater attempts to restore the original directory. Replaced copies remain under versions with a .replaced- prefix for manual recovery. They can consume disk space. A reinstall of the same ID preserves the last different rollback target.
+
+Update and rollback take an exclusive local file lock. The lock file can remain after exit. Windows releases its handle on process termination. Switching builds uses Windows file replacement to save the former current pointer as previous in the same operation. For a missing launcher or power loss during directory replacement, extract a verified release to a clean folder as described above. Never copy a damaged executable into a fresh installation.
