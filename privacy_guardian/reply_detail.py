@@ -45,9 +45,29 @@ def hint_text(text):
         lines.append(line)
     return ' '.join(' '.join(lines).casefold().split())
 
+MANUAL = {
+    'review_verification': ('verify your request', 'confirm your identity', 'validate your email',
+                            'confirm ownership', 'verify ownership', 'complete verification'),
+    'review_refusal': ('declined your request', 'request has been denied', 'cannot fulfill your request',
+                       'unable to comply', 'request was rejected', 'could not verify'),
+    'review_followup': ('following up', 'awaiting your response', 'please respond by',
+                        'action required by', 'expires in', 'respond within', 'final reminder'),
+}
+NEXT_STEPS.update({
+    'review_verification':'Verify the sender independently and complete any checks yourself.',
+    'review_refusal':'Review the reason and the official appeal route in your trusted mailbox.',
+    'review_followup':'Check the response deadline in the original message before replying.',
+})
+
+
 def category_hint(text):
     content=hint_text(text)
     flags=[kind for kind,phrases in PHRASES.items() if any(p in content for p in phrases)]
+    manual = [kind for kind, terms in MANUAL.items() if any(term in content for term in terms)]
+    if manual:
+        if flags or len(manual)>1 or re.search(r"\b(?:if|unless|never|not)\b", content):
+            return 'ambiguous'
+        return manual[0]
     # Common negation and conditional wording make a hint ambiguous.
     if flags and re.search(r"\b(?:not|never|unless|if|pending|yet|cannot|can't|hasn't|haven't|isn't|wasn't)\b",content):
         return 'ambiguous'
