@@ -3,6 +3,9 @@
 REVIEWED='2026-12-20'
 # Address, first-party source, applicable request scope.
 CHANNELS=(
+    ('privacy@clay.com', 'https://www.clay.com/privacy', 'opt out of sale of personal information by Clay'),
+    ('privacy@cognism.com', 'https://www.cognism.com/en/privacy-policy', 'opt out of inclusion on the Cognism platform'),
+    ('help@snov.io', 'https://snov.io/privacy-policy', 'opt out of inclusion in the Snov.io service'),
     ('dataprivacy@pulsepoint.com', 'https://www.pulsepoint.com/legal/platform-privacy-policy', 'personal information deletion where applicable'),
     ('dataprivacy@siteimpact.com', 'https://www.siteimpact.com/privacypolicy.php', 'personal information deletion where applicable'),
     ('privacy@adprime.com', 'https://www.adprime.com/privacy-policy', 'NPI database removal'),
@@ -82,3 +85,21 @@ ASSISTED={
     'signalhire-assisted': ('SignalHire', 'https://www.signalhire.com/opt-out', 'business profile removal'),
     'idcrawl-assisted': ('IDCrawl', 'https://www.idcrawl.com/remove-my-information', 'listing removal'),
 }
+
+
+# The supervised planner can prepare a request. It does not authorize a probe,
+# a recurring search or a scheduled send. Only catalog data supplies addresses.
+def supervised_routes():
+    from urllib.parse import urlsplit
+    routes={}
+    for pid,p in EMAILS.items():
+        domain=p['target']
+        host=urlsplit(p['source']).hostname or ''
+        if host==domain or host.endswith('.'+domain):
+            routes[domain]=('email',pid)
+    for pid,(_,url,_) in ASSISTED.items():
+        domain=urlsplit(url).hostname.removeprefix('www.')
+        domain={'optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com'}.get(domain,domain)
+        if pid not in ('syncme-remove-info','zoominfo-assisted'):
+            routes[domain]=('form',pid)
+    return routes

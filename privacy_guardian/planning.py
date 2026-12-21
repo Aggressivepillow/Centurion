@@ -41,6 +41,9 @@ ROUTES={
  'transunion.com':('form','transunion-privacy'),
 }
 
+from .expanded_routes import supervised_routes
+PLANNING_ROUTES={**supervised_routes(),**ROUTES}
+
 def plan(root,vault,registry,delivery,operations,*,today=None):
     root=Path(root);today=today or date.today()
     if any(p.resolve()!=root.resolve() for p in (vault.path.parent,registry.path.parent,delivery.path.parent,operations.path.parent)):raise ValueError('Data directory mismatch')
@@ -56,14 +59,14 @@ def plan(root,vault,registry,delivery,operations,*,today=None):
     for item in ledger.list(vault):
         data=ledger.get(item['id'])
         broker=brokers.get(item['broker_id'])
-        route=ROUTES.get(broker.domain) if broker else None
+        route=PLANNING_ROUTES.get(broker.domain) if broker else None
         method,pid=route or (None,None)
         proc=(EMAILS if method=='email' else FORMS).get(pid)
         if locked:action='external_actions_paused'
         elif item['state']=='authorization_unavailable':action='authorization_review'
         elif item['confidence']!='high_confidence' or item['state'] in ('review_required','identity_review_required'):action='identity_or_listing_review'
         elif item['state']=='operator_observed_absent':action='scheduled_listing_recheck'
-        elif any(r['needs_reconciliation'] for r in related_cases(cases,data,broker,ROUTES)):action='reconcile_listing_requests'
+        elif any(r['needs_reconciliation'] for r in related_cases(cases,data,broker,PLANNING_ROUTES)):action='reconcile_listing_requests'
         elif not proc:action='research_procedure'
         elif not 0<=(today-date.fromisoformat(proc['reviewed'])).days<=90:action='revalidate_procedure'
         elif method=='email' and (data['profile_id'],pid) in sent:action='review_existing_email'

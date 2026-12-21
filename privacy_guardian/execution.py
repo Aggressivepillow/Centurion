@@ -26,7 +26,7 @@ def inspect(root,vault,registry,delivery,operations,exposure_id,*,today=None):
     requests=[{'id':r['id'],'state':r['state'],'next_review':r['next_review'],
                'directly_linked':r.get('exposure_id')==exposure_id}
               for r in delivery.list() if r['profile_id']==data['profile_id'] and r['procedure_id']==row['procedure_id'] and row['method']=='email']
-    from .planning import ROUTES
+    from .planning import PLANNING_ROUTES as ROUTES
     from .request_reconciliation import listing_cases,related_cases
     broker=next((b for b in registry.list() if b.id==data['broker_id']),None)
     cases=related_cases(listing_cases(ExposureLedger(Path(root)/'exposures.vault',vault.key)),data,broker,ROUTES)
