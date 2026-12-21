@@ -163,7 +163,8 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
             if not enabled(root,vault):status['status']='not_enabled'
             else:
                 status.update(run_with_vault(root,vault,transport=transport,now=now,sleep=sleep),status='ok')
-                if status['may_be_back']:
+                from .monitoring import settings
+                if status['may_be_back'] and settings(root)['recheck']:
                     if show is None:
                         from .review_notify import show_window as show
                     try:show('Monthly re-check: '+str(status['may_be_back'])+' listing(s) may be back. '+str(status['possible_returns'])+' followed a missing page or observed absence. Open Removal plan > Monthly re-checks, '

@@ -54,6 +54,8 @@ class App:
         ttk.Label(header,text='Centurion',font=('Segoe UI',22,'bold')).pack(side='left')
         self.theme_button=ttk.Button(header,text='Switch to '+('dark' if self.theme_mode=='light' else 'light')+' mode',command=self.toggle_theme)
         self.theme_button.pack(side='right')
+        from .monitoring import configure
+        ttk.Button(header,text='Notifications',command=lambda:configure(self)).pack(side='right',padx=6)
         ttk.Label(outer,text='Assisted requests only • No automatic live removals • Use synthetic profiles until validated').pack(anchor='w',pady=(0,12))
         self.notice=tk.StringVar(value='Loading...')
         ttk.Label(outer,textvariable=self.notice).pack(anchor='w',pady=(0,8))
@@ -3088,7 +3090,13 @@ class App:
         signature=tuple((x['procedure_id'],x['due']) for x in due)+tuple((x['id'],x['state'],x['next_review']) for x in outbound)
         from datetime import date
         if signature:signature=(date.today(),*signature)
-        if signature and signature!=self.due_signature:self.w.bell()
+        from .monitoring import settings,recent
+        prefs=settings(self.core.root)
+        if prefs['watch']:
+            counts=recent(self.core.root)
+            self.notice.set(self.notice.get()+' • Latest runs (24h): '+str(sum(counts[:2]))+' mail alerts, '+str(counts[2])+' possible returns, '+str(counts[3])+' leads')
+            if any(counts):signature=(*signature,counts)
+        if prefs['bell'] and signature and signature!=self.due_signature:self.w.bell()
         self.due_signature=signature
     def poll(self):
         try:self.refresh_due()

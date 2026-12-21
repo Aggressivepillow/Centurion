@@ -119,7 +119,9 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
             if status['new_candidates'] or returns:
                 if show is None:
                     from .review_notify import show_window as show
-                try:show(message(status))
+                from .monitoring import settings
+                try:
+                    if settings(root)['discovery']:show(message(status))
                 except Exception:pass
     except Exception:
         status['status']='unavailable'
