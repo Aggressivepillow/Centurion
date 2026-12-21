@@ -15,7 +15,7 @@ class OperationalTests(unittest.TestCase):
         self.id='lexisnexis-marketing'
         self.now=datetime(2026,12,13,tzinfo=timezone.utc)
     def test_catalog(self):
-        self.assertEqual(len(self.op.catalog(date(2026,12,13))),66)
+        self.assertEqual(len(self.op.catalog(date(2026,12,13))),76)
         self.assertEqual(sum(x['review_status']=='current' for x in self.op.catalog(date(2026,12,13))),12)
         self.assertEqual(sum(x['review_status']=='current' for x in self.op.catalog(date(2026,12,14))),25)
         self.assertEqual(sum(x['review_status']=='current' for x in self.op.catalog(date(2026,12,15))),26)
