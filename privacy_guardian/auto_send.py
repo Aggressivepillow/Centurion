@@ -35,6 +35,14 @@ APPROVALS='auto-send-approvals.json'
 STATUS='auto-send-status.json'
 LIFETIME=timedelta(days=30)
 MAX_PER_RUN=3
+# Changing the general contact catalog cannot silently expand scheduled destinations.
+DESTINATIONS={'traackr-influencer':'datarequest@traackr.com',
+              'apollo-privacy':'privacy@apollo.io','zoominfo-profile':'privacy@zoominfo.com'}
+
+def _checked(pid,msg):
+    if pid not in DESTINATIONS or msg.get_all('To',[])!=[DESTINATIONS[pid]] or 'Cc' in msg or 'Bcc' in msg:
+        raise ValueError('Scheduled destination requires review')
+    return msg
 
 def _mac_key(key):
     return HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=b'PG-AUTO-SEND-1').derive(key)
@@ -73,14 +81,14 @@ def _context(root,vault,registry,delivery,operations,store,exposure_id,today):
     if saved is None:raise ValueError('Enroll a saved Gmail mailbox first')
     data=ExposureLedger(Path(root)/'exposures.vault',vault.key).get(exposure_id)
     msg=build_request(vault,data['profile_id'],row['procedure_id'],saved[1]['mailbox'],today=today)
-    return row,data,msg
+    return row,data,_checked(row['procedure_id'],msg)
 
 def _initial_message(vault,store,profile_id,procedure_id,today):
     from .outbound import build_request,EXPANDED_EMAILS
     if procedure_id in EXPANDED_EMAILS:raise ValueError('Supervised request only')
     saved=store.read('gmail')
     if saved is None:raise ValueError('Enroll a saved Gmail mailbox first')
-    return build_request(vault,profile_id,procedure_id,saved[1]['mailbox'],today=today)
+    return _checked(procedure_id,build_request(vault,profile_id,procedure_id,saved[1]['mailbox'],today=today))
 
 def initial_candidates(root,vault,delivery,store,profile_id,*,today=None):
     """Reviewed email procedures with no request yet for this self profile, with exact messages."""
@@ -88,7 +96,7 @@ def initial_candidates(root,vault,delivery,store,profile_id,*,today=None):
     used={r['procedure_id'] for r in delivery.list() if r['profile_id']==profile_id}
     rows=[]
     for pid in sorted(PROCEDURES):
-        if pid in used or pid in EXPANDED_EMAILS:continue
+        if pid not in DESTINATIONS or pid in used or pid in EXPANDED_EMAILS:continue
         try:procedure(pid,today)
         except ValueError:continue  # needs revalidation: never pre-approve a stale route
         msg=_initial_message(vault,store,profile_id,pid,today)
@@ -103,7 +111,7 @@ def grant_initial(root,vault,delivery,store,profile_id,digests,*,confirmed=False
     for pid,d in digests.items():
         if pid not in current or not hmac.compare_digest(current[pid]['digest'],str(d)):raise ValueError('Message changed since preview; review again')
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    approvals=[a for a in _read(root,vault.key) if not (a.get('kind')=='initial' and a['profile_id']==profile_id and a['procedure_id'] in digests)]
+    approvals=[a for a in _read(root,vault.key) if not (a['profile_id']==profile_id and a['procedure_id'] in digests)]
     for pid,d in sorted(digests.items()):
         approvals.append({'kind':'initial','exposure_id':None,'profile_id':profile_id,'procedure_id':pid,'digest':str(d),
                           'granted':now.isoformat(),'expires':(now+LIFETIME).isoformat()})
@@ -121,7 +129,8 @@ def grant(root,vault,registry,delivery,operations,store,exposure_id,expected_dig
     digest=message_digest(msg)
     if not hmac.compare_digest(digest,str(expected_digest)):raise ValueError('Message changed since preview; review again')
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    approvals=[a for a in _read(root,vault.key) if a['exposure_id']!=exposure_id]
+    approvals=[a for a in _read(root,vault.key) if a['exposure_id']!=exposure_id and
+               (a['profile_id'],a['procedure_id'])!=(data['profile_id'],row['procedure_id'])]
     approvals.append({'exposure_id':exposure_id,'profile_id':data['profile_id'],'procedure_id':row['procedure_id'],
                       'digest':digest,'granted':now.isoformat(),'expires':(now+LIFETIME).isoformat()})
     _write(root,vault.key,approvals)
@@ -147,16 +156,22 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
     core=DesktopCore(root);store=OAuthStore(root,vault)
     approvals=_read(root,vault.key)
     remaining=[];result={'sent':0,'uncertain':0,'skipped':0,'expired':0}
+    if type(limit) is not int or not 0<=limit<=MAX_PER_RUN:raise ValueError('Invalid send limit')
     attempts=0
+    seen=set()
     for a in approvals:
         if datetime.fromisoformat(a['expires'])<=now:result['expired']+=1;continue
+        pair=(a['profile_id'],a['procedure_id'])
+        if pair in seen or pair[1] not in DESTINATIONS or datetime.fromisoformat(a['granted'])>now:
+            result['skipped']+=1;continue
+        seen.add(pair)
         if attempts>=limit:remaining.append(a);continue
         initial=a.get('kind')=='initial'
         try:
             if initial:msg=_initial_message(vault,store,a['profile_id'],a['procedure_id'],today)
             else:
-                _,data,msg=_context(root,vault,core.registry,core.delivery,core.operations,store,a['exposure_id'],today)
-                if data['profile_id']!=a['profile_id']:raise LookupError
+                row,data,msg=_context(root,vault,core.registry,core.delivery,core.operations,store,a['exposure_id'],today)
+                if data['profile_id']!=a['profile_id'] or row['procedure_id']!=pair[1]:raise LookupError
             if not hmac.compare_digest(message_digest(msg),a['digest']):raise LookupError
         except LookupError:
             result['skipped']+=1;continue  # changed message: drop the approval, never send a different text
@@ -164,7 +179,7 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
             result['skipped']+=1;remaining.append(a);continue
         attempts+=1
         try:
-            approve=lambda m,d=a['digest']:hmac.compare_digest(message_digest(m),d)
+            approve=lambda m,d=a['digest']:hmac.compare_digest(message_digest(_checked(pair[1],m)),d)
             if initial:
                 r=send(root,vault,core.registry,core.delivery,core.operations,store,'initial',a['profile_id'],procedure_id=a['procedure_id'],
                        approve=approve,confirmed=True,refresh_google=refresh_google,transport=transport,today=today)
