@@ -12,4 +12,7 @@ Batch review prepares 50 supervised email routes and 19 additional form routes f
 - [LeadIQ](https://privacy.leadiq.com/request-removal) provides its personal data removal form on a separate privacy subdomain.
 - [UpLead](https://www.uplead.com/opt-out/) offers multiple request types. Choose Delete my Information and complete the [provider verification](https://support.uplead.com/en/articles/10836637-data-removal-requests-handled-correctly) yourself.
 
-Only an exact listing domain selects a route. All six use manual input, verification and submission. No recurring search, prefill or email authorization is added.
+- [Public Information Services](https://www.publicinfoservices.com/help-center/privacy-requests) handles deletion requests with verification by the owner.
+- [Getcontact](https://www.getcontact.com/manage) offers [phone search visibility controls](https://support.getcontact.com/hc/en-us/articles/40414563631762-How-can-I-make-my-number-unsearchable-on-Getcontact). Hiding a phone number does not establish deletion.
+
+Only an exact listing domain selects a route. All eight use manual input, verification and submission. No recurring search, prefill or email authorization is added.
