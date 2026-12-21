@@ -1,6 +1,8 @@
 name: Container vulnerability audit
 on:
   workflow_dispatch:
+  pull_request:
+    paths: ['requirements*.txt', 'deploy/postgres/**', '.github/workflows/postgres-lab.yml', '.github/workflows/container-audit.yml', 'Dockerfile', 'scripts/build-gosu-candidate.sh']
   schedule:
     - cron: '13 9 * * 1'
   push:
@@ -41,33 +43,24 @@ jobs:
           mkdir -p container-audit
           if [ "$TARGET" = dashboard ]; then
             docker build --tag pg-audit:local .
-          elif [ "$TARGET" = postgres-candidate ]; then
+            docker run --rm --network none -e PG_DASHBOARD_TOKEN=synthetic-qualification-only-1234567890 pg-audit:local python -c 'from privacy_guardian.web import app; assert app.routes'
+          elif [ "$TARGET" = postgres-candidate ] || [ "$TARGET" = postgres ]; then
+            stage=integration
+            if [ "$TARGET" = postgres-candidate ]; then stage=candidate; fi
             context=$(mktemp -d)
             trap 'rm -rf "$context"' EXIT
             bash scripts/build-gosu-candidate.sh "$context" container-audit
-            docker build --file deploy/postgres/Dockerfile.security-candidate --tag pg-audit:local "$context"
+            docker build --target "$stage" --file deploy/postgres/Dockerfile.security-candidate --tag pg-audit:local "$context"
             actual=$(docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges --entrypoint sha256sum pg-audit:local /usr/local/bin/gosu | awk '{print $1}')
             test "$actual" = "$(cat container-audit/gosu-sha256.txt)"
-          elif [ "$TARGET" = postgres ]; then
-            # Read the pinned CI service reference without evaluating YAML as code.
-            image=$(python - <<'PY'
-          import re
-          from pathlib import Path
-          matches=re.findall(r'^\s+image: (postgres:16@sha256:[0-9a-f]{64})$',Path('.github/workflows/postgres-lab.yml').read_text(),re.M)
-          if len(matches)!=1:raise SystemExit('Expected one pinned PostgreSQL service image')
-          print(matches[0])
-          PY
-            )
-            docker pull "$image"
-            docker tag "$image" pg-audit:local
           else
             exit 1
           fi
           docker image inspect pg-audit:local --format '{{.Id}}' > container-audit/image-id.txt
           if [ "$TARGET" = dashboard ]; then
             # Inspect the actual installed metadata without networking or writable image files.
-            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local /usr/local/bin/python -m pip list --format=json > container-audit/base-python-inventory.json
-            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local /opt/guardian-venv/bin/python -m pip list --format=json > container-audit/runtime-python-inventory.json
+            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local /usr/local/bin/python -c 'import importlib.metadata as m, importlib.util as u, json; assert all(u.find_spec(n) is None for n in ("pip","setuptools","ensurepip")); print(json.dumps([dict(name=d.name, version=d.version) for d in m.distributions()]))' > container-audit/base-python-inventory.json
+            docker run --rm --network none --read-only --cap-drop ALL --security-opt no-new-privileges pg-audit:local /opt/guardian-venv/bin/python -c 'import importlib.metadata as m, importlib.util as u, json; assert all(u.find_spec(n) is None for n in ("pip","setuptools","ensurepip")); print(json.dumps([dict(name=d.name, version=d.version) for d in m.distributions()]))' > container-audit/runtime-python-inventory.json
           fi
       - name: Collect dashboard merged filesystem package evidence
         if: matrix.target == 'dashboard'
@@ -95,7 +88,7 @@ jobs:
           cache: 'false'
           timeout: 7m
       - name: Exercise patched PostgreSQL candidate with synthetic records
-        if: matrix.target == 'postgres-candidate'
+        if: matrix.target != 'dashboard'
         shell: bash
         run: |
           set -euo pipefail

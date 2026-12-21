@@ -1,12 +1,11 @@
-# Synthetic-only candidate; not the accepted integration service image.
-FROM postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a
-RUN apt-get update && \
-    apt-get install -y --no-install-recommends --only-upgrade libc-bin libc-l10n libc6 locales libssl3t64 openssl openssl-provider-legacy libzstd1 zstd && \
-    for pkg in libc-bin libc-l10n libc6 locales; do dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge '2.41-12+deb13u6' || exit 1; done && \
-    for pkg in libssl3t64 openssl openssl-provider-legacy; do dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge '3.5.10-1~deb13u1' || exit 1; done && \
-    for pkg in libzstd1 zstd; do dpkg --compare-versions "$(dpkg-query -W -f='${Version}' "$pkg")" ge '1.5.7+dfsg-1+deb13u1' || exit 1; done && \
-    rm -rf /var/lib/apt/lists/*
+# Synthetic-only rebuild of the CI service with current Alpine packages.
+FROM postgres:16-alpine@sha256:e7642ac3e515e24afb33f63eb6a21f3326e4c0ae6110129f5ef206ee48502c93 AS integration
+RUN apk upgrade --no-cache
 
 # Replace only the synthetic candidate's gosu with the CI-built exact-source binary.
 COPY --chmod=0755 gosu /usr/local/bin/gosu
-RUN test "$(dpkg --print-architecture)" = amd64 && gosu --version && gosu nobody true && test "$(gosu nobody id -u)" = 65534
+RUN test "$(apk --print-arch)" = x86_64 && gosu --version && gosu nobody true && test "$(gosu nobody id -u)" = 65534
+
+# Also check a variant that starts without entrypoint root privileges.
+FROM integration AS candidate
+USER postgres

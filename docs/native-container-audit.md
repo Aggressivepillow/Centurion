@@ -1,3 +1,13 @@
+## Lab image refresh after the December audit
+
+Both database targets use the same digest-pinned PostgreSQL 16 Alpine base, apk upgrades and source-verified gosu. CI builds the integration stage for local SQL and browser tests on loopback. The candidate additionally starts as postgres. Use fresh disposable volumes only. Never mount existing Debian data directories.
+
+The dashboard uses Python 3.12 Alpine with hash-locked wheels. Native cffi, cryptography and pydantic-core hashes come from the respective PyPI release JSON for x86_64 musllinux. Keep versions aligned with the main Linux constraints. Rebuild and repeat the offline import check and all scans after a change.
+
+The previous Alpine scan reported setuptools 70.3.0 from a component inventory and 84.2.1 from installed metadata. A matching declaration occurs in pip/_vendor/bom.cdx.json. Treat this as build-tool evidence. The runtime requires neither installers nor a compiler. Keep pip in the builder, strip the base bootstrap tooling, and assert that neither interpreter can import pip, ensurepip or setuptools. Record installed distributions via importlib.metadata and keep the full filesystem and Trivy scans.
+
+Both workflows run on image PRs. Review each image separately. All high and critical findings including those without a listed fix remain blocking. Earlier Debian evidence below is historical.
+
 # Native/container vulnerability audit
 
 Commit 96b2621da5eacabae0fdab9871071bf61498a93a passed the four triggered workflows: application tests, Docker smoke, PostgreSQL integration and cross-platform performance benchmark. PostgreSQL service image pinned to the digest actually pulled in successful integration run 49444194770: postgres:16@sha256:ce81150802644ddfac1db4da9e63be6f2a3818aa6ee98a7a28838aeea65dc37a. Dashboard Python base remains pinned to its previous validated digest.
