@@ -20,6 +20,14 @@ class SessionTests(unittest.TestCase):
         return Session(self.root,self.v,self.c.registry,self.i,confirmed=True,now=self.now,**kw)
     def run_one(self,s,i,transport,**kw):
         return s.run_one(i,'fake',transport=transport,**({'confirmed':True,'billing_confirmed':True,'now':self.now}|kw))
+    def test_local_match_ranking(self):
+        raw=json.dumps({'web':{'results':[{'url':'https://apollo.io/a','title':'Synthetic Person'},
+            {'url':'https://apollo.io/b','description':'Synthetic Person test@example.invalid 5555550100'},
+            {'url':'https://apollo.io/c','title':'Synthetic Person other@example.invalid'}]}}).encode()
+        r=self.run_one(self.session(),self.a,lambda *a:raw)
+        self.assertEqual([c['signals'] for c in r['candidates']],[3,1,0])
+        self.assertNotIn('example.invalid',repr(r));self.assertFalse(r['exposure_verified'])
+
     def test_rank_and_preserve_due(self):
         l=self.c.exposure_ledger(self.v)
         i=l.add(self.v,self.i,self.c.broker('apollo'),'https://apollo.io/known',self.attrs,attested=True,now=self.now)

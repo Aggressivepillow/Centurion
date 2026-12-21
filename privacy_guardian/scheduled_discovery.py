@@ -84,7 +84,7 @@ def _load(root,backend,now):
 def message(status):
     n=status.get('new_candidates') or 0;sites=len(status.get('brokers_with_new') or [])
     return ('Scheduled discovery found '+str(n)+' new unverified candidate link(s) on '+str(sites)+' broker site(s). '
-            'Open Exposure review > Due API searches to look at them. Nothing was recorded or submitted.')
+             +str(status.get('strong_candidates',0))+' matched all three signals. Open Exposure review > Due API searches to look at them. Nothing was recorded or submitted.')
 
 def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezone.utc),sleep=time.sleep,show=None):
     root=Path(root).resolve();started=clock()
@@ -101,7 +101,7 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
             from .discovery_session import Session
             vault=Vault(root/'identity.vault',load_key(root,now=started,backend=backend))
             session=Session(root,vault,Registry(root/'registry.db'),cfg['profile_id'],confirmed=True,limit=cfg['limit'],now=started)
-            new={}
+            new={};strong=0
             try:
                 for index,item in enumerate(session.items()[:cfg['limit']]):
                     if index:sleep(GAP_SECONDS)
@@ -111,9 +111,10 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
                     except Exception:
                         status['failed']+=1;continue
                     count=sum(1 for c in r['candidates'] if c['classification']=='new_unverified_candidate')
+                    strong+=sum(c.get('signals')==3 and c['classification']=='new_unverified_candidate' for c in r['candidates'])
                     if count:new[r['broker_id']]=count
             finally:session.close()
-            status.update(status='ok',new_candidates=sum(new.values()),brokers_with_new=sorted(new))
+            status.update(status='ok',strong_candidates=strong,new_candidates=sum(new.values()),brokers_with_new=sorted(new))
             if status['new_candidates']:
                 if show is None:
                     from .review_notify import show_window as show
