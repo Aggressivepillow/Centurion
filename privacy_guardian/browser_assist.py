@@ -36,8 +36,9 @@ FORM_HOSTS={
     'transunion-privacy':'www.transunion.com',
 }
 
-from .expanded_routes import ASSISTED
-FORM_HOSTS.update({pid:urlsplit(url).hostname for pid,(_,url,_) in ASSISTED.items()})
+from .expanded_routes import ASSISTED, MANUAL_FORMS
+REVIEWED_FORMS = {**ASSISTED, **MANUAL_FORMS}
+FORM_HOSTS.update({pid:urlsplit(url).hostname for pid,(_,url,_) in REVIEWED_FORMS.items()})
 
 # A reviewed public routing selector, never a dynamic or profile-derived query.
 FIXED_QUERY_URLS={'adstra-privacy':'https://privacy.adstradata.com/?multibrand-group=adstra-llc'}
@@ -51,7 +52,7 @@ def reviewed_url(procedure_id,today=None):
     url=p['form']
     if not isinstance(url,str) or len(url)>2048 or not url.isascii() or any(ord(c)<33 or ord(c)==127 for c in url) or '\\' in url:
         raise ValueError('Invalid reviewed destination')
-    if procedure_id in ASSISTED and url!=ASSISTED[procedure_id][1]:raise ValueError('Changed supervised destination')
+    if procedure_id in REVIEWED_FORMS and url!=REVIEWED_FORMS[procedure_id][1]:raise ValueError('Changed supervised destination')
     parsed=urlsplit(url)
     host=FORM_HOSTS.get(procedure_id)
     fixed=FIXED_QUERY_URLS.get(procedure_id)

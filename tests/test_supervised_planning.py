@@ -5,12 +5,25 @@ from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.batch_review import prepare
 from privacy_guardian.auto_send import DESTINATIONS
 from privacy_guardian.vault import Vault,generate_key
-from privacy_guardian.expanded_routes import EMAILS,ASSISTED
+from privacy_guardian.expanded_routes import EMAILS,ASSISTED,MANUAL_FORMS
 
 class Planning(unittest.TestCase):
+    def test_manual_routes(self):
+        from unittest.mock import patch
+        from privacy_guardian.browser_assist import reviewed_url, PROCEDURES
+        from privacy_guardian.playwright_assist import PREFILL
+        self.assertTrue(set(MANUAL_FORMS).isdisjoint(PREFILL))
+        for pid, (_, url, _) in MANUAL_FORMS.items():
+            self.assertEqual(reviewed_url(pid, date(2026,12,21)), url)
+            with self.assertRaises(ValueError):
+                reviewed_url(pid, date(2026,12,20))
+            with patch.dict(PROCEDURES[pid], form=url+'/other'):
+                with self.assertRaises(ValueError):
+                    reviewed_url(pid, date(2026,12,21))
+
     def test_review_ready_and_separate_from_automation(self):
         extra=set(PLANNING_ROUTES)-set(ROUTES)
-        self.assertEqual(len(extra),69)
+        self.assertEqual(len(extra),73)
         self.assertTrue(set(EMAILS).isdisjoint(DESTINATIONS))
         with tempfile.TemporaryDirectory() as t:
             c=DesktopCore(t);v=Vault(c.vaultfile,generate_key())
@@ -21,11 +34,11 @@ class Planning(unittest.TestCase):
                 c.exposure_ledger(v).add(v,i,brokers[domain],'https://'+domain+'/example',attrs,attested=True)
             args=c.root,v,c.registry,c.delivery,c.operations
             rows=prepare(*args,today=date(2026,12,21))['items']
-            self.assertEqual(len(rows),69)
+            self.assertEqual(len(rows),73)
             for row in rows:
                 pid=row['procedure_id'];preview=row['preview']
                 if pid in EMAILS:self.assertEqual(preview['recipient'],EMAILS[pid]['recipient'])
-                else:self.assertEqual(preview['form'],ASSISTED[pid][1])
+                else:self.assertEqual(preview['form'],{**ASSISTED,**MANUAL_FORMS}[pid][1])
             self.assertEqual(prepare(*args,today=date(2027,4,1))['items'],[])
             c.set_paused(True,confirmed=True)
             self.assertEqual(prepare(*args,today=date(2026,12,21))['items'],[])
