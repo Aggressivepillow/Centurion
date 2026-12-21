@@ -154,7 +154,7 @@ class DiscoveryWatch:
         if confirmed is not True:raise ValueError('Explicit search disclosure approval required')
         if registry.path.parent.resolve()!=self.vault.path.parent.resolve():raise ValueError('Registry directory mismatch')
         data=self.get(i)
-        broker=next((b for b in registry.list() if b.id==data['broker_id']),None)
+        broker=registry.find(data['broker_id'])
         if not broker or broker.domain!=data['domain']:raise ValueError('Broker changed; review watch')
         broker.validate()
         return launch_search(self.vault,data['profile_id'],broker,engine,confirmed=True,opener=opener,approved_names=approved_names,approved_addresses=approved_addresses,address_confirmed=address_confirmed)

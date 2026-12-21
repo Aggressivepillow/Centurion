@@ -35,10 +35,11 @@ def load(path=SOURCE):
         records.append(item)
     return obj,records
 
-def import_research(registry,path=SOURCE,extra=SOURCES[1:]):
+def import_research(registry,path=SOURCE,extra=SOURCES[1:],*,coverage=True):
     """Import the primary directory, then each additive source, as unverified research candidates only."""
-    known={(b.name.casefold().replace(' ',''),b.domain.removeprefix('www.')) for b in registry.list()}
-    hosts={b.domain.removeprefix('www.') for b in registry.list()}
+    existing=registry.list()
+    known={(b.name.casefold().replace(' ',''),b.domain.removeprefix('www.')) for b in existing}
+    hosts={b.domain.removeprefix('www.') for b in existing}
     result=None
     for source in (path,*extra):
         meta,records=load(source)
@@ -50,7 +51,7 @@ def import_research(registry,path=SOURCE,extra=SOURCES[1:]):
             if identity in known or (source!=path and identity[1] in hosts): continue
             known.add(identity);hosts.add(identity[1])
             batch.append({'id':b.id,'name':b.name,'domain':b.domain,'category':b.category})
-        added=registry.import_candidates(batch)
+        added=registry.import_candidates(batch) if batch else 0
         summary={'source':meta['source'],'source_url':meta['source_url'],'license':meta['license'],'directory_rows':len(records),'added':added}
         if result is None:
             result={'source':meta['source'],'source_blob_sha':meta['source_blob_sha'],'directory_rows':len(records),'added':added,'sources':[summary]}
@@ -58,6 +59,6 @@ def import_research(registry,path=SOURCE,extra=SOURCES[1:]):
             result['sources'].append(summary)
             result['added']+=added
             result['directory_rows']+=len(records)
-    result['coverage']=registry.coverage()
+    if coverage:result['coverage']=registry.coverage()
     result['mode']='unverified_research_only'
     return result
