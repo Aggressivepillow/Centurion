@@ -86,17 +86,17 @@ Goal: one screen showing what ran, what waits on the owner, and what is due next
 
 6. Windows release validation. PRs #25 and #26 merged at 3f94265. Synthetic validation only.
 7. [Coverage expansion](coverage-expansion.md). Added 481 research entries, 47 individually supervised email choices and 21 supervised form options.
-8. Owner review queue, confirmation handling and follow-up reminders.
-9. Per-profile history graphs, progress and deadlines.
-10. Family consent and individual case reports.
+8. Owner review queue, confirmation handling and follow-up reminders. Merged in PR #28.
+9. Per-profile history graphs, progress and deadlines. Merged in PR #29.
+10. Family consent and individual case reports. Merged in PR #29.
 
 ## Longer-term ideas
 More reviewed email routes and form adapters from the research catalogs, per-jurisdiction letters for more places
 (`laws.py`), friends' profiles (each with recorded consent).
 
-## December 21 review branches
+## December 21 extensions
 
-Phases 26–37 extend the Windows pilot. Check the PR and its CI status before using a feature. Testing is synthetic and no additional external action is authorized by this list.
+Phases 26–37 merged in PRs #55–66 and shipped in build da76ef6b5098, awaiting owner test. Testing is synthetic and no additional external action is authorized by this list.
 
 | Phase | Scope |
 |---|---|

@@ -4,8 +4,11 @@ This repository is set up so that Claude, ChatGPT (Codex), Grok or another assis
 GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md](ROADMAP.md).
 
 ## Current state (update this section when it changes)
-- Through PR #54 merged at 233233219353. Phases 26–37 have separate review branches. See ROADMAP and authorization-audit.md. Remembered Windows unlock requires local confirmation. No new live removal evidence.
-- Reviewed December 20, 2026 against main at 00df35d. All five automation phases merged in PRs #18 and #20–23.
+- Reviewed December 21, 2026 against main at da76ef6b5098. Phases 26–37 merged in PRs #55–66. See ROADMAP.md and
+  authorization-audit.md. CI, desktop and browser builds passed on that commit and it is published as Release
+  build-da76ef6b5098, tested with fictional data only.
+- No roadmap phase is left unbuilt. The next step is owner testing. New work needs an owner decision first.
+- All five automation phases merged in PRs #18 and #20–23. Remembered Windows unlock requires local confirmation.
 - Centurion (previously Overwatch) is the Windows Tk desktop app. The internal package remains privacy_guardian.
   See [one-folder updates](one-folder-updates.md) for the first switch to a Centurion build.
 - Owner testing of the five phases remains unconfirmed. Synthetic checks do not establish real removals.
