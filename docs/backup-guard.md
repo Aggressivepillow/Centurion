@@ -1,0 +1,2 @@
+# Scheduled backup safety
+Retention counts verified sets using the current wrapped key. Changed passphrase generations, unverifiable copies and unrelated folders are preserved and may require manual space management. Each prune checks the latest backup again. Find recovery backup can examine up to twelve recent sets with a passphrase. Verification never activates a recovered copy. Optional operational metadata still requires encrypted storage.

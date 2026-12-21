@@ -62,7 +62,8 @@ def config(root):
     if type(data.get('keep')) is not int or not 1<=data['keep']<=60 or type(data.get('include_operations')) is not bool:raise ValueError('Invalid scheduled backup configuration')
     return data
 
-def recovery_candidate(root,passphrase):
+def recovery_candidate(root,passphrase,*,limit=3):
+    if type(limit) is not int or not 1<=limit<=12:raise ValueError('Invalid recovery search limit')
     # Bound expensive passphrase checks, newest first. Never open the active vault.
     from .backup_set import verify_backup
     cfg=config(root)
@@ -70,13 +71,13 @@ def recovery_candidate(root,passphrase):
     dest=_destination(root,cfg['destination'])
     copies=sorted((p for p in dest.iterdir() if NAME_RE.fullmatch(p.name) and not p.is_symlink()
                    and not getattr(p,'is_junction',lambda:False)() and p.is_dir()),reverse=True)
-    for index,folder in enumerate(copies[:3]):
+    for index,folder in enumerate(copies[:limit]):
         try:
             result=verify_backup(folder,passphrase)
             if result['verified'] and result['manifest_authenticated']:
                 return {'folder':folder.name,'skipped':index,'files':len(result['files'])}
         except Exception:continue
-    raise ValueError('No authenticated backup found among latest three')
+    raise ValueError('No authenticated backup found within the search limit')
 
 def run_once(root,*,backend=None,now=None):
     """Create, verify and prune. Returns a status dict that is also written to the data directory."""
@@ -95,17 +96,34 @@ def run_once(root,*,backend=None,now=None):
             if not verify_backup_with_key(target,key)['manifest_authenticated']:
                 raise ValueError('New copy requires an authenticated manifest before retention')
             ours=sorted((p for p in dest.iterdir() if NAME_RE.fullmatch(p.name) and p.is_dir() and not p.is_symlink() and not getattr(p,'is_junction',lambda:False)()),key=lambda p:p.name)
+            from .backup_set import digest
+            from .controls import require_running
+            wrapped=digest(root/'identity.key')
+            if digest(target/'identity.key')!=wrapped:
+                raise ValueError('Key changed during backup')
+            preserved=0
             pruned=0;kept=1
             for old in reversed(ours):
                 if old.name>=target.name:continue
                 # Delete only backups this feature created and that still verify as backups.
                 try:
-                    if not verify_backup_with_key(old,key)['manifest_authenticated']:continue
-                except Exception:continue
+                    if digest(old/'identity.key')!=wrapped or not verify_backup_with_key(old,key)['manifest_authenticated']:
+                        preserved+=1
+                        continue
+                except Exception:
+                    preserved+=1
+                    continue
                 if kept<cfg['keep']:
                     kept+=1;continue
+                require_running(root)
+                if config(root)!=cfg or digest(root/'identity.key')!=wrapped:
+                    raise ValueError('Backup settings or key changed')
+                if not verify_backup_with_key(target,key)['manifest_authenticated']:
+                    raise ValueError('Latest backup changed')
+                checked_directory(old)
+                require_running(root)
                 shutil.rmtree(old);pruned+=1
-            status.update(status='ok',kept=kept,pruned=pruned,latest=target.name)
+            status.update(status='ok',kept=kept,pruned=pruned,preserved=preserved,latest=target.name)
     except Exception:
         status['status']='unavailable'
     try:_write_json(root/STATUS,status)

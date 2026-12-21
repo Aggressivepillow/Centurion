@@ -28,11 +28,26 @@ class ScheduledBackupTests(unittest.TestCase):
         r=self.run_backup(1)
         self.assertTrue((self.dest/r['latest']).is_dir())
 
+    def test_hold_after_new_copy_prevents_retention(self):
+        from unittest.mock import patch
+        from privacy_guardian import scheduled_backup as sb
+        self.enroll();enable(self.root,self.dest,keep=1,confirmed=True)
+        older=self.run_backup(1)['latest']
+        create=sb.create_backup_with_key
+        def pause(*args,**kwargs):
+            create(*args,**kwargs)
+            self.c.set_paused(True,confirmed=True)
+        with patch.object(sb,'create_backup_with_key',pause):
+            self.assertEqual(self.run_backup(2)['status'],'unavailable')
+        self.assertTrue((self.dest/older).exists())
+
     def test_recovery_fallback(self):
         from privacy_guardian.scheduled_backup import recovery_candidate
         self.enroll();enable(self.root,self.dest,confirmed=True)
         older=self.run_backup(1)['latest'];newer=self.run_backup(2)['latest']
         (self.dest/newer/'manifest.json').write_text('{}')
+        with self.assertRaises(ValueError):recovery_candidate(self.root,self.secret,limit=1)
+        with self.assertRaises(ValueError):recovery_candidate(self.root,self.secret,limit=13)
         result=recovery_candidate(self.root,self.secret)
         self.assertEqual((result['folder'],result['skipped']),(older,1))
         self.assertTrue((self.dest/newer).exists())
