@@ -442,6 +442,8 @@ class App:
         ttk.Label(self.reports,text='Actual tracked records, not synthetic demo data. Operator observations and broker claims are not verified deletion. Unlock to view aggregate counts.',wraplength=930).pack(anchor='w',pady=8)
         bar=ttk.Frame(self.reports);bar.pack(fill='x',pady=6)
         ttk.Button(bar,text='Automation dashboard',command=self.automation_dashboard).pack(side='left',padx=4)
+        from .action_inbox import panel
+        ttk.Button(bar,text='Action inbox',command=lambda:self.with_vault(lambda v:panel(self,v))).pack(side='left',padx=4)
         ttk.Button(bar,text='Refresh report',command=self.refresh_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Profile dashboard',command=self.selected_profile_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Privacy priorities',command=self.show_privacy_priorities).pack(side='left',padx=4)
