@@ -62,6 +62,25 @@ def _read(root,key):
     if not hmac.compare_digest(str(data.get('mac','')),hmac.new(_mac_key(key),body,hashlib.sha256).hexdigest()):raise ValueError('Approval authentication failed')
     return data['approvals']
 
+def waiting(root,now=None):
+    """Unexpired approvals recorded for display, or None if unreadable. Not authenticated and never permission to send."""
+    p=Path(root)/APPROVALS
+    if not p.exists() and not p.is_symlink():return 0
+    try:
+        if p.is_symlink() or p.stat().st_size>65536:return None
+        now=now or datetime.now(timezone.utc)
+        return sum(datetime.fromisoformat(a['expires'])>now for a in json.loads(p.read_text(encoding='utf-8'))['approvals'])
+    except (OSError,ValueError,KeyError,TypeError):return None
+
+def summary(root,is_paused,now=None):
+    """One plain line for the main window about what sends by itself."""
+    n=waiting(root,now)
+    if n is None:text='Automatic emails: status unreadable. Check Automatic email requests on Removal plan.'
+    elif not n:text='Automatic emails: off. You approve every email yourself.'
+    elif is_paused:text=f'Automatic emails: paused, {n} approved.'
+    else:text=f'Automatic emails: {n} approved. The daily scheduled run sends them if you turned it on.'
+    return text+' You submit web forms yourself. Tested with fictional data only.'
+
 def _write(root,key,approvals):
     root=Path(root);body=json.dumps(approvals,sort_keys=True).encode()
     data={'format':'PG-AUTO-SEND-1','approvals':approvals,'mac':hmac.new(_mac_key(key),body,hashlib.sha256).hexdigest()}

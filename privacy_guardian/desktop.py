@@ -56,7 +56,8 @@ class App:
         self.theme_button.pack(side='right')
         from .monitoring import configure
         ttk.Button(header,text='Notifications',command=lambda:configure(self)).pack(side='right',padx=6)
-        ttk.Label(outer,text='Assisted requests only • No automatic live removals • Use synthetic profiles until validated').pack(anchor='w',pady=(0,12))
+        self.mode=tk.StringVar();self.refresh_mode()
+        ttk.Label(outer,textvariable=self.mode).pack(anchor='w',pady=(0,12))
         self.notice=tk.StringVar(value='Loading...')
         ttk.Label(outer,textvariable=self.notice).pack(anchor='w',pady=(0,8))
         nav=ttk.Frame(outer);nav.pack(fill='x',pady=(0,8))
@@ -1827,7 +1828,7 @@ class App:
             self.show_oauth_status(v)
         self.with_vault(run)
     def build_planning(self):
-        ttk.Label(self.planning,text='Select a planned exposure to review a linked email request or open an official form. No unattended submissions.',wraplength=900).pack(anchor='w')
+        ttk.Label(self.planning,text='Select a planned exposure to review a linked email request or open an official form. Forms are never submitted for you. Emails send automatically only after you approve them in Automatic email requests or Standing approval.',wraplength=900).pack(anchor='w')
         bar=ttk.Frame(self.planning);bar.pack(fill='x',pady=8)
         ttk.Button(bar,text='Refresh plan',command=self.refresh_plan).pack(side='left',padx=4)
         ttk.Button(bar,text='Add a listing',command=self.add_listing).pack(side='left',padx=4)
@@ -2094,7 +2095,11 @@ class App:
             self.render_plan(v)
             messagebox.showinfo('Delivery state',result['state']+' — not verified removal.')
         self.with_vault(run)
+    def refresh_mode(self):
+        from .auto_send import summary
+        self.mode.set(summary(self.core.root,self.core.is_paused()))
     def refresh_pause_status(self):
+        self.refresh_mode()
         from .controls import migration_blocked,present,RECOVERY
         if migration_blocked(self.core.root) or present(self.core.root,RECOVERY):self.pause_status.set('Inspection-only or retired/pending migration — resume blocked')
         else:self.pause_status.set('Paused' if self.core.is_paused() else 'New external actions allowed; individual consent still required')
@@ -2250,7 +2255,7 @@ class App:
             typed=simpledialog.askstring('Standing approval','Type SEND AUTOMATICALLY to confirm',parent=self.w)
             if typed!='SEND AUTOMATICALLY':return messagebox.showinfo('Standing approval','Not approved.')
             r=auto_send.grant(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations,store,i,digest,confirmed=True)
-            messagebox.showinfo('Standing approval','Approved until '+r['expires']+'. Register the daily task with deploy/windows/register-auto-send.ps1. Revoke any time from Removal plan.')
+            self.refresh_mode();messagebox.showinfo('Standing approval','Approved until '+r['expires']+'. Register the daily task with deploy/windows/register-auto-send.ps1. Revoke any time from Removal plan.')
         self.with_vault(run)
     def automatic_email_requests(self):
         """Phase 1: review every not-yet-used reviewed email request for one self profile and pre-approve them."""
@@ -2282,7 +2287,7 @@ class App:
                 if typed.get()!='SEND AUTOMATICALLY':return messagebox.showinfo('Automatic email requests','Not approved.',parent=d)
                 try:result=auto_send.grant_initial(self.core.root,v,self.core.delivery,store,pid,{r['procedure_id']:r['digest'] for r in rows},confirmed=True)
                 except ValueError as e:return messagebox.showerror('Automatic email requests',str(e),parent=d)
-                d.destroy()
+                d.destroy();self.refresh_mode()
                 from .one_folder import updater_script,launch_job
                 script=updater_script()
                 if script and messagebox.askyesno('Automatic email requests',str(result['approved'])+' requests approved until '+result['expires'][:10]+'. Turn on the daily automatic run now? A window opens to register it; the optional local review key must be enrolled (Maintenance).'):
@@ -2415,7 +2420,7 @@ class App:
         if not messagebox.askyesno('Standing approvals','Revoke all standing approvals for automatic sending?'):return
         def run(v):
             from . import auto_send
-            auto_send.revoke(self.core.root,v,confirmed=True);messagebox.showinfo('Standing approvals','All standing approvals revoked.')
+            auto_send.revoke(self.core.root,v,confirmed=True);self.refresh_mode();messagebox.showinfo('Standing approvals','All standing approvals revoked.')
         self.with_vault(run)
     def refresh_plan(self):
         self.with_vault(self.render_plan)
@@ -3234,7 +3239,7 @@ class App:
     def refresh_due(self):
         due=self.core.due()
         outbound=self.core.outbound_due()
-        self.overview.update(due,outbound)
+        self.overview.update(due,outbound);self.refresh_mode()
         self.notice.set(('EXTERNAL ACTIONS PAUSED • ' if self.core.is_paused() else '')+f'{len(due)} manual follow-up(s) • {len(outbound)} email review(s) due • {len(self.records)} research candidates')
         signature=tuple((x['procedure_id'],x['due']) for x in due)+tuple((x['id'],x['state'],x['next_review']) for x in outbound)
         from datetime import date
