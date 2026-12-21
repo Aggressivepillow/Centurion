@@ -1,6 +1,6 @@
 # Supervised planning
 
-Batch review prepares 50 supervised email routes and 38 additional form routes from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://www.clay.com/privacy), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The three scheduled recipients, automated probe list and one-click forms remain unchanged.
+Batch review prepares 50 supervised email routes and 39 additional form routes from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://www.clay.com/privacy), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The three scheduled recipients, automated probe list and one-click forms remain unchanged.
 
 ## Manual forms reviewed December 21, 2026
 
@@ -30,7 +30,8 @@ Each official page was opened in a normal browser and its wording read. Nothing 
 - [Pipl](https://pipl.com/personal-information-removal-request) offers deletion or disclosure. Choose Deletion.
 - [Wiland](https://wiland.com/privacy-choices/) has separate opt-out and deletion links for marketing data.
 - [Melissa](https://apps.melissa.com/user/consumerprivacy.aspx) emails a one-time code. Rights depend on the state.
+- [Whitepages](https://www.whitepages.com/suppression-requests) removes one listing at a time. It starts with the URL of your profile and has five steps. Only the first step was inspected. Independent guides report a phone verification step, which you complete yourself.
 
-NumLookup was not added because its opt-out page stopped at a human check. Spokeo refused the page with HTTP 403. Whitepages and BeenVerified were not opened. They stay research leads.
+NumLookup and BeenVerified were not added because their opt-out pages stopped at a human check. Spokeo refused the page with HTTP 403. They have no manual route here.
 
-Only an exact listing domain selects a route. All nineteen manual forms use manual input, verification and submission. No recurring search, prefill or email authorization is added.
+Only an exact listing domain selects a route. All twenty manual forms use manual input, verification and submission. No recurring search, prefill or email authorization is added.

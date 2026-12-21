@@ -123,8 +123,8 @@ class WorkbenchTests(unittest.TestCase):
         from privacy_guardian.planning import ROUTES
         seen=[]
         self.assertTrue(w.group_search(*self.args,['whitepages','family-tree-now'],confirmed=True,today=self.today,include_research=True,opener=lambda u:seen.append(u) or True))
-        self.assertNotIn('whitepages.com',ROUTES)
-        r=w.record_candidate(*self.args,'whitepages','https://whitepages.com/fictional','Synthetic Subject private@example.invalid 555-555-0100',confirmed=True,today=self.today,include_research=True)
+        self.assertNotIn('familytreenow.com',ROUTES)
+        r=w.record_candidate(*self.args,'family-tree-now','https://familytreenow.com/fictional','Synthetic Subject private@example.invalid 555-555-0100',confirmed=True,today=self.today,include_research=True)
         self.assertIsNotNone(r['id'])
         self.assertEqual(self.c.removal_plan(self.v)[0]['recommended_action'],'research_procedure')
         self.assertEqual(self.c.delivery.list(),[])

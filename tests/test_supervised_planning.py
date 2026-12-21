@@ -17,7 +17,7 @@ class Planning(unittest.TestCase):
         self.assertEqual(PLANNING_ROUTES['getcontact.com'], ('form','getcontact-visibility'))
         self.assertEqual(PLANNING_ROUTES['publicinfoservices.com'], ('form','publicinfoservices-deletion'))
         self.assertNotIn('privacy.leadiq.com', PLANNING_ROUTES)
-        for domain, pid in (('rocketreach.co','rocketreach-removal'), ('swordfish.ai','swordfish-removal'),
+        for domain, pid in (('whitepages.com','whitepages-suppression'), ('rocketreach.co','rocketreach-removal'), ('swordfish.ai','swordfish-removal'),
                             ('salesintel.io','salesintel-optout'), ('coresignal.com','coresignal-privacy'),
                             ('hireez.com','hireez-sale-optout'), ('socialcatfish.com','socialcatfish-optout'),
                             ('spydialer.com','spydialer-optout'), ('searchbug.com','searchbug-optout'),
@@ -35,7 +35,7 @@ class Planning(unittest.TestCase):
 
     def test_review_ready_and_separate_from_automation(self):
         extra=set(PLANNING_ROUTES)-set(ROUTES)
-        self.assertEqual(len(extra),88)
+        self.assertEqual(len(extra),89)
         self.assertTrue(set(EMAILS).isdisjoint(DESTINATIONS))
         with tempfile.TemporaryDirectory() as t:
             c=DesktopCore(t);v=Vault(c.vaultfile,generate_key())
@@ -46,7 +46,7 @@ class Planning(unittest.TestCase):
                 c.exposure_ledger(v).add(v,i,brokers[domain],'https://'+domain+'/example',attrs,attested=True)
             args=c.root,v,c.registry,c.delivery,c.operations
             rows=prepare(*args,today=date(2026,12,21))['items']
-            self.assertEqual(len(rows),88)
+            self.assertEqual(len(rows),89)
             for row in rows:
                 pid=row['procedure_id'];preview=row['preview']
                 if pid in EMAILS:self.assertEqual(preview['recipient'],EMAILS[pid]['recipient'])
