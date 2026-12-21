@@ -2364,6 +2364,12 @@ class App:
         ttk.Button(servicebar,text='Run authorized review',command=self.run_service_review).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Scheduled backups',command=self.configure_scheduled_backup).pack(side='left',padx=4)
         ttk.Button(servicebar,text='Check for updates',command=self.check_for_updates).pack(side='left',padx=4)
+        from .update_watch import Watch
+        self.update_watch=Watch(self.core.root)
+        self.update_note=tk.StringVar(value='Automatic release checks off')
+        ttk.Button(servicebar,text='Find recovery backup',command=self.find_backup).pack(side='left',padx=4)
+        ttk.Button(servicebar,text='Toggle daily update checks',command=self.toggle_updates).pack(side='left',padx=4)
+        ttk.Label(self.maintenance,textvariable=self.update_note).pack(anchor='w')
         auditbar=ttk.Frame(self.maintenance);auditbar.pack(fill='x',pady=4)
         ttk.Button(auditbar,text='Authenticate local databases',command=self.authenticate_databases).pack(side='left',padx=4)
         ttk.Button(auditbar,text='Scheduled run history',command=self.show_run_history).pack(side='left',padx=4)
@@ -2435,6 +2441,22 @@ class App:
             if not path.exists():return messagebox.showinfo('Review runs','No scheduled execution history.')
             self.health_text.set('Local run history (30-day retention):\n'+json.dumps({'runs':Runs(self.core.root).summary(),'latest_snapshot':publication_status(self.core.root)},indent=2)+'\nNo indication of successful external removal.')
         except Exception:messagebox.showerror('Review runs','Run history unavailable.')
+    def find_backup(self):
+        from .scheduled_backup import recovery_candidate
+        secret=self.ask_secret('Check up to three recent scheduled backups with the backup passphrase')
+        if secret is None:return
+        try:r=recovery_candidate(self.core.root,secret)
+        except Exception:return messagebox.showerror('Recovery','No authenticated copy found. Check your backup folder and passphrase.')
+        self.health_text.set('Verified '+r['folder']+' ('+str(r['files'])+' files). Newer copies that did not verify: '+str(r['skipped'])+'. No restore performed.')
+    def toggle_updates(self):
+        watch=self.update_watch
+        if not watch.enabled and not messagebox.askyesno('Release checks','Check GitHub now and every 24 hours while this app is open? GitHub receives network metadata. No vault information, downloads or installation.'):return
+        watch.toggle(confirmed=True)
+        self.update_note.set('Daily checks enabled for this session' if watch.enabled else 'Automatic release checks off')
+        self.poll_updates()
+    def poll_updates(self):
+        status=self.update_watch.poll()
+        if status:self.update_note.set('Daily checks on - '+status)
     def check_for_updates(self):
         from .one_folder import updater_script,launch_update
         script=updater_script()
@@ -3079,7 +3101,7 @@ class App:
         if signature and signature!=self.due_signature:self.w.bell()
         self.due_signature=signature
     def poll(self):
-        try:self.refresh_due()
+        try:self.refresh_due();self.poll_updates()
         finally:self._poll_id=self.w.after(60000,self.poll)
 
 def main():
