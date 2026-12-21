@@ -9,4 +9,7 @@ Batch review prepares 50 supervised email routes and 19 additional form routes f
 - [Wiza](https://wiza.co/optout-directory) covers the public directory listing only.
 - [Lead411](https://www.lead411.com/your-privacy-choices/) handles personal information requests. Its advertising choices are separate.
 
-Only an exact listing domain selects a route. All four use manual input, verification and submission. No recurring search, prefill or email authorization is added.
+- [LeadIQ](https://privacy.leadiq.com/request-removal) provides its personal data removal form on a separate privacy subdomain.
+- [UpLead](https://www.uplead.com/opt-out/) offers multiple request types. Choose Delete my Information and complete the [provider verification](https://support.uplead.com/en/articles/10836637-data-removal-requests-handled-correctly) yourself.
+
+Only an exact listing domain selects a route. All six use manual input, verification and submission. No recurring search, prefill or email authorization is added.

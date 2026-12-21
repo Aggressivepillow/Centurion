@@ -89,6 +89,8 @@ ASSISTED={
 
 # These forms require owner input, including the choice of professional address.
 MANUAL_FORMS = {
+    'leadiq-removal': ('LeadIQ', 'https://privacy.leadiq.com/request-removal', 'personal data removal'),
+    'uplead-deletion': ('UpLead', 'https://www.uplead.com/opt-out/', 'delete my information'),
     'hunter-claim': ('Hunter', 'https://hunter.io/claim', 'professional email removal'),
     'contactout-removal': ('ContactOut', 'https://contactout.com/optout', 'business profile removal'),
     'wiza-directory': ('Wiza', 'https://wiza.co/optout-directory', 'public directory removal'),
@@ -108,7 +110,7 @@ def supervised_routes():
             routes[domain]=('email',pid)
     for pid,(_,url,_) in {**ASSISTED, **MANUAL_FORMS}.items():
         domain=urlsplit(url).hostname.removeprefix('www.')
-        domain={'optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com'}.get(domain,domain)
+        domain={'privacy.leadiq.com':'leadiq.com','optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com'}.get(domain,domain)
         if pid not in ('syncme-remove-info','zoominfo-assisted'):
             routes[domain]=('form',pid)
     return routes
