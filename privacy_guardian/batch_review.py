@@ -20,6 +20,20 @@ from .outbound import PROCEDURES as EMAILS
 READY=('review_email_request','review_official_form')
 EMAIL_FIELDS=('legal_name','one selected profile email')
 
+PRIORITIES = ('Returned', 'Sensitive', 'Public listing', 'High priority', 'Standard', 'Verify identity')
+
+def priority(data, broker):
+    if data.get('confidence') != 'high_confidence':
+        return 'Verify identity'
+    if data.get('state') == 'observed_recurrence':
+        return 'Returned'
+    if broker and broker.category == 'risk_data':
+        return 'Sensitive'
+    if broker and broker.category == 'people_search':
+        return 'Public listing'
+    return 'High priority' if broker and broker.priority == 'high' else 'Standard'
+
+
 def _fingerprint(row,data):
     raw=json.dumps({'row':row,'evidence':data},sort_keys=True,separators=(',',':'),default=str).encode()
     return hashlib.sha256(raw).hexdigest()
@@ -54,8 +68,8 @@ def prepare(root,vault,registry,delivery,operations,*,today=None):
         items.append({'exposure_id':row['exposure_id'],'broker_id':row['broker_id'],
                       'broker':broker.name if broker else row['broker_id'],'procedure_id':row['procedure_id'],
                       'method':row['method'],'action':row['recommended_action'],'preview':preview,
-                      'fingerprint':_fingerprint(row,data)})
-    items.sort(key=lambda i:(i['method']!='email',i['broker'].casefold(),i['exposure_id']))
+                      'priority':priority(data,broker),'fingerprint':_fingerprint(row,data)})
+    items.sort(key=lambda i:(PRIORITIES.index(i['priority']),i['method']!='email',i['broker'].casefold(),i['exposure_id']))
     return {'status':'ready' if items else 'nothing_ready','items':items,'held':held}
 
 def still_current(root,vault,registry,delivery,operations,item,*,today=None):
