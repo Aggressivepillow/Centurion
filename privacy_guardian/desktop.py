@@ -438,6 +438,19 @@ class App:
             from .service_cases import ServiceCases
             ServiceCases(self.core.root,v).guide(i,confirmed=True)
         self.with_vault(run)
+    def monthly_report(self):
+        from .monthly_summary import export
+        profile=self.selected(self.pt)
+        if not profile:return messagebox.showinfo('Monthly report','Select a self profile in Identity vault.')
+        if not messagebox.askyesno('Monthly report','Save local activity counts outside the vault and repository? Keep this report private.'):return
+        path=filedialog.asksaveasfilename(parent=self.w,defaultextension='.html',filetypes=[('Monthly report','*.html')])
+        if path:
+            def save(v):
+                try:export(self.core,v,profile,path,confirmed=True)
+                except Exception:return messagebox.showerror('Monthly report','Use a current self profile and a new file outside the vault.')
+                messagebox.showinfo('Monthly report','Saved a printable HTML report.')
+            self.with_vault(save)
+
     def build_reports(self):
         ttk.Label(self.reports,text='Local operational report',font=('Segoe UI',16,'bold')).pack(anchor='w')
         ttk.Label(self.reports,text='Actual tracked records, not synthetic demo data. Operator observations and broker claims are not verified deletion. Unlock to view aggregate counts.',wraplength=930).pack(anchor='w',pady=8)
@@ -451,6 +464,7 @@ class App:
         ttk.Button(bar,text='Exposure timeline',command=self.exposure_timeline).pack(side='left',padx=4)
         ttk.Button(bar,text='Export aggregate JSON',command=self.export_report).pack(side='left',padx=4)
         ttk.Button(bar,text='Clear report',command=self.clear_report).pack(side='left',padx=4)
+        ttk.Button(self.reports,text='Export monthly progress',command=self.monthly_report).pack(anchor='w')
         self.report_summary=tk.StringVar(value='Locked — report not loaded.')
         ttk.Label(self.reports,textvariable=self.report_summary,wraplength=930).pack(anchor='w',pady=8)
         self.report_tree=self.tree(self.reports,[('Category',220),('Metric',510),('Count',100)])
