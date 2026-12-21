@@ -150,6 +150,21 @@ jobs:
           Copy-Item -Recurse (Join-Path $ow "versions/$env:ID") $fake
           [IO.File]::WriteAllText((Join-Path $ow 'previous.txt'), "000000000000`r`n", [Text.Encoding]::ASCII)
           if ((Run @('-Action','Rollback','-Yes')) -eq 0) { throw 'Mismatched previous build was accepted' }
+          # Give the second copy a consistent synthetic identity. Exercise both pointer swaps.
+          $record = Get-Content "$fake/release.json" -Raw | ConvertFrom-Json
+          $originalCommit = $record.source_commit
+          $record.id = '000000000000'
+          $record.source_commit = '0' * 40
+          $manifest = "$fake/app/package-manifest.json"
+          (Get-Content $manifest -Raw).Replace($originalCommit, $record.source_commit) | Set-Content $manifest -Encoding utf8NoBOM
+          $record.manifest_sha256 = (Get-FileHash $manifest -Algorithm SHA256).Hash.ToLowerInvariant()
+          $record | ConvertTo-Json | Set-Content "$fake/release.json" -Encoding utf8NoBOM
+          foreach ($expected in @($record.id, $env:ID)) {
+            $prior = (Get-Content "$ow/current.txt" -Raw).Trim()
+            if ((Run @('-Action','Rollback','-Yes')) -ne 0) { throw 'Valid rollback failed' }
+            if ((Get-Content "$ow/current.txt" -Raw).Trim() -cne $expected -or
+                (Get-Content "$ow/previous.txt" -Raw).Trim() -cne $prior) { throw 'Rollback pointers incorrect' }
+          }
           Remove-Item -Recurse -Force $fake; Remove-Item (Join-Path $ow 'previous.txt')
           # Scheduled job: register, inspect, run once unattended, remove. Runs the build named in current.txt.
           if ((Run @('-Action','Schedule','-Job','AutoSend','-Yes')) -ne 0) { throw 'Schedule failed' }
