@@ -87,6 +87,15 @@ ASSISTED={
 }
 
 
+# These forms require owner input, including the choice of professional address.
+MANUAL_FORMS = {
+    'hunter-claim': ('Hunter', 'https://hunter.io/claim', 'professional email removal'),
+    'contactout-removal': ('ContactOut', 'https://contactout.com/optout', 'business profile removal'),
+    'wiza-directory': ('Wiza', 'https://wiza.co/optout-directory', 'public directory removal'),
+    'lead411-privacy': ('Lead411', 'https://www.lead411.com/your-privacy-choices/', 'personal information rights request'),
+}
+
+
 # The supervised planner can prepare a request. It does not authorize a probe,
 # a recurring search or a scheduled send. Only catalog data supplies addresses.
 def supervised_routes():
@@ -97,7 +106,7 @@ def supervised_routes():
         host=urlsplit(p['source']).hostname or ''
         if host==domain or host.endswith('.'+domain):
             routes[domain]=('email',pid)
-    for pid,(_,url,_) in ASSISTED.items():
+    for pid,(_,url,_) in {**ASSISTED, **MANUAL_FORMS}.items():
         domain=urlsplit(url).hostname.removeprefix('www.')
         domain={'optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com'}.get(domain,domain)
         if pid not in ('syncme-remove-info','zoominfo-assisted'):
