@@ -69,7 +69,16 @@ def _last(delivery):
     with delivery.connect() as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='listing_rechecks'").fetchone():return {}
         rows=db.execute('SELECT exposure_id,checked,result,http_status FROM listing_rechecks WHERE id IN (SELECT max(id) FROM listing_rechecks GROUP BY exposure_id)')
-        return {r['exposure_id']:dict(r) for r in rows}
+        latest = {r['exposure_id']:dict(r) for r in rows}
+        signals = db.execute("""SELECT exposure_id, checked, result FROM listing_rechecks
+            WHERE id IN (SELECT max(id) FROM listing_rechecks
+            WHERE result IN ('still_gone','may_be_back') GROUP BY exposure_id)""")
+        for row in signals:
+            entry = latest.get(row['exposure_id'])
+            if entry:
+                entry['signal'] = row['result']
+                entry['signal_at'] = row['checked']
+        return latest
 
 def _request(i,broker,profile_id,emails,forms):
     """The request made for this listing, as (kind, procedure_id, request_id or None, state, updated), or None."""
@@ -109,6 +118,8 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
             # A later conclusive observation supersedes this hint without changing its audit trail or due date.
             if data['updated']>prior['checked']:hint='reviewed'
         out.append({'exposure_id':row['id'],'broker':broker.name,'kind':req[0],'procedure_id':req[1],'request_id':req[2],'request_state':req[3],
+                    'previously_missing':bool(prior and prior.get('signal')=='still_gone'
+                                              and data['updated']<=prior['signal_at']),
                     'was_absent':row['state']=='operator_observed_absent',
                     'last_checked':prior['checked'] if prior else None,'last_result':hint,
                     'due':base<=stamp(now-INTERVAL)})
@@ -120,7 +131,7 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
         item['verify_due']=bool(review and review['is_due'])
     return sorted(out,key=lambda r:(not r['verify_due'],r['last_result']!='may_be_back',r['broker']))
 
-def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=None):
+def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=None,scheduled=False):
     from .controls import require_running
     from .desktop_core import DesktopCore
     from .listing_probe import probe
@@ -133,13 +144,15 @@ def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=N
     for n,item in enumerate(due[:MAX_PER_RUN]):
         if n:sleep(GAP_SECONDS)
         require_running(root)
+        if scheduled and not enabled(root,vault):
+            raise ValueError('Recheck consent changed')
         if item['kind']=='form' and len(vault.list_profiles())!=1:continue
         try:r=probe(root,vault,core.registry,core.delivery,item['exposure_id'],confirmed=True,transport=transport,today=today)
         except ValueError:r={'classification':'error','http_status':None}
         hint=HINTS.get(r['classification'],'unknown')
         with core.delivery.connect() as db:
             db.execute('INSERT INTO listing_rechecks(exposure_id,checked,result,http_status) VALUES (?,?,?,?)',(item['exposure_id'],stamp(now),hint,r.get('http_status')))
-        if hint=='may_be_back' and (item['was_absent'] or item['last_result']=='still_gone'):
+        if hint=='may_be_back' and (item['previously_missing'] or (item['was_absent'] and item['last_result']!='may_be_back')):
             result['possible_returns']+=1
         result['checked']+=1;result[hint]+=1
     return result
@@ -169,7 +182,7 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
             vault=Vault(root/'identity.vault',load(root,now=now,backend=backend))
             if not enabled(root,vault):status['status']='not_enabled'
             else:
-                status.update(run_with_vault(root,vault,transport=transport,now=now,sleep=sleep),status='ok')
+                status.update(run_with_vault(root,vault,transport=transport,now=now,sleep=sleep,scheduled=True),status='ok')
                 from .monitoring import settings
                 if status['may_be_back'] and settings(root)['recheck']:
                     if show is None:
