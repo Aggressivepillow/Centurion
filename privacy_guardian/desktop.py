@@ -2176,11 +2176,21 @@ class App:
             sb.enable(self.core.root,folder,keep=keep,include_operations=ops,confirmed=True)
             messagebox.showinfo('Scheduled backups','Turned on. Register the daily task with deploy/windows/register-scheduled-backup.ps1. Status is written to scheduled-backup-status.json.')
         except Exception:messagebox.showerror('Scheduled backups','Folder rejected. Choose an existing folder outside the data directory.')
+    def discovery_task(self,action):
+        from .one_folder import updater_script,launch_job
+        script=updater_script()
+        if script is None:
+            return messagebox.showinfo('Discovery','Manage PrivacyGuardian-ScheduledDiscovery in the Windows release or use the registration script.')
+        if messagebox.askyesno('Daily discovery',action+' the Windows daily discovery task? Registration requires separate confirmation.'):
+            try:launch_job(script,action,'Discovery')
+            except Exception:messagebox.showerror('Discovery','Task launcher unavailable. Check Task Scheduler.')
+
     def configure_scheduled_discovery(self):
         from . import scheduled_discovery as sd
         if (self.core.root/sd.NAME).exists():
             if messagebox.askyesno('Scheduled discovery','Scheduled discovery is enrolled. Revoke it now? The stored API key is deleted. Also unregister the PrivacyGuardian-ScheduledDiscovery task.'):
-                sd.revoke(self.core.root,confirmed=True);messagebox.showinfo('Scheduled discovery','Revoked.')
+                sd.revoke(self.core.root,confirmed=True);self.discovery_task('Unschedule')
+            else:self.discovery_task('Schedule')
             return
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Scheduled discovery','Select your own active self profile in Identity vault first.')
@@ -2191,7 +2201,7 @@ class App:
         if not key:return
         def run(v):
             sd.enroll(self.core.root,v,profile,key,limit=limit,confirmed=True,billing_confirmed=True)
-            messagebox.showinfo('Scheduled discovery','Enrolled for 30 days. Register the daily task with deploy/windows/register-scheduled-discovery.ps1.')
+            self.discovery_task('Schedule')
         self.with_vault(run)
     def grant_standing_approval(self):
         i=self.selected(self.plan_tree)

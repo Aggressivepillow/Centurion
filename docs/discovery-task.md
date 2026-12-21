@@ -1,0 +1,2 @@
+# Scheduled discovery
+Select a self profile and enroll from Exposure review. The installed Windows release offers a daily 13:15 local task that follows the active version. Type REGISTER only after enabling the separate OS review key and checking the provider spending cap. The existing Brave API receives your name and due broker domains. No new paid service is required. One to five searches run per invocation. Revoking the enrollment interrupts the next request. Reopen Scheduled discovery to revoke or manage the task. Results are unverified counts only.
