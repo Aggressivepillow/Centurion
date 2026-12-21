@@ -93,6 +93,9 @@ class LetterLawDialogTests(unittest.TestCase):
             root=tk.Tk()
         except Exception:
             self.skipTest('No Tk display')
+        # Collect Tk variables on the UI thread before the next threaded API test.
+        import gc
+        self.addCleanup(gc.collect)
         self.addCleanup(root.destroy)
         from unittest import mock
         from privacy_guardian import desktop
