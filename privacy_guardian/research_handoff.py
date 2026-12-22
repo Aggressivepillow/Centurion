@@ -32,7 +32,7 @@ LEADS={
     "form":"https://www.peoplelooker.com/svc/optout/search/optouts",
     "source":"https://databrokerfiles.com/peoplelooker-opt-out",
     "secondary":"https://footprintfacts.com/brokers/peoplelooker",
-    "note":"Independent November 29 and December 13, 2026 browser reviews corroborate a free single-record opt-out with email confirmation. Direct retrieval failed December 15. Confirm the current official scope, record and verification; additional records and property listings may need separate review. Do not infer completion for affiliated brands. No automated submission.",
+    "note":"Independent November 29 and December 13, 2026 browser reviews corroborate a free single-record opt-out with email confirmation. Direct retrieval failed December 15. Confirm the current official scope, record and verification; additional records and property listings may need separate review. Do not infer completion for affiliated brands. No automated submission. Its own privacy page, read December 21, accepts requests by email, see docs/auto-send.md.",
     "research_date":"2026-12-15",
     "evidence_level":"secondary_corroborated",
     "official_policy_access":"unavailable",
@@ -116,7 +116,7 @@ LEADS={
     'form':'https://www.beenverified.com/svc/optout/search/comprehensive_optouts',
     'source':'https://databrokertracker.com/opt-out/beenverified/',
     'secondary':'https://erase-yourself.com/guides/how-to-remove-yourself-from-beenverified/',
-    'note':'Independent guidance identifies several historical or alternative opt-out paths. Current authoritative destination, scope, eligibility and verification remain unresolved; verify through the provider before entering data.'},
+    'note':'Independent guidance identifies several historical or alternative opt-out paths. Current authoritative destination, scope, eligibility and verification remain unresolved; verify through the provider before entering data. Its own privacy page, read December 21, accepts requests by email, see docs/auto-send.md.'},
 }
 RESEARCH_DATE=date(2026,12,13)
 

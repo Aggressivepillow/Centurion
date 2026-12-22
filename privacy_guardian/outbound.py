@@ -43,7 +43,7 @@ PROCEDURES={
   'sender_domain':'zoominfo.com',
  }
 }
-from .expanded_routes import EMAILS as EXPANDED_EMAILS
+from .expanded_routes import EMAILS as EXPANDED_EMAILS,PEOPLE_SEARCH
 PROCEDURES.update(EXPANDED_EMAILS)
 HOSTS={'gmail':'smtp.gmail.com','outlook':'smtp.office365.com'}
 
@@ -61,6 +61,15 @@ def address(value):
     return value
 
 _STORED=object()
+_STATES=frozenset('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split())
+
+def city_state(attrs):
+    """City and state from the first saved address, or '' when they are not clear. Never the street or postal code."""
+    import re
+    value=attrs.get('addresses') or ''
+    if isinstance(value,list):value=value[0] if value else ''
+    m=re.fullmatch(r"[^,]+(?:,[^,]+)*,\s*([A-Za-z][A-Za-z .'-]{0,60}),\s*([A-Za-z]{2})(?:\s+\d{5}(?:-\d{4})?)?(?:,\s*(?:USA|US|United States))?",value.strip()) if isinstance(value,str) and len(value)<=500 else None
+    return m[1].strip()+', '+m[2].upper() if m and m[2].upper() in _STATES else ''
 
 def letter_jurisdiction(root,profile_id):
     """The reviewed jurisdiction chosen for a profile's letters, or None for the generic letter."""
@@ -95,7 +104,9 @@ def build_request(vault,profile_id,procedure_id,sender,*,email_index=0,today=Non
         request=f'Please process the following request for my own information at {p["target"]}, where applicable: {p["scope"]}.'
     if law:request+='\n\n'+law['paragraph']+'\n\n'
     else:request+=' '
-    msg.set_content(f"""Hello,\n\n{request}Please let me know your process and any lawful limitations. If you need to verify my identity, please provide your official verification procedure.\n\nName: {name}\nAssociated email: {subject_email}\n\nPlease confirm the scope and outcome of the request. Thank you.\n""")
+    place=city_state(attrs) if procedure_id in PEOPLE_SEARCH else ''
+    if place:place='\nCity and state: '+place
+    msg.set_content(f"""Hello,\n\n{request}Please let me know your process and any lawful limitations. If you need to verify my identity, please provide your official verification procedure.\n\nName: {name}\nAssociated email: {subject_email}{place}\n\nPlease confirm the scope and outcome of the request. Thank you.\n""")
     return msg
 
 class DeliveryLedger:

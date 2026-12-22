@@ -94,7 +94,7 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
         add('approve',title,'done',_count(len(pending),'email')+' approved. Unsent approvals start to expire on '+first+'.'+(' '+str(ready)+' more can be approved.' if ready else ''),'Review emails' if ready else '')
     elif not ids or saved is None:add('approve',title,'blocked','You read every exact email before approving. Finish the steps above first.','Review emails')
     elif ready is None:add('approve',title,'check','The emails could not be prepared. Check your profile details.','Review emails')
-    elif ready:add('approve',title,'todo',_count(ready,'email')+' ready for you to read and approve.','Review emails')
+    elif ready:add('approve',title,'todo',_count(ready,'email')+' ready to read. Include or skip each one.','Review emails')
     else:add('approve',title,'done','Nothing left to approve. Every available email already has a request.','')
     task=task or task_state();last=_status(root,auto_send.STATUS);note=''
     if last and last.get('status') in ('ok','unavailable'):

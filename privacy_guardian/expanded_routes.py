@@ -61,6 +61,26 @@ for recipient,source,scope in CHANNELS:
     pid='privacy-'+domain.replace('.','-')
     EMAILS[pid]=dict(recipient=recipient,source=source,reviewed=REVIEWED,scope=scope,target=domain,sender_domain=domain)
 
+# People-search sites whose own pages accept privacy requests by email, read December 21, 2026.
+# Letters to these also give the city and state, because a name and email rarely identify a listing.
+PEOPLE_SEARCH_CHANNELS=(
+    ('privacy@beenverified.com', 'https://www.beenverified.com/faq/privacy/', 'deletion of my personal information and opt out of its sale and sharing'),
+    ('privacy@peoplelooker.com', 'https://www.peoplelooker.com/privacy-policy/', 'deletion of my personal information and opt out of its sale and sharing'),
+    ('privacy@ownerly.com', 'https://www.ownerly.com/privacy/', 'deletion of my personal information and opt out of its sale and sharing'),
+    ('privacy@infotracer.com', 'https://infotracer.com/do-not-sell-share-my-personal-information/', 'removal of my records from search results and opt out of sale and sharing'),
+    ('privacy@recordsfinder.com', 'https://recordsfinder.com/do-not-sell-share-my-personal-information/', 'removal of my records from search results and opt out of sale and sharing'),
+    ('privacy@staterecords.org', 'https://staterecords.org/do-not-sell-share-my-personal-information', 'removal of my records from search results and opt out of sale and sharing'),
+    ('privacy@courtcasefinder.com', 'https://courtcasefinder.com/do-not-sell-share-my-personal-information', 'removal of my records from search results and opt out of sale and sharing'),
+    ('privacy@searchquarry.com', 'https://www.searchquarry.com/privacy-choices/', 'deletion of my personal information and opt out of its sale and sharing'),
+    ('privacy@pipl.com', 'https://pipl.com/privacy-center', 'deletion of my personal information and opt out of its sale and sharing'),
+)
+PEOPLE_SEARCH=set()
+for recipient,source,scope in PEOPLE_SEARCH_CHANNELS:
+    domain=recipient.split('@')[1]
+    pid='privacy-'+domain.replace('.','-')
+    PEOPLE_SEARCH.add(pid)
+    EMAILS[pid]=dict(recipient=recipient,source=source,reviewed='2026-12-21',scope=scope,target=domain,sender_domain=domain)
+
 # Fixed, first-party forms. The owner must review and submit each one.
 ASSISTED={
     'freepeoplesearch-assisted': ('FreePeopleSearch', 'https://freepeoplesearch.com/remove-info/', 'listing suppression'),
@@ -135,6 +155,7 @@ def supervised_routes():
     for pid,(_,url,_) in {**ASSISTED, **MANUAL_FORMS}.items():
         domain=urlsplit(url).hostname.removeprefix('www.')
         domain={'privacy.leadiq.com':'leadiq.com','optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com','apps.melissa.com':'melissa.com'}.get(domain,domain)
-        if pid not in ('syncme-remove-info','zoominfo-assisted'):
+        # An email route the owner can pre-approve comes before the same site's manual form.
+        if pid not in ('syncme-remove-info','zoominfo-assisted') and routes.get(domain,('',''))[1] not in PEOPLE_SEARCH:
             routes[domain]=('form',pid)
     return routes

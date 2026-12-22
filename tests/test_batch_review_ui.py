@@ -111,5 +111,31 @@ class BatchReviewUiTests(unittest.TestCase):
             self.assertIn('1 approved' if expected else 'Automatic emails: off',self.app.mode.get())
         self.assertEqual(self.sent,[]);self.assertEqual(self.errors,[])
 
+    def test_each_automatic_email_is_included_separately(self):
+        from privacy_guardian import auto_send
+        from privacy_guardian.oauth_store import OAuthStore
+        from privacy_guardian.google_oauth import SCOPES,TOKEN
+        v=self.core.unlock_vault(self.secret)
+        OAuthStore(self.core.root,v).write('gmail',{'mailbox':'mail@example.invalid','credentials':{'scopes':SCOPES,'token_uri':TOKEN,'token':'t'}})
+        self.answers.append(False)
+        def drive(d):
+            tree=[w for w in walk(d) if isinstance(w,ttk.Treeview)][0];box=[w for w in walk(d) if isinstance(w,tk.Text)][0]
+            entry=[w for w in walk(d) if isinstance(w,ttk.Entry)][0];entry.insert(0,'SEND AUTOMATICALLY')
+            self.assertEqual(len(tree.get_children()),25)
+            self.press(d,'Approve included')  # nothing is included by default
+            self.assertEqual(auto_send.pending(self.core.root,v),[])
+            self.assertIn('privacy@beenverified.com',box.get('1.0','end'))
+            self.press(d,'Include this email');self.assertIn('privacy@peoplelooker.com',box.get('1.0','end'))
+            self.press(d,'Skip this email');self.press(d,'Include this email')
+            tree.selection_set(tree.get_children()[2]);self.press(d,'Skip this email')
+            entry.delete(0,'end');self.press(d,'Approve included')
+            self.assertEqual(auto_send.pending(self.core.root,v),[])
+            entry.insert(0,'SEND AUTOMATICALLY');self.press(d,'Approve included')
+        with mock.patch.object(self.window,'wait_window',side_effect=drive),mock.patch('privacy_guardian.one_folder.updater_script',return_value=None):
+            self.app.automatic_email_requests()
+        self.assertEqual(self.errors,[],self.info)
+        self.assertEqual([a['procedure_id'] for a in auto_send.pending(self.core.root,self.core.unlock_vault(self.secret))],['privacy-beenverified-com'])
+        self.assertEqual(self.sent,[]);self.assertEqual(self.errors,[])
+
 if __name__=='__main__':
     unittest.main()

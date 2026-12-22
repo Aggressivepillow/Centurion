@@ -39,8 +39,8 @@ The baseline through phase 11 is build 5e2f4130ee33. The following changes shipp
 Update this table in the same PR that changes a phase.
 
 ## Phase 1: automatic email requests (done in code, owner testing)
-Removal plan > Automatic email requests shows the exact initial email for every reviewed email route (Traackr,
-Apollo, ZoomInfo) that has not been sent for the chosen self profile. The owner types `SEND AUTOMATICALLY` to grant
+Removal plan > Automatic email requests shows the exact initial email for each approved company (Traackr, Apollo and
+ZoomInfo, plus 22 the owner approved December 21, 2026, see docs/auto-send.md) that has not been sent for the chosen self profile. The owner types `SEND AUTOMATICALLY` to grant
 one digest-pinned, single-use, 30-day approval per message. A scheduled task (`overwatch.ps1 -Action Schedule -Job
 AutoSend`) sends at most 3 per run from the owner's enrolled Gmail. Code: `privacy_guardian/auto_send.py`
 (`grant_initial`, `initial_candidates`), `desktop.py` dialog, `deploy/windows/onefolder/overwatch.ps1`.
