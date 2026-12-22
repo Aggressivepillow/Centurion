@@ -5,7 +5,7 @@ free search tools. It is on Home, Privacy services and Jump to (Ctrl+K).
 
 Select a check, read what to do, open the page and search there yourself. Then click **Nothing new** or **Found something**.
 Centurion saves only that answer and the date in the encrypted exposure vault. It reminds you after 30 days, or after 7 days when
-something needs follow-up.
+something needs follow-up. A check marked **Follow up** repeats what to do next when you select it.
 
 | Check | Opens | Cost |
 |---|---|---|

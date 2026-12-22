@@ -17,7 +17,7 @@ from [Records and breaches](records-check.md).
 
 Open each account page, tick only your own accounts and click **Add ticked**, up to 50 at a time. Only the website name is saved, not
 the username or page address, and no account is closed. Rows without a found account are ignored, and unusable addresses are counted.
-These tools are often wrong, so a listed account may belong to someone else.
+Websites that Account cleanup already tracks are marked **Tracked**. These tools are often wrong, so a listed account may belong to someone else.
 
 The column names were checked against the Sherlock, Maigret and SpiderFoot source on December 22, 2026. The WhatsMyName columns follow
 the table on its website, and no real export has been tried.

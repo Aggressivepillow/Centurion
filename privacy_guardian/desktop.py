@@ -258,10 +258,11 @@ class App:
             refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
     def account_cleanup(self):
-        profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Account cleanup','Select your active self profile first.')
         def show(v):
             from . import account_cleanup as cleanup
+            from .first_listing import own_profile
+            profile=own_profile(self,v,'Account cleanup')
+            if profile is None:return
             dialog=tk.Toplevel(self.w);dialog.title('Account cleanup — selected profile');dialog.geometry('1040x630')
             ttk.Label(dialog,text='Track accounts you no longer need. Review your saved logins, account settings or your own registration emails manually. Enter only a provider hostname, not usernames, passwords, account IDs, recovery links or message contents. No account detection, visits or closure requests are performed here.',wraplength=980).pack(anchor='w',padx=10,pady=8)
             checklist='\n'.join('• '+x for x in cleanup.CHECKLIST)

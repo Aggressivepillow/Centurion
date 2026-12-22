@@ -91,11 +91,16 @@ class Window(unittest.TestCase):
                 yield from walk(c)
         button=lambda text:next(x for x in walk(d) if isinstance(x,ttk.Button) and x.cget('text')==text)
         tree=next(x for x in walk(d) if isinstance(x,ttk.Treeview));photo=folder/'p.jpg'
+        def pick(*paths):
+            with mock.patch('tkinter.filedialog.askopenfilenames',return_value=tuple(map(str,paths))):button('Choose photos').invoke()
         for data,rows,state in ((b'nope',0,'disabled'),(jpeg(),0,'disabled'),(jpeg(seg(0xe1,b'Exif\0\0'+exif())),2,'normal')):
-            photo.write_bytes(data)
-            with mock.patch('tkinter.filedialog.askopenfilename',return_value=str(photo)):button('Choose photo').invoke()
-            self.assertEqual((len(tree.get_children()),str(button('Save a clean copy').cget('state'))),(rows,state))
-        self.assertEqual(tree.item(tree.get_children()[0],'values')[0],'Location')
-        button('Save a clean copy').invoke();self.assertEqual(inspect(folder/'p (clean).jpg'),{})
+            photo.write_bytes(data);pick(photo)
+            self.assertEqual((len(tree.get_children()),str(button('Save clean copies').cget('state'))),(rows,state))
+        self.assertEqual(tree.item(tree.get_children()[0],'values')[:2],('p.jpg','Location'))
+        button('Save clean copies').invoke();self.assertEqual(inspect(folder/'p (clean).jpg'),{})
+        other=folder/'q.jpg';other.write_bytes(photo.read_bytes());bad=folder/'bad.jpg';bad.write_bytes(b'nope');plain=folder/'plain.jpg';plain.write_bytes(jpeg())
+        pick(photo,other,bad,plain);self.assertEqual({tree.item(x,'values')[0] for x in tree.get_children()},{'p.jpg','q.jpg'})
+        button('Save clean copies').invoke()
+        self.assertEqual(sorted(x.name for x in folder.glob('*clean*')),['p (clean 2).jpg','p (clean).jpg','q (clean).jpg'])
 
 if __name__=='__main__':unittest.main()
