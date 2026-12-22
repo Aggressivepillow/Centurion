@@ -7,3 +7,17 @@ Before intake and each outcome, confirm ownership, relevant subscriptions, expor
 ## Bulk local provider inventory
 
 Account cleanup / Bulk add accepts 1–50 comma-separated hostnames (no URLs, usernames, password-manager exports or identifiers). Input validation rejects the whole invalid batch; exact case-insensitive hostname duplicates collapse. Preview lists new, existing and ambiguous same-host cases with no case writes, and uses a keyed preview binding to selected profile and exact existing case membership. Explicit ownership/consequence review required. Atomic transaction creates planned encrypted cases only for new hostnames, preserving existing records, and rolls back on errors or detected stale authorization. No automatic visit, account detection, closure, credential storage or backend deletion. This is host-level inventory, not a count of distinct accounts. Cross-database authorization checks are not a global transaction; hostile same-account races remain outside the guarantee. CI pending. At 91c74bc, app 49553634261 had 609/611 pass, two catalog-count tests expected 20 instead of 21 after DROP addition; Windows and browser and Docker smoke passed. Update count assertions and assert new scope, retain other tests.
+
+## Import list
+
+**Import list** reads a CSV made by Sherlock, Maigret or SpiderFoot, or exported from WhatsMyName, which list websites where a
+username exists. You run those tools yourself. Centurion does not include, download or start any of them, because each is a
+separate program with its own updates and network traffic. WhatsMyName works in the browser without installing anything and is linked
+from [Records and breaches](records-check.md).
+
+Open each account page, tick only your own accounts and click **Add ticked**, up to 50 at a time. Only the website name is saved, not
+the username or page address, and no account is closed. Rows without a found account are ignored, and unusable addresses are counted.
+These tools are often wrong, so a listed account may belong to someone else.
+
+The column names were checked against the Sherlock, Maigret and SpiderFoot source on December 22, 2026. The WhatsMyName columns follow
+the table on its website, and no real export has been tried.
