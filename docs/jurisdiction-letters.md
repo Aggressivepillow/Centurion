@@ -25,19 +25,25 @@ The choice is stored as a key in `delivery.db` (`letter_jurisdiction` table: pro
 | new_hampshire | RSA 507-H:4, I(c), I(e) | 45 days | New Hampshire Department of Justice |
 | new_jersey | N.J.S.A. 56:8-166.10(a)(3), (a)(5) | 45 days | New Jersey Division of Consumer Affairs |
 | rhode_island | R.I. Gen. Laws 6-48.1-5(e)(2), (e)(4) | 45 days | Rhode Island Attorney General |
+| indiana | IC 24-15-3-1(b)(3), (b)(5) | 45 days | Indiana Attorney General |
+| tennessee | Tennessee Information Protection Act, 2023 Pub. Acts ch. 408 | 45 days | Tennessee Attorney General |
 | us_other | the state's privacy law where it applies, plus the company's policy | 45 days | the state attorney general |
 | eu | GDPR Articles 17(1), 21(2)-(3), 19, 12(3) | one month | the national data protection authority |
 | uk | UK GDPR Articles 17(1), 21(2)-(3), 19 | one month | ICO |
 | canada | PIPEDA Schedule 1 Principles 4.3.8, 4.5.3 | 30 days | Office of the Privacy Commissioner of Canada |
 
 ## States without their own entry
-The nine states from Delaware to Rhode Island were checked against the official statute pages on 2026-12-21. The
-catalog keeps the older shared review date, so they expire with the rest.
+The nine states from Delaware to Rhode Island were checked against the official statute pages on 2026-12-21. Indiana
+and Tennessee were checked on 2026-12-22. The catalog keeps the older shared review date, so they expire with the rest.
+
+- **Indiana:** read in the 2026 Indiana Code on the General Assembly's site.
+- **Tennessee:** read in House Amendment 348, which replaced the whole bill and was the only amendment adopted. The
+  Secretary of State's copy of the chapter could not be opened. The letter names the act and chapter without section
+  numbers, because numbers in the bill may differ from the published code. Check them there before adding any.
 
 These stay on `us_other`:
 - **Iowa and Utah:** their deletion right covers only data the consumer provided, so it does not reach data a broker
   collected elsewhere.
-- **Indiana and Tennessee:** the official statute text could not be read during this review. Add them once it has been.
 
 Other states were not reviewed. Delaware amends its act on January 1, 2027. The cited paragraphs keep the same numbers
 in the amended text.
