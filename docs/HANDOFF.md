@@ -10,6 +10,8 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 - PRs #68 and #69 added twelve manual broker forms (Release build-a0a516debab2). The owner installed that build on
   December 21 and could not find Batch review queue or a way to fill it, so [Add a listing](first-listing.md) and
   clearer empty screens followed.
+- [Automatic email setup](auto-email-setup.md) puts the profile, pause, Gmail, review key, approval and daily run steps
+  on one screen, opened from Home. Tested with fictional data only; no real Google sign-in or scheduled task was used.
 - Letter law gained nine states with official citations (see jurisdiction-letters.md). Indiana and Tennessee still need
   their official text read.
 - No roadmap phase is left unbuilt. The owner will test manually later and asked for work to continue meanwhile on
