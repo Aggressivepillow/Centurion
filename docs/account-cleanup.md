@@ -11,12 +11,11 @@ Account cleanup / Bulk add accepts 1–50 comma-separated hostnames (no URLs, us
 ## Import list
 
 **Import list** reads a CSV made by Sherlock, Maigret or SpiderFoot, or exported from WhatsMyName, which list websites where a
-username exists. You run those tools yourself. Centurion does not include, download or start any of them, because each is a
-separate program with its own updates and network traffic. WhatsMyName works in the browser without installing anything and is linked
+username exists. [Find my accounts](account-tools.md) runs them for you, so you only need this for a file you made yourself. WhatsMyName works in the browser without installing anything and is linked
 from [Records and breaches](records-check.md).
 
 Open each account page, tick only your own accounts and click **Add ticked**, up to 50 at a time. Only the website name is saved, not
-the username or page address, and no account is closed. Rows without a found account are ignored, and unusable addresses are counted.
+the username or page address, and no account is closed. **Open deletion page** shows where to delete an account, when a link is known. Rows without a found account are ignored, and unusable addresses are counted.
 Websites that Account cleanup already tracks are marked **Tracked**. These tools are often wrong, so a listed account may belong to someone else.
 
 The column names were checked against the Sherlock, Maigret and SpiderFoot source on December 22, 2026. The WhatsMyName columns follow

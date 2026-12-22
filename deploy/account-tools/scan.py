@@ -1,0 +1,125 @@
+#!/usr/bin/python3 -I
+"""Runs Sherlock, Maigret and SpiderFoot (with the WhatsMyName list) for usernames and a name given by Centurion on standard input.
+
+Input: one JSON line {"usernames": [...], "name": "First Last" or null}. SpiderFoot turns the name into the usernames firstlast and
+first.last; its other name modules need paid keys or Tor, or look up network owners, so they are not installed. Closing the input stops the run. Output: one JSON object per line. Results go only to that
+output. Work files live in memory (/dev/shm) and are removed, and only names of unreliable sites are kept between runs.
+"""
+import csv
+import json
+import os
+import re
+import secrets
+import shutil
+import signal
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from pathlib import Path
+
+OPT=Path('/opt/centurion')
+KEEP=Path('/var/lib/centurion')
+USERNAME=re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{1,63}')
+NAME=re.compile(r'[A-Za-z]{1,40} [A-Za-z]{1,40}')
+LIMIT=900
+CONTROL_HOURS=72
+SPIDERFOOT_LIST='sfaccountsv2'
+running=set()
+
+def say(**event):print(json.dumps(event),flush=True)
+
+def stop(*_):
+    for p in list(running):
+        try:os.killpg(p.pid,signal.SIGKILL)
+        except OSError:pass
+
+def clear():
+    for folder in Path('/dev/shm').glob('centurion-*'):shutil.rmtree(folder,ignore_errors=True)
+
+def run(command,folder,**extra):
+    env={'PATH':'/usr/bin:/bin','HOME':str(folder),'LANG':'C.UTF-8','PYTHONUNBUFFERED':'1',**extra}
+    with (folder/'out').open('wb') as out:
+        p=subprocess.Popen([str(x) for x in command],stdin=subprocess.DEVNULL,stdout=out,stderr=subprocess.DEVNULL,cwd=extra.get('CWD',folder),env=env,start_new_session=True)
+        running.add(p)
+        try:p.wait(LIMIT)
+        finally:
+            try:os.killpg(p.pid,signal.SIGKILL)
+            except OSError:pass
+            p.wait();running.discard(p)
+    if p.returncode:raise RuntimeError('stopped with an error')
+    return folder/'out'
+
+def table(folder):
+    files=[f for f in folder.rglob('*.csv')]
+    if len(files)!=1:raise RuntimeError('wrote no results')
+    with files[0].open(encoding='utf-8',newline='') as f:return list(csv.DictReader(f))
+
+def sherlock(name,folder):
+    run([OPT/'names/bin/sherlock','--json',OPT/'lists/sherlock.json','--csv','--timeout',20,'--no-color','--print-found','--folderoutput',folder,name],folder)
+    return [(r['name'],r['url_user']) for r in table(folder) if r['exists']=='Claimed']
+
+def maigret(name,folder):
+    run([OPT/'names/bin/maigret','--db',OPT/'lists/maigret.json','--no-autoupdate','--no-recursion','--no-extracting','--no-color','--no-progressbar',
+         '--timeout',20,'--csv','--folderoutput',folder,name],folder)
+    return [(r['name'],r['url_user']) for r in table(folder) if r['exists']=='Claimed']
+
+def spiderfoot(name,folder):
+    cache=KEEP/'spiderfoot';cache.mkdir(exist_ok=True)
+    import hashlib
+    shutil.copyfile(OPT/'lists/whatsmyname.json',cache/hashlib.sha224(SPIDERFOOT_LIST.encode()).hexdigest())
+    for sub in ('data','logs'):(folder/sub).mkdir()
+    out=run([OPT/'spiderfoot-env/bin/python',OPT/'spiderfoot/sf.py','-m','sfp_accounts','-s','"'+name+'"','-o','json','-q'],folder,CWD=str(OPT/'spiderfoot'),
+            SPIDERFOOT_DATA=str(folder/'data'),SPIDERFOOT_LOGS=str(folder/'logs'),SPIDERFOOT_CACHE=str(cache))
+    text=out.read_text(encoding='utf-8');found=[]
+    for row in json.loads(text[text.index('['):text.rindex(']')+1]):
+        if row.get('type')!='Account on External Site':continue
+        site,_,url=str(row['data']).partition(' (Category:')
+        url=re.search(r'https?://[^\s<]+',url)
+        if url:found.append((site,url[0]))
+    return found
+
+TOOLS=(('Sherlock',sherlock),('Maigret',maigret),('SpiderFoot',spiderfoot),('Name search',spiderfoot))
+
+def once(tool,name):
+    with tempfile.TemporaryDirectory(dir='/dev/shm',prefix='centurion-') as t:return tool(name,Path(t))
+
+def unreliable(label,tool):
+    """Sites that report an account for a random name nobody has. SpiderFoot makes this check itself."""
+    if tool is spiderfoot:return set()
+    path=KEEP/(label.lower()+'-unreliable.json')
+    try:
+        if time.time()-path.stat().st_mtime<CONTROL_HOURS*3600:return set(json.loads(path.read_text(encoding='utf-8')))
+    except (OSError,ValueError):pass
+    sites=sorted({site for site,_ in once(tool,'q'+secrets.token_hex(7))})
+    path.write_text(json.dumps(sites),encoding='utf-8');return set(sites)
+
+def main():
+    os.umask(0o077)
+    try:asked=json.loads(sys.stdin.readline());names,person=asked['usernames'],asked.get('name')
+    except (ValueError,KeyError,TypeError,AttributeError):names=person=None
+    if (not isinstance(names,list) or len(names)>8 or not all(isinstance(n,str) and USERNAME.fullmatch(n) for n in names)
+            or not (person is None or isinstance(person,str) and NAME.fullmatch(person)) or not (names or person)):
+        say(event='refused');return 2
+    def watch():
+        while sys.stdin.read(1):pass
+        stop();clear();os._exit(3)
+    threading.Thread(target=watch,daemon=True).start()
+    clear();found={}
+    for label,tool in TOOLS:
+        targets=names if label!='Name search' else [person] if person else []
+        if not targets:continue
+        say(event='tool',tool=label);count=0
+        try:
+            skip=unreliable(label,tool)
+            for name in targets:
+                for site,url in once(tool,name):
+                    if site in skip:continue
+                    count+=1;found.setdefault(url,set()).add(label)
+            say(event='finished',tool=label,found=count)
+        except (OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError) as e:say(event='failed',tool=label,reason=type(e).__name__)
+    say(event='result',accounts=[{'url':u,'tools':sorted(t)} for u,t in sorted(found.items())])
+    sys.stdout.flush();os._exit(0)
+
+if __name__=='__main__':sys.exit(main())
