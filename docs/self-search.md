@@ -27,6 +27,9 @@ A result is a lead, not proof. **Removal route** says whether Centurion has a re
 People-search and professional directories with a removal route or current research, likeliest first. Marketing and risk
 companies publish no pages about people, so there is nothing to search. Use their opt-out requests instead.
 
+Court and arrest sites that cover one state are checked only for states in your profile's complete addresses. Without a complete
+address all of them are included, last. If the monthly limit is reached first, the rest show as Couldn't check.
+
 ## Limits and privacy
 
 - Broker sites are never contacted by the search. Only the documented Brave endpoint is used, one query per site, with no

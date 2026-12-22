@@ -25,15 +25,24 @@ MAX_FAILURES=3
 STATE_NAMES=dict(zip('AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC'.split(),
     'alabama,alaska,arizona,arkansas,california,colorado,connecticut,delaware,florida,georgia,hawaii,idaho,illinois,indiana,iowa,kansas,kentucky,louisiana,maine,maryland,massachusetts,michigan,minnesota,mississippi,missouri,montana,nebraska,nevada,new hampshire,new jersey,new mexico,new york,north carolina,north dakota,ohio,oklahoma,oregon,pennsylvania,rhode island,south carolina,south dakota,tennessee,texas,utah,vermont,virginia,washington,west virginia,wisconsin,wyoming,district of columbia'.split(',')))
 
-def sites(registry,*,today=None):
-    """Searchable sites, likeliest first: (broker, has a removal route in Centurion)."""
+def site_state(domain):
+    """The state a one-state court or arrest site covers, or None for a national site."""
+    m=re.fullmatch(r'([a-z]+)(?:arrests\.org|courtrecords\.us)',domain)
+    return next((code for code,name in STATE_NAMES.items() if m and m[1] in (code.casefold(),name.replace(' ',''))),None)
+
+def sites(registry,*,today=None,states=()):
+    """Searchable sites, likeliest first: (broker, has a removal route in Centurion).
+
+    One-state sites come last, and with states given only those states' sites are kept.
+    """
     from .discovery_workbench import routes
     from .planning import PLANNING_ROUTES
     found={b.domain:b for b in routes(registry,today=today,include_research=True)}
     for b in registry.list():
         if b.domain in PLANNING_ROUTES:found.setdefault(b.domain,b)
     rows=[(b,b.domain in PLANNING_ROUTES) for b in found.values() if b.category in PUBLIC]
-    return sorted(rows,key=lambda r:(PUBLIC[r[0].category],r[0].priority!='high',not r[1],r[0].name.casefold(),r[0].id))
+    if states:rows=[r for r in rows if site_state(r[0].domain) in (None,*states)]
+    return sorted(rows,key=lambda r:(site_state(r[0].domain) is not None,PUBLIC[r[0].category],r[0].priority!='high',not r[1],r[0].name.casefold(),r[0].id))
 
 def places(profile):
     """Distinct "City ST" from the profile's own complete US addresses."""
@@ -150,9 +159,9 @@ def dialog(app,transport=None):
         if profile is None:return
         if app.core.is_paused():
             return app.show_info(TITLE,'External actions are paused, and a search sends your name to Brave. Use Resume external actions on Removal plan first.')
-        rows=sites(app.core.registry);routes={b.id:r for b,r in rows};names={b.id:b.name for b,_ in rows}
+        area=places(active_self(v,profile));lived={p[-2:] for p in area}
+        rows=sites(app.core.registry,states=lived);skipped=len(sites(app.core.registry))-len(rows);routes={b.id:r for b,r in rows};names={b.id:b.name for b,_ in rows}
         status={i:None for i in names};leads={};state={'thread':None,'stop':Event(),'poll':None,'saved':saved_urls(app,v,profile)}
-        area=places(active_self(v,profile))
         d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('980x640');d.minsize(860,560);d.transient(app.w)
         frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
         # Packed from the bottom first so the buttons stay visible when the display scale leaves less room.
@@ -258,7 +267,7 @@ def dialog(app,transport=None):
         tree.bind('<<TreeviewSelect>>',select);d.bind('<Destroy>',closed,add='+');d.bind('<Escape>',lambda _:d.destroy())
         try:left=SearchBudget(app.core.root).remaining()
         except Exception:left=0
-        message.set(f'{len(rows)} sites publish pages about people. {left} of {MAX_MONTHLY} searches left this month.'
+        message.set(f'{len(rows)} sites to check.'+(f' {skipped} court and arrest sites for states not in your profile are skipped.' if skipped else '')+f' {left} of {MAX_MONTHLY} searches left this month.'
                     +(' The likeliest sites are checked first.' if left<len(rows) else ''))
         d.grab_set();entry.focus_set()
     app.with_vault(show)

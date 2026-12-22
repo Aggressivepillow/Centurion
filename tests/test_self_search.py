@@ -13,7 +13,7 @@ from privacy_guardian import desktop,self_search
 from privacy_guardian.desktop import App
 from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.search_api import MAX_MONTHLY,SearchBudget,SearchRefused
-from privacy_guardian.self_search import judge,places,read,run,sites
+from privacy_guardian.self_search import judge,places,read,run,site_state,sites
 
 PASS='synthetic-search-passphrase'
 PERSON={'legal_name':'Fictional Q Searcher','emails':'search@example.invalid','phones':'5555550100',
@@ -53,9 +53,15 @@ class Judging(Base):
 
     def test_site_list(self):
         rows=sites(self.core.registry);domains=[b.domain for b,_ in rows]
-        self.assertEqual(len(domains),len(set(domains)));self.assertLessEqual(len(domains),MAX_MONTHLY)
+        self.assertEqual(len(domains),len(set(domains)));
         self.assertIn('whitepages.com',domains);self.assertNotIn('acxiom.com',domains)
         self.assertLess(domains.index('spokeo.com'),domains.index('zoominfo.com'))
+        self.assertLess(domains.index('zoominfo.com'),domains.index('ohiocourtrecords.us'))
+        mine=[b.domain for b,_ in sites(self.core.registry,states={'PA'})]
+        self.assertIn('pennsylvaniacourtrecords.us',mine);self.assertNotIn('ohiocourtrecords.us',mine);self.assertIn('courtrecords.us',mine)
+        self.assertLessEqual(len(mine),MAX_MONTHLY)
+        for domain,state in (('njarrests.org','NJ'),('westvirginiacourtrecords.us','WV'),('virginiaarrests.org','VA'),('courtrecords.us',None),('uswarrants.org',None)):
+            self.assertEqual(site_state(domain),state,domain)
 
 class Running(Base):
     ids=['whitepages','spokeo','radaris','nuwber','mylife']
