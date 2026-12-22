@@ -73,7 +73,7 @@ class DiscoveryCoverageTests(unittest.TestCase):
         self.assertEqual(next_day['freshness']['current_recorded_review'],1)
         self.assertFalse(next_day['absence_verified'])
         self.assertEqual(self.report(self.j)['freshness']['current_recorded_review'],0)
-        later=self.report(self.i,self.now+timedelta(days=92))
+        later=self.report(self.i,self.now+timedelta(days=100))
         self.assertEqual(later['maturity']['current_documented_route'],0)
         self.assertGreater(later['maturity']['stale_documented_route'],0)
         self.assertEqual(sum(later['freshness'].values()),later['counts']['eligible_domains'])

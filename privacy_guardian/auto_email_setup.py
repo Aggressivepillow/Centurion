@@ -15,12 +15,11 @@ TASK='PrivacyGuardian-AutoSend'
 RENEW=timedelta(days=7)
 LABELS={'done':'Done','todo':'To do','blocked':'Waiting','check':'Check'}
 GOOGLE_HELP=('Google needs a small file that identifies your own copy of Centurion. You make it once, for free.\n\n'
-             '1. In your browser, open console.cloud.google.com, sign in with the Gmail address you will send from, and create a project.\n'
-             '2. Open Google Auth Platform. Enter any app name and choose External as the audience.\n'
-             '3. Under Audience, add that same Gmail address as a test user.\n'
-             '4. Under Clients, choose Create client, then Desktop app, then Create. Download the JSON file.\n'
-             '5. Keep the file private, outside any GitHub folder. Come back here, click Connect Gmail and choose it.\n\n'
-             'While the Google app is in Testing, Google ends the sign-in after 7 days. Reconnect here when that happens.')
+             '1. In your browser, open console.cloud.google.com/auth/overview/personal, signed in with the Gmail address you will send from. Only that account can use the file.\n'
+             '2. Create a new project and choose Desktop app. The audience stays Personal: there is no External setting or test user to add. Leave the AI agent box unticked, accept the terms if you agree, and click Continue.\n'
+             '3. Click Download JSON before closing that window. It cannot be downloaded again later.\n'
+             '4. Keep the file private, outside any GitHub folder. Come back here, click Connect Gmail and choose it.\n\n'
+             'This is Google\'s Personal mode, which has no 7-day limit. If you use an older Google project that is still in Testing, Google ends the sign-in after 7 days and you reconnect here. An older project cannot be switched to Personal mode.')
 
 def _query(name):
     exe=Path(os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'schtasks.exe'
@@ -43,7 +42,25 @@ def task_state(*,platform=None,query=_query):
     enabled=tree.find('t:Settings/t:Enabled',ns)
     return 'off' if enabled is not None and (enabled.text or '').strip().casefold()=='false' else 'on'
 
+def _sign_in_ended(root):
+    """The last run could not sign in and no newer sign-in has been saved since."""
+    from . import auto_send
+    from .automation_dashboard import _status,_when
+    last=_status(root,auto_send.STATUS)
+    when=_when(last.get('checked_at')) if last and last.get('problem')=='sign_in' else None
+    try:return bool(when) and (Path(root)/'oauth.vault').stat().st_mtime<=when.timestamp()
+    except OSError:return False
+
 def _count(n,word):return str(n)+' '+word+('' if n==1 else 's')
+
+def profile_issue(vault,ids):
+    """(first profile to correct, what to change), or (None,'') when at least one own profile can be used."""
+    from .outbound import ProfileIssue,subject
+    first=(None,'')
+    for i in sorted(ids):
+        try:subject(vault.get(i)['attributes']);return None,''
+        except ProfileIssue as e:first=first if first[0] else (i,str(e))
+    return first
 
 def steps(root,vault,core,*,now=None,backend=None,task=None):
     """Ordered setup steps as {'key','title','state','detail','button'}. Read-only."""
@@ -55,8 +72,9 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc);rows=[]
     def add(key,title,state,detail,button):
         rows.append({'key':key,'title':title,'state':state,'detail':detail,'button':button})
-    ids=vault.active_self_ids()
-    add('profile','Your profile','done' if ids else 'todo','Your own profile is saved.' if ids else 'Add your own name and contact details. They stay encrypted on this PC.','' if ids else 'Add profile')
+    ids=vault.active_self_ids();issue=profile_issue(vault,ids)[1]
+    if issue:add('profile','Your profile','todo',issue,'Fix profile')
+    else:add('profile','Your profile','done' if ids else 'todo','Your own profile is saved.' if ids else 'Add your own name and contact details. They stay encrypted on this PC.','' if ids else 'Add profile')
     try:pending=auto_send.pending(root,vault,now=now)
     except (ValueError,TypeError,KeyError,OSError):pending=None
     recovery=migration_blocked(root) or present(root,RECOVERY)
@@ -72,6 +90,7 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
     if not running:add('gmail','Gmail connected','blocked','Can be checked after external actions are resumed.','Connect Gmail')
     elif not readable:add('gmail','Gmail connected','check','The saved sign-in could not be read. Check it in Mailbox authorization.','Open mailbox page')
     elif saved is None:add('gmail','Gmail connected','todo','Sign in to the Gmail address the requests will come from. You need a file from Google first.','Connect Gmail')
+    elif _sign_in_ended(root):add('gmail','Gmail connected','todo','The last daily run could not sign in to Gmail, so nothing was sent. Google may have ended the sign-in, or this PC was offline. Reconnect to be sure. Approved emails are kept.','Reconnect')
     else:add('gmail','Gmail connected','done','A Gmail sign-in is saved. Centurion cannot tell here whether Google has ended it.','Reconnect')
     try:k=key_status(root,now=now,backend=backend)
     except Exception:k={'enrolled':False,'valid':False,'expires':None}
@@ -83,16 +102,18 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
     elif not k['valid']:add('key',title,'todo' if running else 'blocked','Expired or no longer working. Renew it so the daily run can open your vault.','Renew')
     else:add('key',title,'done','Works until '+expires.date().isoformat()+'.'+(' Renew it soon.' if expires-now<RENEW else ''),'Renew')
     title='Emails approved';ready=None
-    if ids and saved is not None:
+    if ids and not issue and saved is not None:
         try:
             approved={(a['profile_id'],a['procedure_id']) for a in pending or []}
-            ready=sum((i,r['procedure_id']) not in approved for i in ids for r in auto_send.initial_candidates(root,vault,core.delivery,store,i))
+            ready=sum((i,r['procedure_id']) not in approved for i in ids if not profile_issue(vault,[i])[1] for r in auto_send.initial_candidates(root,vault,core.delivery,store,i))
         except Exception:ready=None
     if pending is None:add('approve',title,'check','The saved approvals could not be verified, so none will be sent. Clear them, then approve again.','Clear approvals')
     elif pending:
         first=min(_when(a['expires']) for a in pending).date().isoformat()
-        add('approve',title,'done',_count(len(pending),'email')+' approved. Unsent approvals start to expire on '+first+'.'+(' '+str(ready)+' more can be approved.' if ready else ''),'Review emails' if ready else '')
-    elif not ids or saved is None:add('approve',title,'blocked','You read every exact email before approving. Finish the steps above first.','Review emails')
+        proven=running and saved is not None and auto_send.proven(core.delivery)
+        add('approve',title,'done',_count(len(pending),'email')+' approved. '+('Send all now sends them one after another. ' if proven else 'After a first email has been sent, you can send the rest together here. ')+'Unsent approvals start to expire on '+first+'.'+(' '+str(ready)+' more can be approved.' if ready else ''),'Review emails' if ready else '')
+        rows[-1]['send_all']=proven
+    elif not ids or issue or saved is None:add('approve',title,'blocked','You read every exact email before approving. Finish the steps above first.','Review emails')
     elif ready is None:add('approve',title,'check','The emails could not be prepared. Check your profile details.','Review emails')
     elif ready:add('approve',title,'todo',_count(ready,'email')+' ready to read. Include or skip each one.','Review emails')
     else:add('approve',title,'done','Nothing left to approve. Every available email already has a request.','')
@@ -122,11 +143,18 @@ def headline(rows):
     return str(done)+' of '+str(len(rows))+' done. Next: step '+str(n)+', '+rows[n-1]['title'][0].lower()+rows[n-1]['title'][1:]+'.'
 
 def _reconnect(app):
-    app.oauth_provider.set('gmail');app.disconnect_mailbox()
-    def enroll_if_cleared(v):
-        from .oauth_store import OAuthStore
-        if OAuthStore(app.core.root,v).read('gmail') is None:app.enroll_mailbox()
-    app.with_vault(enroll_if_cleared)
+    from tkinter import messagebox
+    from .oauth_sessions import EnrollmentError,reconnect_google
+    from .oauth_store import OAuthStore
+    app.oauth_provider.set('gmail')
+    if not messagebox.askyesno('Reconnect Gmail','Your browser will open Google sign-in. Sign in with the same Gmail address within 3 minutes.\n\nYou do not need the Google file again. The saved sign-in is kept unless the new one works. Continue?',parent=app.w):return
+    def run(v):
+        try:reconnect_google(OAuthStore(app.core.root,v),confirmed=True)
+        except (EnrollmentError,ValueError) as e:
+            return messagebox.showerror('Reconnect Gmail',(str(e) if isinstance(e,EnrollmentError) else 'The saved sign-in could not be reused.')+
+                '\n\nNothing was replaced. To use another Gmail address or Google file, click Disconnect locally on the Mailbox authorization page, then Connect Gmail here.',parent=app.w)
+        app.show_oauth_status(v);messagebox.showinfo('Reconnect Gmail','Gmail is connected again. No email was sent.',parent=app.w)
+    app.with_vault(run)
 
 def _renew(app):
     from .service_credentials import available
@@ -147,7 +175,7 @@ def _schedule(app,action):
 def act(app,row):
     """Open the existing screen for one step. Returns a note to show when the setup window reopens."""
     key,button=row['key'],row['button']
-    if key=='profile':app.add_profile()
+    if key=='profile':(app.fix_profile if button=='Fix profile' else app.add_profile)()
     elif key=='running':
         if button!='Resume':return app.navigate('maintenance') or 'leave'
         app.change_pause(False)
@@ -158,9 +186,57 @@ def act(app,row):
     elif key=='key':
         if button=='Renew':_renew(app)
         else:app.enroll_service_key()
+    elif key=='approve' and button=='Send all now':app.with_vault(lambda v:send_all(app,v))
     elif key=='approve':(app.revoke_standing_approvals if button=='Clear approvals' else app.automatic_email_requests)()
     elif key=='daily':return _schedule(app,'Unschedule' if button=='Turn off' else 'Schedule')
     return ''
+
+def send_all(app,vault):
+    """Send every approved email now, one at a time with a pause, stopping at the first problem. Started only by its button."""
+    import tkinter as tk
+    from tkinter import ttk,messagebox
+    from . import auto_send
+    root=app.core.root;total=len(auto_send.pending(root,vault))
+    if not total:return messagebox.showinfo('Send all now','No approved emails are waiting.',parent=app.w)
+    minutes=max(1,round(total*(auto_send.MANUAL_PAUSE+3)/60))
+    if not messagebox.askyesno('Send all now','Send the '+_count(total,'approved email')+' now, one after another? This takes about '+_count(minutes,'minute')+
+            ' and sends at most '+str(auto_send.MANUAL_PER_DAY)+' in 24 hours.\n\nFirst check that the earlier email looks right in your Gmail Sent folder. Sent emails cannot be taken back.',parent=app.w):return
+    d=tk.Toplevel(app.w);d.title('Send all now');d.transient(app.w)
+    frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
+    text=tk.StringVar(d);ttk.Label(frame,textvariable=text,wraplength=460,justify='left').pack(anchor='w')
+    done={'sent':0,'skipped':0,'timer':None,'over':False,'sending':False,'stop':False}
+    button=ttk.Button(frame,text='Stop');button.pack(anchor='e',pady=(12,0))
+    def finish(note):
+        if done['timer']:d.after_cancel(done['timer']);done['timer']=None
+        if done['over']:return
+        done['over']=True
+        text.set(str(done['sent'])+' sent. '+(str(done['skipped'])+' skipped because the email, the request or the company list had changed. ' if done['skipped'] else '')+note)
+        button.configure(text='Close',command=d.destroy)
+    def step():
+        done['timer']=None
+        if done['over']:return
+        text.set('Sending '+str(min(total,done['sent']+done['skipped']+1))+' of '+str(total)+'. Keep this window open.');d.update_idletasks()
+        done['sending']=True
+        try:
+            before=len(auto_send.pending(root,vault))
+            r=auto_send.send_next(root,vault,confirmed=True);left=len(auto_send.pending(root,vault))
+        except Exception:return finish('Stopped before the next email. Check that external actions are not paused, then try again. Unsent emails stay approved.')
+        finally:done['sending']=False
+        done['sent']+=r['sent'];done['skipped']+=r['skipped']
+        if r['uncertain']:return finish('Stopped: one email may or may not have been sent. Check your Gmail Sent folder and Email requests, and do not resend it. The others stay approved.')
+        if r.get('problem'):return finish('Stopped: '+('Gmail sign-in failed. Reconnect in step 3.' if r['problem']=='sign_in' else 'the mail server could not be reached.')+' Unsent emails stay approved.')
+        if not left:return finish('All approved emails have been handled. Accepted by Gmail does not mean removed, so watch for replies.')
+        if done['stop']:return stop()
+        if left==before:return finish('Stopped at the limit of '+str(auto_send.MANUAL_PER_DAY)+' in 24 hours. The other '+str(left)+' stay approved.')
+        text.set(str(done['sent'])+' sent, '+str(left)+' left. The next one goes in '+str(auto_send.MANUAL_PAUSE)+' seconds. Keep this window open.')
+        done['timer']=d.after(auto_send.MANUAL_PAUSE*1000 if r['sent'] else 100,step)
+    def stop():
+        done['stop']=True
+        if not done['sending']:finish('Stopped. Unsent emails stay approved, and the daily run still sends them if it is on.')
+    button.configure(command=stop)
+    d.protocol('WM_DELETE_WINDOW',lambda:(stop(),d.destroy()))
+    done['timer']=d.after(100,step)
+    d.grab_set();app.w.wait_window(d);app.refresh_mode()
 
 def open_setup(app):
     from .first_run import status
@@ -200,6 +276,8 @@ def show(app,vault,note=''):
                 b=ttk.Button(side,text=r['button'],command=lambda row=r:go(row),state='disabled' if r['state']=='blocked' else 'normal')
                 if r['key']==first:b.configure(style='ActiveNav.TButton')
                 b.pack(fill='x')
+            if r.get('send_all'):
+                ttk.Button(side,text='Send all now',command=lambda row=r:go(dict(row,button='Send all now'))).pack(fill='x',pady=(4 if r['button'] else 0,0))
             if r['key']=='gmail' and r['state']!='done':
                 ttk.Button(side,text='Get the Google file',command=lambda:messagebox.showinfo('Get the Google file',GOOGLE_HELP,parent=d)).pack(fill='x',pady=(4,0))
     bar=ttk.Frame(frame);bar.pack(fill='x',pady=(12,0))

@@ -14,15 +14,16 @@ def load_config(path):
     if not isinstance(installed,dict):raise ValueError('Google desktop application configuration required')
     if installed.get('auth_uri') not in (AUTH,AUTH_V2) or installed.get('token_uri')!=TOKEN:
         raise ValueError('Unexpected OAuth endpoint')
-    cid=installed.get('client_id')
-    secret=installed.get('client_secret')
+    return client_config(installed.get('client_id'),installed.get('client_secret'),installed['auth_uri'])
+
+def client_config(cid,secret,auth_uri=AUTH):
     if not isinstance(cid,str) or not cid.endswith('.apps.googleusercontent.com') or len(cid)>300 or not isinstance(secret,str) or not secret or len(secret)>500:
         raise ValueError('Invalid Google desktop client')
-    return {'installed':{'client_id':cid,'client_secret':secret,'auth_uri':installed['auth_uri'],'token_uri':TOKEN,'redirect_uris':['http://localhost']}}
+    return {'installed':{'client_id':cid,'client_secret':secret,'auth_uri':auth_uri,'token_uri':TOKEN,'redirect_uris':['http://localhost']}}
 
 def interactive_credentials(path,*,confirmed=False,factory=None):
     if confirmed is not True:raise ValueError('Explicit dedicated mailbox consent required')
-    config=load_config(path)
+    config=path if isinstance(path,dict) else load_config(path)  # a dict comes only from client_config
     if factory is None:
         from google_auth_oauthlib.flow import InstalledAppFlow
         factory=InstalledAppFlow.from_client_config

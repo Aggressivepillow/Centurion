@@ -19,6 +19,7 @@ from cryptography.hazmat.primitives import hashes,serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from cryptography.x509.oid import NameOID
 from privacy_guardian import auto_send,outbound
+from privacy_guardian.controls import set_paused
 from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.google_oauth import SCOPES,TOKEN
 from privacy_guardian.oauth_store import OAuthStore
@@ -164,7 +165,7 @@ class EndToEndTests(unittest.TestCase):
     def test_lost_connection_after_handover_is_never_repeated(self):
         for fault in ('drop','recipient'):
             with self.subTest(fault=fault):
-                s=self.server(fault);first,second=('privacy-pipl-com','apollo-privacy') if fault=='drop' else ('privacy-clay-com','zoominfo-profile')
+                s=self.server(fault);first,second=('privacy-pipl-com','apollo-privacy') if fault=='drop' else ('privacy-clay-com','privacy-snov-io')
                 self.grant(first,second);before=len(self.states());r=self.run_once(s)
                 self.assertEqual((r['sent'],r['uncertain']),(0,1));self.assertEqual(len(s.recipients),1)
                 self.assertEqual(self.states()[before:],['delivery_uncertain']);self.assertEqual(len(self.pending()),1)
@@ -178,6 +179,50 @@ class EndToEndTests(unittest.TestCase):
         with mock.patch.object(outbound.DeliveryLedger,'finish',side_effect=KeyboardInterrupt),self.assertRaises(KeyboardInterrupt):self.run_once(s)
         self.assertEqual((len(s.messages),self.states(),self.pending()),(1,['reserved'],['privacy-pipl-com']))
         self.assertEqual(self.run_once(s)['sent'],0);self.assertEqual(len(s.messages),1);self.assertEqual(self.pending(),[])
+
+    def next(self,server,**kwargs):
+        def smtp(host,port,timeout):return REAL_SMTP('localhost',server.port,timeout=timeout)
+        with mock.patch.object(outbound.smtplib,'SMTP',smtp),mock.patch.object(outbound.ssl,'create_default_context',lambda:REAL_CONTEXT(cafile=str(server.pem))):
+            return auto_send.send_next(self.root,self.v,confirmed=True,refresh_google=lambda d:(ACCESS,d),**kwargs)
+
+    def test_send_all_needs_a_first_accepted_email_and_consent(self):
+        s=self.server();self.grant('privacy-pipl-com','apollo-privacy')
+        with self.assertRaises(ValueError):self.next(s)
+        with self.assertRaises(ValueError):auto_send.send_next(self.root,self.v)
+        i=self.c.delivery.reserve(self.i,'privacy-clay-com');self.c.delivery.finish(i,'delivery_uncertain')
+        with self.assertRaises(ValueError):self.next(s)  # an uncertain send proves nothing
+        self.assertEqual(s.messages,[])
+
+    def test_send_all_sends_each_approved_email_once(self):
+        s=self.server();self.grant();self.assertEqual(self.run_once(s)['sent'],3)
+        while self.pending():self.assertEqual(self.next(s)['sent'],1)
+        self.assertEqual(self.next(s)['sent'],0)
+        self.assertEqual(sorted(s.recipients),sorted('<'+x+'>' for x in auto_send.DESTINATIONS.values()))
+
+    def test_records_email_goes_only_to_companies_that_match_by_email(self):
+        s=self.server();self.grant('privacy-pipl-com','apollo-privacy')
+        set_paused(self.root,True,confirmed=True)
+        self.v.edit_profile_fields(self.i,{'records_email':['usual@example.invalid']},confirmed=True,same_subject=True,expected=self.v.get(self.i))
+        set_paused(self.root,False,confirmed=True)
+        # The earlier Apollo approval does not cover the changed letter; Pipl's letter is the same.
+        r=self.run_once(s);self.assertEqual((r['sent'],r['skipped']),(1,1));self.assertEqual(s.recipients,['<privacy@pipl.com>'])
+        rows={x['procedure_id']:x['message'] for x in auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i)}
+        self.assertEqual({p for p,m in rows.items() if 'usual@example.invalid' in m.get_content()},set(outbound.BY_EMAIL))
+        self.assertTrue(outbound.BY_EMAIL<=set(auto_send.DESTINATIONS))
+        for m in rows.values():self.assertNotIn('usual@',str(m['From'])+str(m['To']))
+
+    def test_approval_for_a_company_taken_off_the_list_is_never_sent(self):
+        s=self.server();self.grant('privacy-pipl-com','apollo-privacy')
+        with mock.patch.dict(auto_send.DESTINATIONS):
+            del auto_send.DESTINATIONS['privacy-pipl-com']
+            self.assertEqual(self.pending(),['apollo-privacy']);self.assertEqual(auto_send.waiting(self.root),1)
+            r=self.run_once(s);self.assertEqual((r['sent'],r['skipped']),(1,1))
+        self.assertEqual(s.recipients,['<privacy@apollo.io>'])
+
+    def test_send_all_cap_counts_earlier_emails_and_leaves_the_daily_limit(self):
+        s=self.server();self.grant();self.run_once(s)
+        with mock.patch.object(auto_send,'MANUAL_PER_DAY',5):self.assertEqual([self.next(s)['sent'] for _ in range(3)],[1,1,0])
+        self.assertEqual(self.run_once(s)['sent'],0);self.assertEqual(len(s.messages),5)
 
     def test_result_is_saved_before_the_reminder_opens(self):
         s=self.server();self.grant('privacy-pipl-com');seen=[]

@@ -29,7 +29,7 @@ class NameVariantTests(unittest.TestCase):
         open_url=lambda u:urls.append(u) or True
         names=suggestions(self.v.get(self.i))[:2]
         self.c.search_listing(self.v,self.i,'apollo','google',approved_names=names,confirmed=True,opener=open_url)
-        w.group_search(self.root,self.v,self.c.registry,self.i,['apollo','zoominfo'],approved_names=names,confirmed=True,opener=open_url,today=date(2026,12,14))
+        w.group_search(self.root,self.v,self.c.registry,self.i,['apollo','zoominfo'],approved_names=names,confirmed=True,opener=open_url,today=date(2026,12,21))
         watch=self.c.discovery_watch(self.v)
         wid=watch.add(self.i,self.c.broker('apollo'),confirmed=True)
         watch.launch(wid,self.c.registry,'bing',approved_names=names,confirmed=True,opener=open_url)

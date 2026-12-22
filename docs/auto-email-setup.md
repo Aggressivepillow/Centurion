@@ -5,13 +5,16 @@ Added December 21, 2026. Code: `privacy_guardian/auto_email_setup.py`; tests: `t
 Open it from Home, Removal plan, the Automation dashboard or Ctrl+K. One window lists six steps in order. Each shows
 Done, To do, Waiting or Check, one plain sentence, and a button that opens the existing screen for that step:
 
-1. **Your profile.** An active profile of your own exists.
+1. **Your profile.** An active profile of your own exists, with a legal name and one plain email address as its first email entry.
+   If either cannot be used in a letter, the step says what to change and Fix profile opens it.
 2. **External actions allowed.** Not paused. First-run setup starts paused, and the Gmail sign-in and review key cannot
    be saved or checked while paused.
 3. **Gmail connected.** A saved Gmail sign-in exists. **Get the Google file** explains the Google desktop client file.
-   Reconnect asks to disconnect the old sign-in first.
+   Reconnect signs in again for the same address without the Google file, and keeps the old sign-in unless the new one
+   works. To change the address or file, use Disconnect locally on the Mailbox authorization page first.
 4. **Local review key.** Works, with its expiry date. Renew asks to revoke the old key first.
 5. **Emails approved.** Counts verified, unexpired approvals and the emails still ready to review. You include or skip each one.
+   After a first real email has been sent, **Send all now** sends the rest one after another. See [auto-send.md](auto-send.md).
 6. **Daily run.** Asks Windows Task Scheduler whether `PrivacyGuardian-AutoSend` is registered and enabled, and shows
    the last run. Turning it on or off opens the existing scheduler window.
 

@@ -8,7 +8,7 @@ from pathlib import Path
 from .local_storage import connect_local
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-FIELDS = {'legal_name','aliases','addresses','emails','phones','birth_date','employers','education','usernames','websites'}
+FIELDS = {'legal_name','aliases','addresses','emails','phones','birth_date','employers','education','usernames','websites','records_email'}
 SCHEMA = """CREATE TABLE IF NOT EXISTS profiles(id TEXT PRIMARY KEY, ciphertext BLOB NOT NULL);
 CREATE TABLE IF NOT EXISTS metadata(name TEXT PRIMARY KEY, value BLOB NOT NULL);"""
 CHECK_AAD = b'privacy-guardian:vault:key-check:v1'
@@ -254,7 +254,7 @@ class Vault:
             raise ValueError('Explicit same-person profile edit confirmation required')
         checked={}
         for field,values in changes.items():
-            limit={'legal_name':1,'birth_date':1,'aliases':7,'addresses':8,'usernames':8,'emails':8,'phones':8}.get(field,100)
+            limit={'legal_name':1,'birth_date':1,'records_email':1,'aliases':7,'addresses':8,'usernames':8,'emails':8,'phones':8}.get(field,100)
             if not isinstance(values,list) or len(values)>limit:
                 raise ValueError('Invalid profile field count')
             if any(not isinstance(x,str) or not x.strip() or len(x)>500 or not x.isprintable() for x in values):
@@ -265,7 +265,7 @@ class Vault:
                 values=[clean(values[0])]
             elif field=='aliases':
                 values=[clean(x) for x in values]
-            elif field=='emails':
+            elif field in ('emails','records_email'):
                 if any(len(x)>254 or not x.isascii() or not re.fullmatch(r"[A-Za-z0-9.!#$%&'*+/=?^_\x60{|}~-]{1,64}@[A-Za-z0-9-]+(?:\.[A-Za-z0-9-]+)+",x) for x in values):
                     raise ValueError('Invalid email address')
             elif field=='phones':
@@ -295,7 +295,7 @@ class Vault:
                 raise ValueError('Active self profile changed; reopen')
             for field,values in checked.items():
                 if not values:data['attributes'].pop(field,None)
-                elif field in ('legal_name','birth_date'):data['attributes'][field]=values[0]
+                elif field in ('legal_name','birth_date','records_email'):data['attributes'][field]=values[0]
                 else:data['attributes'][field]=values
             _validate(data['attributes'],data['authorization'])
             if {'legal_name','aliases'}&set(checked):suggestions(data)

@@ -95,7 +95,7 @@ def run(window,app_class):
             app.pt.selection_set(other)
             before_other=v.get(other)
             def cancel_edit(dialog):
-                t=table(dialog);require(len(values(t))==10,'all fields visible')
+                t=table(dialog);require(len(values(t))==11,'all fields visible')
                 require(t.item('legal_name:0','values')[2]=='********','name masked')
                 button(dialog,'Show selected').invoke()
                 require(t.item('legal_name:0','values')[2]=='Fictional Interface Other','explicit reveal')

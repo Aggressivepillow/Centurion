@@ -296,10 +296,13 @@ def run(results_path=None):
                 refused=[]
                 for item,entries,label in cases:
                     def attempt(dialog):
-                        t=_tree(desktop,dialog)
+                        t=_tree(desktop,dialog);shown=len(drv.info)
                         for n,value in enumerate(entries):
                             select(dialog,t,item if n==0 else item.split(':')[0]+':'+str(n-1))
                             drv.strings+=[value];drv.button(dialog,'Add entry').invoke()
+                        if label=='email bad':  # refused as it is entered, before anything is staged
+                            require(any('not a valid single email address' in x for x in drv.info[shown:]) and not t.exists('emails:0'),label+' was not refused')
+                            return drv.button(dialog,'Close / cancel').invoke()
                         errors=len(drv.errors)
                         drv.yes+=[True];drv.button(dialog,'Save changes').invoke()
                         require(len(drv.errors)==errors+1,label+' was not refused')
@@ -312,7 +315,7 @@ def run(results_path=None):
             check('E03',e03,('Q03',))
 
             edits={'aliases':['Test Alias'],'emails':['test@example.invalid','test2@example.invalid'],'phones':['5555550101','5555550102'],
-                   'addresses':['1 Example Street, Example City, EX 00000'],'usernames':['test_example'],'birth_date':['1990-01-01'],
+                   'addresses':['1 Example Street, Example City, EX 00000'],'usernames':['test_example'],'records_email':['usual@example.invalid'],'birth_date':['1990-01-01'],
                    'employers':['Example Employer'],'education':['Example School'],'websites':['https://example.invalid']}
             def full_edit(dialog):
                 t=_tree(desktop,dialog)
@@ -339,7 +342,7 @@ def run(results_path=None):
                 rows=values(t)
                 expected=sum(len(v) for v in edits.values())+1
                 if len(rows)==expected and all(t.exists(f+':'+str(n)) for f,v in edits.items() for n in range(len(v))):
-                    notes['E02']=('pass','%d values across 10 fields, each its own row'%expected)
+                    notes['E02']=('pass','%d values across 11 fields, each its own row'%expected)
                 else:notes['E02']=('fail','expected %d rows, found %d'%(expected,len(rows)))
                 # E04: edit one email, remove one phone.
                 select(dialog,t,'emails:1');drv.strings+=['test2-edited@example.invalid'];drv.button(dialog,'Edit selected').invoke()
