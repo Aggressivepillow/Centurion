@@ -1,4 +1,5 @@
 """Guided automatic email setup: read-only status and hand-over to existing screens. No network, mailbox or real task."""
+import os
 import tempfile
 import tkinter as tk
 import unittest
@@ -75,11 +76,14 @@ class StepTests(Base):
     def test_failed_sign_in_keeps_approvals_and_is_explained(self):
         self.person();self.gmail();self.key();n=self.approve();sent=[]
         def ended(_):raise ValueError('fictional ended sign-in')
-        r=auto_send.run_once(self.root,backend=Fake,refresh_google=ended,transport=lambda *a:sent.append(a),clock=lambda:self.now,show=lambda t:None)
+        r=auto_send.run_once(self.root,backend=Fake,refresh_google=ended,transport=lambda *a:sent.append(a),clock=lambda:self.now+timedelta(seconds=30),show=lambda t:None)
         self.assertEqual((r['problem'],r['sent'],r['skipped']),('sign_in',0,0))
         self.assertEqual(sent,[]);self.assertEqual(len(auto_send.pending(self.root,self.v)),n)
         rows={r['key']:r for r in self.rows(task='on')}
         self.assertEqual(rows['approve']['state'],'done');self.assertIn('Gmail sign-in failed: reconnect',rows['daily']['detail'])
+        self.assertEqual((rows['gmail']['state'],rows['gmail']['button']),('todo','Reconnect'));self.assertIn('step 3',setup.headline(self.rows(task='on')))
+        os.utime(self.root/'oauth.vault',(self.now.timestamp()+60,)*2)  # a newer sign-in was saved
+        self.assertEqual(self.states(task='on')['gmail'],'done')
 
     def test_status_never_changes_approvals_or_trackers(self):
         self.person();self.gmail();self.approve();p=self.root/auto_send.APPROVALS;before=p.read_bytes()

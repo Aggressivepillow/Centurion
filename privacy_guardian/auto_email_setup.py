@@ -15,12 +15,11 @@ TASK='PrivacyGuardian-AutoSend'
 RENEW=timedelta(days=7)
 LABELS={'done':'Done','todo':'To do','blocked':'Waiting','check':'Check'}
 GOOGLE_HELP=('Google needs a small file that identifies your own copy of Centurion. You make it once, for free.\n\n'
-             '1. In your browser, open console.cloud.google.com, sign in with the Gmail address you will send from, and create a project.\n'
-             '2. Open Google Auth Platform. Enter any app name and choose External as the audience.\n'
-             '3. Under Audience, add that same Gmail address as a test user.\n'
-             '4. Under Clients, choose Create client, then Desktop app, then Create. Download the JSON file.\n'
-             '5. Keep the file private, outside any GitHub folder. Come back here, click Connect Gmail and choose it.\n\n'
-             'While the Google app is in Testing, Google ends the sign-in after 7 days. Reconnect here when that happens.')
+             '1. In your browser, open console.cloud.google.com/auth/overview/personal, signed in with the Gmail address you will send from. Only that account can use the file.\n'
+             '2. Create a new project and choose Desktop app. Leave the AI agent box unticked, accept the terms if you agree, and click Continue.\n'
+             '3. Click Download JSON before closing that window. It cannot be downloaded again later.\n'
+             '4. Keep the file private, outside any GitHub folder. Come back here, click Connect Gmail and choose it.\n\n'
+             'This is Google\'s Personal mode, which has no 7-day limit. If you use an older Google project that is still in Testing, Google ends the sign-in after 7 days and you reconnect here. An older project cannot be switched to Personal mode.')
 
 def _query(name):
     exe=Path(os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'schtasks.exe'
@@ -42,6 +41,15 @@ def task_state(*,platform=None,query=_query):
     ns={'t':'http://schemas.microsoft.com/windows/2004/02/mit/task'}
     enabled=tree.find('t:Settings/t:Enabled',ns)
     return 'off' if enabled is not None and (enabled.text or '').strip().casefold()=='false' else 'on'
+
+def _sign_in_ended(root):
+    """The last run could not sign in and no newer sign-in has been saved since."""
+    from . import auto_send
+    from .automation_dashboard import _status,_when
+    last=_status(root,auto_send.STATUS)
+    when=_when(last.get('checked_at')) if last and last.get('problem')=='sign_in' else None
+    try:return bool(when) and (Path(root)/'oauth.vault').stat().st_mtime<=when.timestamp()
+    except OSError:return False
 
 def _count(n,word):return str(n)+' '+word+('' if n==1 else 's')
 
@@ -82,6 +90,7 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
     if not running:add('gmail','Gmail connected','blocked','Can be checked after external actions are resumed.','Connect Gmail')
     elif not readable:add('gmail','Gmail connected','check','The saved sign-in could not be read. Check it in Mailbox authorization.','Open mailbox page')
     elif saved is None:add('gmail','Gmail connected','todo','Sign in to the Gmail address the requests will come from. You need a file from Google first.','Connect Gmail')
+    elif _sign_in_ended(root):add('gmail','Gmail connected','todo','The last daily run could not sign in to Gmail, so nothing was sent. Google may have ended the sign-in, or this PC was offline. Reconnect to be sure. Approved emails are kept.','Reconnect')
     else:add('gmail','Gmail connected','done','A Gmail sign-in is saved. Centurion cannot tell here whether Google has ended it.','Reconnect')
     try:k=key_status(root,now=now,backend=backend)
     except Exception:k={'enrolled':False,'valid':False,'expires':None}
