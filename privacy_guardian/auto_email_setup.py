@@ -16,7 +16,7 @@ RENEW=timedelta(days=7)
 LABELS={'done':'Done','todo':'To do','blocked':'Waiting','check':'Check'}
 GOOGLE_HELP=('Google needs a small file that identifies your own copy of Centurion. You make it once, for free.\n\n'
              '1. In your browser, open console.cloud.google.com/auth/overview/personal, signed in with the Gmail address you will send from. Only that account can use the file.\n'
-             '2. Create a new project and choose Desktop app. Leave the AI agent box unticked, accept the terms if you agree, and click Continue.\n'
+             '2. Create a new project and choose Desktop app. The audience stays Personal: there is no External setting or test user to add. Leave the AI agent box unticked, accept the terms if you agree, and click Continue.\n'
              '3. Click Download JSON before closing that window. It cannot be downloaded again later.\n'
              '4. Keep the file private, outside any GitHub folder. Come back here, click Connect Gmail and choose it.\n\n'
              'This is Google\'s Personal mode, which has no 7-day limit. If you use an older Google project that is still in Testing, Google ends the sign-in after 7 days and you reconnect here. An older project cannot be switched to Personal mode.')
