@@ -144,6 +144,7 @@ class App:
         ttk.Button(bar,text='Review selected',command=self.review_service_case).pack(side='left',padx=4)
         ttk.Button(bar,text='Open official guide',command=self.open_service_guide).pack(side='left',padx=4)
         breachbar=ttk.Frame(self.privacy_services);breachbar.pack(fill='x',pady=5)
+        ttk.Button(breachbar,text='Records and breaches',command=self.records_check).pack(side='left',padx=4)
         ttk.Button(breachbar,text='Free email breach check',command=lambda:self.open_breach_guide('email_check')).pack(side='left',padx=4)
         ttk.Button(breachbar,text='Free breach notifications',command=lambda:self.open_breach_guide('notifications')).pack(side='left',padx=4)
         ttk.Button(breachbar,text='Check one password',command=self.check_password_breach).pack(side='left',padx=4)
@@ -1611,6 +1612,9 @@ class App:
     def show_info(self,title,text):messagebox.showinfo(title,text,parent=self.w)
     def search_for_me(self):
         from .self_search import dialog
+        dialog(self)
+    def records_check(self):
+        from .records_check import dialog
         dialog(self)
     def add_listing(self):
         from .first_listing import dialog
