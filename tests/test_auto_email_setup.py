@@ -11,6 +11,7 @@ from privacy_guardian.controls import set_paused
 from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.google_oauth import SCOPES,TOKEN
 from privacy_guardian.oauth_store import OAuthStore
+from privacy_guardian.outbound import ProfileIssue
 from privacy_guardian.service_credentials import enroll as enroll_key
 from tests.test_service_review import Fake
 
@@ -85,6 +86,21 @@ class StepTests(Base):
         rows=self.rows();self.assertEqual(p.read_bytes(),before);self.assertEqual(self.c.delivery.list(),[])
         text=str(rows);self.assertNotIn('Fictional',text);self.assertNotIn('example.invalid',text)
 
+    def test_unusable_profile_email_is_named_before_gmail_or_approval(self):
+        self.gmail();self.key()
+        for bad in (None,'one@example.invalid, two@example.invalid','one@example.invalid two@example.invalid','name at example.invalid','name@example','n\u00e4me@example.invalid',['bad','good@example.invalid']):
+            with self.subTest(bad=bad):
+                attrs={'legal_name':'Fictional Setup Person'}
+                if bad:attrs['emails']=bad
+                i=self.v.put(attrs,'self');rows={r['key']:r for r in self.rows()}
+                self.assertEqual((rows['profile']['state'],rows['profile']['button'],rows['approve']['state']),('todo','Fix profile','blocked'))
+                self.assertIn('Email addresses',rows['profile']['detail']);self.assertNotIn('example.invalid',str(rows))
+                self.assertEqual(setup.profile_issue(self.v,[i])[0],i)
+                with self.assertRaises(ProfileIssue) as e:auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,i)
+                self.assertNotIn('ASCII',str(e.exception));self.v.revoke(i)
+        broken=self.v.put({'legal_name':'Fictional Second Person'},'self');self.person()
+        self.assertEqual(self.states()['profile'],'done');self.assertEqual(self.states()['approve'],'todo')
+
 class TaskTests(unittest.TestCase):
     def state(self,code,raw):return setup.task_state(platform='win32',query=lambda name:(code,raw))
     def test_task_answers(self):
@@ -98,7 +114,7 @@ class TaskTests(unittest.TestCase):
 class HandOverTests(Base):
     def test_each_button_uses_the_existing_screen(self):
         app=mock.Mock();app.core.root=self.root;app.navigate.return_value=None
-        for key,button,name in (('profile','Add profile','add_profile'),('gmail','Connect Gmail','enroll_mailbox'),('key','Set up key','enroll_service_key'),
+        for key,button,name in (('profile','Add profile','add_profile'),('profile','Fix profile','fix_profile'),('gmail','Connect Gmail','enroll_mailbox'),('key','Set up key','enroll_service_key'),
                                 ('approve','Review emails','automatic_email_requests'),('approve','Clear approvals','revoke_standing_approvals')):
             app.reset_mock();setup.act(app,{'key':key,'button':button});getattr(app,name).assert_called_once_with()
         setup.act(app,{'key':'running','button':'Resume'});app.change_pause.assert_called_once_with(False)
@@ -130,5 +146,39 @@ class HandOverTests(Base):
             self.assertEqual(str(button(d,'Review emails').cget('state')),'disabled')
             add_button.invoke();add.assert_called_once_with()
             d,=dialogs();self.assertEqual(str(button(d,'Connect Gmail').cget('style')),'ActiveNav.TButton')
+
+    def test_review_emails_opens_the_email_field_and_a_fix_unblocks_it(self):
+        from privacy_guardian import desktop
+        try:window=tk.Tk()
+        except tk.TclError as e:raise unittest.SkipTest('No Tk display: '+str(e))
+        self.addCleanup(window.destroy);self.gmail();app=desktop.App(window,self.c)
+        i=self.v.put({'legal_name':'Fictional Setup Person','emails':'one@example.invalid, two@example.invalid'},'self');seen=[]
+        def walk(w):
+            for c in w.winfo_children():
+                yield c;yield from walk(c)
+        def button(parent,text):return next(w for w in walk(parent) if isinstance(w,ttk.Button) and w.cget('text')==text)
+        def drive(d):
+            seen.append(d.title())
+            if d.title().startswith('View / Edit'):
+                tree=next(w for w in walk(d) if isinstance(w,ttk.Treeview));self.assertEqual(tree.selection(),('emails:0',))
+                button(d,'Edit selected').invoke();self.assertIn('valid single',info.call_args.args[1])
+                button(d,'Edit selected').invoke();button(d,'Save changes').invoke()
+            if d.winfo_exists():d.destroy()
+        with mock.patch.object(app,'with_vault',side_effect=lambda fn:fn(self.v)),mock.patch.object(window,'wait_window',side_effect=drive),\
+             mock.patch.object(desktop.messagebox,'askyesno',return_value=True) as ask,mock.patch.object(desktop.messagebox,'showinfo') as info,\
+             mock.patch.object(desktop.simpledialog,'askstring',side_effect=['still wrong','one@example.invalid']):
+            app.automatic_email_requests()
+            self.assertIn('Email address 1 in your Centurion profile',ask.call_args_list[0].args[1])
+            self.assertEqual(self.v.get(i)['attributes']['emails'],['one@example.invalid'])
+            set_paused(self.root,False,confirmed=True);app.automatic_email_requests()
+        self.assertEqual([t.split(' ')[0] for t in seen],['View','Automatic'])
+
+    def test_add_profile_asks_again_for_a_bad_email(self):
+        from privacy_guardian import desktop
+        app=mock.Mock();app.with_vault.side_effect=lambda fn:fn(self.v)
+        app.ask_secret.side_effect=['Fictional Setup Person','one@example.invalid two@example.invalid',' one@example.invalid ','','']
+        with mock.patch.object(desktop.messagebox,'askyesnocancel',return_value=True),mock.patch.object(desktop.messagebox,'showinfo') as info:desktop.App.add_profile(app)
+        info.assert_called_once();i,=self.v.active_self_ids()
+        self.assertEqual(self.v.get(i)['attributes']['emails'],'one@example.invalid')
 
 if __name__=='__main__':unittest.main()

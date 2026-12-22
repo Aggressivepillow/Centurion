@@ -45,6 +45,15 @@ def task_state(*,platform=None,query=_query):
 
 def _count(n,word):return str(n)+' '+word+('' if n==1 else 's')
 
+def profile_issue(vault,ids):
+    """(first profile to correct, what to change), or (None,'') when at least one own profile can be used."""
+    from .outbound import ProfileIssue,subject
+    first=(None,'')
+    for i in sorted(ids):
+        try:subject(vault.get(i)['attributes']);return None,''
+        except ProfileIssue as e:first=first if first[0] else (i,str(e))
+    return first
+
 def steps(root,vault,core,*,now=None,backend=None,task=None):
     """Ordered setup steps as {'key','title','state','detail','button'}. Read-only."""
     from . import auto_send
@@ -55,8 +64,9 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc);rows=[]
     def add(key,title,state,detail,button):
         rows.append({'key':key,'title':title,'state':state,'detail':detail,'button':button})
-    ids=vault.active_self_ids()
-    add('profile','Your profile','done' if ids else 'todo','Your own profile is saved.' if ids else 'Add your own name and contact details. They stay encrypted on this PC.','' if ids else 'Add profile')
+    ids=vault.active_self_ids();issue=profile_issue(vault,ids)[1]
+    if issue:add('profile','Your profile','todo',issue,'Fix profile')
+    else:add('profile','Your profile','done' if ids else 'todo','Your own profile is saved.' if ids else 'Add your own name and contact details. They stay encrypted on this PC.','' if ids else 'Add profile')
     try:pending=auto_send.pending(root,vault,now=now)
     except (ValueError,TypeError,KeyError,OSError):pending=None
     recovery=migration_blocked(root) or present(root,RECOVERY)
@@ -83,16 +93,16 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
     elif not k['valid']:add('key',title,'todo' if running else 'blocked','Expired or no longer working. Renew it so the daily run can open your vault.','Renew')
     else:add('key',title,'done','Works until '+expires.date().isoformat()+'.'+(' Renew it soon.' if expires-now<RENEW else ''),'Renew')
     title='Emails approved';ready=None
-    if ids and saved is not None:
+    if ids and not issue and saved is not None:
         try:
             approved={(a['profile_id'],a['procedure_id']) for a in pending or []}
-            ready=sum((i,r['procedure_id']) not in approved for i in ids for r in auto_send.initial_candidates(root,vault,core.delivery,store,i))
+            ready=sum((i,r['procedure_id']) not in approved for i in ids if not profile_issue(vault,[i])[1] for r in auto_send.initial_candidates(root,vault,core.delivery,store,i))
         except Exception:ready=None
     if pending is None:add('approve',title,'check','The saved approvals could not be verified, so none will be sent. Clear them, then approve again.','Clear approvals')
     elif pending:
         first=min(_when(a['expires']) for a in pending).date().isoformat()
         add('approve',title,'done',_count(len(pending),'email')+' approved. Unsent approvals start to expire on '+first+'.'+(' '+str(ready)+' more can be approved.' if ready else ''),'Review emails' if ready else '')
-    elif not ids or saved is None:add('approve',title,'blocked','You read every exact email before approving. Finish the steps above first.','Review emails')
+    elif not ids or issue or saved is None:add('approve',title,'blocked','You read every exact email before approving. Finish the steps above first.','Review emails')
     elif ready is None:add('approve',title,'check','The emails could not be prepared. Check your profile details.','Review emails')
     elif ready:add('approve',title,'todo',_count(ready,'email')+' ready to read. Include or skip each one.','Review emails')
     else:add('approve',title,'done','Nothing left to approve. Every available email already has a request.','')
@@ -147,7 +157,7 @@ def _schedule(app,action):
 def act(app,row):
     """Open the existing screen for one step. Returns a note to show when the setup window reopens."""
     key,button=row['key'],row['button']
-    if key=='profile':app.add_profile()
+    if key=='profile':(app.fix_profile if button=='Fix profile' else app.add_profile)()
     elif key=='running':
         if button!='Resume':return app.navigate('maintenance') or 'leave'
         app.change_pause(False)

@@ -60,6 +60,32 @@ def address(value):
         raise ValueError('Valid single ASCII email address required')
     return value
 
+def valid_email(value):
+    try:address(value)
+    except ValueError:return False
+    return True
+
+EMAIL_HELP='one plain address such as name@example.com, with no spaces, extra words or second address'
+
+class ProfileIssue(ValueError):
+    """A saved profile detail must be corrected first. The text says what and where, never the saved value."""
+
+def subject(attrs,email_index=0):
+    """The (name, email) a letter uses, or ProfileIssue."""
+    emails=attrs.get('emails',[])
+    if isinstance(emails,str):emails=[emails]
+    where=' To fix it, open Home / Identity vault, View / Edit Profile, '
+    if type(email_index) is not int or not 0<=email_index<max(1,len(emails)):raise ValueError('Select profile email')
+    if not emails:raise ProfileIssue('Your Centurion profile has no email address, and removal emails need one.'+where+'then add '+EMAIL_HELP+' under Email addresses.')
+    try:email=address(emails[email_index])
+    except ValueError:
+        raise ProfileIssue('Email address '+str(email_index+1)+' in your Centurion profile is not a valid single address. This is not your Gmail connection.'+where+'then change Email addresses, entry '+str(email_index+1)+', to '+EMAIL_HELP+'.') from None
+    name=attrs.get('legal_name')
+    if isinstance(name,list):name=name[0] if name else ''
+    if not isinstance(name,str) or not name.strip() or len(name)>200 or not all(c.isprintable() for c in name):
+        raise ProfileIssue('The legal name in your Centurion profile is missing or has characters that cannot be used.'+where+'then correct Legal name.')
+    return name,email
+
 _STORED=object()
 _STATES=frozenset('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split())
 
@@ -85,14 +111,7 @@ def build_request(vault,profile_id,procedure_id,sender,*,email_index=0,today=Non
     profile=vault.get(profile_id)
     if profile['authorization']!='self':raise ValueError('Only active self profiles may send')
     attrs=profile['attributes']
-    emails=attrs.get('emails',[])
-    if isinstance(emails,str):emails=[emails]
-    if type(email_index) is not int or not 0<=email_index<len(emails):raise ValueError('Select profile email')
-    subject_email=address(emails[email_index])
-    name=attrs.get('legal_name')
-    if isinstance(name,list):name=name[0] if name else ''
-    if not isinstance(name,str) or not name.strip() or len(name)>200 or not all(c.isprintable() for c in name):
-        raise ValueError('Valid subject name required')
+    name,subject_email=subject(attrs,email_index)
     sender=address(sender)
     msg=EmailMessage()
     msg['From']=sender

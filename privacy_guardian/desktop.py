@@ -2289,6 +2289,7 @@ class App:
         def run(v):
             from . import auto_send
             from .oauth_store import OAuthStore
+            from .outbound import ProfileIssue
             ids=sorted(v.active_self_ids())
             if not ids:return messagebox.showinfo('Automatic email requests','Add your own profile in Identity vault first.')
             pid=ids[0]
@@ -2298,6 +2299,9 @@ class App:
                 pid=ids[n-1]
             store=OAuthStore(self.core.root,v)
             try:rows=auto_send.initial_candidates(self.core.root,v,self.core.delivery,store,pid)
+            except ProfileIssue as e:
+                if messagebox.askyesno('Check your profile',str(e)+'\n\nOpen your profile there now?'):self.view_profile(pid,'emails')
+                return
             except ValueError as e:return messagebox.showinfo('Automatic email requests',str(e)+'. Enroll Gmail in Mailbox authorization and resume external actions, then try again.')
             if not rows:return messagebox.showinfo('Automatic email requests','Every reviewed email route already has a request for this profile.')
             d=tk.Toplevel(self.w);d.title('Automatic email requests — exact messages');d.transient(self.w)
@@ -2972,7 +2976,9 @@ class App:
         try:vault=self.open_desktop_vault()
         except Exception:return messagebox.showerror('Vault locked','The vault could not be unlocked. Check your passphrase and try again. Nothing was changed.')
         if vault is None:return
+        from .outbound import ProfileIssue
         try:fn(vault)
+        except ProfileIssue as e:messagebox.showerror('Check your profile',str(e))
         except Exception:
             messagebox.showerror('Not completed','This step was stopped. '+('External actions are paused, so anything that contacts a website or mailbox is blocked. Resume them in Removal plan when you are ready.' if self.core.is_paused()
                 else 'The record may have changed, be past its review date or need an earlier step first. Refresh the list and try again.')+' No details were logged.')
@@ -3007,12 +3013,20 @@ class App:
             ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='left',padx=4)
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
-    def view_profile(self):
-        profile_id=self.selected(self.pt)
+    def fix_profile(self):
+        """Open the editor on the profile that automatic emails cannot use yet."""
+        def run(v):
+            from .auto_email_setup import profile_issue
+            i=profile_issue(v,v.active_self_ids())[0]
+            if i:self.view_profile(i,'emails')
+        self.with_vault(run)
+    def view_profile(self,profile_id=None,start='legal_name'):
+        profile_id=profile_id or self.selected(self.pt)
         if not profile_id:return messagebox.showinfo('Profile details','Select your profile using Identify profiles first.')
         if not messagebox.askyesno('Private local details','Open a masked local view of the selected self profile? Revealed values may be visible to others. Close before sharing your screen; avoid copying private data. Nothing will be sent or logged.'):return
         def show(v):
             from .exposure import active_self
+            from .outbound import EMAIL_HELP,valid_email
             profile=active_self(v,profile_id)
             dialog=tk.Toplevel(self.w);dialog.title('View / Edit Profile — local only')
             dialog.geometry('950x650');dialog.minsize(760,560)
@@ -3075,6 +3089,8 @@ class App:
                 value=value.strip()
                 if not value:
                     messagebox.showinfo('Profile details','Use Remove selected to clear an entry.',parent=dialog);return None
+                if field=='emails' and not valid_email(value):
+                    messagebox.showinfo('Profile details','That is not a valid single email address. Enter '+EMAIL_HELP+'.',parent=dialog);return None
                 return value
             def add():
                 item=row()
@@ -3123,7 +3139,7 @@ class App:
             ttk.Button(footer,text='Save changes',command=save).pack(side='left',padx=4)
             ttk.Button(footer,text='Close / cancel',command=close).pack(side='right',padx=4)
             tree.bind('<<TreeviewSelect>>',on_select)
-            render()
+            render(start)
             dialog.protocol('WM_DELETE_WINDOW',close)
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
@@ -3132,9 +3148,13 @@ class App:
         answer=messagebox.askyesnocancel('Authorization','Is this your own profile? Choose No only for an adult who has explicitly consented.')
         if answer is None:return
         if not answer and not messagebox.askyesno('Consent','Confirm explicit permission from this adult subject.'):return
+        from .outbound import EMAIL_HELP,valid_email
         attrs={}
         for name,label in (('legal_name','Legal name (required; hidden while typing)'),('emails','Email address (optional; hidden)'),('phones','Phone number (optional; hidden)'),('addresses','Home address (optional; hidden)')):
             value=self.ask_secret(label)
+            while name=='emails' and value and value.strip() and not valid_email(value.strip()):
+                messagebox.showinfo('Email address','That is not a valid single email address. Enter '+EMAIL_HELP+'. You can add more addresses later in View / Edit Profile.')
+                value=self.ask_secret(label)
             if value is None:return
             if value.strip():attrs[name]=value.strip()
         if 'legal_name' not in attrs:return messagebox.showerror('Profile','Name required.')
