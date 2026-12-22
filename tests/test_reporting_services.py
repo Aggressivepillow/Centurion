@@ -40,8 +40,8 @@ class ReportingServicesTests(unittest.TestCase):
         self.assertEqual(r['manual_task_count'],1)
         self.assertNotIn('opaque',export_json(r))
     def test_distinct_service_scopes(self):
-        self.assertEqual(len(CATALOG),25)
-        self.assertEqual(len({item.id for item in CATALOG}),25)
+        self.assertEqual(len(CATALOG),36)
+        self.assertEqual(len({item.id for item in CATALOG}),36)
         self.assertIn('specialty_report_freeze',{item.scope for item in CATALOG})
         self.assertIn('centralized_deletion_request',{item.scope for item in CATALOG})
         self.assertEqual(draft('google',authorized=True)['scope'],'search_deindexing')
