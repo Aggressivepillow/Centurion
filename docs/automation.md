@@ -19,7 +19,7 @@ Items 7–9 all need the optional OS-protected local review key (Maintenance > E
 ## 7. Scheduled self-discovery (notify only)
 - Runs up to 1–5 due discovery-watch searches per run for one enrolled self profile. It uses the existing Brave Search API path, which sends only the legal name and the broker domain, and keeps the 60-second spacing and the 100-per-month local cap.
 - The API key is stored with OS protection, bound to the data directory, and expires after 30 days. Enrolling again replaces it; Revoke deletes it.
-- Provider terms limit storing results, so it keeps only the number of new unverified candidates per broker and shows a count-only reminder. Use Exposure review > Due API searches to see the links. It never records observations, completes watches or contacts brokers.
+- Provider terms limit storing results, so it keeps only the number of new unverified candidates per broker and shows a count-only reminder. Use Search for me to see the pages. It never records observations, completes watches or contacts brokers.
 - A provider-side billing limit is your responsibility; the local cap is not a billing control.
 
 ## 8. Scheduled encrypted backups

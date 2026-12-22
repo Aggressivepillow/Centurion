@@ -82,6 +82,27 @@ class Choice(ttk.Combobox):
         text=self.label(self.code.get())
         if text!=self.shown.get():self.shown.set(text)
 
+def button_row(parent,buttons):
+    """One left-aligned row of (text, command) buttons."""
+    row=ttk.Frame(parent);row.pack(fill='x',pady=6)
+    for text,command in buttons:ttk.Button(row,text=text,command=command).pack(side='left',padx=4)
+    return row
+
+class More(ttk.Frame):
+    """Rarely used buttons, grouped under short headings and hidden until More tools is clicked at the end of a row."""
+    def __init__(self,row,groups):
+        super().__init__(row.master)
+        self.row=row;self.changed=None;self.tools=[]
+        self.button=ttk.Button(row,text='More tools',command=self.toggle);self.button.pack(side='right',padx=4)
+        for title,buttons in groups:
+            ttk.Label(self,text=title).pack(anchor='w',padx=4,pady=(6,0))
+            self.tools+=button_row(self,buttons).winfo_children()
+    def toggle(self):
+        if self.winfo_manager():self.pack_forget()
+        else:self.pack(fill='x',after=self.row)
+        self.button.configure(text='Fewer tools' if self.winfo_manager() else 'More tools')
+        if self.changed:self.changed(self)
+
 # --- display scaling -----------------------------------------------------------------------------
 
 def sharp_text():

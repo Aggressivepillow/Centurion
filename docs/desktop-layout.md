@@ -22,6 +22,14 @@ On a very small display (for example 1366x768 at 125%) a few long cells are stil
 - Vault messages separate three cases: no vault yet, vault not unlocked, and a step that was stopped. They never include
   error details or personal data.
 
+## Fewer buttons
+- The five everyday pages follow the normal flow: Home, Exposure review, Removal plan, Email requests, Removal tracker.
+  More pages shows Broker directory, Mailbox authorization, Privacy services, Reports and Maintenance.
+- Each page shows its everyday buttons. Rarely used ones are grouped under More tools (`More` in `desktop_layout.py`),
+  and Jump to (Ctrl+K) finds them by name.
+- Before adding a button, ask whether it serves search, tick, send, or the list to do by hand. If not, put it under
+  More tools.
+
 ## Adding a screen
 Create a `tk.Toplevel` as usual. Sizing, wrapping and scaling are applied when it first appears. Put the buttons in one
 row under the table with `side='left'` and `side='right'`, use `self.tree(...)` for tables and `Choice` for stored codes,

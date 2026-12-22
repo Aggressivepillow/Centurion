@@ -7,11 +7,14 @@ from tempfile import TemporaryDirectory
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 from .desktop_core import DesktopCore,filter_brokers
-from .desktop_layout import Choice,Table,readable,when,words
+from .desktop_layout import Choice,More,Table,button_row,readable,when,words
 from .operations_web import LABELS
 from .outbound import PROCEDURES
 from .monitor import write_status,read_status
 from .review_queue import queue as review_queue
+
+# The pages used for the normal flow: search, tick, send, then finish the rest by hand.
+EVERYDAY=('profiles','exposures','planning','delivery','requests')
 
 class App:
     def __init__(self,window,core):
@@ -56,28 +59,40 @@ class App:
         self.page_canvas.bind('<Configure>',self.fit_page,add='+');self.page_host.bind('<Configure>',self.fit_page,add='+')
         window.bind_all('<MouseWheel>',self.wheel_page,add='+')
         window.bind_all('<FocusIn>',self.reveal_focus,add='+')
-        entries=[('profiles','Home / Identity vault'),('brokers','Broker directory'),('exposures','Exposure review'),('planning','Removal plan'),('requests','Removal tracker'),('delivery','Email requests'),('mailauth','Mailbox authorization'),('privacy_services','Privacy services'),('reports','Reports'),('maintenance','Maintenance')]
+        entries=[('profiles','Home / Identity vault'),('exposures','Exposure review'),('planning','Removal plan'),('delivery','Email requests'),('requests','Removal tracker'),('brokers','Broker directory'),('mailauth','Mailbox authorization'),('privacy_services','Privacy services'),('reports','Reports'),('maintenance','Maintenance')]
         for i,(key,label) in enumerate(entries):
             button=ttk.Button(nav,text=label,style='Nav.TButton',command=lambda k=key:self.navigate(k))
             page=ttk.Frame(self.page_host,padding=8)
             setattr(self,key,page);self.pages[key]=(page,label);self.nav_buttons[key]=button
-        nav.bind('<Configure>',lambda event:self.arrange_nav(nav,event.width));self.arrange_nav(nav,0)
+        self.nav=nav;self.nav_open=False
+        self.more_pages=ttk.Button(header,text='More pages',command=self.toggle_pages);self.more_pages.pack(side='right',padx=4)
+        nav.bind('<Configure>',lambda event:self.arrange_nav(event.width));self.arrange_nav(0)
         self.navigate('profiles')
         self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth();self.build_maintenance();self.build_planning();self.build_reports();self.build_privacy_services()
         from .desktop_theme import flow_rows
         enlarge(window,factor(window));scrollbars_first(outer);wrap_labels(outer)
-        for page,_ in self.pages.values():flow_rows(page,self.schedule_fit)
+        self.more_tools=[]
+        for key,(page,_) in self.pages.items():
+            flow_rows(page,self.schedule_fit)
+            for more in page.winfo_children():
+                if isinstance(more,More):more.changed=self.tools_toggled;self.more_tools.append((key,more))
         self.refresh_requests();self.poll()
 
-    def arrange_nav(self,nav,width):
-        """Five equal page buttons per row, or fewer when larger text would not fit."""
-        buttons=list(self.nav_buttons.values());widest=max(b.winfo_reqwidth() for b in buttons)+4
-        per_row=5 if width<=1 else max(2,min(5,width//widest))
-        if per_row==getattr(self,'nav_per_row',None):return
-        self.nav_per_row=per_row
-        for n in range(5):nav.columnconfigure(n,weight=1 if n<per_row else 0,uniform='navigation' if n<per_row else '')
-        for n,button in enumerate(buttons):button.grid(row=n//per_row,column=n%per_row,sticky='ew',padx=2,pady=2)
-
+    def arrange_nav(self,width=None):
+        """Everyday pages in one row; the other pages show under More pages. Fewer per row when larger text needs it."""
+        if width is not None:self.nav_width=width
+        shown=[b for k,b in self.nav_buttons.items() if self.nav_open or k in EVERYDAY]
+        widest=max(b.winfo_reqwidth() for b in self.nav_buttons.values())+4
+        per_row=5 if self.nav_width<=1 else max(2,min(5,self.nav_width//widest))
+        if (per_row,len(shown))==getattr(self,'nav_layout',None):return
+        self.nav_layout=(per_row,len(shown))
+        for n in range(5):self.nav.columnconfigure(n,weight=1 if n<per_row else 0,uniform='navigation' if n<per_row else '')
+        for button in self.nav_buttons.values():button.grid_forget()
+        for n,button in enumerate(shown):button.grid(row=n//per_row,column=n%per_row,sticky='ew',padx=2,pady=2)
+    def toggle_pages(self,show=None):
+        self.nav_open=not self.nav_open if show is None else show
+        self.more_pages.configure(text='Fewer pages' if self.nav_open else 'More pages')
+        self.arrange_nav()
     def _cancel_callbacks(self,event):
         if event.widget is not self.w:return
         if getattr(self,'tray_icon',None):self.tray_icon.close()
@@ -105,6 +120,7 @@ class App:
         page,label=self.pages[key]
         page.pack(fill='both',expand=True)
         self.nav_buttons[key].configure(style='ActiveNav.TButton')
+        if key not in EVERYDAY and not self.nav_open:self.toggle_pages(True)
         self.page_title.set(label)
         self.active_page=key
         if hasattr(self,'page_canvas'):self.page_canvas.yview_moveto(0);self.page_host.update_idletasks();self.fit_page()
@@ -115,6 +131,12 @@ class App:
                 self._fit_id=None
                 if self.page_canvas.winfo_exists():self.fit_page()
             self._fit_id=self.w.after_idle(run)
+    def tools_toggled(self,more):
+        self.page_host.update_idletasks();self.fit_page()
+        total=self.page_host.winfo_reqheight();row=more.row
+        # Bring newly shown tools into view when the page is taller than the window.
+        if more.winfo_manager() and total>self.page_canvas.winfo_height():
+            self.page_canvas.update_idletasks();self.page_canvas.yview_moveto((row.winfo_rooty()-self.page_host.winfo_rooty())/total)
     def fit_page(self,_event=None):
         canvas=self.page_canvas;need=self.page_host.winfo_reqheight();height=max(need,canvas.winfo_height())
         canvas.itemconfigure(self.page_window,width=canvas.winfo_width(),height=height)
@@ -144,26 +166,15 @@ class App:
 
     def build_privacy_services(self):
         from .services import CATALOG
-        ttk.Label(self.privacy_services,text='Additional privacy workflows',font=('Segoe UI',16,'bold')).pack(anchor='w')
-        ttk.Label(self.privacy_services,text='Track search deindexing, website requests, account closure, marketing preferences and breach reviews separately. No automated closure or submission. Select an active self profile to add a case.',wraplength=930).pack(anchor='w',pady=8)
+        tools=button_row(self.privacy_services,(('Records and breaches',self.records_check),('Account cleanup',self.account_cleanup),('Photo check',self.photo_check)))
+        More(tools,(('Extra checks',(('Check one password',self.check_password_breach),('Breach remediation',self.breach_remediation),
+                                     ('Phone privacy / Do Not Call',self.phone_privacy),('Prevention checklist',self.prevention_checklist))),))
+        ttk.Label(self.privacy_services,text='Track other requests here, such as search removals, closed accounts and marketing choices. Nothing is sent or closed for you. Select your own profile on Home before adding a case.',wraplength=930).pack(anchor='w',pady=(12,4))
         self.service_choice=tk.StringVar(value='google')
         bar=ttk.Frame(self.privacy_services);bar.pack(fill='x',pady=5)
         Choice(bar,self.service_choice,[s.id for s in CATALOG],{s.id:s.name for s in CATALOG},width=44).pack(side='left',padx=4)
-        ttk.Button(bar,text='Add case',command=self.add_service_case).pack(side='left',padx=4)
-        ttk.Button(bar,text='List cases',command=lambda:self.with_vault(self.render_service_cases)).pack(side='left',padx=4)
-        ttk.Button(bar,text='Review selected',command=self.review_service_case).pack(side='left',padx=4)
-        ttk.Button(bar,text='Open official guide',command=self.open_service_guide).pack(side='left',padx=4)
-        breachbar=ttk.Frame(self.privacy_services);breachbar.pack(fill='x',pady=5)
-        ttk.Button(breachbar,text='Records and breaches',command=self.records_check).pack(side='left',padx=4)
-        ttk.Button(breachbar,text='Free email breach check',command=lambda:self.open_breach_guide('email_check')).pack(side='left',padx=4)
-        ttk.Button(breachbar,text='Free breach notifications',command=lambda:self.open_breach_guide('notifications')).pack(side='left',padx=4)
-        ttk.Button(breachbar,text='Check one password',command=self.check_password_breach).pack(side='left',padx=4)
-        ttk.Button(breachbar,text='Breach remediation',command=self.breach_remediation).pack(side='left',padx=4)
-        phonebar=ttk.Frame(self.privacy_services);phonebar.pack(fill='x',pady=5)
-        ttk.Button(phonebar,text='Phone privacy / Do Not Call',command=self.phone_privacy).pack(side='left',padx=4)
-        ttk.Button(phonebar,text='Account cleanup',command=self.account_cleanup).pack(side='left',padx=4)
-        ttk.Button(phonebar,text='Photo check',command=self.photo_check).pack(side='left',padx=4)
-        ttk.Button(phonebar,text='Prevention checklist',command=self.prevention_checklist).pack(side='left',padx=4)
+        for text,fn in (('Add case',self.add_service_case),('Open official guide',self.open_service_guide),('List cases',lambda:self.with_vault(self.render_service_cases)),
+                        ('Review selected',self.review_service_case)):ttk.Button(bar,text=text,command=fn).pack(side='left',padx=4)
         self.st=self.tree(self.privacy_services,[('Service',340),('State',260),('Next review UTC',160),('Due',80)])
     def prevention_checklist(self):
         profile=self.selected(self.pt)
@@ -391,12 +402,6 @@ class App:
             refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         if profile:self.with_vault(show)
         else:show(None)
-    def open_breach_guide(self,kind):
-        if not messagebox.askyesno('Have I Been Pwned','Open the official provider website? Enter only your own email address there. Notification enrollment requires email verification and the provider stores the address. No profile data is sent by Centurion.'):return
-        try:
-            from .breach import open_guide
-            open_guide(self.core.root,kind,confirmed=True)
-        except Exception:messagebox.showerror('Breach assistance','Official site handoff rejected or unavailable.')
     def check_password_breach(self):
         if not messagebox.askyesno('Optional password exposure check','Check one of your own passwords using Have I Been Pwned? The application sends only the first five SHA-1 hash characters over TLS, not the password or complete hash. No password, hash or result is saved. Use a trusted computer. A negative result does not mean a password is safe.'):return
         secret=self.ask_secret('Password to check (not your vault passphrase)')
@@ -466,19 +471,11 @@ class App:
             self.with_vault(save)
 
     def build_reports(self):
-        ttk.Label(self.reports,text='Local operational report',font=('Segoe UI',16,'bold')).pack(anchor='w')
-        ttk.Label(self.reports,text='Actual tracked records, not synthetic demo data. Operator observations and broker claims are not verified deletion. Unlock to view aggregate counts.',wraplength=930).pack(anchor='w',pady=8)
-        bar=ttk.Frame(self.reports);bar.pack(fill='x',pady=6)
-        ttk.Button(bar,text='Automation dashboard',command=self.automation_dashboard).pack(side='left',padx=4)
+        ttk.Label(self.reports,text='Counts from your own records. A broker saying "done" is not proof of deletion. Load the report to see the numbers.',wraplength=930).pack(anchor='w',pady=8)
         from .action_inbox import panel
-        ttk.Button(bar,text='Action inbox',command=lambda:self.with_vault(lambda v:panel(self,v))).pack(side='left',padx=4)
-        ttk.Button(bar,text='Refresh report',command=self.refresh_report).pack(side='left',padx=4)
-        ttk.Button(bar,text='Profile dashboard',command=self.selected_profile_report).pack(side='left',padx=4)
-        ttk.Button(bar,text='Privacy priorities',command=self.show_privacy_priorities).pack(side='left',padx=4)
-        ttk.Button(bar,text='Exposure timeline',command=self.exposure_timeline).pack(side='left',padx=4)
-        ttk.Button(bar,text='Export aggregate JSON',command=self.export_report).pack(side='left',padx=4)
-        ttk.Button(bar,text='Export monthly progress',command=self.monthly_report).pack(side='left',padx=4)
-        ttk.Button(bar,text='Clear report',command=self.clear_report).pack(side='left',padx=4)
+        row=button_row(self.reports,(('Load report',self.refresh_report),('Profile dashboard',self.selected_profile_report),('Export monthly progress',self.monthly_report)))
+        More(row,(('Other reports',(('Action inbox',lambda:self.with_vault(lambda v:panel(self,v))),('Exposure timeline',self.exposure_timeline),
+                                    ('Export aggregate JSON',self.export_report))),))
         self.report_summary=tk.StringVar(value='Locked — report not loaded.')
         ttk.Label(self.reports,textvariable=self.report_summary,wraplength=930).pack(anchor='w',pady=8)
         self.report_tree=self.tree(self.reports,[('Category',220),('Metric',510),('Count',100)])
@@ -546,22 +543,6 @@ class App:
             ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=5)
             ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=5)
             refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
-        self.with_vault(show)
-    def show_privacy_priorities(self):
-        i=self.selected(self.pt)
-        if not i:return messagebox.showinfo('Privacy priorities','Select your profile in Identity vault first.')
-        def show(v):
-            from .profile_report import report
-            from .risk_triage import prioritize
-            data=prioritize(report(self.core.root,v,i,self.core.delivery))
-            dialog=tk.Toplevel(self.w);dialog.title('Privacy priorities');dialog.geometry('1060x550')
-            ttk.Label(dialog,text=data['headline'],font=('Segoe UI',14,'bold'),wraplength=940).pack(anchor='w',padx=10,pady=8)
-            ttk.Label(dialog,text='Local triage only. Priority points rank tracked work, not probability of identity theft or percentage of data removed. Unknown coverage remains unknown. Counts may overlap.',wraplength=940).pack(anchor='w',padx=10,pady=5)
-            tree=self.tree(dialog,[('Priority',90),('Issue',240),('Count',80),('Points',80),('Suggested next action',490)])
-            for row in data['items']:
-                tree.insert('','end',values=(row['priority'],row['label'],row['count'],row['points'],row['action']))
-            ttk.Button(dialog,text='Close',command=dialog.destroy).pack(pady=6)
-            dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
     def selected_profile_report(self):
         profile=self.selected(self.pt)
@@ -668,9 +649,6 @@ class App:
             dialog.bind('<Destroy>',cancel,add='+')
             dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)
         self.with_vault(show)
-    def clear_report(self):
-        self.report_tree.delete(*self.report_tree.get_children())
-        self.report_summary.set('Report cleared — unlock to refresh.')
     def refresh_report(self):
         def show(v):
             r=self.core.operational_report(v)
@@ -708,8 +686,7 @@ class App:
         for var,values in [(self.category,['All']+sorted({x.category for x in self.records})),(self.priority,['All','high','normal','low'])]:
             box=Choice(row,var,values,width=20 if var is self.priority else 34);box.pack(side='left',padx=4);box.bind('<<ComboboxSelected>>',lambda _:self.refresh_brokers())
         ttk.Button(row,text='Search',command=self.refresh_brokers).pack(side='left',padx=4)
-        ttk.Button(row,text='Validate procedure',command=self.validate_broker_procedure).pack(side='left',padx=4)
-        ttk.Button(row,text='Research queue',command=self.show_procedure_research_queue).pack(side='left',padx=4)
+        More(row,(('Research a removal route',(('Validate procedure',self.validate_broker_procedure),('Research queue',self.show_procedure_research_queue))),))
         search.bind('<Return>',lambda _:self.refresh_brokers())
         self.broker_count=tk.StringVar();ttk.Label(self.brokers,textvariable=self.broker_count).pack(anchor='w')
         self.bt=self.tree(self.brokers,[('Broker',230),('Domain',210),('Category',300),('Priority',90),('Readiness',130)])
@@ -738,14 +715,12 @@ class App:
         self.rt.bind('<<TreeviewSelect>>',lambda _:self.update_actions())
         bar=ttk.Frame(self.requests);bar.pack(fill='x',pady=8)
         ttk.Button(bar,text='Open official form',command=self.launch).pack(side='left',padx=4)
+        ttk.Button(bar,text='One-click opt-out',command=self.one_click_selected_form).pack(side='left',padx=4)
         self.action=tk.StringVar()
         self.action_box=ttk.Combobox(bar,textvariable=self.action,state='readonly',width=36);self.action_box.pack(side='left',padx=4)
         ttk.Button(bar,text='Record actual action',command=self.record).pack(side='left',padx=4)
         ttk.Button(bar,text='Refresh',command=self.refresh_requests).pack(side='left',padx=4)
-        browserbar=ttk.Frame(self.requests);browserbar.pack(fill='x',pady=4)
-        ttk.Button(browserbar,text='Supervised form prefill',command=self.prefill_selected_form).pack(side='left',padx=4)
-        ttk.Button(browserbar,text='One-click opt-out',command=self.one_click_selected_form).pack(side='left',padx=4)
-        ttk.Button(browserbar,text='Local form worksheet',command=self.show_form_worksheet).pack(side='left',padx=4)
+        More(bar,(('Help filling in a form',(('Supervised form prefill',self.prefill_selected_form),('Local form worksheet',self.show_form_worksheet))),))
         self.detail=tk.StringVar();ttk.Label(self.requests,textvariable=self.detail,wraplength=950).pack(anchor='w')
     def selected(self,tree):
         selection=tree.selection()
@@ -899,16 +874,11 @@ class App:
         ttk.Button(bar,text='Record reviewed event',command=self.record_delivery).pack(side='left',padx=4)
         ttk.Button(bar,text='Refresh',command=self.refresh_delivery).pack(side='left',padx=4)
         ttk.Button(bar,text='View event history',command=self.delivery_history).pack(side='left',padx=4)
-        ttk.Button(bar,text='Send reviewed email',command=self.send_email).pack(side='left',padx=4)
-        ttk.Button(bar,text='Review inbox',command=self.review_replies).pack(side='left',padx=4)
-        followbar=ttk.Frame(self.delivery);followbar.pack(fill='x',pady=4)
-        ttk.Button(followbar,text='Review due follow-up',command=self.send_followup_email).pack(side='left',padx=4)
-        ttk.Button(followbar,text='Review recurrence request',command=self.send_renewal_email).pack(side='left',padx=4)
-        ttk.Button(followbar,text='Renewal readiness',command=self.show_renewal_readiness).pack(side='left',padx=4)
-        ttk.Button(followbar,text='Saved Gmail follow-up',command=lambda:self.saved_gmail_action('followup')).pack(side='left',padx=4)
-        ttk.Button(followbar,text='Saved Gmail renewal',command=lambda:self.saved_gmail_action('renewal')).pack(side='left',padx=4)
-        ttk.Label(self.delivery,text='Dedicated mailbox only. One approved status follow-up per due linked request. No automatic resends.',wraplength=950).pack(anchor='w')
-        ttk.Button(self.delivery,text='Send new request with saved Gmail',command=lambda:self.saved_gmail_action('initial')).pack(anchor='w',pady=4)
+        send=button_row(self.delivery,(('Send new request with saved Gmail',lambda:self.saved_gmail_action('initial')),('Saved Gmail follow-up',lambda:self.saved_gmail_action('followup'))))
+        More(send,(('Returned listings',(('Saved Gmail renewal',lambda:self.saved_gmail_action('renewal')),('Renewal readiness',self.show_renewal_readiness))),
+                   ('Without a saved Gmail sign-in',(('Send reviewed email',self.send_email),('Review due follow-up',self.send_followup_email),
+                                                     ('Review recurrence request',self.send_renewal_email),('Review inbox',self.review_replies)))))
+        ttk.Label(self.delivery,text='You approve every email here before it is sent. One follow-up per due request, and nothing is resent automatically.',wraplength=950).pack(anchor='w',pady=4)
         self.refresh_delivery()
     def saved_gmail_action(self,action):
         proc=None
@@ -1043,31 +1013,19 @@ class App:
             messagebox.showinfo('Unverified reply candidates',detail or 'No matching recent headers. This does not prove that there are no replies.')
         except Exception:messagebox.showerror('Mailbox','Review failed. Check token, scope and provider settings. No case changes made.')
     def build_exposures(self):
-        ttk.Label(self.exposures,text='Search for me gathers pages that may be about you and saves them together. Already found one? Click Add a listing and paste its address. The searches and watches below use the broker and self profile selected on the other pages.',wraplength=900).pack(anchor='w')
-        bar=ttk.Frame(self.exposures);bar.pack(fill='x',pady=8)
-        for name,fn in [('Search for me',self.search_for_me),('Search Google',lambda:self.search_exposure('google')),('Search Bing',lambda:self.search_exposure('bing')),('Add a listing',self.add_listing),('List / due',self.list_exposures),('All due reviews',self.show_review_queue),('Open listing',self.open_exposure),('History',self.exposure_history)]:
-            ttk.Button(bar,text=name,command=fn).pack(side='left',padx=3)
+        ttk.Label(self.exposures,text='Search for me gathers pages that may be about you and saves the ones you tick. Already found one? Click Add a listing and paste its address.',wraplength=900).pack(anchor='w')
+        button_row(self.exposures,(('Search for me',self.search_for_me),('Add a listing',self.add_listing),('Show saved listings',self.list_exposures),('Open listing',self.open_exposure),('History',self.exposure_history)))
         self.xt=self.tree(self.exposures,[('Broker ID',230),('State',220),('Confidence',160),('Next review UTC',230),('Due',80)])
         row=ttk.Frame(self.exposures);row.pack(fill='x',pady=8)
         self.observation=tk.StringVar(value='uncertain')
         Choice(row,self.observation,('present','explicit_absence','blocked','uncertain')).pack(side='left',padx=4)
         ttk.Button(row,text='Record actual observation',command=self.record_exposure).pack(side='left')
-        ttk.Button(row,text='Optional Brave API search',command=self.api_search_exposure).pack(side='left',padx=4)
-        ttk.Button(row,text='Clear display',command=lambda:self.xt.delete(*self.xt.get_children())).pack(side='left',padx=4)
-        watchbar=ttk.Frame(self.exposures);watchbar.pack(fill='x',pady=4)
-        ttk.Button(watchbar,text='Watch selected broker',command=self.add_watch).pack(side='left',padx=4)
-        ttk.Button(watchbar,text='Bulk watches',command=self.add_watch_batch).pack(side='left',padx=4)
-        ttk.Button(watchbar,text='Recurring discovery watchlist',command=self.show_watchlist).pack(side='left',padx=4)
-        ttk.Button(watchbar,text='Assess listing excerpt',command=self.assess_listing_excerpt).pack(side='left',padx=4)
-        ttk.Button(watchbar,text='Free discovery workbench',command=self.discovery_workbench).pack(side='left',padx=4)
-        ttk.Button(watchbar,text='Due API searches',command=self.due_api_searches).pack(side='left',padx=4)
-        extra=ttk.Frame(self.exposures);extra.pack(fill='x',pady=4)
-        ttk.Button(extra,text='Direct broker discovery',command=self.direct_discovery).pack(side='left',padx=4)
-        ttk.Button(extra,text='Guided review session',command=self.guided_review_session).pack(side='left',padx=4)
-        ttk.Button(extra,text='Discovery coverage',command=self.discovery_coverage).pack(side='left',padx=4)
-        ttk.Button(extra,text='Custom URL removal',command=self.custom_url_removal).pack(side='left',padx=4)
-        ttk.Button(extra,text='Scheduled discovery (opt-in)',command=self.configure_scheduled_discovery).pack(side='left',padx=4)
-        ttk.Label(self.exposures,text='Search candidates are not proof of exposure or deletion. Optional API results are transient. Record only independently inspected listings.',wraplength=920).pack(anchor='w')
+        More(row,(('Search one broker (select it in Broker directory, and your profile on Home)',(('Search Google',lambda:self.search_exposure('google')),('Search Bing',lambda:self.search_exposure('bing')),
+                    ('Direct broker discovery',self.direct_discovery),('Guided review session',self.guided_review_session),('Free discovery workbench',self.discovery_workbench))),
+                  ('Reminders to search again',(('Watch selected broker',self.add_watch),('Bulk watches',self.add_watch_batch),('Recurring discovery watchlist',self.show_watchlist),
+                    ('Discovery coverage',self.discovery_coverage),('Scheduled discovery (opt-in)',self.configure_scheduled_discovery),('All due reviews',self.show_review_queue))),
+                  ('Listing details',(('Assess listing excerpt',self.assess_listing_excerpt),('Custom URL removal',self.custom_url_removal)))))
+        ttk.Label(self.exposures,text='A search result is not proof that a page is about you, and a missing one is not proof of removal. Record only pages you looked at yourself.',wraplength=920).pack(anchor='w')
     def custom_url_removal(self):
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Custom URL removal','Select an active self profile first.')
@@ -1316,40 +1274,6 @@ class App:
             ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
             ttk.Label(dialog,text='For a potential match, inspect your own listing, then use Free discovery workbench or Add a listing to save it.',wraplength=990).pack(anchor='w',padx=10,pady=6)
             refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
-        self.with_vault(show)
-    def due_api_searches(self):
-        profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Discovery','Select an active self profile in Identity Vault first.')
-        def show(v):
-            from .discovery_session import Session
-            if not messagebox.askyesno('Bounded discovery','Start a local session for up to five due broker searches? Each requires separate approval. Brave API key and provider billing limit required. Free browser search remains available.'):return
-            session=Session(self.core.root,v,self.core.registry,profile,confirmed=True)
-            dialog=tk.Toplevel(self.w);dialog.title('Due API discovery');dialog.geometry('880x500')
-            ttk.Label(dialog,text='Choose a due watch. One API query per approval; minimum 60 seconds between attempts. No result establishes absence. No watch is automatically completed.',wraplength=830).pack(anchor='w',padx=10,pady=8)
-            tree=self.tree(dialog,[('Broker',230),('Domain',220),('Due UTC',230),('Attempted',90)])
-            results=tk.Listbox(dialog,height=8,exportselection=False);results.pack(fill='both',expand=True,padx=10,pady=8)
-            def refresh():
-                tree.delete(*tree.get_children())
-                for row in session.items():tree.insert('','end',iid=row['id'],values=(row['broker'],row['domain'],row['due'],'Yes' if row['attempted'] else 'No'))
-            def run_one():
-                i=self.chosen(tree,'a search')
-                if not i:return
-                if not messagebox.askyesno('Search disclosure','Send your name and selected broker domain to Brave? Confirm current provider terms and a provider-side billing limit that prevents charges. Local cap is not a billing guarantee.',parent=dialog):return
-                key=simpledialog.askstring('API key','Brave Search API key (not saved)',show='*',parent=dialog)
-                if not key:return
-                results.delete(0,'end')
-                try:
-                    r=session.run_one(i,key,confirmed=True,billing_confirmed=True)
-                    for c in r['candidates']:results.insert('end',c['classification']+' | '+('No text' if c['signals'] is None else str(c['signals'])+'/3 matching signals')+' | '+c['url'])
-                    messagebox.showinfo('Discovery','Candidates: '+str(len(r['candidates']))+'. Remaining session attempts: '+str(r['remaining_session_attempts'])+'. Review actual listings in your normal workflow. Watch remains due.',parent=dialog)
-                except Exception:messagebox.showerror('Discovery','Search rejected or unavailable. No retry; session attempt may be consumed.',parent=dialog)
-                finally:refresh()
-            bar=ttk.Frame(dialog);bar.pack(fill='x',padx=6,pady=6)
-            ttk.Button(bar,text='Search selected once',command=run_one).pack(side='left',padx=4)
-            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
-            refresh();dialog.transient(self.w);dialog.grab_set()
-            try:self.w.wait_window(dialog)
-            finally:session.close()
         self.with_vault(show)
     def discovery_workbench(self):
         profile=self.selected(self.pt)
@@ -1652,17 +1576,6 @@ class App:
                 names,addresses=selection
                 self.core.search_listing(v,*selected,engine,confirmed=True,approved_names=names,approved_addresses=addresses,address_confirmed=addresses is not None)
         self.with_vault(run)
-    def api_search_exposure(self):
-        selected=self.exposure_selection()
-        if not selected:return
-        if not messagebox.askyesno('Optional Brave Search API','Use your own Brave Search API key? This discloses your name and the selected broker domain to Brave. Confirm that you reviewed the provider terms and set a provider-side billing limit that prevents charges. The local limit is 100 attempts per UTC month, not a billing guarantee. No search results are saved.'):return
-        key=self.ask_secret('Brave Search API key (not saved)')
-        if not key:return
-        def run(v):
-            result=self.core.search_candidates(v,*selected,key,confirmed=True,billing_confirmed=True)
-            messagebox.showinfo('Unverified candidates — Brave Search API',
-                '\n'.join(result['urls']) or 'No matching-domain candidates returned. This does not establish absence.')
-        self.with_vault(run)
     def show_info(self,title,text):messagebox.showinfo(title,text,parent=self.w)
     def search_for_me(self):
         from .self_search import dialog
@@ -1729,22 +1642,18 @@ class App:
                 messagebox.showinfo('Observation history','\n'.join(when(r['at'])+' UTC — '+words(r['outcome']) for r in rows[-20:]))
             self.with_vault(show)
     def build_mailauth(self):
-        ttk.Label(self.mailauth,text='Optional encrypted mailbox authorization',font=('Segoe UI',16,'bold')).pack(anchor='w',pady=(0,8))
-        ttk.Label(self.mailauth,text='Use a dedicated mailbox and your own OAuth desktop client registration. Provider permissions can be broader than the read-only review performed here. Automatic emails use the saved Gmail sign-in only for exact messages you approved. Automatic email setup on Home shows what is still missing.',wraplength=900).pack(anchor='w',pady=(0,12))
+        ttk.Label(self.mailauth,text='Connect the mailbox Centurion may use. Automatic email setup on Home does this for Gmail step by step. Emails are sent only for exact messages you approved.',wraplength=900).pack(anchor='w',pady=(0,8))
         self.oauth_provider=tk.StringVar(value='gmail')
         bar=ttk.Frame(self.mailauth);bar.pack(fill='x')
         Choice(bar,self.oauth_provider,('gmail','outlook'),width=18).pack(side='left',padx=4)
-        for label,fn in [('Enroll mailbox',self.enroll_mailbox),('Review saved inbox',self.review_saved_inbox),('Inspect reply',self.inspect_saved_reply),('Show status',self.refresh_mailauth),('Disconnect locally',self.disconnect_mailbox)]:
+        for label,fn in [('Show status',self.refresh_mailauth),('Enroll mailbox',self.enroll_mailbox),('Review saved inbox',self.review_saved_inbox),('Disconnect locally',self.disconnect_mailbox)]:
             ttk.Button(bar,text=label,command=fn).pack(side='left',padx=4)
-        self.auth_status=tk.StringVar(value='Locked — unlock vault to view connection status.')
+        More(bar,(('Read replies',(('Inspect reply',self.inspect_saved_reply),('Review possible breach notices',self.review_breach_notices))),
+                  ('Watch while Centurion is open',(('Start local monitor',lambda:self.start_monitor(False)),('Start with mailbox',lambda:self.start_monitor(True)),('Stop monitor',self.stop_monitor)))))
+        self.auth_status=tk.StringVar(value='Locked. Click Show status to unlock and see the connection.')
         ttk.Label(self.mailauth,textvariable=self.auth_status,wraplength=900).pack(anchor='w',pady=16)
-        ttk.Label(self.mailauth,text='Enrollment requires a Google Desktop OAuth client JSON or Microsoft public-client application ID. See docs/oauth-cache.md in the repository. Store client configuration outside GitHub. Sign-in opens the official provider browser; enrollment checks access to the nominated mailbox before storing credentials. The window may be temporarily unresponsive during sign-in or review.',wraplength=900).pack(anchor='w')
-        ttk.Label(self.mailauth,text='Disconnect removes the local cache, not provider consent. Revoke the application separately in your provider account settings when needed. Optional monitoring runs only during an explicitly started, time-limited local session.',wraplength=900).pack(anchor='w',pady=12)
-        watchbar=ttk.Frame(self.mailauth);watchbar.pack(fill='x',pady=8)
-        ttk.Button(watchbar,text='Start local monitor',command=lambda:self.start_monitor(False)).pack(side='left',padx=4)
-        ttk.Button(watchbar,text='Start with mailbox',command=lambda:self.start_monitor(True)).pack(side='left',padx=4)
-        ttk.Button(watchbar,text='Stop monitor',command=self.stop_monitor).pack(side='left',padx=4)
-        ttk.Button(watchbar,text='Review possible breach notices',command=self.review_breach_notices).pack(side='left',padx=4)
+        ttk.Label(self.mailauth,text='Enroll mailbox needs a Google Desktop OAuth client JSON or a Microsoft public-client application ID; docs/oauth-cache.md in the repository explains both. Sign-in opens the provider in your browser, and this window may pause meanwhile. The permission the provider shows can be broader than what Centurion uses.',wraplength=900).pack(anchor='w')
+        ttk.Label(self.mailauth,text='Disconnect removes the sign-in saved on this PC. To end the permission itself, also remove Centurion in your Google or Microsoft account settings.',wraplength=900).pack(anchor='w',pady=12)
         self.monitor_status=tk.StringVar(value='Monitor stopped.')
         ttk.Label(self.mailauth,textvariable=self.monitor_status,wraplength=900).pack(anchor='w',pady=4)
     def review_breach_notices(self):
@@ -2493,37 +2402,21 @@ class App:
     def refresh_plan(self):
         self.with_vault(self.render_plan)
     def build_maintenance(self):
-        ttk.Label(self.maintenance,text='Local application health and key maintenance',font=('Segoe UI',16,'bold')).pack(anchor='w')
-        bar=ttk.Frame(self.maintenance);bar.pack(fill='x',pady=10)
         from .health_check import panel
-        ttk.Button(bar,text='Health check',command=lambda:panel(self)).pack(side='left',padx=4)
-        ttk.Button(bar,text='Run local diagnostics',command=self.refresh_health).pack(side='left',padx=4)
-        ttk.Button(bar,text='Change vault passphrase',command=self.change_passphrase).pack(side='left',padx=4)
-        ttk.Button(bar,text='Stage migration copy',command=self.stage_rotation).pack(side='left',padx=4)
-        ttk.Button(bar,text='Scheduled monitor status',command=self.show_scheduled_status).pack(side='left',padx=4)
-        ttk.Button(bar,text='Run locked check now',command=self.run_locked_check).pack(side='left',padx=4)
-        servicebar=ttk.Frame(self.maintenance);servicebar.pack(fill='x',pady=4)
-        ttk.Button(servicebar,text='Enroll OS local review key',command=self.enroll_service_key).pack(side='left',padx=4)
-        ttk.Button(servicebar,text='Revoke local review key',command=self.revoke_service_key).pack(side='left',padx=4)
-        ttk.Button(servicebar,text='Run authorized review',command=self.run_service_review).pack(side='left',padx=4)
-        ttk.Button(servicebar,text='Scheduled backups',command=self.configure_scheduled_backup).pack(side='left',padx=4)
-        ttk.Button(servicebar,text='Check for updates',command=self.check_for_updates).pack(side='left',padx=4)
         from .update_watch import Watch
+        from .windows_tray import install
         self.update_watch=Watch(self.core.root)
         self.update_note=tk.StringVar(value='Automatic release checks off')
-        ttk.Button(servicebar,text='Find recovery backup',command=self.find_backup).pack(side='left',padx=4)
-        ttk.Button(servicebar,text='Toggle daily update checks',command=self.toggle_updates).pack(side='left',padx=4)
+        bar=button_row(self.maintenance,(('Health check',lambda:panel(self)),('Check for updates',self.check_for_updates),('Scheduled backups',self.configure_scheduled_backup),('Change vault passphrase',self.change_passphrase)))
+        install(self,bar)
+        More(bar,(('Scheduled jobs',(('Scheduled run history',self.show_run_history),('Scheduled monitor status',self.show_scheduled_status),('Run locked check now',self.run_locked_check),
+                    ('Enroll OS local review key',self.enroll_service_key),('Revoke local review key',self.revoke_service_key),('Run authorized review',self.run_service_review),('Toggle daily update checks',self.toggle_updates))),
+                  ('Recovery and checks',(('Run local diagnostics',self.refresh_health),('Authenticate local databases',self.authenticate_databases),('Find recovery backup',self.find_backup),
+                    ('Stage migration copy',self.stage_rotation),('Compare recovery copy',self.compare_recovery_copy),('Compare operational backup',self.compare_operational_backup)))))
         ttk.Label(self.maintenance,textvariable=self.update_note).pack(anchor='w')
-        auditbar=ttk.Frame(self.maintenance);auditbar.pack(fill='x',pady=4)
-        from .windows_tray import install
-        install(self,auditbar)
-        ttk.Button(auditbar,text='Authenticate local databases',command=self.authenticate_databases).pack(side='left',padx=4)
-        ttk.Button(auditbar,text='Scheduled run history',command=self.show_run_history).pack(side='left',padx=4)
-        ttk.Button(auditbar,text='Compare recovery copy',command=self.compare_recovery_copy).pack(side='left',padx=4)
-        ttk.Button(auditbar,text='Compare operational backup',command=self.compare_operational_backup).pack(side='left',padx=4)
-        self.health_text=tk.StringVar(value='Run diagnostics to inspect local database integrity and procedure freshness.')
+        self.health_text=tk.StringVar(value='Health check shows whether anything needs your attention.')
         ttk.Label(self.maintenance,textvariable=self.health_text,wraplength=930,justify='left').pack(anchor='w',pady=8)
-        ttk.Label(self.maintenance,text='Diagnostics do not verify live broker integrations or provider credentials. Passphrase change keeps the same data encryption key, and old backups retain their previous passphrase. Close other instances and make a verified backup first.',wraplength=930).pack(anchor='w',pady=12)
+        ttk.Label(self.maintenance,text='A passphrase change keeps the same data encryption key, and old backups retain their previous passphrase. Close other instances and make a verified backup first.',wraplength=930).pack(anchor='w',pady=12)
     def compare_recovery_copy(self):
         if not self.core.is_paused():return messagebox.showinfo('Recovery comparison','Pause external actions first. Close other instances and stop scheduled reviews.')
         if not messagebox.askyesno('Offline recovery comparison','Confirm all other instances and scheduled reviews are stopped. Compare a staged rotated inspection copy to the paused source? Neither directory will be activated or modified.'):return
