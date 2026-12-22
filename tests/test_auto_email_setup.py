@@ -123,9 +123,15 @@ class HandOverTests(Base):
             setup.act(app,{'key':'daily','button':'Turn on'});job.assert_called_with(Path('x'),'Schedule','AutoSend')
             setup.act(app,{'key':'daily','button':'Turn off'});job.assert_called_with(Path('x'),'Unschedule','AutoSend')
 
-    def test_declining_disconnect_or_revoke_stops_there(self):
+    def test_declining_reconnect_or_revoke_stops_there(self):
         self.gmail();self.key();app=mock.Mock();app.core.root=self.root;app.with_vault.side_effect=lambda fn:fn(self.v)
-        setup.act(app,{'key':'gmail','button':'Reconnect'});app.disconnect_mailbox.assert_called_once_with();app.enroll_mailbox.assert_not_called()
+        row={'key':'gmail','button':'Reconnect'};before=self.store.read('gmail')
+        with mock.patch('tkinter.messagebox.askyesno',return_value=False),mock.patch('privacy_guardian.oauth_sessions.reconnect_google') as again:setup.act(app,row);again.assert_not_called()
+        # The fixture has no saved Google client, so reconnecting fails and must keep what was there.
+        with mock.patch('tkinter.messagebox.askyesno',return_value=True),mock.patch('tkinter.messagebox.showerror') as error:setup.act(app,row)
+        self.assertIn('Nothing was replaced',error.call_args.args[1]);self.assertEqual(self.store.read('gmail'),before)
+        with mock.patch('tkinter.messagebox.askyesno',return_value=True),mock.patch('tkinter.messagebox.showinfo') as info,mock.patch('privacy_guardian.oauth_sessions.reconnect_google') as again:setup.act(app,row)
+        again.assert_called_once();info.assert_called_once();app.disconnect_mailbox.assert_not_called();app.enroll_mailbox.assert_not_called()
         setup.act(app,{'key':'key','button':'Renew'});app.revoke_service_key.assert_called_once_with();app.enroll_service_key.assert_not_called()
 
     def test_window_from_home_highlights_next_step(self):

@@ -1,7 +1,7 @@
 """Opt-in saved delegated credentials; review-only usage, no automatic send."""
 import json
 import uuid
-from .google_oauth import interactive_credentials,SCOPES as GOOGLE_SCOPES,TOKEN
+from .google_oauth import client_config,interactive_credentials,SCOPES as GOOGLE_SCOPES,TOKEN
 from .ms_oauth import SCOPES as MS_SCOPES
 from .mail_transport import connect,xoauth2
 from .mail_review import review_mailbox
@@ -47,10 +47,18 @@ def ms_token(app,mailbox):
     if not isinstance(token,str) or not token:raise ValueError('Sign-in required again')
     return token
 
-def enroll(store,provider,mailbox,client,*,confirmed=False,google_factory=None,cache_factory=None,app_factory=None,mail_factory=None):
+def reconnect_google(store,*,confirmed=False,google_factory=None,mail_factory=None):
+    """Sign in again for the same mailbox with the saved Google client. The old sign-in stays until the new one works."""
+    saved=store.read('gmail')
+    if saved is None:raise ValueError('No enrolled mailbox')
+    old=saved[1]['credentials']
+    return enroll(store,'gmail',saved[1]['mailbox'],client_config(old.get('client_id'),old.get('client_secret')),confirmed=confirmed,
+                  google_factory=google_factory,mail_factory=mail_factory,replacing=saved[0])
+
+def enroll(store,provider,mailbox,client,*,confirmed=False,google_factory=None,cache_factory=None,app_factory=None,mail_factory=None,replacing=None):
     if confirmed is not True:raise ValueError('Explicit permission to retain renewable mailbox credentials required')
     mailbox=address(mailbox)
-    if store.read(provider) is not None:raise ValueError('Disconnect existing cache before enrolling')
+    if replacing is None and store.read(provider) is not None:raise ValueError('Disconnect existing cache before enrolling')
     if provider=='gmail':
         try:
             creds=interactive_credentials(client,confirmed=True,factory=google_factory)
@@ -82,7 +90,7 @@ def enroll(store,provider,mailbox,client,*,confirmed=False,google_factory=None,c
     except Exception:
         raise EnrollmentError('PG-MAIL-04') from None
     try:
-        store.write(provider,record)
+        store.write(provider,record,expected=replacing)
     except Exception:
         raise EnrollmentError('PG-MAIL-06') from None
     return {'provider':provider,'connected':True,'mode':'read_only_review'}

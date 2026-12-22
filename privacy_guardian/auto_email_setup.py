@@ -132,11 +132,18 @@ def headline(rows):
     return str(done)+' of '+str(len(rows))+' done. Next: step '+str(n)+', '+rows[n-1]['title'][0].lower()+rows[n-1]['title'][1:]+'.'
 
 def _reconnect(app):
-    app.oauth_provider.set('gmail');app.disconnect_mailbox()
-    def enroll_if_cleared(v):
-        from .oauth_store import OAuthStore
-        if OAuthStore(app.core.root,v).read('gmail') is None:app.enroll_mailbox()
-    app.with_vault(enroll_if_cleared)
+    from tkinter import messagebox
+    from .oauth_sessions import EnrollmentError,reconnect_google
+    from .oauth_store import OAuthStore
+    app.oauth_provider.set('gmail')
+    if not messagebox.askyesno('Reconnect Gmail','Your browser will open Google sign-in. Sign in with the same Gmail address within 3 minutes.\n\nYou do not need the Google file again. The saved sign-in is kept unless the new one works. Continue?',parent=app.w):return
+    def run(v):
+        try:reconnect_google(OAuthStore(app.core.root,v),confirmed=True)
+        except (EnrollmentError,ValueError) as e:
+            return messagebox.showerror('Reconnect Gmail',(str(e) if isinstance(e,EnrollmentError) else 'The saved sign-in could not be reused.')+
+                '\n\nNothing was replaced. To use another Gmail address or Google file, click Disconnect locally on the Mailbox authorization page, then Connect Gmail here.',parent=app.w)
+        app.show_oauth_status(v);messagebox.showinfo('Reconnect Gmail','Gmail is connected again. No email was sent.',parent=app.w)
+    app.with_vault(run)
 
 def _renew(app):
     from .service_credentials import available

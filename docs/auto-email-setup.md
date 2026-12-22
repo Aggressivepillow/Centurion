@@ -10,7 +10,8 @@ Done, To do, Waiting or Check, one plain sentence, and a button that opens the e
 2. **External actions allowed.** Not paused. First-run setup starts paused, and the Gmail sign-in and review key cannot
    be saved or checked while paused.
 3. **Gmail connected.** A saved Gmail sign-in exists. **Get the Google file** explains the Google desktop client file.
-   Reconnect asks to disconnect the old sign-in first.
+   Reconnect signs in again for the same address without the Google file, and keeps the old sign-in unless the new one
+   works. To change the address or file, use Disconnect locally on the Mailbox authorization page first.
 4. **Local review key.** Works, with its expiry date. Renew asks to revoke the old key first.
 5. **Emails approved.** Counts verified, unexpired approvals and the emails still ready to review. You include or skip each one.
 6. **Daily run.** Asks Windows Task Scheduler whether `PrivacyGuardian-AutoSend` is registered and enabled, and shows

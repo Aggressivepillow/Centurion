@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 from privacy_guardian.vault import Vault,generate_key
 from privacy_guardian.oauth_store import OAuthStore
-from privacy_guardian.oauth_sessions import enroll,token_for_review,google_data
+from privacy_guardian.oauth_sessions import enroll,reconnect_google,token_for_review,google_data
 from privacy_guardian.google_oauth import SCOPES,TOKEN
 
 class FakeMail:
@@ -47,6 +47,23 @@ class OAuthSessionTests(unittest.TestCase):
         self.s.disconnect('gmail')
         self.assertFalse(self.s.status()['gmail'])
         with self.assertRaises(ValueError):token_for_review(self.s,'gmail',confirmed=True)
+    def test_reconnect_reuses_the_client_and_keeps_the_old_sign_in_until_it_works(self):
+        from privacy_guardian.oauth_sessions import EnrollmentError
+        with self.assertRaises(ValueError):reconnect_google(self.s,confirmed=True)
+        self.enroll_google();before=self.s.read('gmail');self.config.unlink();seen=[]
+        class Stopped:
+            def run_local_server(self,**kwargs):raise RuntimeError('fictional cancel')
+        class New(Creds):token='synthetic-new-token'
+        class Works:
+            def run_local_server(self,**kwargs):return New()
+        def offline(*a,**k):raise OSError('fictional')
+        with self.assertRaises(ValueError):reconnect_google(self.s)
+        for flow,mail in ((Stopped,FakeMail),(Works,offline)):
+            with self.assertRaises(EnrollmentError):reconnect_google(self.s,confirmed=True,google_factory=lambda *a,**k:flow(),mail_factory=mail)
+            self.assertEqual(self.s.read('gmail'),before)
+        reconnect_google(self.s,confirmed=True,google_factory=lambda config,**k:(seen.append(config),Works())[1],mail_factory=FakeMail)
+        self.assertEqual(seen[0]['installed']['client_id'],'demo.apps.googleusercontent.com')
+        saved=self.s.read('gmail')[1];self.assertEqual((saved['mailbox'],saved['credentials']['token']),('mail@example.invalid','synthetic-new-token'))
     def test_concurrent_disconnect(self):
         self.enroll_google()
         def refresh(d):
