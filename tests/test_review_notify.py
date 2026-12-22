@@ -7,7 +7,8 @@ from privacy_guardian.monitor import write_status
 from privacy_guardian.review_notify import notify_after_review,should_notify,message,STATE
 from privacy_guardian.synthetic_fixture import create_review_fixture
 
-T0=datetime(2026,12,16,12,tzinfo=timezone.utc)
+# The fixture dates its requests from the real clock, so a fixed date here would stop matching.
+T0=datetime.now(timezone.utc).replace(microsecond=0)
 
 class ReviewNotifyTests(unittest.TestCase):
     def setUp(self):
