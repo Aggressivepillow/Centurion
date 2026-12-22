@@ -72,17 +72,25 @@ def problem(url,broker):
     except ValueError:return 'That address cannot be used. Copy it again from your browser.'
     return None
 
-def dialog(app):
-    """Add one listing. Asks for the vault once and picks the broker from the address."""
-    def show(v):
-        profiles=sorted(v.active_self_ids())
-        chosen=app.selected(app.pt)
-        profile=chosen if chosen in profiles else profiles[0] if len(profiles)==1 and not chosen else None
-        if profile is None:
-            app.navigate('profiles')
-            text=('Add your own profile on Home / Identity vault first, then come back to Add a listing.' if not profiles
-                  else 'Choose your own profile on Home / Identity vault first (Identify profiles shows the names), then come back to Add a listing.')
-            return app.show_info('Add a listing',text)
+def own_profile(app,v,title):
+    """The selected or only active self profile, or None after explaining what to do."""
+    profiles=sorted(v.active_self_ids())
+    chosen=app.selected(app.pt)
+    profile=chosen if chosen in profiles else profiles[0] if len(profiles)==1 and not chosen else None
+    if profile is None:
+        app.navigate('profiles')
+        app.show_info(title,'Add your own profile on Home / Identity vault first, then come back to '+title+'.' if not profiles
+              else 'Choose your own profile on Home / Identity vault first (Identify profiles shows the names), then come back to '+title+'.')
+    return profile
+
+def dialog(app,url='',vault=None,profile=None):
+    """Add one listing. Asks for the vault once and picks the broker from the address.
+
+    Search for me passes its address, open vault and profile, and gets the window back. The owner still attests.
+    """
+    def show(v,profile=profile):
+        profile=profile or own_profile(app,v,'Add a listing')
+        if profile is None:return
         brokers=app.core.registry.list()
         d=tk.Toplevel(app.w);d.title('Add a listing — local only');d.geometry('760x540');d.transient(app.w)
         frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True);frame.columnconfigure(1,weight=1)
@@ -98,7 +106,7 @@ def dialog(app):
         def update_site(*_):
             url=values['url'].get().strip();broker=find_broker(brokers,url) if url else None
             site.set('Site: '+broker.name if broker else 'Site not recognized yet' if url else 'The site is recognized from the address')
-        values['url'].trace_add('write',update_site);update_site()
+        values['url'].set(url);values['url'].trace_add('write',update_site);update_site()
         ttk.Checkbutton(frame,text='Show what I type',variable=reveal,command=lambda:[e.configure(show='' if reveal.get() else '*') for e in entries]).grid(row=9,column=1,sticky='w',pady=4)
         ttk.Checkbutton(frame,text='I looked at this page and it is about me',variable=attested).grid(row=10,column=1,sticky='w',pady=4)
         ttk.Label(frame,textvariable=message,style='Warning.TLabel',wraplength=710).grid(row=11,column=0,columnspan=2,sticky='w',pady=6)
@@ -123,5 +131,6 @@ def dialog(app):
         bar=ttk.Frame(frame);bar.grid(row=12,column=0,columnspan=2,sticky='e',pady=8)
         ttk.Button(bar,text='Save listing',command=save).pack(side='left',padx=4)
         ttk.Button(bar,text='Cancel',command=d.destroy).pack(side='left',padx=4)
-        d.bind('<Escape>',lambda _:d.destroy());d.grab_set();entries[0].focus_set()
-    app.with_vault(show)
+        d.bind('<Escape>',lambda _:d.destroy());d.grab_set();entries[1 if url else 0].focus_set()
+        return d
+    return show(vault) if vault is not None else app.with_vault(show)

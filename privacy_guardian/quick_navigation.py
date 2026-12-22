@@ -14,6 +14,7 @@ def picker(app):
     choices = {title:lambda k=key:app.navigate(k) for key,(_,title) in app.pages.items()}
     choices.update({"Review due tasks":app.show_review_queue,
                     "Batch review queue":app.batch_review_queue,"Add a listing":app.add_listing,
+                    "Search for me":app.search_for_me,
                     "Automatic email setup":app.automatic_email_setup,
                     "Automation dashboard":app.automation_dashboard,
                     "Profile dashboard":app.selected_profile_report,

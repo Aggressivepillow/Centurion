@@ -1,0 +1,176 @@
+"""Search for me. Fictional people and fake provider answers only; no network."""
+import gc
+import json
+import tempfile
+import time
+import tkinter as tk
+import unittest
+from datetime import datetime,timedelta,timezone
+from pathlib import Path
+from tkinter import ttk
+from unittest import mock
+from privacy_guardian import desktop,self_search
+from privacy_guardian.desktop import App
+from privacy_guardian.desktop_core import DesktopCore
+from privacy_guardian.search_api import MAX_MONTHLY,SearchBudget,SearchRefused
+from privacy_guardian.self_search import judge,places,read,run,sites
+
+PASS='synthetic-search-passphrase'
+PERSON={'legal_name':'Fictional Q Searcher','emails':'search@example.invalid','phones':'5555550100',
+        'addresses':'10 Example Street, Sampletown, PA 19000'}
+
+def answer(*rows):
+    return json.dumps({'web':{'results':[{'url':u,'title':t,'description':x} for u,t,x in rows]}}).encode()
+
+class Base(unittest.TestCase):
+    def setUp(self):
+        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
+        self.core=DesktopCore(Path(t.name)/'active');self.v=self.core.initialize_vault(PASS)
+        self.pid=self.v.put(PERSON,'self');self.now=datetime.now(timezone.utc)
+    def clock(self):
+        self.now+=timedelta(seconds=3);return self.now
+    def go(self,transport,ids,**kw):
+        out=[];args={'confirmed':True,'billing_confirmed':True,'clock':self.clock,'sleep':lambda s:None}|kw
+        ended=run(self.core.root,self.v,self.core.registry,self.pid,'fake-key',ids,transport=transport,emit=out.append,**args)
+        return ended,out
+
+class Judging(Base):
+    def test_ranking(self):
+        p=self.v.get(self.pid)
+        for text,expected in (('Fictional Q Searcher in Sampletown, PA','likely'),('Fictional Searcher, Sampletown Pennsylvania','likely'),
+                              ('Searcher, Fictional - search@example.invalid','likely'),('Fictional R Searcher (555) 555-0100','likely'),
+                              ('Fictional Searcher in Otherville, OH','possible'),('Fictional Searcher Sampletown, PA (555) 555-0199','possible'),
+                              ('Fictional Searcher Sampletown, OH','possible'),('Someone Else, Sampletown, PA','possible'),('','possible')):
+            self.assertEqual(judge(p,text,None)[0],expected,text)
+        self.assertEqual(places(p),('Sampletown PA',))
+
+    def test_only_this_sites_pages_are_kept(self):
+        b=self.core.broker('whitepages');p=self.v.get(self.pid);name='Fictional Searcher'
+        rows=read(p,b,[{'url':u,'title':name} for u in ('https://www.whitepages.com/name/x','https://www.whitepages.com/name/x','https://www.whitepages.com/',
+            'http://www.whitepages.com/a','https://evil.invalid/a','https://whitepages.com.evil.invalid/a','https://u@whitepages.com/a','https://[bad','https://www.whitepages.com/find?n=1')]+['junk',{'url':7}])
+        self.assertEqual([r['url'] for r in rows],['https://www.whitepages.com/name/x','https://www.whitepages.com/find?n=1'])
+        self.assertEqual([r['save_url'] for r in rows],['https://www.whitepages.com/name/x',None])
+
+    def test_site_list(self):
+        rows=sites(self.core.registry);domains=[b.domain for b,_ in rows]
+        self.assertEqual(len(domains),len(set(domains)));self.assertLessEqual(len(domains),MAX_MONTHLY)
+        self.assertIn('whitepages.com',domains);self.assertNotIn('acxiom.com',domains)
+        self.assertLess(domains.index('spokeo.com'),domains.index('zoominfo.com'))
+
+class Running(Base):
+    ids=['whitepages','spokeo','radaris','nuwber','mylife']
+    def test_sorts_sites_and_sends_only_the_name(self):
+        sent=[]
+        def fake(payload,key):
+            sent.append(payload['q'])
+            if 'whitepages' in payload['q']:return answer(('https://www.whitepages.com/name/x','Fictional Searcher, Sampletown, PA','private preview'))
+            if 'spokeo' in payload['q']:return answer(('https://www.spokeo.com/x','Fictional Searcher',''))
+            if 'radaris' in payload['q']:raise ValueError('down')
+            return answer()
+        ended,out=self.go(fake,self.ids[:4])
+        self.assertEqual((ended,[r['result'] for r in out]),('complete',['likely','possible','unchecked','none']))
+        self.assertEqual(sent[0],'site:whitepages.com "Fictional Q Searcher"')
+        self.assertFalse(any(x in str(sent) for x in ('example.invalid','5555550100','Sampletown','19000')))
+        self.assertFalse((self.core.root/'exposures.vault').exists())
+        for f in self.core.root.iterdir():
+            if f.is_file():self.assertNotIn(b'private preview',f.read_bytes())
+        self.assertEqual(SearchBudget(self.core.root).remaining(self.now),MAX_MONTHLY-4)
+
+    def test_place_is_sent_only_when_chosen_and_must_be_in_profile(self):
+        sent=[]
+        self.go(lambda p,k:sent.append(p['q']) or answer(),['spokeo'],place='Sampletown PA')
+        self.assertEqual(sent,['site:spokeo.com "Fictional Q Searcher" Sampletown PA'])
+        self.assertEqual(self.go(lambda p,k:self.fail(),['spokeo'],place='Otherville OH')[1][0]['result'],'unchecked')
+
+    def test_consent_pause_and_unknown_sites(self):
+        never=lambda p,k:self.fail()
+        for kw in ({'confirmed':1},{'billing_confirmed':False}):
+            with self.assertRaises(ValueError):self.go(never,['spokeo'],**kw)
+        for ids in ([],['acxiom'],['spokeo','spokeo']):
+            with self.assertRaises(ValueError):self.go(never,ids)
+        self.core.set_paused(True,confirmed=True)
+        with self.assertRaises(ValueError):self.go(never,['spokeo'])
+
+    def test_stops_early_and_leaves_the_rest_unchecked(self):
+        calls=[]
+        def refused(p,k):calls.append(1);raise SearchRefused('no')
+        def down(p,k):calls.append(1);raise ValueError('down')
+        ended,out=self.go(refused,self.ids);self.assertEqual((ended,len(calls),len(out)),('refused',1,5))
+        self.assertEqual({r['result'] for r in out},{'unchecked'})
+        calls.clear();self.assertEqual((self.go(down,self.ids)[0],len(calls)),('unavailable',3))
+        def pause(p,k):self.core.set_paused(True,confirmed=True);return answer()
+        ended,out=self.go(pause,self.ids);self.assertEqual((ended,out[0]['result']),('changed','unchecked'))
+        self.core.set_paused(False,confirmed=True)
+        with mock.patch.object(SearchBudget,'remaining',side_effect=[1,0]):
+            ended,out=self.go(lambda p,k:answer(),self.ids[:3])
+        self.assertEqual((ended,[r['result'] for r in out]),('limit',['none','unchecked','unchecked']))
+
+    def test_single_searches_keep_the_one_minute_gap(self):
+        b=SearchBudget(self.core.root);b.reserve(self.now)
+        with self.assertRaises(ValueError):b.reserve(self.now+timedelta(seconds=30))
+        with self.assertRaises(ValueError):SearchBudget(self.core.root,0)
+
+class Window(Base):
+    def setUp(self):
+        try:self.window=tk.Tk()
+        except tk.TclError as e:raise unittest.SkipTest('No Tk display: '+str(e))
+        self.addCleanup(gc.collect);self.addCleanup(self.window.destroy)
+        super().setUp();self.app=App(self.window,self.core);self.info=[]
+        for p in (mock.patch.object(desktop.messagebox,'showinfo',side_effect=lambda *a,**k:self.info.append(a[1])),
+                  mock.patch.object(desktop.messagebox,'showerror',side_effect=AssertionError),
+                  mock.patch.object(self.app,'open_desktop_vault',side_effect=lambda *a:self.v),
+                  mock.patch.object(self_search,'RUN_GAP',0),mock.patch('privacy_guardian.search_api.RUN_GAP',0)):
+            p.start();self.addCleanup(p.stop)
+    def walk(self,w):
+        for c in w.winfo_children():
+            yield c
+            yield from self.walk(c)
+    def top(self,title):
+        return next((w for w in self.window.winfo_children() if isinstance(w,tk.Toplevel) and w.title()==title),None)
+    def button(self,parent,label):
+        return next(w for w in self.walk(parent) if isinstance(w,(ttk.Button,ttk.Checkbutton)) and label in w.cget('text'))
+    def pump(self,until):
+        end=time.time()+30
+        while not until():
+            self.assertLess(time.time(),end,'timed out');self.window.update();time.sleep(.01)
+
+    def test_search_then_add_a_result(self):
+        def fake(payload,key):
+            self.assertEqual(key,'fake-key')
+            return answer(('https://www.spokeo.com/fictional','Fictional Searcher, Sampletown, PA','')) if 'spokeo' in payload['q'] else answer()
+        rows=[r for r in sites(self.core.registry) if r[0].id in ('spokeo','radaris')]
+        with mock.patch.object(self_search,'sites',return_value=rows):
+            self_search.dialog(self.app,transport=fake);d=self.top(self_search.TITLE);start=self.button(d,'Start search')
+            tree=next(w for w in self.walk(d) if isinstance(w,ttk.Treeview));entry=next(w for w in self.walk(d) if type(w) is ttk.Entry)
+            start.invoke();self.assertFalse(tree.get_children())
+            entry.insert(0,'fake-key');start.invoke();self.assertFalse(tree.get_children())
+            self.button(d,'Send my name').invoke();start.invoke()
+            self.pump(lambda:len(tree.get_children())==2 and str(start.cget('state'))=='normal')
+        first=tree.get_children()[0];self.assertEqual(tree.item(first,'values')[:2],('Likely you','Spokeo'))
+        self.assertEqual(tree.item(tree.get_children()[1],'values')[0],'Nothing found')
+        add=self.button(d,'Add as listing');self.assertEqual(str(add.cget('state')),'disabled')
+        tree.selection_set(first);self.window.update();self.assertEqual(str(add.cget('state')),'normal');add.invoke()
+        child=self.top('Add a listing — local only');entries=[w for w in self.walk(child) if type(w) is ttk.Entry]
+        self.assertEqual(entries[0].get(),'https://www.spokeo.com/fictional')
+        for e,k in zip(entries[1:4],('legal_name','emails','phones')):e.insert(0,PERSON[k])
+        self.button(child,'Save listing').invoke();self.assertTrue(child.winfo_exists())  # still needs the owner's own look
+        self.button(child,'about me').invoke();self.button(child,'Save listing').invoke();self.window.update()
+        self.assertIn('Saved as a confirmed match',self.info[-1]);self.assertEqual(tree.item(first,'values')[0],'Already saved')
+        self.assertEqual(str(add.cget('state')),'disabled')
+
+    def test_closing_the_window_stops_the_search(self):
+        calls=[]
+        def slow(p,k):calls.append(1);time.sleep(.1);return answer()
+        self_search.dialog(self.app,transport=slow);d=self.top(self_search.TITLE)
+        next(w for w in self.walk(d) if type(w) is ttk.Entry).insert(0,'fake-key')
+        self.button(d,'Send my name').invoke();self.button(d,'Start search').invoke()
+        self.pump(lambda:calls);d.destroy()
+        import threading
+        self.pump(lambda:not any(t.daemon and t.name.endswith('(work)') for t in threading.enumerate()));self.assertLess(len(calls),10)
+
+    def test_paused_and_no_profile(self):
+        self.core.set_paused(True,confirmed=True);self.app.search_for_me()
+        self.assertIsNone(self.top(self_search.TITLE));self.assertIn('paused',self.info[-1])
+        self.v.revoke(self.pid);self.app.search_for_me();self.assertIn('Search for me',self.info[-1])
+
+if __name__=='__main__':unittest.main()

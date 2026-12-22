@@ -16,6 +16,10 @@ ENDPOINT='https://api.search.brave.com/res/v1/web/search'
 MAX_RESPONSE=512*1024
 MAX_MONTHLY=100
 MIN_GAP=60
+RUN_GAP=2  # inside one owner-started Search for me run; the monthly cap still applies
+
+class SearchRefused(ValueError):
+    """The provider rejected the request itself, so repeating it for other sites is pointless."""
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):
@@ -32,14 +36,24 @@ def request_api(payload,key):
             if response.status!=200 or response.headers.get_content_type()!='application/json':
                 raise ValueError('Unexpected provider response')
             raw=response.read(MAX_RESPONSE+1)
-    except (HTTPError,URLError,OSError) as exc:
+    except HTTPError as exc:
+        if exc.code in (400,401,402,403,422):raise SearchRefused('Search provider refused the request') from None
+        raise ValueError('Search provider unavailable; no automatic retry') from None
+    except (URLError,OSError) as exc:
         # Never propagate a URL, API key, request, or response body to UI/logs.
         raise ValueError('Search provider unavailable; no automatic retry') from None
     return raw
 
 class SearchBudget:
-    def __init__(self,root):
-        self.path=Path(root)/'search-budget.db'
+    def __init__(self,root,gap=MIN_GAP):
+        if gap not in (MIN_GAP,RUN_GAP):raise ValueError('Unsupported search spacing')
+        self.gap=gap;self.path=Path(root)/'search-budget.db'
+    def remaining(self,now=None):
+        if not self.path.exists():return MAX_MONTHLY
+        month=(now or datetime.now(timezone.utc)).astimezone(timezone.utc).strftime('%Y-%m')
+        with closing(connect_local(self.path,readonly=True)) as db:
+            row=db.execute('SELECT month,attempts FROM budget WHERE id=1').fetchone()
+        return MAX_MONTHLY if not row or row[0]<month else max(0,MAX_MONTHLY-row[1])
     def reserve(self,now=None):
         now=now or datetime.now(timezone.utc)
         if now.tzinfo is None:raise ValueError('UTC-aware time required')
@@ -53,7 +67,7 @@ class SearchBudget:
                 count=0
                 if row:
                     last=datetime.fromisoformat(row[2])
-                    if now-last<timedelta(seconds=MIN_GAP):
+                    if now-last<timedelta(seconds=self.gap):
                         raise ValueError('Search cooldown or clock rollback')
                     if month<row[0]:raise ValueError('Clock rollback')
                     if month==row[0]:count=row[1]
@@ -72,7 +86,8 @@ def signal_score(profile,item):
     if not r['name_match'] or r['conflicting_contacts']:return 0
     return 1+int(r['phone_match'])+int(r['email_match'])
 
-def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=False,transport=None,now=None,rank=False):
+def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=False,transport=None,now=None,rank=False,gap=MIN_GAP,place='',inspect=None):
+    # place and inspect belong to self_search: an owner-approved "City ST", and an in-memory result reader.
     if confirmed is not True or billing_confirmed is not True:
         raise ValueError('Explicit self-search consent and provider billing limit confirmation required')
     root=Path(root)
@@ -86,13 +101,16 @@ def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=
         raise ValueError('Valid self-profile name required')
     if not isinstance(key,str) or not 1<=len(key)<=512 or any(not 33<=ord(c)<=126 for c in key):
         raise ValueError('Valid API key required')
-    payload={'q':f'site:{broker.domain} "{name}"','count':10,'country':'US',
+    if place:
+        from .self_search import places
+        if place not in places(profile):raise ValueError('Place is not in the current self profile')
+    payload={'q':f'site:{broker.domain} "{name}"'+(' '+place if place else ''),'count':10,'country':'US',
              'search_lang':'en','text_decorations':False,'safesearch':'strict','result_filter':['web'],
              'spellcheck':False,'operators':True,'operators_fallback':False}
     # Reserve even failed attempts; never retry automatically or persist the query or results.
     vault.require_external_actions()
     if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed')
-    used=SearchBudget(root).reserve(now)
+    used=SearchBudget(root,gap).reserve(now)
     vault.require_external_actions()
     if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed before search')
     raw=(transport or request_api)(payload,key)
@@ -113,8 +131,9 @@ def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=
             urls.append(url)
             if rank:scores[url]=signal_score(profile,item)
         if len(urls)==10:break
+    leads=inspect(profile,broker,web.get('results',[])[:20]) if inspect else None
     # Keep only transient URLs and optional counts. Never retain result text.
     # No claim that the returned pages contain the profile's data.
     return {'mode':'unverified_search_candidates','provider':'Brave Search API',
-            **({'signals':scores} if rank else {}),'urls':urls[:10],'monthly_attempts':used,'monthly_limit':MAX_MONTHLY,
+            **({'signals':scores} if rank else {}),**({'leads':leads} if inspect else {}),'urls':urls[:10],'monthly_attempts':used,'monthly_limit':MAX_MONTHLY,
             'exposure_verified':False,'removal_verified':False}
