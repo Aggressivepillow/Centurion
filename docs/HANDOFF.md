@@ -21,6 +21,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
   them to look again. Centurion does not see the results.
 - [Photo check](photo-check.md) finds hidden details in JPEG and PNG photos and saves a clean copy, offline.
 - [Account cleanup](account-cleanup.md) imports username results from Sherlock, Maigret, SpiderFoot and WhatsMyName files.
+- [Find my accounts](account-tools.md) runs those tools in a separate WSL environment on the owner's PC and adds account deletion links.
 - [Automatic email setup](auto-email-setup.md) puts the profile, pause, Gmail, review key, approval and daily run steps
   on one screen, opened from Home. Tested with fictional data only; no real Google sign-in or scheduled task was used.
 - Letter law gained eleven states with official citations (see jurisdiction-letters.md). Iowa and Utah stay on the

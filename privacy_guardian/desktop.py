@@ -273,8 +273,8 @@ class App:
             from .first_listing import own_profile
             profile=own_profile(self,v,'Account cleanup')
             if profile is None:return
-            dialog=tk.Toplevel(self.w);dialog.title('Account cleanup — selected profile');dialog.geometry('1040x630')
-            ttk.Label(dialog,text='Track accounts you no longer need. Review your saved logins, account settings or your own registration emails manually. Enter only a provider hostname, not usernames, passwords, account IDs, recovery links or message contents. No account detection, visits or closure requests are performed here.',wraplength=980).pack(anchor='w',padx=10,pady=8)
+            dialog=tk.Toplevel(self.w);dialog.title('Account cleanup — selected profile');dialog.geometry('1040x680')
+            ttk.Label(dialog,text='Track accounts you no longer need. Review your saved logins, account settings or your own registration emails manually. Enter only a provider hostname, not usernames, passwords, account IDs, recovery links or message contents. Find my accounts searches for your usernames after you approve it. Nothing is closed for you.',wraplength=980).pack(anchor='w',padx=10,pady=8)
             checklist='\n'.join('• '+x for x in cleanup.CHECKLIST)
             ttk.Label(dialog,text=checklist,wraplength=980).pack(anchor='w',padx=10,pady=5)
             status=tk.StringVar()
@@ -332,6 +332,16 @@ class App:
             ttk.Button(bar,text='Add provider',command=add).pack(side='left',padx=5)
             ttk.Button(bar,text='Bulk add',command=add_many).pack(side='left',padx=5)
             from .account_import import dialog as import_accounts
+            from .account_links import open_page
+            from .account_tools import dialog as find_accounts
+            def delete_page():
+                row=indexed.get(self.chosen(tree,'an account'))
+                if row:
+                    text=open_page(self,row['host'],dialog)
+                    if text:messagebox.showinfo('Account cleanup',text,parent=dialog)
+            more=ttk.Frame(dialog);more.pack(fill='x',pady=(0,8))
+            ttk.Button(more,text='Find my accounts',command=lambda:find_accounts(self,v,profile,dialog,refresh)).pack(side='left',padx=5)
+            ttk.Button(more,text='Open deletion page',command=delete_page).pack(side='left',padx=5)
             ttk.Button(bar,text='Import list',command=lambda:import_accounts(self,v,profile,dialog,refresh)).pack(side='left',padx=5)
             ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=5)
             ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=5)
