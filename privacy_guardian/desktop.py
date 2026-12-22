@@ -997,9 +997,9 @@ class App:
             messagebox.showinfo('Unverified reply candidates',detail or 'No matching recent headers. This does not prove that there are no replies.')
         except Exception:messagebox.showerror('Mailbox','Review failed. Check token, scope and provider settings. No case changes made.')
     def build_exposures(self):
-        ttk.Label(self.exposures,text='Found a page about yourself? Click Add a listing and paste its address. The searches and watches below use the broker and self profile selected on the other pages.',wraplength=900).pack(anchor='w')
+        ttk.Label(self.exposures,text='Search for me gathers pages that may be about you and saves them together. Already found one? Click Add a listing and paste its address. The searches and watches below use the broker and self profile selected on the other pages.',wraplength=900).pack(anchor='w')
         bar=ttk.Frame(self.exposures);bar.pack(fill='x',pady=8)
-        for name,fn in [('Search Google',lambda:self.search_exposure('google')),('Search Bing',lambda:self.search_exposure('bing')),('Add a listing',self.add_listing),('List / due',self.list_exposures),('All due reviews',self.show_review_queue),('Open listing',self.open_exposure),('History',self.exposure_history)]:
+        for name,fn in [('Search for me',self.search_for_me),('Search Google',lambda:self.search_exposure('google')),('Search Bing',lambda:self.search_exposure('bing')),('Add a listing',self.add_listing),('List / due',self.list_exposures),('All due reviews',self.show_review_queue),('Open listing',self.open_exposure),('History',self.exposure_history)]:
             ttk.Button(bar,text=name,command=fn).pack(side='left',padx=3)
         self.xt=self.tree(self.exposures,[('Broker ID',230),('State',220),('Confidence',160),('Next review UTC',230),('Due',80)])
         row=ttk.Frame(self.exposures);row.pack(fill='x',pady=8)
@@ -1609,6 +1609,9 @@ class App:
                 '\n'.join(result['urls']) or 'No matching-domain candidates returned. This does not establish absence.')
         self.with_vault(run)
     def show_info(self,title,text):messagebox.showinfo(title,text,parent=self.w)
+    def search_for_me(self):
+        from .self_search import dialog
+        dialog(self)
     def add_listing(self):
         from .first_listing import dialog
         dialog(self)

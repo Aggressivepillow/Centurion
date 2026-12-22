@@ -24,4 +24,7 @@ are not stored.
 Removal plan says how many listings are saved, or how to add one. Batch review queue explains why nothing is ready and
 offers one button to the page that helps. It never resumes external actions itself.
 
+[Search for me](self-search.md) can open this window with an address already filled in. You still look at the page and enter
+what it shows.
+
 Tests use fictional profiles only and are not evidence of a real removal.
