@@ -11,7 +11,7 @@ class GuidedTests(unittest.TestCase):
         t=TemporaryDirectory();self.addCleanup(t.cleanup);self.root=Path(t.name)
         self.c=DesktopCore(self.root);self.v=Vault(self.root/'identity.vault',generate_key())
         self.i=self.v.put({'legal_name':'Synthetic Person'},'self')
-        self.now=datetime(2026,12,14,tzinfo=timezone.utc)
+        self.now=datetime(2026,12,21,tzinfo=timezone.utc)
     def session(self):
         return Session(self.root,self.v,self.c.registry,self.i,confirmed=True,now=self.now)
     def test_due_first_and_no_implicit_enrollment(self):

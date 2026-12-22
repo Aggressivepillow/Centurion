@@ -13,7 +13,7 @@ class WorkbenchTests(unittest.TestCase):
         self.root=Path(t.name);self.c=DesktopCore(self.root)
         self.v=Vault(self.root/'identity.vault',generate_key())
         self.i=self.v.put({'legal_name':'Synthetic Subject','emails':'private@example.invalid','phones':'5555550100'},'self')
-        self.today=date(2026,12,13)
+        self.today=date(2026,12,21)
         self.args=(self.root,self.v,self.c.registry,self.i)
         self.ids=[b.id for b in w.routes(self.c.registry,today=self.today) if b.domain in ('apollo.io','zoominfo.com')]
     def test_group_search_minimizes_disclosure(self):
@@ -52,7 +52,7 @@ class WorkbenchTests(unittest.TestCase):
         bid=next(b.id for b in w.routes(self.c.registry,today=self.today) if b.domain=='apollo.io')
         url='https://apollo.io/fictional'
         text='Synthetic Subject private@example.invalid 555-555-0100'
-        now=datetime(2026,12,13,tzinfo=timezone.utc)
+        now=datetime(2026,12,21,tzinfo=timezone.utc)
         def record(value,**kwargs):
             return w.record_candidate(*self.args,bid,url,value,**({'confirmed':True,'today':self.today,'now':now}|kwargs))
         self.assertIsNone(record('Synthetic Subject')['id'])
@@ -78,7 +78,7 @@ class WorkbenchTests(unittest.TestCase):
         with self.assertRaises(ValueError):w.record_candidate(*args,confirmed=True,today=self.today)
 
     def test_research_scope_is_separate_and_corroborated(self):
-        self.today=date(2026,12,14)
+        self.today=date(2026,12,21)
         from privacy_guardian.planning import ROUTES
         from privacy_guardian.discovery_session import Session
         from privacy_guardian.discovery_workbench import routes
@@ -106,7 +106,7 @@ class WorkbenchTests(unittest.TestCase):
         self.assertEqual(self.c.delivery.list(),[])
     def test_free_due_group_uses_current_profile_and_expiry(self):
         from datetime import datetime,timezone,timedelta
-        now=datetime(2026,12,14,tzinfo=timezone.utc)
+        now=datetime(2026,12,21,tzinfo=timezone.utc)
         watch=self.c.discovery_watch(self.v)
         for bid in ('spokeo','nuwber','apollo'):
             watch.add(self.i,self.c.broker(bid),confirmed=True,now=now-timedelta(days=1))
@@ -132,7 +132,7 @@ class WorkbenchTests(unittest.TestCase):
     def test_enrollment_preview_matches_batch_identity_rules(self):
         from datetime import datetime,timezone
         from privacy_guardian.registry import Broker
-        now=datetime(2026,12,14,tzinfo=timezone.utc)
+        now=datetime(2026,12,21,tzinfo=timezone.utc)
         watch=self.c.discovery_watch(self.v)
         broker=self.c.broker('apollo')
         def state():
