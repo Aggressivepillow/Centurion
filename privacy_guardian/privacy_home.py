@@ -48,13 +48,13 @@ class Overview:
             value.pack(side='left')
             ttk.Button(card,text='View',command=command).pack(side='right')
             self.cards.append(value)
-        row=ttk.Frame(app.profiles);row.pack(fill='x',padx=4,pady=(0,12))
+        row=ttk.Frame(app.profiles);row.pack(fill='x',padx=4,pady=(0,6))
         self.hint=ttk.Label(row,font=('Segoe UI',11,'bold'));self.hint.pack(side='left')
         self.next=ttk.Button(row);self.next.pack(side='right')
         ttk.Button(row,text='Automatic email setup',command=app.automatic_email_setup).pack(side='right',padx=4)
-        ttk.Button(row,text='Search for me',command=app.search_for_me).pack(side='right',padx=4)
-        ttk.Button(row,text='Activity',command=app.automation_dashboard).pack(side='right',padx=4)
-        ttk.Button(row,text='Exposure report',command=app.selected_profile_report).pack(side='right',padx=4)
+        tools=ttk.Frame(app.profiles);tools.pack(fill='x',pady=(0,12))
+        for text,command in (('Search for me',app.search_for_me),('Exposure report',app.selected_profile_report),('Activity',app.automation_dashboard)):
+            ttk.Button(tools,text=text,command=command).pack(side='left',padx=4)
 
     def show_attention(self):
         core = self.app.core
