@@ -3,12 +3,20 @@
 **Search for me** collects pages that seem to be about you, so requests go only where there is something to remove. It is on
 Home, Exposure review and Jump to (Ctrl+K). The normal ways to use it are free and need no account.
 
-1. **Open results file** loads findings made outside Centurion, for example by an assistant you asked to search. Or select a
-   site, choose what to search for and click **Search selected site** or **Search whole web**. That opens Google, Bing or
-   DuckDuckGo in your browser with the search filled in.
+1. Click **Search all sites**. It opens one results page at a time in your own browser, each covering up to eight sites. On each
+   page press Ctrl+A, then Ctrl+C. Centurion reads what you copied and opens the next page. About 60 sites take eight pages.
+   If the search engine asks you to prove you are human, do that yourself first, or click **Skip this page**.
 2. Select a result, click **Open page** and look at it.
 3. **Tick as mine** each page that is about you, then **Save ticked**. You confirm once that you looked at all of them.
-   **Add a listing** opens [the usual window](first-listing.md) for pages where the file does not say what is shown.
+   **Add a listing** opens [the usual window](first-listing.md) for pages where the preview does not show your name.
+4. Click **Next steps** to ask those sites to remove you. See [Next steps](next-steps.md).
+
+Sites without an answer stay **Not checked**. Click **Search … more sites** to try those again, or select one and click
+**Open site** to look by hand. **Search selected site** and **Search whole web** open a single search without reading it back.
+**Open results file** loads findings made outside Centurion, for example by an assistant you asked to search.
+
+Why you copy the pages: search engines and people-search sites do not let programs search them automatically, and the free
+search services that do would receive your name. Centurion therefore only prepares the search address.
 
 Saving uses the same [matching rules](first-listing.md) as Add a listing. A page with too few matching details shows **Saved,
 held**. Select it to see what it still needs.
@@ -24,7 +32,7 @@ held**. Select it to see what it still needs.
 |---|---|
 | Likely you | The search or the file says the page matches you |
 | Possible | A page turned up, but there is not enough to tell |
-| Nothing found | The search showed no page. The site may still list you |
+| Nothing found | The search showed no page. The site may still list you. Never used when a results page was too full to tell |
 | Couldn't check | The site or the search blocked the check |
 | Not checked | No result yet |
 
@@ -70,6 +78,8 @@ address all of them are included, last.
 - Centurion does not contact broker sites from this window. You open pages yourself.
 - A ready-made search sends the chosen name, phone, email or address to the search engine and may stay in your browser history.
   Centurion shows exactly what will be sent and asks once per search and engine. Searches are blocked while paused.
+- Copied pages are read only while a search you started is running. Centurion checks whether something new was copied, then uses
+  it only if it is the results page it opened. Anything else is ignored and not kept. Text, files and pictures are never read.
 - Results stay in memory and are gone when the window closes. Only pages you save are kept.
 
 ## Paid option (hidden, off by default)
@@ -82,4 +92,5 @@ and stops when Brave refuses the key or fails three times in a row. That limit i
 Brave's [pricing](https://api-dashboard.search.brave.com/documentation/pricing), [terms](https://api-dashboard.search.brave.com/terms-of-service)
 and [request reference](https://api-dashboard.search.brave.com/api-reference/web/search/post) were reviewed December 21, 2026.
 
-Tests use fictional people, made-up files and fake answers. No live search has been made from this window.
+Tests use fictional people, made-up files and fake answers. No live search has been made from this window, so the first real one may show a
+page layout it cannot read.
