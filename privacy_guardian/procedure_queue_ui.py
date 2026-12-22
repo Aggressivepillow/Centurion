@@ -1,6 +1,7 @@
 """Local broker research progress and prioritized review worklist."""
 import tkinter as tk
 from tkinter import ttk,messagebox
+from .desktop_layout import words
 from .procedure_queue import catalog
 from .procedure_research_ui import show as show_research
 
@@ -34,7 +35,7 @@ def show(parent,root,registry):
             if mode=='Current curated leads' and not row['current_curated_lead']:continue
             if mode=='Locally observed' and not row['reviewed']:continue
             if mode=='Mapped' and row['mapped_status']=='unmapped':continue
-            tree.insert('','end',iid=row['broker_id'],values=(row['domain'],row['mapped_status'].replace('_',' '),row['research_status'].replace('_',' '),row['action'].replace('_',' '),row['next_review'] or '—'))
+            tree.insert('','end',iid=row['broker_id'],values=(row['domain'],words(row['mapped_status']),words(row['research_status']),words(row['action']),row['next_review'] or '—'))
     def open_selected():
         items=tree.selection()
         if not items:return messagebox.showinfo('Research queue','Select a broker domain.',parent=dialog)
@@ -45,5 +46,6 @@ def show(parent,root,registry):
             refresh()
     ttk.Button(controls,text='Refresh / filter',command=refresh).pack(side='left',padx=4)
     ttk.Button(controls,text='Review selected broker',command=open_selected).pack(side='left',padx=4)
+    ttk.Button(controls,text='Close',command=dialog.destroy).pack(side='right',padx=4)
     tree.bind('<Double-1>',lambda _:open_selected())
     refresh();dialog.transient(parent);dialog.grab_set();parent.wait_window(dialog)

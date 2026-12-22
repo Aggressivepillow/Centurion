@@ -14,7 +14,7 @@ def items(core,vault,now=None):
     now=now or datetime.now(timezone.utc)
     active=set(vault.active_self_ids())
     rows=[]
-    def email(pid):return PROCEDURES.get(pid,{}).get('target','Unknown')
+    def email(pid):return PROCEDURES.get(pid,{}).get('sender_domain','Unknown')
     for r in inbox_auto.pending_reviews(core.delivery,vault):
         if r['profile_id'] not in active:continue
         kind='Confirmation' if r['action'] in ('owner_confirmation','owner_link') else 'Reply'
@@ -39,7 +39,7 @@ def items(core,vault,now=None):
 def panel(app,vault):
     w=tk.Toplevel(app.w);w.title('Action inbox');w.geometry('970x510');w.transient(app.w)
     group=ttk.Combobox(w,state='readonly',values=GROUPS);group.current(0);group.pack(anchor='w',padx=12,pady=8)
-    table=app.tree(w,[('Type',120),('Review UTC',150),('Broker',230),('Action needed',425)])
+    table=app.tree(w,[('Type',120),('Review UTC',160),('Broker',230),('Action needed',425)])
     note=tk.StringVar()
     ttk.Label(w,textvariable=note,wraplength=900).pack(anchor='w',padx=10,pady=6)
     bar=ttk.Frame(w);bar.pack(fill='x',padx=8,pady=6)

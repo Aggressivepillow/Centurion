@@ -1,0 +1,128 @@
+"""Shared window sizing, wrapping and plain-language values. Fictional data only; needs a Tk display."""
+import tempfile
+import tkinter as tk
+import unittest
+from tkinter import ttk
+from unittest import mock
+from privacy_guardian import desktop,desktop_layout as layout,profile_progress
+from privacy_guardian.desktop_core import DesktopCore
+from privacy_guardian.desktop_theme import flow_rows
+
+class WordTests(unittest.TestCase):
+    def test_codes_become_words_and_text_is_kept(self):
+        self.assertEqual(layout.words('observed_present'),'Observed present')
+        self.assertEqual(layout.words('reserved'),'Send not confirmed')
+        self.assertEqual(layout.words('self'),'Own profile')
+        self.assertEqual(layout.words('2026-12-22'),'2026-12-22')
+        self.assertEqual(layout.words(''),'')
+
+    def test_stored_times_lose_only_seconds_and_offset(self):
+        self.assertEqual(layout.when('2026-12-22T11:24:05.123456+00:00'),'2026-12-22 11:24')
+        self.assertEqual(layout.when('2026-12-22T11:24:05-05:00'),'2026-12-22T11:24:05-05:00')
+        self.assertEqual(layout.when(4),4)
+
+    def test_results_are_lines_not_json(self):
+        text=layout.readable({'mail_state':'delivery_uncertain','counts':{'due':2},'empty':[],'paused':False,'steps':[{'step':'one','done':True}]})
+        self.assertEqual(text,'Mail state: Delivery uncertain\nCounts:\n    Due: 2\nEmpty: none\nPaused: No\nSteps:\n    Step: one, Done: Yes')
+
+class WindowTests(unittest.TestCase):
+    def setUp(self):
+        try:self.w=tk.Tk()
+        except tk.TclError as error:raise unittest.SkipTest('No Tk display available: '+str(error))
+        self.addCleanup(self.w.destroy)
+
+    def settle(self):
+        for _ in range(4):self.w.update_idletasks();self.w.update()
+
+    def test_choice_shows_labels_and_keeps_codes(self):
+        code=tk.StringVar(self.w,value='explicit_absence')
+        box=layout.Choice(self.w,code,('explicit_absence','inconclusive'))
+        self.assertEqual((box.get(),box['values']),('Explicit absence',('Explicit absence','Inconclusive')))
+        box.set('Inconclusive');self.assertEqual(code.get(),'inconclusive')
+        code.set('explicit_absence');self.assertEqual(box.get(),'Explicit absence')
+        box.destroy();code.set('inconclusive')
+
+    def test_table_formats_states_but_not_names(self):
+        table=layout.Table(self.w,columns=('Legal name','State','Due UTC'))
+        row=table.insert('','end',values=('sample_name','observed_present','2026-12-22T11:24:00+00:00'))
+        self.assertEqual(table.item(row,'values'),('sample_name','Observed present','2026-12-22 11:24'))
+
+    def test_centered_row_stays_on_one_line_and_narrow_row_wraps(self):
+        self.w.geometry('700x300')
+        centered=ttk.Frame(self.w);centered.pack()
+        wide=ttk.Frame(self.w);wide.pack(fill='x')
+        pair=[ttk.Button(centered,text=t) for t in ('Save','Cancel')]
+        many=[ttk.Button(wide,text='Button number %d'%n) for n in range(6)]
+        for b in pair+many:b.pack(side='left',padx=3)
+        end=ttk.Button(wide,text='Close');end.pack(side='right')
+        flow_rows(self.w);self.settle()
+        self.assertEqual(pair[0].winfo_y(),pair[1].winfo_y())
+        self.w.geometry('330x400');self.settle()
+        self.assertGreater(len({b.winfo_y() for b in many}),1)
+        self.assertAlmostEqual(end.winfo_x()+end.winfo_width(),wide.winfo_width(),delta=2)
+        for b in many+[end]:self.assertLessEqual(b.winfo_y()+b.winfo_height(),wide.winfo_height())
+
+    def dialog(self,screen,scale):
+        layout.install(self.w);self.w.tk.call('tk','scaling',scale*96/72)
+        with mock.patch.object(layout,'usable',return_value=screen):
+            d=tk.Toplevel(self.w);d.geometry('1000x600')
+            ttk.Label(d,text='A long explanation. '*20,wraplength=900).pack()
+            body=ttk.Frame(d);body.pack(fill='both',expand=True)
+            table=layout.Table(body,columns=('A','B','C'),show='headings',height=20)
+            for c in 'ABC':table.column(c,width=320)
+            table.pack(side='left',fill='both',expand=True)
+            bar=ttk.Scrollbar(body,command=table.yview);bar.pack(side='right',fill='y')
+            row=ttk.Frame(d);row.pack(fill='x')
+            close=ttk.Button(row,text='Close');close.pack(side='right')
+            self.settle()
+        return d,table,bar,close
+
+    def test_dialog_keeps_buttons_scroll_bar_and_columns_inside(self):
+        for screen,scale in (((1600,1000),1),((1600,1000),1.75),((900,420),1),((900,420),1.5)):
+            with self.subTest(screen=screen,scale=scale):
+                d,table,bar,close=self.dialog(screen,scale)
+                self.assertLessEqual(d.winfo_width(),screen[0]);self.assertLessEqual(d.winfo_height(),screen[1])
+                self.assertTrue(close.winfo_viewable() and bar.winfo_viewable())
+                self.assertGreaterEqual(close.winfo_height(),close.winfo_reqheight())
+                self.assertLessEqual(close.winfo_rooty()+close.winfo_height(),d.winfo_rooty()+d.winfo_height())
+                self.assertLessEqual(sum(table.column(c,'width') for c in 'ABC'),table.winfo_width())
+                d.destroy()
+
+    def test_main_window_never_exceeds_the_display(self):
+        with mock.patch.object(layout,'usable',return_value=(800,500)):layout.main_window(self.w)
+        self.settle();self.assertEqual((self.w.winfo_width(),self.w.winfo_height()),(800,500))
+
+    def test_activity_chart_fits_its_canvas(self):
+        data={'labels':['01-01']*6,'buckets':[[1,0,2,0]]*6}
+        for scale in (1,1.75):
+            self.w.tk.call('tk','scaling',scale*96/72)
+            canvas=tk.Canvas(self.w,width=700*scale,height=208*scale);canvas.pack();self.settle()
+            profile_progress.draw(canvas,data);box=canvas.bbox('all')
+            self.assertLessEqual(box[2],canvas.winfo_width());self.assertLessEqual(box[3],canvas.winfo_height())
+            canvas.destroy()
+
+class MessageTests(unittest.TestCase):
+    def setUp(self):
+        try:self.w=tk.Tk()
+        except tk.TclError as error:raise unittest.SkipTest('No Tk display available: '+str(error))
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup);self.addCleanup(self.w.destroy)
+        self.core=DesktopCore(tmp.name);self.app=desktop.App(self.w,self.core)
+
+    def test_nothing_selected_is_explained(self):
+        with mock.patch.object(desktop.messagebox,'showinfo') as info:self.assertIsNone(self.app.chosen(self.app.pt,'a profile'))
+        self.assertEqual(info.call_args.args,('Nothing selected','Select a profile in the table first.'))
+
+    def test_vault_problems_have_different_messages(self):
+        action=mock.Mock()
+        with mock.patch.object(desktop.messagebox,'showinfo') as info:self.app.with_vault(action)
+        self.assertEqual(info.call_args.args[0],'No vault yet');action.assert_not_called()
+        vault=self.core.initialize_vault('synthetic-message-passphrase')
+        with mock.patch.object(desktop.messagebox,'showerror') as error:
+            with mock.patch.object(self.app,'open_desktop_vault',side_effect=ValueError('private detail')):self.app.with_vault(action)
+            self.assertEqual(error.call_args.args[0],'Vault locked')
+            action.side_effect=ValueError('private detail')
+            with mock.patch.object(self.app,'open_desktop_vault',return_value=vault):self.app.with_vault(action)
+        self.assertEqual(error.call_args.args[0],'Not completed')
+        self.assertNotIn('private detail',str(error.call_args_list))
+
+if __name__=='__main__':unittest.main()
