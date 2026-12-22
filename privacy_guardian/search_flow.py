@@ -1,0 +1,173 @@
+"""Next steps after Search for me: email the companies that accept it, and one list of the rest to do by hand.
+
+Nothing is sent here. Approving uses auto_send's own exact-message approvals, so its caps, duplicate guard, pause and
+expiry apply unchanged. Web forms are opened for the owner, who fills them in and records having sent them.
+"""
+import tkinter as tk
+from datetime import date
+from tkinter import messagebox,ttk
+from .exposure import active_self
+from .operations import PROCEDURES as FORMS
+from .outbound import PROCEDURES as EMAILS
+from .planning import PLANNING_ROUTES
+from .research_handoff import lead
+from .service_cases import ServiceCases
+
+TITLE='Next steps'
+TODO,SENT,DONE,CHECK='To do','Sent, waiting','Site says done','Check the reply'
+FORM_STATES={'submitted':SENT,'acknowledged':SENT,'completion_claimed':DONE,'manual_review':CHECK}
+CASE_STATES={'submitted':SENT,'provider_claimed':DONE,'review_required':CHECK,'observed_listing_absent':DONE}
+EMAIL_STATES={'smtp_accepted':SENT,'delivery_uncertain':'Unclear, do not resend','reserved':'Unclear, do not resend','completion_claimed':DONE,'acknowledged':SENT,'followup_reserved':SENT}
+NO_SEARCH=('Companies without a public search page are separate. They may hold nothing about you, and an email gives them your name and '
+           'email address either way.')
+
+def saved(app,v,profile):
+    """This profile's saved pages: [(broker, listing record)]. Pages last seen as gone are left out."""
+    if not (app.core.root/'exposures.vault').is_file():return []
+    ledger=app.core.exposure_ledger(v);brokers={b.id:b for b in app.core.registry.list()}
+    rows=[ledger.get(r['id']) for r in ledger.list(v)]
+    return [(brokers[d['broker_id']],d) for d in rows if d['profile_id']==profile and d['broker_id'] in brokers and d['state']!='operator_observed_absent']
+
+def _fresh(value,today):return 0<=(today-date.fromisoformat(value)).days<=90
+
+def steps(app,v,profile,*,today=None):
+    """Split saved pages into (emails, by hand). One row per company request, however many pages it covers."""
+    from . import auto_send
+    today=today or date.today();emails={};manual={}
+    sent={r['procedure_id']:r['state'] for r in app.core.delivery.list() if r['profile_id']==profile}
+    try:approved={a['procedure_id'] for a in auto_send.pending(app.core.root,v) if a['profile_id']==profile}
+    except ValueError:approved=set()
+    tracked={r['procedure_id']:r for r in app.core.operations.status()['cases']}
+    service=ServiceCases(app.core.root,v);cases={}
+    for r in service.list(profile_id=profile):
+        if r['service_id']=='broker-form':case=service.get(r['id']);cases[case['target']]=dict(case,id=r['id'])
+    for broker,data in saved(app,v,profile):
+        kind,pid=PLANNING_ROUTES.get(broker.domain,(None,None))
+        if kind=='email' and pid in auto_send.DESTINATIONS and _fresh(EMAILS[pid]['reviewed'],today):
+            row=emails.setdefault(pid,{'sites':[],'address':auto_send.DESTINATIONS[pid],
+                'status':EMAIL_STATES.get(sent[pid],CHECK) if pid in sent else 'Approved, not sent yet' if pid in approved else TODO})
+        elif kind=='form':
+            p=FORMS[pid];state=tracked.get(pid,{})
+            row=manual.setdefault(pid,{'sites':[],'kind':'form','what':'Fill in the opt-out form','link':p['form'],'note':p['note'],
+                'status':FORM_STATES.get(state.get('state'),TODO),'due':(state.get('due') or '')[:10],'ready':_fresh(p['reviewed'],today)})
+        else:
+            target=data['url'].split('?')[0];case=cases.get(target,{});found=lead(broker.domain)
+            row={'sites':[],'kind':'page','target':target,'ready':True,'status':CASE_STATES.get(case.get('state'),TODO),
+                 'due':(case.get('next_review') or '')[:10] if case.get('state') in CASE_STATES else ''}
+            if kind=='email':
+                row.update(what='Email '+EMAILS[pid]['recipient']+' yourself',link=EMAILS[pid]['source'],note='The link is the company’s own privacy page. Check there that the address is still right.')
+            elif found and _fresh(found['research_date'],today):
+                row.update(what='Fill in the opt-out form (link not confirmed)',link=found['form'],note='Centurion could not confirm this form on the site itself. Check that you are on the right site before entering anything.')
+            else:row.update(what='Find the opt-out link on the page',link=data['url'],note='Centurion knows no opt-out page for this site. Look for "Do not sell" or "Privacy" at the bottom of the page.')
+            manual[data['url']]=row
+        if broker.name not in row['sites']:row['sites'].append(broker.name)
+    return emails,manual
+
+def progress(emails,manual):
+    rows=[*emails.values(),*manual.values()];left=sum(r['status']==TODO for r in rows)
+    if not rows:return 'No saved pages yet. Search, tick the pages that are yours and save them first.'
+    return f'{len(rows)-left} of {len(rows)} requests started. '+(f'{left} still to do.' if left else 'Nothing left to do for now. Check back for replies.')
+
+def mark_sent(app,v,profile,key,row):
+    """Record the owner's own statement that they sent a request. Contacts nobody."""
+    if row['status']!=TODO:raise ValueError('Already recorded')
+    if row['kind']=='form':
+        app.core.operations.start(key);app.core.operations.record(key,'record_submitted',attested=True)
+    else:
+        service=ServiceCases(app.core.root,v);i=service.add(profile,'broker-form',row['target'],confirmed=True)
+        service.record(i,'submitted',attested=True)
+
+def dialog(app,v,profile):
+    from . import auto_send
+    from .oauth_store import OAuthStore
+    store=OAuthStore(app.core.root,v);included={};messages={};emails={};manual={}
+    d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('1000x680');d.minsize(960,600);d.transient(app.w)
+    frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
+    bar=ttk.Frame(frame);bar.pack(side='bottom',fill='x',pady=(8,0))
+    message=tk.StringVar(d);detail=tk.StringVar(d);note=tk.StringVar(d)
+    ttk.Label(frame,text='Ask these sites to remove you',font=('Segoe UI',15,'bold')).pack(anchor='w')
+    ttk.Label(frame,textvariable=message,style='Warning.TLabel',wraplength=940).pack(anchor='w',pady=4)
+    ttk.Label(frame,text='1. Centurion can email these for you',font=('Segoe UI',11,'bold')).pack(anchor='w',pady=(6,2))
+    mails=app.tree(frame,[('Send',80),('Site',300),('Email address',300),('Status',220)]);mails.configure(height=4)
+    row=ttk.Frame(frame);row.pack(fill='x',pady=4)
+    read=ttk.Button(row,text='Read and include',state='disabled');read.pack(side='left',padx=(0,4))
+    approve=ttk.Button(row,text='Approve included',state='disabled');approve.pack(side='left',padx=4)
+    setup=ttk.Button(row,text='Automatic email setup');setup.pack(side='left',padx=4)
+    ttk.Label(row,textvariable=note,wraplength=480).pack(side='left',padx=8)
+    ttk.Label(frame,text='2. Do these yourself',font=('Segoe UI',11,'bold')).pack(anchor='w',pady=(6,2))
+    hand=app.tree(frame,[('Site',250),('What to do',330),('Status',160),('Check back',120)]);hand.configure(height=6)
+    ttk.Label(bar,textvariable=detail,wraplength=940).pack(anchor='w',pady=(0,6))
+    visit=ttk.Button(bar,text='Open link',state='disabled');visit.pack(side='left',padx=(0,4))
+    mark=ttk.Button(bar,text='I sent it',state='disabled');mark.pack(side='left',padx=4)
+    others=ttk.Button(bar,text='Companies without a search page');others.pack(side='left',padx=4)
+    ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
+    def refresh():
+        emails.clear();manual.clear();messages.clear()
+        a,b=steps(app,v,profile);emails.update(a);manual.update(b);problem=''
+        if any(r['status']==TODO for r in emails.values()):
+            try:messages.update({r['procedure_id']:r for r in auto_send.initial_candidates(app.core.root,v,app.core.delivery,store,profile) if r['procedure_id'] in emails})
+            except Exception:problem='External actions are paused. Resume them on Removal plan first.' if app.core.is_paused() else 'Add your email address to your profile first.' if not v.get(profile)['attributes'].get('emails') else 'Finish Automatic email setup first, then come back here.'
+        for pid in list(included):
+            if pid not in messages or messages[pid]['digest']!=included[pid] or emails[pid]['status']!=TODO:included.pop(pid)
+        for tree in (mails,hand):tree.chosen=app.selected(tree);tree.delete(*tree.get_children())
+        for pid,r in emails.items():mails.insert('','end',iid=pid,values=('✓' if pid in included else '',', '.join(r['sites']),r['address'],r['status']))
+        for key,r in sorted(manual.items(),key=lambda x:x[1]['status']!=TODO):hand.insert('','end',iid=key,values=(', '.join(r['sites']),r['what'],r['status'],r['due']))
+        for tree in (mails,hand):
+            if tree.chosen and tree.exists(tree.chosen):tree.selection_set(tree.chosen)
+        message.set(progress(emails,manual))
+        waiting=sum(r['status']=='Approved, not sent yet' for r in emails.values())
+        note.set(problem or (f'{waiting} approved. Automatic email setup sends them.' if waiting else 'None of your saved sites accept email.' if not emails else ''))
+        approve.configure(state='normal' if included else 'disabled',text=f'Approve included ({len(included)})' if included else 'Approve included')
+        select()
+    def select(_event=None):
+        pid=app.selected(mails);read.configure(state='normal' if pid in messages and emails[pid]['status']==TODO else 'disabled',text='Leave out' if pid in included else 'Read and include')
+        r=manual.get(app.selected(hand))
+        visit.configure(state='normal' if r else 'disabled');mark.configure(state='normal' if r and r['status']==TODO else 'disabled')
+        detail.set(r['note']+'\n'+r['link'] if r else 'Select a site to see its link.')
+    def read_email():
+        pid=app.selected(mails)
+        if pid not in messages:return
+        if included.pop(pid,None):return refresh()
+        msg=messages[pid]['message'];digest=messages[pid]['digest']
+        if messagebox.askyesno(TITLE,f"To: {msg['To']}\nFrom: {msg['From']}\nSubject: {msg['Subject']}\n\n{msg.get_content()}\nInclude this email?",parent=d):included[pid]=digest
+        refresh()
+    def approve_included():
+        if not included or not messagebox.askyesno(TITLE,f'Approve {len(included)} email(s)?\n\n'+'\n'.join(', '.join(emails[p]['sites'])+': '+emails[p]['address'] for p in included)
+            +'\n\nEach is sent once, exactly as you read it, from your saved Gmail within 30 days. Changing your profile or mailbox cancels it.',parent=d):return
+        try:result=auto_send.grant_initial(app.core.root,v,app.core.delivery,store,profile,dict(included),confirmed=True)
+        except Exception:
+            included.clear();refresh();return note.set('Not approved. Something changed, so read the emails again.')
+        included.clear();app.refresh_mode();refresh();note.set(f"{result['approved']} approved. Automatic email setup sends them.")
+    def open_link():
+        key=app.selected(hand);r=manual.get(key)
+        if not r:return
+        if app.core.is_paused():return message.set('External actions are paused. Resume them on Removal plan first.')
+        if not messagebox.askyesno(TITLE,'Open this in your normal browser? Fill it in yourself, then come back and click I sent it.\n\n'+r['link'],parent=d):return
+        try:
+            v.require_external_actions();active_self(v,profile)
+            if r['kind']=='form':app.core.launch(key,confirmed=True)
+            else:
+                import webbrowser
+                webbrowser.open(r['link'])
+        except Exception:message.set('This link is due for a fresh check, so Centurion did not open it.' if not r['ready'] else 'The link was not opened. Try again.')
+    def record():
+        key=app.selected(hand);r=manual.get(key)
+        if not r or r['status']!=TODO or not messagebox.askyesno(TITLE,'Did you send the request to '+', '.join(r['sites'])+'? Only say yes if the site accepted it.',parent=d):return
+        try:mark_sent(app,v,profile,key,r)
+        except Exception:return message.set('Not recorded. Open Removal tracker and check this site there.')
+        refresh()
+    def leave(action):d.destroy();action()
+    def no_search():
+        if messagebox.askyesno(TITLE,NO_SEARCH+'\n\nReview those emails one by one now?',parent=d):leave(app.automatic_email_requests)
+    read.configure(command=read_email);approve.configure(command=approve_included);setup.configure(command=lambda:leave(app.automatic_email_setup))
+    visit.configure(command=open_link);mark.configure(command=record);others.configure(command=no_search)
+    for tree in (mails,hand):tree.bind('<<TreeviewSelect>>',select)
+    d.bind('<Escape>',lambda _:d.destroy());refresh();d.grab_set();d.focus_set()
+    return d
+
+def show(app):
+    from .first_listing import own_profile
+    def run(v):
+        profile=own_profile(app,v,TITLE)
+        if profile is not None:dialog(app,v,profile)
+    app.with_vault(run)

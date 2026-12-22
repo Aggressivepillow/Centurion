@@ -1,0 +1,130 @@
+"""One search, then next steps. Fictional people, made-up pages, no browser, network, clipboard or mailbox."""
+import base64
+import sys
+import unittest
+from datetime import date,timedelta
+from unittest import mock
+from tkinter import ttk
+from privacy_guardian import auto_send,search_browser as browser,search_flow,self_search
+from privacy_guardian.oauth_store import OAuthStore
+from tests import test_self_search as base
+
+NAME=base.PERSON['legal_name']
+
+def copied(url,*links,text=''):
+    body=''.join(f'<a href="{u}"><h3>{t}</h3></a><div>{x}</div>' for u,t,x in links)
+    return (f'Version:0.9\r\nStartHTML:0000000100\r\nSourceURL:{url}\r\n<html><body><!--StartFragment-->{body}{text}<!--EndFragment--></body></html>').encode()
+
+class Pages(base.Base):
+    def brokers(self,*ids):return [self.core.broker(i) for i in ids]
+    def test_groups_cover_every_site_once(self):
+        rows=[b for b,_ in self_search.sites(self.core.registry)];parts=browser.groups(rows)
+        self.assertEqual([b for g in parts for b in g],rows);self.assertLessEqual(max(map(len,parts)),browser.GROUP)
+    def test_query_and_link(self):
+        p=self.v.get(self.pid);q=browser.query(p,'Name: '+NAME,self.brokers('spokeo','radaris'))
+        self.assertEqual(q,f'"{NAME}" (site:spokeo.com OR site:radaris.com)')
+        for engine in browser.ENGINES:self.assertEqual(browser.page(copied(browser.link(q,engine),text='x'))['query'],q)
+        self.assertTrue(browser.query(p,'Phone: (555) 555-0100',self.brokers('spokeo')).startswith('("555-555-0100" OR '))
+    def test_reads_links_and_takes_off_redirects(self):
+        real='https://www.spokeo.com/fictional';bing=base64.urlsafe_b64encode(real.encode()).decode().rstrip('=')
+        for href in (real,'https://www.google.com/url?q='+real,'https://duckduckgo.com/l/?uddg='+real,'https://www.bing.com/ck/a?u=a1'+bing):
+            self.assertEqual(browser.page(copied('https://www.google.com/search?q=x',(href,NAME,'Preview')))['items'],[{'url':real,'title':NAME,'description':'Preview'}],href)
+        for href in ('https://www.google.com/preferences','https://maps.google.com/x','javascript:alert(1)','http://www.spokeo.com/x','https://[bad','https://www.google.com/url?q=https://localhost/x','https://www.bing.com/ck/a?u=a1%%%'):
+            self.assertEqual(browser.page(copied('https://www.google.com/search?q=x',(href,'T','')))['items'],[],href)
+    def test_other_copied_things_are_ignored(self):
+        for raw in (None,b'',b'plain',copied('https://mail.example.invalid/?q=x'),copied('http://www.google.com/search?q=x'),copied('https://www.google.com/sorry/index?q=x'),copied('https://google.com.example.invalid/search?q=x'),b'x'*(browser.MAX_HTML+1)):
+            self.assertIsNone(browser.page(raw))
+    def test_collect_never_calls_a_crowded_page_an_answer(self):
+        p=self.v.get(self.pid);two=self.brokers('spokeo','radaris')
+        page=lambda *l,text='':browser.page(copied('https://www.google.com/search?q=x',*l,text=text))
+        hit=('https://www.spokeo.com/fictional',NAME+', Sampletown, PA','(555) 555-0100')
+        rows=browser.collect(p,two,page(hit));self.assertEqual({k:r['result'] for k,r in rows.items()},{'spokeo':'likely','radaris':'none'})
+        self.assertEqual(rows['spokeo']['leads'][0]['shown'],{'legal_name':NAME,'phones':['5555550100']})
+        crowded=[(f'https://www.spokeo.com/fictional-{n}','Someone Else','') for n in range(browser.FULL_PAGE)]
+        rows=browser.collect(p,two,page(*crowded));self.assertEqual(set(rows),{'spokeo'});self.assertEqual(rows['spokeo']['leads'][0]['shown'],{})
+        self.assertEqual(browser.collect(p,two,page(text='Unusual traffic. Are you a robot?')),{})
+        self.assertEqual({r['result'] for r in browser.collect(p,two,page(text='Your search did not match any documents')).values()},{'none'})
+    @unittest.skipIf(sys.platform=='win32','Reads the real clipboard counter on Windows')
+    def test_no_clipboard_elsewhere(self):self.assertIsNone(browser.clipboard_number());self.assertIsNone(browser.clipboard_html())
+
+class Flow(base.Window):
+    def save(self,site,url,**shown):
+        broker=next(b.id for b in self.core.registry.list() if b.domain==site+'.com')
+        self.core.add_listing(self.v,self.pid,broker,url,{'legal_name':NAME,**shown},confirmed=True)
+    def gmail(self):
+        saved=('fake',{'mailbox':'sender@example.invalid'})
+        p=mock.patch.object(OAuthStore,'read',lambda s,provider:saved);p.start();self.addCleanup(p.stop)
+    def tree(self,d,n):return [w for w in self.walk(d) if isinstance(w,ttk.Treeview)][n]
+
+    def test_copied_pages_move_the_search_on(self):
+        rows=[r for r in self_search.sites(self.core.registry) if r[0].id in ('spokeo','radaris','mylife')];clip={'n':1,'raw':b''};opened=[]
+        with mock.patch.object(self_search,'sites',return_value=rows),mock.patch.object(browser,'GROUP',2),\
+             mock.patch.object(browser,'clipboard_number',side_effect=lambda:clip['n']),mock.patch.object(browser,'clipboard_html',side_effect=lambda:clip['raw']) as reads,\
+             mock.patch('webbrowser.open',side_effect=opened.append),mock.patch.object(self_search.messagebox,'askyesno',return_value=True) as ask:
+            self_search.dialog(self.app);d=self.top(self_search.TITLE);tree=self.tree(d,0);start=self.button(d,'Search all sites');start.invoke()
+            self.assertEqual(len(opened),1);self.assertIn('only after you copy it',ask.call_args[0][1]);reads.assert_not_called()
+            def copy(raw):
+                clip.update(n=clip['n']+1,raw=raw);count=reads.call_count
+                self.pump(lambda:reads.call_count>count);self.window.update()
+            copy(copied('https://www.google.com/search?q=something+else'));self.assertEqual(len(opened),1)
+            copy(copied(opened[0],text='Are you a robot?'));self.assertEqual(len(opened),1)
+            first=[b.id for b,_ in rows][:2];home=next(b for b,_ in rows if b.id==first[0]).domain
+            copy(copied(opened[0],(f'https://www.{home}/fictional',NAME,'(555) 555-0100 search@example.invalid')))
+            self.assertEqual(len(opened),2);self.button(d,'Skip this page').invoke()
+            self.assertEqual(start.cget('text'),'Search 1 more sites');after=reads.call_count;clip['n']+=1
+            for _ in range(60):self.window.update();base.time.sleep(.01)
+            self.assertEqual(reads.call_count,after)  # the clipboard is left alone once the search ends
+            row=next(x for x in tree.get_children() if '/' in x);tree.selection_set(row);self.window.update()
+            self.button(d,'Tick as mine').invoke();self.button(d,'Save ticked').invoke()
+            self.assertEqual([r['confidence'] for r in self.core.exposure_ledger(self.v).list(self.v)],['high_confidence'])
+            self.button(d,'Next steps').invoke()
+        self.assertIsNone(self.top(self_search.TITLE));self.assertIsNotNone(self.top(search_flow.TITLE))
+    def test_paused_search_opens_nothing(self):
+        self.core.set_paused(True,confirmed=True);self_search.dialog(self.app);d=self.top(self_search.TITLE)
+        with mock.patch('webbrowser.open',side_effect=AssertionError),mock.patch.object(browser,'clipboard_number',return_value=1):self.button(d,'Search all sites').invoke()
+
+    def test_requests_are_split_and_grouped(self):
+        self.save('infotracer','https://infotracer.com/fictional');self.save('spokeo','https://www.spokeo.com/fictional')
+        self.save('intelius','https://www.intelius.com/fictional');self.save('truthfinder','https://www.truthfinder.com/fictional')
+        emails,manual=search_flow.steps(self.app,self.v,self.pid)
+        self.assertEqual(list(emails),['privacy-infotracer-com']);self.assertEqual(sorted(manual['peopleconnect-suppression']['sites']),['Intelius','TruthFinder'])
+        self.assertEqual(len(manual),2);self.assertIn('not confirmed',manual['https://www.spokeo.com/fictional']['what'])
+        with mock.patch.dict(auto_send.DESTINATIONS):
+            del auto_send.DESTINATIONS['privacy-infotracer-com']
+            emails,manual=search_flow.steps(self.app,self.v,self.pid)
+            self.assertEqual(emails,{});self.assertIn('privacy@infotracer.com yourself',manual['https://infotracer.com/fictional']['what'])
+        late=search_flow.steps(self.app,self.v,self.pid,today=date.today()+timedelta(days=200))
+        self.assertEqual(late[0],{});self.assertFalse(late[1]['peopleconnect-suppression']['ready'])
+    def test_marking_as_sent_is_recorded_once(self):
+        self.save('spokeo','https://www.spokeo.com/fictional');self.save('intelius','https://www.intelius.com/fictional')
+        rows=search_flow.steps(self.app,self.v,self.pid)[1];self.assertIn('0 of 2',search_flow.progress({},rows))
+        for key,row in rows.items():search_flow.mark_sent(self.app,self.v,self.pid,key,row)
+        rows=search_flow.steps(self.app,self.v,self.pid)[1];self.assertEqual({r['status'] for r in rows.values()},{search_flow.SENT});self.assertTrue(all(r['due'] for r in rows.values()))
+        with self.assertRaises(ValueError):search_flow.mark_sent(self.app,self.v,self.pid,*next(iter(rows.items())))
+    def test_only_read_and_included_emails_are_approved(self):
+        self.gmail();self.save('infotracer','https://infotracer.com/fictional');self.save('beenverified','https://www.beenverified.com/fictional')
+        d=search_flow.dialog(self.app,self.v,self.pid);mails=self.tree(d,0);approve=self.button(d,'Approve included')
+        self.assertEqual(str(approve.cget('state')),'disabled');mails.selection_set('privacy-infotracer-com');self.window.update()
+        with mock.patch.object(search_flow.messagebox,'askyesno',return_value=True) as ask:
+            self.button(d,'Read and include').invoke();self.assertIn(NAME,ask.call_args[0][1]);self.assertIn('To: privacy@infotracer.com',ask.call_args[0][1])
+            approve.invoke();self.assertNotIn('beenverified',ask.call_args[0][1])
+        self.assertEqual([a['procedure_id'] for a in auto_send.pending(self.core.root,self.v)],['privacy-infotracer-com'])
+        self.assertEqual(mails.set('privacy-infotracer-com','Status'),'Approved, not sent yet');self.assertEqual(self.core.delivery.list(),[])
+    def test_profile_change_after_reading_cancels(self):
+        self.gmail();self.save('infotracer','https://infotracer.com/fictional')
+        d=search_flow.dialog(self.app,self.v,self.pid);self.tree(d,0).selection_set('privacy-infotracer-com');self.window.update()
+        with mock.patch.object(search_flow.messagebox,'askyesno',return_value=True):
+            self.button(d,'Read and include').invoke();attrs=dict(base.PERSON,emails='changed@example.invalid')
+            real=self.v.get
+            with mock.patch.object(self.v,'get',side_effect=lambda i:dict(real(i),attributes=attrs)):self.button(d,'Approve included').invoke()
+        self.assertEqual(auto_send.pending(self.core.root,self.v),[])
+    def test_link_needs_a_yes_and_no_pause(self):
+        self.save('spokeo','https://www.spokeo.com/fictional');d=search_flow.dialog(self.app,self.v,self.pid);hand=self.tree(d,1)
+        hand.selection_set(hand.get_children()[0]);self.window.update()
+        with mock.patch('webbrowser.open') as web,mock.patch.object(search_flow.messagebox,'askyesno',side_effect=[False,True]):
+            self.button(d,'Open link').invoke();web.assert_not_called();self.button(d,'Open link').invoke();web.assert_called_once_with('https://www.spokeo.com/optout')
+            self.core.set_paused(True,confirmed=True);self.button(d,'Open link').invoke();self.assertEqual(web.call_count,1)
+
+for _name in [n for n in dir(base.Window) if n.startswith('test_')]:setattr(Flow,_name,None)  # already run by their own module
+
+if __name__=='__main__':unittest.main()
