@@ -296,10 +296,13 @@ def run(results_path=None):
                 refused=[]
                 for item,entries,label in cases:
                     def attempt(dialog):
-                        t=_tree(desktop,dialog)
+                        t=_tree(desktop,dialog);shown=len(drv.info)
                         for n,value in enumerate(entries):
                             select(dialog,t,item if n==0 else item.split(':')[0]+':'+str(n-1))
                             drv.strings+=[value];drv.button(dialog,'Add entry').invoke()
+                        if label=='email bad':  # refused as it is entered, before anything is staged
+                            require(any('not a valid single email address' in x for x in drv.info[shown:]) and not t.exists('emails:0'),label+' was not refused')
+                            return drv.button(dialog,'Close / cancel').invoke()
                         errors=len(drv.errors)
                         drv.yes+=[True];drv.button(dialog,'Save changes').invoke()
                         require(len(drv.errors)==errors+1,label+' was not refused')
