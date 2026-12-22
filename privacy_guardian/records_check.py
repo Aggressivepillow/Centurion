@@ -89,6 +89,7 @@ def dialog(app):
         ttk.Label(frame,text='Check records, breaches and alerts',font=('Segoe UI',15,'bold')).pack(anchor='w')
         ttk.Label(frame,text='Each check opens a public page in your browser, and you do the search there. Centurion sends nothing about you and '
                   'cannot see the result, so record what you found.',wraplength=940).pack(anchor='w',pady=6)
+        count=tk.StringVar(d);ttk.Label(frame,textvariable=count).pack(anchor='w',pady=(0,4))
         tree=app.tree(frame,[('Check',380),('Status',220),('Look again',160),('Due',70)])
         detail=tk.StringVar(d,value='Select a check to see what to do.')
         ttk.Label(frame,textvariable=detail,wraplength=940).pack(anchor='w',pady=8)
@@ -105,7 +106,9 @@ def dialog(app):
             webbrowser.open(url);message.set(label+' opened in your browser. Come back here and record what you found.')
         def refresh():
             chosen=app.selected(tree);tree.delete(*tree.get_children())
-            for row in snapshot(root,v,profile):
+            rows=snapshot(root,v,profile);due=sum(r['due'] for r in rows)
+            count.set(f"{sum(r['status']!='none' for r in rows)} of {len(rows)} checked, {due} due again.")
+            for row in rows:
                 tree.insert('','end',iid=row['id'],values=(service(row['id']).name,STATUS[row['status']],row['next'][:10] if row['next'] else '—','Yes' if row['due'] else 'No'))
             if chosen:tree.selection_set(chosen)
         def select(_event=None):
@@ -113,7 +116,9 @@ def dialog(app):
             for w in opens.winfo_children():w.destroy()
             for w in (clear,found):w.configure(state='normal' if check else 'disabled')
             if not check:return
-            detail.set(service(check).instruction)
+            text=service(check).instruction
+            if tree.set(check,'Status')==STATUS['found']:text+='\n\nYou found something here. '+FOUND.get(check,OFFICIAL)
+            detail.set(text)
             for label,url in links(check,person):
                 ttk.Button(opens,text=label,command=lambda a=label,b=url:visit(a,b)).pack(side='left',padx=4)
         def save(something):

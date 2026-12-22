@@ -149,28 +149,34 @@ HELP=('Open a results file, or pick a site and open a ready-made search for it. 
       '"Nothing found" only means the search showed no page. The site may still list you.')
 
 def saved_urls(app,v,profile):
-    if not (app.core.root/'exposures.vault').is_file():return set()
+    """Saved page addresses of this profile: {address: is it a confirmed match}."""
+    if not (app.core.root/'exposures.vault').is_file():return {}
     ledger=app.core.exposure_ledger(v)
-    return {d['url'] for d in (ledger.get(r['id']) for r in ledger.list(v)) if d['profile_id']==profile}
+    return {d['url']:d['confidence']=='high_confidence' for d in (ledger.get(r['id']) for r in ledger.list(v)) if d['profile_id']==profile}
 
 def dialog(app,transport=None):
     def show(v):
         from . import search_import as files
-        from .first_listing import MATCH_RULE,dialog as add_dialog,own_profile
+        from .first_listing import dialog as add_dialog,held_reason,offer_alias,own_profile
         from .planning import PLANNING_ROUTES
         profile=own_profile(app,v,TITLE)
         if profile is None:return
         person=active_self(v,profile);area=places(person)
+        forms={b:pid for b,(method,pid) in PLANNING_ROUTES.items() if method=='form' and pid in app.procedure_rows}
         rows=sites(app.core.registry,states={p[-2:] for p in area});known={b.id:b for b,_ in rows}
         searchable=set(known);status={i:None for i in known};leads={};ticked=set();agreed_terms=set()
         state={'stop':Event(),'poll':None,'saved':saved_urls(app,v,profile)}
-        try:terms=files.terms(person)
-        except ValueError:terms={}
-        d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('1040x680');d.minsize(900,580);d.transient(app.w)
+        def search_terms():
+            try:return files.terms(person)
+            except ValueError:return {}
+        terms=search_terms()
+        d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('1040x680');d.minsize(1000,580);d.transient(app.w)
         frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
         # Packed from the bottom first so the buttons stay visible when the display scale leaves less room.
         bar=ttk.Frame(frame);bar.pack(side='bottom',fill='x',pady=(8,0))
-        ttk.Label(frame,text='Find sites that may list you',font=('Segoe UI',15,'bold')).pack(anchor='w')
+        head=ttk.Frame(frame);head.pack(fill='x')
+        ttk.Label(head,text='Find sites that may list you',font=('Segoe UI',15,'bold')).pack(side='left')
+        more=ttk.Button(head,text='Paid option');more.pack(side='right',padx=4)
         ttk.Label(frame,text=HELP,wraplength=980).pack(anchor='w',pady=6)
         message=tk.StringVar(d);detail=tk.StringVar(d);key=tk.StringVar(d);agreed=tk.BooleanVar(d);near=tk.BooleanVar(d)
         top=ttk.Frame(frame);top.pack(fill='x',pady=2)
@@ -179,7 +185,7 @@ def dialog(app,transport=None):
         seek=ttk.Button(top,text='Search selected site');whole=ttk.Button(top,text='Search whole web')
         whole.pack(side='right',padx=4);seek.pack(side='right',padx=4)
         ttk.Combobox(top,textvariable=engine,values=tuple(files.ENGINES),state='readonly',width=11).pack(side='right',padx=4)
-        ttk.Combobox(top,textvariable=term,values=tuple(terms),state='readonly',width=20).pack(side='right',fill='x',expand=True,padx=4)
+        terms_box=ttk.Combobox(top,textvariable=term,values=tuple(terms),state='readonly',width=20);terms_box.pack(side='right',fill='x',expand=True,padx=4)
         seek.lift();whole.lift()
         # Optional Brave search: hidden until asked for, because it needs an account and can cost money.
         extra=ttk.Frame(frame)
@@ -192,25 +198,26 @@ def dialog(app,transport=None):
         nearby=ttk.Checkbutton(extra,text='Also send my city and state, which helps if my name is common',variable=near)
         if area:nearby.pack(anchor='w',pady=2)
         notice=ttk.Label(frame,textvariable=message,style='Warning.TLabel',wraplength=980);notice.pack(anchor='w',pady=4)
-        tree=app.tree(frame,[('Mine',60),('Result',165),('Site',180),('Page',340),('Removal route',165)])
+        tree=app.tree(frame,[('Mine',80),('Result',170),('Site',190),('Page',330),('Route',90)])
         ttk.Label(bar,textvariable=detail,wraplength=980).pack(anchor='w',pady=(0,6))
         view=ttk.Button(bar,text='Open page',state='disabled');view.pack(side='left',padx=4)
         mark=ttk.Button(bar,text='Tick as mine',state='disabled');mark.pack(side='left',padx=4)
         save=ttk.Button(bar,text='Save ticked',state='disabled');save.pack(side='left',padx=4)
         add=ttk.Button(bar,text='Add a listing');add.pack(side='left',padx=4)
+        form=ttk.Button(bar,text='Opt-out form',state='disabled');form.pack(side='left',padx=4)
         ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
-        more=ttk.Button(bar,text='Paid option');more.pack(side='right',padx=4)
         bar.lift()
         def pending():return [i for i in status if i in searchable and (status[i] is None or status[i]['result']=='unchecked')]
         def is_saved(lead):return lead['save_url'] in state['saved']
-        def can_tick(lead):return bool(lead and lead['save_url'] and not is_saved(lead) and lead.get('shown',{}).get('legal_name'))
+        def is_confirmed(lead):return state['saved'].get(lead['save_url'],False)
+        def can_tick(lead):return bool(lead and lead['save_url'] and not is_confirmed(lead) and lead.get('shown',{}).get('legal_name'))
         def render():
             chosen=app.selected(tree);tree.delete(*tree.get_children());leads.clear();lines=[]
             for n,i in enumerate(status):
                 row=status[i];route='Yes' if known[i].domain in PLANNING_ROUTES else 'Not yet'
                 for k,lead in enumerate(row['leads'] if row else ()):
                     iid=f'{i}/{k}';leads[iid]=lead
-                    label='Already saved' if is_saved(lead) else LABELS[lead['result']]
+                    label=('Already saved' if is_confirmed(lead) else 'Saved, held') if is_saved(lead) else LABELS[lead['result']]
                     lines.append((ORDER.index(lead['result']),n,iid,('✓' if lead['url'] in ticked else '',label,known[i].name,lead['title'] or lead['url'],route)))
                 if not row or not row['leads']:
                     result=row['result'] if row else None
@@ -226,10 +233,15 @@ def dialog(app,transport=None):
             lead=leads.get(app.selected(tree))
             view.configure(state='normal' if lead else 'disabled')
             mark.configure(state='normal' if can_tick(lead) else 'disabled',text='Untick' if lead and lead['url'] in ticked else 'Tick as mine')
+            add.configure(text='Add details' if lead and is_saved(lead) and not is_confirmed(lead) else 'Add a listing')
+            chosen=app.selected(tree);form.configure(state='normal' if chosen and known[chosen.split('/')[0]].domain in forms else 'disabled')
             if not lead:return detail.set('')
             text=lead['why']+'. '+lead['url']
             if not lead['save_url']:text+=' This address cannot be saved here. Open the page, then use Custom URL removal on Exposure review.'
             elif not is_saved(lead) and not can_tick(lead):text+=' Open the page, then use Add a listing to enter what it shows.'
+            elif not is_confirmed(lead) and (reason:=held_reason(person,lead.get('shown',{}))):
+                text+=('\nHeld: ' if is_saved(lead) else '\nSaving holds it for now: ')+reason
+                if known[chosen.split('/')[0]].domain in forms:text+=' If the page shows nothing more, Opt-out form takes you to the site’s own form to fill in yourself.'
             detail.set(text)
         def open_file():
             from tkinter import filedialog
@@ -303,10 +315,16 @@ def dialog(app,transport=None):
         def toggle(_event=None):
             lead=leads.get(app.selected(tree))
             if can_tick(lead):ticked.symmetric_difference_update({lead['url']});render()
+        def reload_person():
+            nonlocal person,terms
+            person=active_self(v,profile);terms=search_terms();terms_box.configure(values=tuple(terms))
         def save_ticked():
             chosen=[(iid.split('/')[0],lead) for iid,lead in leads.items() if lead['url'] in ticked and can_tick(lead)]
             if not chosen or not messagebox.askyesno(TITLE,f'Save {len(chosen)} page(s)?\n\nConfirm that you looked at each one and it is about you. Nothing is sent to any site.',parent=d):return
-            confirmed=held=failed=0
+            for name in dict.fromkeys(lead['shown']['legal_name'] for _,lead in chosen):
+                try:offer_alias(v,profile,name,d)
+                except Exception:pass
+            reload_person();confirmed=held=failed=0
             for i,lead in chosen:
                 try:
                     saved=app.core.add_listing(v,profile,i,lead['save_url'],lead['shown'],confirmed=True)
@@ -315,24 +333,31 @@ def dialog(app,transport=None):
                     ticked.discard(lead['url'])
                 except Exception:failed+=1
             state['saved']=saved_urls(app,v,profile);render();app.render_exposures(v);app.render_plan(v)
-            text=f'Saved. Confirmed matches: {confirmed}. Held until more details match: {held}.'
+            text=f'Confirmed matches: {confirmed}. Held until more details match: {held}.'
             if failed:text+=f' Not saved: {failed}, because the name on the page does not match your profile or an alias.'
-            message.set(text+(' '+MATCH_RULE if held else '')+(' See Removal plan for the next step.' if confirmed else ''))
+            message.set(text+(' Select a held page to see what it needs.' if held else '')+(' See Removal plan for the next step.' if confirmed else ''))
         def add_page():
             lead=leads.get(app.selected(tree))
-            child=add_dialog(app,lead['save_url'] if lead and lead['save_url'] and not is_saved(lead) else '',v,profile)
+            child=add_dialog(app,lead['save_url'] if lead and lead['save_url'] and not is_confirmed(lead) else '',v,profile,
+                             lead.get('shown') if lead and not is_confirmed(lead) else None)
             def back(event):
                 if event.widget is not child or not d.winfo_exists():return
-                state['saved']=saved_urls(app,v,profile)
-                ticked.difference_update({x['url'] for x in leads.values() if is_saved(x)});render();d.grab_set()
+                reload_person();state['saved']=saved_urls(app,v,profile)
+                ticked.difference_update({x['url'] for x in leads.values() if is_confirmed(x)});render();d.grab_set()
             child.bind('<Destroy>',back,add='+')
+        def open_form():
+            chosen=app.selected(tree);pid=forms.get(known[chosen.split('/')[0]].domain) if chosen else None
+            if not pid:return
+            if state['poll'] is not None:return message.set('Stop the search first.')
+            if ticked and not messagebox.askyesno(TITLE,'Leave this window without saving the ticked pages?',parent=d):return
+            d.destroy();app.navigate('requests');app.rt.selection_set(pid);app.rt.see(pid);app.rt.focus(pid)
         def closed(event):
             if event.widget is not d:return
             state['stop'].set()
             if state['poll'] is not None:d.after_cancel(state['poll'])
         opener.configure(command=open_file);seek.configure(command=lambda:search_link(True));whole.configure(command=lambda:search_link(False))
         start.configure(command=begin);more.configure(command=paid);view.configure(command=open_page);mark.configure(command=toggle)
-        save.configure(command=save_ticked);add.configure(command=add_page)
+        save.configure(command=save_ticked);form.configure(command=open_form);add.configure(command=add_page)
         tree.bind('<<TreeviewSelect>>',select);tree.bind('<space>',toggle)
         d.bind('<Destroy>',closed,add='+');d.bind('<Escape>',lambda _:d.destroy())
         render();message.set(f'{len(rows)} sites publish pages about people. None are checked until you open a results file or search.')
