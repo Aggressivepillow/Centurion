@@ -6,13 +6,13 @@ See THIRD_PARTY_NOTICES.md and the dataset metadata for provenance and input has
 
 ## Reviewed email choices
 
-Email requests > Send reviewed email and Send new request with saved Gmail offer 62 destinations.
-The 59 added choices include three from [supervised planning](broker-assist.md) and nine people-search sites. 22 of them can also be pre-approved for scheduled sending, see [auto-send.md](auto-send.md). Each has an exact mailbox, first-party source and purpose in
+Email requests > Send reviewed email and Send new request with saved Gmail offer 69 destinations.
+The 66 added choices include three from [supervised planning](broker-assist.md) and eleven people-search and record sites. 24 of them can also be pre-approved for scheduled sending, see [auto-send.md](auto-send.md). Each has an exact mailbox, first-party source and purpose in
 [expanded_routes.py](../privacy_guardian/expanded_routes.py). Reviewed means that the provider published
 this contact channel for privacy requests or the narrower purpose shown. It does not establish eligibility,
 delivery, list membership or an outcome. Review the displayed scope and exact letter for your situation.
 An opt-out, a correction request and an account deletion have different consequences.
-The remaining 37 are supervised only.
+The remaining 42 are supervised only.
 
 ## Form assistance
 

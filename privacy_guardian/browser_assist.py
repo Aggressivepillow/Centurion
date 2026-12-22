@@ -41,7 +41,8 @@ REVIEWED_FORMS = {**ASSISTED, **MANUAL_FORMS}
 FORM_HOSTS.update({pid:urlsplit(url).hostname for pid,(_,url,_) in REVIEWED_FORMS.items()})
 
 # A reviewed public routing selector, never a dynamic or profile-derived query.
-FIXED_QUERY_URLS={'adstra-privacy':'https://privacy.adstradata.com/?multibrand-group=adstra-llc'}
+FIXED_QUERY_URLS={'absolutepeoplesearch-optout':'https://absolutepeoplesearch.com/public.php?funct=optout',
+    'adstra-privacy':'https://privacy.adstradata.com/?multibrand-group=adstra-llc'}
 
 def reviewed_url(procedure_id,today=None):
     p=PROCEDURES.get(procedure_id)

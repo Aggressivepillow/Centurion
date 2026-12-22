@@ -1,6 +1,6 @@
 # Supervised planning
 
-Batch review prepares 59 supervised email routes and 45 additional form routes from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://www.clay.com/privacy), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The automated probe list and one-click forms remain unchanged.
+Batch review covers 216 additional sites: 113 through 66 supervised email routes and 103 through official forms from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://www.clay.com/privacy), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The automated probe list and one-click forms remain unchanged.
 
 ## Manual forms reviewed December 21, 2026
 
@@ -43,10 +43,26 @@ These pages were also read on December 21. The InfoTracer group and Advanced Bac
 - [uFind.name](https://ufind.name/opt-out) asks for the URL of the page to remove.
 - [InfoTracer](https://infotracer.com/do-not-sell-share-my-personal-information/), [RecordsFinder](https://recordsfinder.com/do-not-sell-share-my-personal-information/) and [CourtCaseFinder](https://courtcasefinder.com/do-not-sell-share-my-personal-information) search by name and remove only the records you select. Submit each record separately.
 
-Not added: PeopleWhiz requires proof of identity. StateRecords did not show its form, but accepts email. SearchUSAPeople sends people to InfoTracer. PeopleFinders, Radaris, FamilyTreeNow, ThatsThem, Smart Background Checks, Bumper and NumberGuru stopped at a human check. Nuwber blocked the page. USPhoneBook and FastPeopleSearch were not reviewed.
+Not added: PeopleWhiz requires proof of identity. StateRecords did not show its form, but accepts email. SearchUSAPeople sends people to InfoTracer. PeopleFinders, Radaris, FamilyTreeNow, ThatsThem, Smart Background Checks, Bumper and NumberGuru stopped at a human check. Nuwber blocked the page.
 
 NumLookup and BeenVerified were not added because their opt-out pages stopped at a human check. Spokeo refused the page with HTTP 403. They have no manual route here.
 
 InfoTracer, RecordsFinder, CourtCaseFinder and Pipl also accept email, so Removal plan offers the email first. Their forms stay available in Removal tracker. The scheduled recipients are listed in [auto-send.md](auto-send.md).
 
-Only an exact listing domain selects a route. All thirty manual forms use manual input, verification and submission. No recurring search, prefill or email authorization is added.
+### More sites added on December 21, 2026
+
+The owner asked for as many sources as possible. More than 300 sites without a route were opened, and these official opt-out pages were read. Nothing was filled in or submitted. Results are untested.
+
+- [FastPeopleSearch](https://www.fastpeoplesearch.com/optout) and [USPhoneBook](https://www.usphonebook.com/removal) have a human check, then email a link to the real form. The link lasts 24 hours.
+- [Glad I Know](https://gladiknow.com/opt-out) searches by name, city and state. Its state list covers only some states.
+- [PeopleWin](https://peoplewin.com/optout) removes one listing per profile URL and has a human check. New listings can appear later.
+- [AllPeople](https://allpeople.com/removal), [LocateFamily](https://www.locatefamily.com/removal2.html) and [Absolute People Search](https://absolutepeoplesearch.com/public.php?funct=optout) have a human check. LocateFamily rejects disposable or invalid email addresses and publishes a list of rejected requests.
+- Court Rec, PublicRecords.info, PublicRecords.us, Property Rec, Property Record and Property Recs share one design: search by name, address and phone, and remove each match. Remove all three kinds of record.
+- 36 state arrest sites such as alabamaarrests.org, plus USRecords.net and USWarrants.org, have a request form with a delete option and a human check. The form asks for your street address. Twelve sites of the same group showed no such form and were left out.
+- 48 state court-record sites such as alabamacourtrecords.us name the same address, privacy@courtrecords.us, so one email covers them. PropertyChecker is run by the same company and has its own address.
+- Professional and marketing data by form: Truecaller, Lusha, Findem, Bookyourdata, Data Axle, Epsilon, Deep Sync, PGM Solutions, L2 Data, MovingLeads and Versium. Rights and required fields differ. L2's form is for people outside California.
+- Marketing and business data by supervised email: Semcasting, VentiveIQ, Anteriad, LeadPost and Crunchbase. Crunchbase's page describes Texas rights.
+
+Not added: CallerSmart needs an account and a phone code. VoterRecords, VeriPages, PeopleByName and Lookify stopped at a human check or refused the page. ClustrMaps, PeekYou, Rehold and Dataveria no longer run as people-search sites, or could not be reached. FreePeopleDirectory sends people to Spokeo. 411.com and PeopleSearch.com are run by Whitepages. State arrestrecords.org and peoplerecords.org sites showed no request form or did not open.
+
+Only an exact listing domain selects a route. All manual forms use manual input, verification and submission. No recurring search, prefill or email authorization is added.
