@@ -1,6 +1,8 @@
-"""The whole automatic email path against a simulated mail server on this computer: real TLS, SMTP and Google client
-code, fictional data, no outside network. Checks what is sent, to whom, how often, and what is left on disk."""
+"""The whole automatic email path against a simulated mail server on this computer: real TLS and SMTP client code, the
+real Google client where installed (the Windows app; a stand-in elsewhere), fictional data, no outside network. Checks what is sent, to whom, how often, and what is left on disk."""
 import base64
+import importlib.util
+import contextlib
 import ipaddress
 import json
 import socket
@@ -23,6 +25,7 @@ from privacy_guardian.oauth_store import OAuthStore
 from privacy_guardian.service_credentials import enroll as enroll_key
 from tests.test_service_review import Fake
 
+GOOGLE=importlib.util.find_spec('google') is not None and importlib.util.find_spec('google.auth') is not None
 REAL_SMTP=outbound.smtplib.SMTP;REAL_CONTEXT=ssl.create_default_context
 MAILBOX='sender@example.invalid';ACCESS='fictional-access-token';REFRESH='fictional-refresh-token'
 
@@ -112,9 +115,13 @@ class EndToEndTests(unittest.TestCase):
             self.assertEqual((host,port),('smtp.gmail.com',587))
             return REAL_SMTP('localhost',server.port,timeout=timeout)
         context=lambda:REAL_CONTEXT(cafile=str(server.pem)) if trusted else REAL_CONTEXT()
+        def stand_in(data):
+            if self.google.status!=200:raise ValueError('sign-in ended')
+            return json.loads(self.google.data)['access_token'],data
+        google=mock.patch('google.auth.transport.requests.Request',return_value=lambda **k:self.google) if GOOGLE else contextlib.nullcontext()
         with mock.patch.object(outbound.smtplib,'SMTP',smtp),mock.patch.object(outbound.ssl,'create_default_context',context),\
-             mock.patch('google.auth.transport.requests.Request',return_value=lambda **k:self.google):
-            return auto_send.run_once(self.root,backend=Fake,clock=lambda:datetime.now(timezone.utc),show=show or self.shown.append)
+             google:
+            return auto_send.run_once(self.root,backend=Fake,refresh_google=None if GOOGLE else stand_in,clock=lambda:datetime.now(timezone.utc),show=show or self.shown.append)
     def pending(self):return [a['procedure_id'] for a in auto_send.pending(self.root,self.v)]
     def states(self):return [r['state'] for r in self.c.delivery.list()]
 

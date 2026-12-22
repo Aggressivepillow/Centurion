@@ -36,4 +36,4 @@ An email tells the company your name and email address even if it has no record 
 
 **After a run:** the result is saved first, then a count-only reminder appears if anything was sent or failed. SMTP acceptance is not removal. Review replies and record outcomes as usual.
 
-Tests (`tests/test_auto_send.py`, `tests/test_batch_review_ui.py`) use a fictional profile, a fake OS protector and a fake mail transport. `tests/test_auto_send_end_to_end.py` runs the real TLS, SMTP and Google client code against a simulated mail server on the same computer, including failed sign-ins, lost connections and a crash after sending. No real email has been sent by this feature.
+Tests (`tests/test_auto_send.py`, `tests/test_batch_review_ui.py`) use a fictional profile, a fake OS protector and a fake mail transport. `tests/test_auto_send_end_to_end.py` runs the real TLS and SMTP client code (and the real Google client where it is installed, as on Windows) against a simulated mail server on the same computer, including failed sign-ins, lost connections and a crash after sending. No real email has been sent by this feature.
