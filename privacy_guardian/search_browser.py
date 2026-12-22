@@ -1,0 +1,143 @@
+"""Grouped searches in the owner's own browser, read back from pages the owner copies. No requests, no page control.
+
+Search engines and broker sites do not allow programs to query them automatically, so Centurion only builds the search
+address. The owner looks at the page and copies it. The clipboard is read only while a search is running, and only a
+copied page of the search that is open is used. Copied pages are untrusted: only links and nearby text are read.
+"""
+import base64
+import re
+import sys
+from html.parser import HTMLParser
+from urllib.parse import parse_qs,urlencode,urlsplit
+from .search_import import ENGINES,terms
+
+GROUP=8            # more sites per search would push most of them off the first results page
+FULL_PAGE=8        # with this many results a missing site may simply be on a later page
+MAX_HTML=8*1024*1024
+HOSTS={'google':'Google','bing':'Bing','duckduckgo':'DuckDuckGo'}
+NOTHING=re.compile(r'did not match any documents|no results (?:found|for)|there are no results|no more results',re.I)
+
+def groups(brokers):
+    """Sites split into searches, each a list of brokers."""
+    brokers=list(brokers)
+    return [brokers[i:i+GROUP] for i in range(0,len(brokers),GROUP)]
+
+def query(profile,term,brokers):
+    text=terms(profile)[term];where=' OR '.join('site:'+b.domain for b in brokers)
+    return ('('+text+')' if ' OR ' in text else text)+' '+('('+where+')' if len(brokers)>1 else where)
+
+def link(text,engine):
+    return ENGINES[engine]+'?'+urlencode({'q':text})
+
+def _engine(url):
+    try:p=urlsplit(url)
+    except ValueError:return None,''
+    host=(p.hostname or '').split('.')
+    name=HOSTS.get(host[-2]) if p.scheme=='https' and len(host)>1 and host[-1]=='com' else None
+    if name is None or p.path not in ('/','/search','/html/'):return None,''
+    return name,(parse_qs(p.query).get('q') or [''])[0]
+
+def _target(href):
+    """The page behind a result link, taking off the search engine's own redirect. None for its other links."""
+    try:p=urlsplit(href)
+    except ValueError:return None
+    host=(p.hostname or '').split('.')
+    if p.scheme!='https' or len(host)<2:return None
+    if host[-2] in HOSTS:
+        q=parse_qs(p.query);first=lambda k:(q.get(k) or [''])[0];href=''
+        if p.path=='/url':href=first('q') or first('url')
+        elif p.path=='/l/':href=first('uddg')
+        elif p.path.startswith('/ck/') and first('u').startswith('a1'):
+            raw=first('u')[2:]
+            try:href=base64.urlsafe_b64decode(raw+'='*(-len(raw)%4)).decode()
+            except ValueError:return None
+        try:p=urlsplit(href)
+        except ValueError:return None
+        if p.scheme!='https' or '.' not in (p.hostname or '') or p.hostname.split('.')[-2] in HOSTS:return None
+    return href
+
+class _Links(HTMLParser):
+    def __init__(self):
+        super().__init__(convert_charrefs=True);self.items=[];self.text=[];self.open=False;self.hidden=0
+    def handle_starttag(self,tag,attrs):
+        if tag in ('script','style'):self.hidden+=1
+        if tag!='a':return
+        url=_target(dict(attrs).get('href') or '')
+        self.open=bool(url)
+        if url and not (self.items and self.items[-1]['url']==url):self.items.append({'url':url,'title':'','description':''})
+    def handle_endtag(self,tag):
+        if tag in ('script','style') and self.hidden:self.hidden-=1
+        if tag=='a':self.open=False
+    def handle_data(self,data):
+        if self.hidden or not data.strip():return
+        self.text.append(data)
+        if self.items:
+            field='title' if self.open else 'description'
+            if len(self.items[-1][field])<2000:self.items[-1][field]+=' '+' '.join(data.split())
+
+def page(raw):
+    """Read one copied page: {'engine','query','items','nothing'}, or None when it is not a search results page."""
+    if not isinstance(raw,bytes) or len(raw)>MAX_HTML:return None
+    m=re.search(rb'^SourceURL:(\S+)',raw[:8192],re.M)
+    engine,q=_engine(m[1].decode('utf-8','replace')) if m else (None,'')
+    if not q:return None
+    start=raw.find(b'<');parser=_Links();parser.feed(raw[max(start,0):].decode('utf-8','replace'));parser.close()
+    items=[dict(x,title=x['title'].strip(),description=x['description'].strip()) for x in parser.items]
+    return {'engine':engine,'query':q,'items':items,'nothing':bool(NOTHING.search(' '.join(parser.text)))}
+
+def same(a,b):return ' '.join(a.split()).casefold()==' '.join(b.split()).casefold()
+
+def shown(profile,item):
+    """What the preview itself shows that is already in the profile. Nothing is guessed."""
+    from .discovery import normalize,values
+    from .evidence import assess
+    from .self_search import _name_shown
+    text='. '.join(x[:2000] for x in (item.get('title'),item.get('description')) if isinstance(x,str) and x)
+    if not text.strip() or not _name_shown(profile,normalize(text)):return {}
+    names=values(profile['attributes'],'legal_name');result={'legal_name':names[0]};facts=assess(profile,text)
+    for field,key in (('phones','phone_match'),('emails','email_match')):
+        found=values(profile['attributes'],field)
+        if facts[key] and len(found)==1:result[field]=[found[0]]
+    return result
+
+def collect(profile,brokers,found):
+    """Leads from one copied page for the sites it searched: {broker_id: row}. Sites it cannot settle are left out."""
+    from .self_search import read
+    hosts={urlsplit(x['url']).hostname for x in found['items']};rows={}
+    if not hosts and not found['nothing']:return {}
+    full=len({x['url'] for x in found['items']})>=FULL_PAGE and len(brokers)>1
+    for b in brokers:
+        leads=read(profile,b,found['items'])
+        for lead in leads:
+            lead['shown']=shown(profile,next(x for x in found['items'] if x['url']==lead['url']))
+        if leads:rows[b.id]={'broker_id':b.id,'result':leads[0]['result'],'leads':leads}
+        elif not full:rows[b.id]={'broker_id':b.id,'result':'none','leads':[]}
+    return rows
+
+def clipboard_number():
+    """Changes whenever something is copied. Reads no content. None where unavailable."""
+    if sys.platform!='win32':return None
+    import ctypes
+    return ctypes.WinDLL('user32').GetClipboardSequenceNumber()
+
+def clipboard_html():
+    """The copied page as browsers store it, or None. Raises OSError while another program holds the clipboard. Text, files and pictures on the clipboard are never read."""
+    if sys.platform!='win32':return None
+    import ctypes
+    from ctypes import wintypes as w
+    user=ctypes.WinDLL('user32');kernel=ctypes.WinDLL('kernel32')
+    user.OpenClipboard.argtypes=[w.HWND];user.GetClipboardData.argtypes=[w.UINT];user.GetClipboardData.restype=w.HANDLE
+    user.RegisterClipboardFormatW.argtypes=[w.LPCWSTR];user.RegisterClipboardFormatW.restype=w.UINT
+    kernel.GlobalLock.argtypes=[w.HGLOBAL];kernel.GlobalLock.restype=ctypes.c_void_p
+    kernel.GlobalUnlock.argtypes=[w.HGLOBAL];kernel.GlobalSize.argtypes=[w.HGLOBAL];kernel.GlobalSize.restype=ctypes.c_size_t
+    if not user.OpenClipboard(None):raise OSError('Clipboard busy')
+    try:
+        handle=user.GetClipboardData(user.RegisterClipboardFormatW('HTML Format'))
+        if not handle:return None
+        size=kernel.GlobalSize(handle)
+        if not 0<size<=MAX_HTML:return None
+        data=kernel.GlobalLock(handle)
+        if not data:return None
+        try:return ctypes.string_at(data,size).rstrip(b'\0')
+        finally:kernel.GlobalUnlock(handle)
+    finally:user.CloseClipboard()

@@ -1,7 +1,7 @@
 """Search for me: one owner-started pass over the sites that publish pages about people.
 
-Free ways: a results file made outside Centurion, or ready-made searches in the owner's browser (search_import). The
-optional Brave Search API pass asks once per site. Centurion never contacts broker sites here, nothing is submitted, and
+Free ways: grouped searches in the owner's browser that the owner copies back (search_browser), or a results file made
+outside Centurion (search_import). The optional Brave Search API pass asks once per site. Centurion never contacts broker sites here, nothing is submitted, and
 results stay in memory until the window closes. A result is a lead, not proof, and no result is not proof of absence.
 """
 import re
@@ -145,7 +145,7 @@ ENDINGS={'complete':'Finished.',
          'refused':'Brave refused the search. Check your key, your plan and your spending limit, then try again.',
          'unavailable':'Brave could not be reached several times in a row, so the search stopped. Try again later.',
          'changed':'External actions were paused or your profile changed, so the search stopped.'}
-HELP=('Open a results file, or pick a site and open a ready-made search for it. Tick the pages that are yours and save them together. '
+HELP=('Click Search all sites and copy each results page it opens. Tick the pages that are yours, save them, then click Next steps. '
       '"Nothing found" only means the search showed no page. The site may still list you.')
 
 def saved_urls(app,v,profile):
@@ -156,7 +156,7 @@ def saved_urls(app,v,profile):
 
 def dialog(app,transport=None):
     def show(v):
-        from . import search_import as files
+        from . import search_browser as browser,search_import as files
         from .first_listing import dialog as add_dialog,held_reason,offer_alias,own_profile
         from .planning import PLANNING_ROUTES
         profile=own_profile(app,v,TITLE)
@@ -165,7 +165,7 @@ def dialog(app,transport=None):
         forms={b:pid for b,(method,pid) in PLANNING_ROUTES.items() if method=='form' and pid in app.procedure_rows}
         rows=sites(app.core.registry,states={p[-2:] for p in area});known={b.id:b for b,_ in rows}
         searchable=set(known);status={i:None for i in known};leads={};ticked=set();agreed_terms=set()
-        state={'stop':Event(),'poll':None,'saved':saved_urls(app,v,profile)}
+        state={'stop':Event(),'poll':None,'saved':saved_urls(app,v,profile),'steps':None,'listen':None,'number':None}
         def search_terms():
             try:return files.terms(person)
             except ValueError:return {}
@@ -179,14 +179,21 @@ def dialog(app,transport=None):
         more=ttk.Button(head,text='Paid option');more.pack(side='right',padx=4)
         ttk.Label(frame,text=HELP,wraplength=980).pack(anchor='w',pady=6)
         message=tk.StringVar(d);detail=tk.StringVar(d);key=tk.StringVar(d);agreed=tk.BooleanVar(d);near=tk.BooleanVar(d)
+        opener=ttk.Button(head,text='Open results file');opener.pack(side='right',padx=4)
         top=ttk.Frame(frame);top.pack(fill='x',pady=2)
-        opener=ttk.Button(top,text='Open results file');opener.pack(side='left',padx=(0,12))
+        every=ttk.Button(top,text='Search all sites');every.pack(side='left',padx=(0,12))
         term=tk.StringVar(d,value=next(iter(terms),''));engine=tk.StringVar(d,value='Google')
         seek=ttk.Button(top,text='Search selected site');whole=ttk.Button(top,text='Search whole web')
         whole.pack(side='right',padx=4);seek.pack(side='right',padx=4)
         ttk.Combobox(top,textvariable=engine,values=tuple(files.ENGINES),state='readonly',width=11).pack(side='right',padx=4)
         terms_box=ttk.Combobox(top,textvariable=term,values=tuple(terms),state='readonly',width=20);terms_box.pack(side='right',fill='x',expand=True,padx=4)
         seek.lift();whole.lift()
+        # Shown only while a grouped search is open in the browser.
+        guide=ttk.Frame(frame);step=tk.StringVar(d)
+        ttk.Label(guide,textvariable=step,font=('Segoe UI',11,'bold'),wraplength=640).pack(side='left',fill='x',expand=True)
+        end=ttk.Button(guide,text='End search');end.pack(side='right',padx=4)
+        skip=ttk.Button(guide,text='Skip this page');skip.pack(side='right',padx=4)
+        again=ttk.Button(guide,text='Open it again');again.pack(side='right',padx=4)
         # Optional Brave search: hidden until asked for, because it needs an account and can cost money.
         extra=ttk.Frame(frame)
         line=ttk.Frame(extra);line.pack(fill='x')
@@ -206,6 +213,7 @@ def dialog(app,transport=None):
         add=ttk.Button(bar,text='Add a listing');add.pack(side='left',padx=4)
         form=ttk.Button(bar,text='Opt-out form',state='disabled');form.pack(side='left',padx=4)
         ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
+        onward=ttk.Button(bar,text='Next steps');onward.pack(side='right',padx=4)
         bar.lift()
         def pending():return [i for i in status if i in searchable and (status[i] is None or status[i]['result']=='unchecked')]
         def is_saved(lead):return lead['save_url'] in state['saved']
@@ -231,7 +239,7 @@ def dialog(app,transport=None):
             return ', '.join(f'{LABELS[k]}: {counts[k]}' for k in ORDER)+'.'
         def select(_event=None):
             lead=leads.get(app.selected(tree))
-            view.configure(state='normal' if lead else 'disabled')
+            view.configure(state='normal' if app.selected(tree) else 'disabled',text='Open page' if lead or not app.selected(tree) else 'Open site')
             mark.configure(state='normal' if can_tick(lead) else 'disabled',text='Untick' if lead and lead['url'] in ticked else 'Tick as mine')
             add.configure(text='Add details' if lead and is_saved(lead) and not is_confirmed(lead) else 'Add a listing')
             chosen=app.selected(tree);form.configure(state='normal' if chosen and known[chosen.split('/')[0]].domain in forms else 'disabled')
@@ -243,32 +251,79 @@ def dialog(app,transport=None):
                 text+=('\nHeld: ' if is_saved(lead) else '\nSaving holds it for now: ')+reason
                 if known[chosen.split('/')[0]].domain in forms:text+=' If the page shows nothing more, Opt-out form takes you to the site’s own form to fill in yourself.'
             detail.set(text)
+        def merge(i,row):
+            old=status.get(i)
+            if old and old['leads']:
+                have={x['save_url'] or x['url'] for x in row['leads']}
+                row['leads']+=[x for x in old['leads'] if (x['save_url'] or x['url']) not in have]
+                row['leads'].sort(key=lambda x:ORDER.index(x['result']));row['result']=row['leads'][0]['result']
+            status[i]=row
+        def agree(text,name,where):
+            """Ask once per search text and engine. True when the search may open now."""
+            if app.core.is_paused():message.set('External actions are paused. Use Resume external actions on Removal plan first.');return False
+            if not text:message.set('Your profile has no name that can be searched.');return False
+            if (text,name) not in agreed_terms and not messagebox.askyesno(TITLE,where+f' It sends this to {name} and may stay in your browser history:\n\n{text}',parent=d):return False
+            agreed_terms.add((text,name));v.require_external_actions()
+            if active_self(v,profile)!=person:message.set('Your profile changed. Close this window and open it again.');return False
+            return True
+        def search_all():
+            todo=[known[i] for i in pending()]
+            if not todo:return message.set('Every site has a result. Tick the pages that are yours, or close and reopen this window to start over.')
+            batches=browser.groups(todo);text,name=term.get(),engine.get()
+            if state['number'] is None:state['number']=browser.clipboard_number()
+            if state['number'] is None:return message.set('This works on Windows only. Use a results file or search one site at a time.')
+            if not agree(text,name,f'Search {len(todo)} sites with {len(batches)} {name} pages, one after another in your browser? Centurion reads a page only after you copy it, and only while this search is running.'):return
+            state['steps']={'batches':batches,'at':0,'term':text,'engine':name};every.configure(state='disabled')
+            guide.pack(fill='x',before=notice,pady=4);open_step();listen()
+        def open_step():
+            s=state['steps']
+            try:
+                v.require_external_actions()
+                if active_self(v,profile)!=person:raise ValueError('Profile changed')
+            except Exception:return finish('External actions were paused or your profile changed, so the search stopped.')
+            state['number']=browser.clipboard_number();s['query']=browser.query(person,s['term'],s['batches'][s['at']])
+            step.set(f"Page {s['at']+1} of {len(s['batches'])}: in your browser press Ctrl+A, then Ctrl+C. The next page opens by itself.")
+            import webbrowser
+            webbrowser.open(browser.link(s['query'],s['engine']))
+        def advance():
+            s=state['steps'];s['at']+=1
+            if s['at']<len(s['batches']):return open_step()
+            finish('Search finished.')
+        def finish(text):
+            state['steps']=None;guide.pack_forget();every.configure(state='normal')
+            if state['listen'] is not None:d.after_cancel(state['listen']);state['listen']=None
+            left=len(pending());every.configure(text=f'Search {left} more sites' if 0<left<len(searchable) else 'Search all sites')
+            message.set(text+' '+summary()+(f' {left} sites still have no answer. Search them again, or select one and click Open site to look by hand.' if left else '')+' Tick the pages that are yours.')
+        def listen():
+            state['listen']=None
+            if state['steps'] is None:return
+            number=browser.clipboard_number()
+            if number!=state['number']:
+                try:found=browser.page(browser.clipboard_html());state['number']=number;take(found)
+                except OSError:pass  # another program is using the clipboard: look again shortly
+            if state['steps'] is not None:state['listen']=d.after(400,listen)
+        def take(found):
+            s=state['steps']
+            if found is None or found['engine']!=s['engine'] or not browser.same(found['query'],s['query']):
+                return message.set('What you copied is not the search page Centurion opened, so it was ignored.')
+            rows=browser.collect(person,s['batches'][s['at']],found)
+            if not rows and not found['items']:return message.set('No results could be read from that page. If it asks you to prove you are human, do that first. Then press Ctrl+A and Ctrl+C again.')
+            for i,row in rows.items():merge(i,row)
+            render();message.set(summary());advance()
         def open_file():
             from tkinter import filedialog
             path=filedialog.askopenfilename(parent=d,title='Open results file',filetypes=[('Results files','*.json *.csv *.txt')])
             if not path:return
             try:result=files.load(path,app.core.registry.list())
             except Exception:return message.set('That file could not be read. Use a results file ending in .json, .csv or .txt.')
-            for i,row in result['sites'].items():
-                known.setdefault(i,result['brokers'][i]);old=status.get(i)
-                if old and old['leads']:
-                    have={x['save_url'] or x['url'] for x in row['leads']}
-                    row['leads']+=[x for x in old['leads'] if (x['save_url'] or x['url']) not in have]
-                    row['leads'].sort(key=lambda x:ORDER.index(x['result']));row['result']=row['leads'][0]['result']
-                status[i]=row
+            for i,row in result['sites'].items():known.setdefault(i,result['brokers'][i]);merge(i,row)
             render()
             message.set(f"Opened results for {len(result['sites'])} sites. "+summary()+(f" {result['skipped']} rows were skipped because the site or address is not usable." if result['skipped'] else '')
                         +' The file holds personal details, so delete it when you are done.')
         def search_link(site):
-            if app.core.is_paused():return message.set('External actions are paused. Use Resume external actions on Removal plan first.')
             chosen=app.selected(tree);broker=known[chosen.split('/')[0]] if site and chosen else None
-            if site and not broker:return message.set('Select a site in the list first.')
-            if not term.get():return message.set('Your profile has no name that can be searched.')
-            seen=(term.get(),engine.get())
-            if seen not in agreed_terms and not messagebox.askyesno(TITLE,f'Open a {engine.get()} search in your browser? It sends this to {engine.get()} and may stay in your browser history:\n\n{term.get()}',parent=d):return
-            agreed_terms.add(seen)
-            v.require_external_actions()
-            if active_self(v,profile)!=person:return message.set('Your profile changed. Close this window and open it again.')
+            if site and not broker and not app.core.is_paused():return message.set('Select a site in the list first.')
+            if not agree(term.get(),engine.get(),f'Open a {engine.get()} search in your browser?'):return
             import webbrowser
             webbrowser.open(files.link(person,term.get(),engine.get(),broker.domain if broker else None))
         def busy(on):
@@ -308,10 +363,13 @@ def dialog(app,transport=None):
             except Exception:left=0
             message.set(f'Optional. Checks {len(pending())} sites through your own Brave account, which can cost money. {left} of {MAX_MONTHLY} searches left this month.')
         def open_page():
-            lead=leads.get(app.selected(tree))
-            if lead and messagebox.askyesno(TITLE,'Open this page in your normal browser? The site may record your visit.\n\n'+lead['url'],parent=d):
+            chosen=app.selected(tree);lead=leads.get(chosen)
+            if not chosen:return
+            url=lead['url'] if lead else 'https://'+known[chosen].domain+'/'
+            if app.core.is_paused():return message.set('External actions are paused. Use Resume external actions on Removal plan first.')
+            if messagebox.askyesno(TITLE,('Open this page' if lead else 'Open this site')+' in your normal browser? The site may record your visit.\n\n'+url,parent=d):
                 import webbrowser
-                webbrowser.open(lead['url'])
+                webbrowser.open(url)
         def toggle(_event=None):
             lead=leads.get(app.selected(tree))
             if can_tick(lead):ticked.symmetric_difference_update({lead['url']});render()
@@ -335,7 +393,7 @@ def dialog(app,transport=None):
             state['saved']=saved_urls(app,v,profile);render();app.render_exposures(v);app.render_plan(v)
             text=f'Confirmed matches: {confirmed}. Held until more details match: {held}.'
             if failed:text+=f' Not saved: {failed}, because the name on the page does not match your profile or an alias.'
-            message.set(text+(' Select a held page to see what it needs.' if held else '')+(' See Removal plan for the next step.' if confirmed else ''))
+            message.set(text+(' Select a held page to see what it needs.' if held else '')+(' Click Next steps to ask these sites to remove you.' if confirmed or held else ''))
         def add_page():
             lead=leads.get(app.selected(tree))
             child=add_dialog(app,lead['save_url'] if lead and lead['save_url'] and not is_confirmed(lead) else '',v,profile,
@@ -351,15 +409,24 @@ def dialog(app,transport=None):
             if state['poll'] is not None:return message.set('Stop the search first.')
             if ticked and not messagebox.askyesno(TITLE,'Leave this window without saving the ticked pages?',parent=d):return
             d.destroy();app.navigate('requests');app.rt.selection_set(pid);app.rt.see(pid);app.rt.focus(pid)
+        def go_on():
+            if state['poll'] is not None:return message.set('Stop the search first.')
+            if ticked and not messagebox.askyesno(TITLE,'Leave this window without saving the ticked pages?',parent=d):return
+            from .search_flow import dialog as next_steps
+            d.destroy();next_steps(app,v,profile)
         def closed(event):
             if event.widget is not d:return
+            state['steps']=None
+            if state['listen'] is not None:d.after_cancel(state['listen'])
             state['stop'].set()
             if state['poll'] is not None:d.after_cancel(state['poll'])
+        every.configure(command=search_all);skip.configure(command=advance);again.configure(command=open_step);onward.configure(command=go_on)
+        end.configure(command=lambda:finish('Search ended.'))
         opener.configure(command=open_file);seek.configure(command=lambda:search_link(True));whole.configure(command=lambda:search_link(False))
         start.configure(command=begin);more.configure(command=paid);view.configure(command=open_page);mark.configure(command=toggle)
         save.configure(command=save_ticked);form.configure(command=open_form);add.configure(command=add_page)
         tree.bind('<<TreeviewSelect>>',select);tree.bind('<space>',toggle)
         d.bind('<Destroy>',closed,add='+');d.bind('<Escape>',lambda _:d.destroy())
-        render();message.set(f'{len(rows)} sites publish pages about people. None are checked until you open a results file or search.')
-        d.grab_set();opener.focus_set()
+        render();message.set(f'{len(rows)} sites publish pages about people. None are checked yet.')
+        d.grab_set();every.focus_set()
     app.with_vault(show)
