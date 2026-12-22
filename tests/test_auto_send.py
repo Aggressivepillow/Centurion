@@ -8,6 +8,7 @@ from privacy_guardian import auto_send
 from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.google_oauth import SCOPES,TOKEN
 from privacy_guardian.oauth_store import OAuthStore
+from privacy_guardian.removal import stamp
 from privacy_guardian.service_credentials import enroll as enroll_key
 from tests.test_service_review import Fake
 
@@ -125,6 +126,9 @@ if __name__=='__main__':
 
 class InitialRequestApprovalTests(AutoSendTests):
     """Phase 1: proactive initial requests to every reviewed email route, still single-use and digest-pinned."""
+    def next_day(self):
+        # The ledger stamps real time, so age its rows instead of only moving the run's clock.
+        with self.c.delivery.connect() as db:db.execute('UPDATE delivery SET created=?',(stamp(self.now-timedelta(days=1)),))
     def grant_all(self):
         rows=auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i)
         auto_send.grant_initial(self.root,self.v,self.c.delivery,self.store,self.i,{r['procedure_id']:r['digest'] for r in rows},confirmed=True,now=self.now)
@@ -163,7 +167,9 @@ class InitialRequestApprovalTests(AutoSendTests):
             m=call[3];self.assertEqual(m.get_content().replace('\r\n','\n'),byto[str(m['To'])].get_content().replace('\r\n','\n'))
         # People-search sites go first, and every later run stays within the cap.
         self.assertEqual({str(c[3]['To']) for c in self.sent},{'privacy@beenverified.com','privacy@peoplelooker.com','privacy@ownerly.com'})
-        while len(self.sent)<len(rows):self.assertIn(self.run_auto()['sent'],range(1,auto_send.MAX_PER_RUN+1))
+        # A second run on the same day shares the allowance, so it sends nothing more.
+        self.assertEqual(self.run_auto()['sent'],0);self.assertEqual(len(self.sent),auto_send.MAX_PER_RUN)
+        while len(self.sent)<len(rows):self.next_day();self.assertIn(self.run_auto()['sent'],range(1,auto_send.MAX_PER_RUN+1))
         self.assertEqual(sorted(x['procedure_id'] for x in self.c.delivery.list()),sorted(r['procedure_id'] for r in rows))
         # Already used routes are no longer offered and nothing is sent twice.
         self.assertEqual(auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i),[])
@@ -220,7 +226,7 @@ class InitialRequestApprovalTests(AutoSendTests):
     def test_consumed_approvals_keep_history_without_enabling_sends(self):
         from privacy_guardian import automation_dashboard as dash
         self.grant_all()
-        while auto_send.pending(self.root,self.v,now=self.now):self.assertGreater(self.run_auto()['sent'],0)
+        while auto_send.pending(self.root,self.v,now=self.now):self.assertGreater(self.run_auto()['sent'],0);self.next_day()
         job=dash.ran(self.root,vault=self.v,now=self.now+timedelta(days=5))[0]
         self.assertFalse(job['on']);self.assertFalse(job['late'])
         self.assertIn('sent',job['result'])

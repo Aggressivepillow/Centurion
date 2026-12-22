@@ -20,8 +20,8 @@ stays: mailbox consent, vault passphrase, typed `SEND AUTOMATICALLY` and typed `
 [auto-send.md](auto-send.md) are unchanged.
 
 **Limits:** a saved Gmail sign-in may already have ended at Google. While the Google app is in Testing, sign-ins last 7
-days ([Google's audience help](https://support.google.com/cloud/answer/15549945)). A run that cannot sign in uses up the
-approvals it tried, so the window reports skipped emails and asks you to reconnect and approve again. A build outside
+days ([Google's audience help](https://support.google.com/cloud/answer/15549945)). A run that cannot sign in sends
+nothing and keeps the approvals, and the window asks you to reconnect. A build outside
 the one-folder app cannot register the task from this window.
 
 Tests use a fictional profile, a fake key protector and a fake Task Scheduler answer. No real mailbox or task was used.

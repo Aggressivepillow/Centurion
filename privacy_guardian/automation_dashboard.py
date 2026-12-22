@@ -47,6 +47,7 @@ def ran(root,*,now=None,vault=None):
         else:
             state=st.get('status')
             if state in ('not_enabled','not_enrolled'):result='Off'
+            elif state=='ok' and st.get('problem'):result='Stopped: '+('Gmail sign-in' if st['problem']=='sign_in' else 'mail server connection')+' failed ('+str(st.get('sent',0))+' sent)'
             elif state=='ok':
                 parts=[str(st[k])+' '+label for k,label in COUNTS if type(st.get(k)) is int and st.get(k)]
                 result='OK'+(': '+', '.join(parts) if parts else ': nothing to do')

@@ -6,14 +6,15 @@ This deliberately relaxes the per-send human approval rule, at the owner's expli
   renewals, forms, verification links or mailbox actions.
 - A standing approval is created in the app for ONE exposure after the owner reads the exact
   rendered message. It pins a digest of From/To/Subject/body (Message-ID excluded), expires
-  after 30 days and is consumed by the first send attempt. Any profile, procedure or mailbox
-  change makes the message differ, so it is not sent.
+  after 30 days and is consumed by the first attempt to hand it to the mail server. Any profile,
+  procedure or mailbox change makes the message differ, so it is not sent. If sign-in fails
+  before anything is handed over, the run stops and the unused approvals wait for the next run.
 - Approvals are authenticated with a key derived from the vault key; edited or copied
   approval files are ignored.
 - Every existing control still applies at send time: external-action pause, recovery and
   migration blocks, active-self authorization, 90-day procedure review, duplicate guard,
   saved-mailbox revision checks and delivery-uncertain handling (no retries).
-- A per-run cap (default 3). Unattended runs need the optional OS-protected local review
+- A cap of 3 per run and per day. Unattended runs need the optional OS-protected local review
   key and an enrolled saved Gmail mailbox. Status files contain counts only.
 
 Phase 1 of the owner's December 19, 2026 automation plan adds proactive initial requests: the
@@ -35,6 +36,8 @@ APPROVALS='auto-send-approvals.json'
 STATUS='auto-send-status.json'
 LIFETIME=timedelta(days=30)
 MAX_PER_RUN=3
+# Shorter than a day so a daily task that starts a little early is not held back.
+CAP_WINDOW=timedelta(hours=20)
 # Changing the general contact catalog cannot silently expand scheduled destinations.
 # Listed in sending order. The owner approved the people-search sites and marketing companies on December 21, 2026.
 DESTINATIONS={'privacy-beenverified-com':'privacy@beenverified.com',
@@ -195,13 +198,17 @@ def pending(root,vault,*,now=None):
 def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,now=None,limit=MAX_PER_RUN):
     from .desktop_core import DesktopCore
     from .oauth_store import OAuthStore
-    from .saved_send import send
+    from .removal import stamp
+    from .saved_send import send,SignInFailed
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     core=DesktopCore(root);store=OAuthStore(root,vault)
     approvals=_read(root,vault.key)
     remaining=[];result={'sent':0,'uncertain':0,'skipped':0,'expired':0}
     if type(limit) is not int or not 0<=limit<=MAX_PER_RUN:raise ValueError('Invalid send limit')
-    attempts=0
+    rows=core.delivery.list();used={(r['profile_id'],r['procedure_id']) for r in rows}
+    # A second run on the same day shares the first run's allowance. Requests sent by hand count too.
+    limit=max(0,min(limit,MAX_PER_RUN-sum(r['procedure_id'] in DESTINATIONS and r['created']>stamp(now-CAP_WINDOW) for r in rows)))
+    attempts=0;stop=False
     seen=set()
     for a in approvals:
         if datetime.fromisoformat(a['expires'])<=now:result['expired']+=1;continue
@@ -209,7 +216,8 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
         if pair in seen or pair[1] not in DESTINATIONS or datetime.fromisoformat(a['granted'])>now:
             result['skipped']+=1;continue
         seen.add(pair)
-        if attempts>=limit:remaining.append(a);continue
+        if pair in used:result['skipped']+=1;continue  # already requested another way: never a second email
+        if stop or attempts>=limit:remaining.append(a);continue
         initial=a.get('kind')=='initial'
         try:
             if initial:msg=_initial_message(vault,store,a['profile_id'],a['procedure_id'],today)
@@ -235,10 +243,13 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
             else:
                 r=send(root,vault,core.registry,core.delivery,core.operations,store,'exposure',a['exposure_id'],
                        approve=approve,confirmed=True,approval_guard=current_approval,refresh_google=refresh_google,transport=transport,today=today)
+        except SignInFailed:
+            result['problem']='sign_in';stop=True;remaining.append(a);continue
         except Exception:
             result['skipped']+=1;continue  # consumed: a refused attempt is not retried automatically
         if r['state']=='smtp_accepted':result['sent']+=1
-        elif r['state']=='delivery_uncertain':result['uncertain']+=1
+        elif r['state']=='not_sent':result['problem']='mail_server';stop=True;remaining.append(a)
+        elif r['state']=='delivery_uncertain':result['uncertain']+=1;stop=True  # do not repeat a failing send today
         else:result['skipped']+=1
     # Reconcile only consumed approvals. Do not restore revoked entries or lose new grants.
     latest=_read(root,vault.key)
@@ -248,7 +259,7 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
 
 def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda:datetime.now(timezone.utc),show=None):
     root=Path(root).resolve();now=clock()
-    status={'format':'PG-AUTO-SEND-STATUS-1','checked_at':now.isoformat(),'status':'unavailable'}
+    status={'format':'PG-AUTO-SEND-STATUS-1','checked_at':now.isoformat(),'status':'unavailable'};text=''
     try:
         if not (root/APPROVALS).is_file():
             status['status']='not_enabled'
@@ -261,10 +272,8 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
                 text=('Automatic sending: '+str(status['sent'])+' pre-approved removal email(s) accepted by the mail server'+
                       (', '+str(status['uncertain'])+' uncertain (do not resend; check the tracker)' if status['uncertain'] else '')+
                       '. Acceptance is not removal. Review Email requests.')
-                if show is None:
-                    from .review_notify import show_window as show
-                try:show(text)
-                except Exception:pass
+            if status.get('problem'):
+                text+=(' ' if text else '')+('Gmail sign-in' if status['problem']=='sign_in' else 'The mail server connection')+' failed, so the remaining approved emails were not sent. They stay approved. Open Automatic email setup in Centurion.'
     except Exception:
         status['status']='unavailable'
     try:
@@ -272,4 +281,10 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
         with os.fdopen(fd,'w',encoding='utf-8') as f:json.dump(status,f)
         os.replace(name,p)
     except OSError:pass
+    if text:
+        # Shown after the status is saved, so closing or losing this window never hides the result.
+        if show is None:
+            from .review_notify import show_window as show
+        try:show(text)
+        except Exception:pass
     return status

@@ -168,6 +168,16 @@ class DeliveryLedger:
         except sqlite3.IntegrityError:
             raise ValueError('Existing request: review ledger; no automatic duplicate sends') from None
         return request_id
+    def release(self,request_id):
+        """Undo a new reservation when nothing was handed to the mail server. Any other history is refused."""
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT state,renewal_digest FROM delivery WHERE id=?',(request_id,)).fetchone()
+            events=[r['state'] for r in db.execute('SELECT state FROM delivery_events WHERE request_id=?',(request_id,))]
+            if not row or row['state']!='reserved' or row['renewal_digest'] or events!=['reserved'] or db.execute('SELECT 1 FROM followup WHERE request_id=?',(request_id,)).fetchone():
+                raise ValueError('Only an unsent new reservation can be released')
+            db.execute('DELETE FROM delivery_events WHERE request_id=?',(request_id,))
+            db.execute('DELETE FROM delivery WHERE id=?',(request_id,))
     def finish(self,request_id,state,now=None):
         if state not in ('smtp_accepted','delivery_uncertain'):raise ValueError('Invalid delivery state')
         now=now or datetime.now(timezone.utc)
@@ -265,6 +275,9 @@ class DeliveryLedger:
             return [dict(r) for r in db.execute("SELECT * FROM delivery WHERE state IN (?,?,?,?,?) OR (next_review<>'' AND next_review<=?) ORDER BY created,id",
                        ('reserved','followup_reserved','delivery_uncertain','manual_review','recurrence',t))]
 
+class NotSent(ValueError):
+    """The mail server connection or sign-in failed before any message was handed over."""
+
 def message_digest(value):
     if not isinstance(value,str) or not 3<=len(value)<=998 or not value.startswith('<') or not value.endswith('>') or any(c.isspace() or not c.isascii() or ord(c)<33 or ord(c)==127 for c in value):
         raise ValueError('Invalid Message-ID')
@@ -275,13 +288,20 @@ def smtp_send(provider,sender,token,message,factory=None):
     sender=address(sender)
     auth=xoauth2(sender,token).decode('ascii')
     ctx=ssl.create_default_context()
-    with (factory or smtplib.SMTP)(HOSTS[provider],587,timeout=20) as conn:
-        conn.ehlo()
-        conn.starttls(context=ctx)
-        conn.ehlo()
-        conn.auth('XOAUTH2',lambda challenge=None: auth if challenge is None else '',initial_response_ok=True)
-        refused=conn.send_message(message,from_addr=sender,to_addrs=[str(message['To'])])
-        if refused:raise ValueError('Recipient not accepted')
+    signed_in=False
+    try:
+        with (factory or smtplib.SMTP)(HOSTS[provider],587,timeout=20) as conn:
+            conn.ehlo()
+            conn.starttls(context=ctx)
+            conn.ehlo()
+            conn.auth('XOAUTH2',lambda challenge=None: auth if challenge is None else '',initial_response_ok=True)
+            signed_in=True
+            refused=conn.send_message(message,from_addr=sender,to_addrs=[str(message['To'])])
+            if refused:raise ValueError('Recipient not accepted')
+    except Exception:
+        # From here on the server may hold the message, so only earlier failures are known to be unsent.
+        if signed_in:raise
+        raise NotSent('Mail server connection or sign-in failed; nothing was sent') from None
 
 def send_approved(vault,ledger,profile_id,procedure_id,provider,sender,token,*,approve,dedicated_confirmed=False,email_index=0,transport=None,today=None,exposure_id=None,preflight=None,credential_guard=None):
     if vault.path.parent.resolve()!=ledger.path.parent.resolve():raise ValueError('Data directory mismatch')
@@ -309,6 +329,9 @@ def send_approved(vault,ledger,profile_id,procedure_id,provider,sender,token,*,a
     request_id=ledger.reserve(profile_id,procedure_id,message_id=str(msg['Message-ID']),exposure_id=exposure_id)
     try:
         (transport or smtp_send)(provider,sender,token,msg)
+    except NotSent:
+        ledger.release(request_id)
+        return {'state':'not_sent'}
     except Exception:
         ledger.finish(request_id,'delivery_uncertain')
         return {'state':'delivery_uncertain','id':request_id}
