@@ -34,7 +34,7 @@ FOUND={
     'records-breach':'Change that password everywhere you used it, turn on two-factor sign-in, then track the steps with Breach remediation on Privacy services.',
     'records-google-results':'Ask Google to hide the result there, then add the page itself with Search for me. Hiding a result does not remove the page.',
     'records-google-alerts':'Add the page with Search for me if it is about you.',
-    'records-usernames':'Close accounts you no longer use. Account cleanup on Privacy services tracks them.',
+    'records-usernames':'Close accounts you no longer use. Account cleanup on Privacy services tracks them and can import a CSV of the results.',
     'records-images':'Ask the site showing the picture to remove it. Custom URL removal on Exposure review can track that.',
     'records-archive':'Ask the Internet Archive to exclude the page. It decides each request.',
     'records-domain':'Fix what is exposed with your host or registrar. Turn on WHOIS privacy if your name shows.',

@@ -319,6 +319,8 @@ class App:
             ttk.Button(bar,text='Record actual outcome',command=record).pack(side='left',padx=5)
             ttk.Button(bar,text='Add provider',command=add).pack(side='left',padx=5)
             ttk.Button(bar,text='Bulk add',command=add_many).pack(side='left',padx=5)
+            from .account_import import dialog as import_accounts
+            ttk.Button(bar,text='Import list',command=lambda:import_accounts(self,v,profile,dialog,refresh)).pack(side='left',padx=5)
             ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=5)
             ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=5)
             dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)

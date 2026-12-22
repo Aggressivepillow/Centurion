@@ -15,6 +15,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 - [Records and breaches](records-check.md) guides eleven official and free lookups the owner runs in their browser and reminds
   them to look again. Centurion does not see the results.
 - [Photo check](photo-check.md) finds hidden details in JPEG and PNG photos and saves a clean copy, offline.
+- [Account cleanup](account-cleanup.md) imports username results from Sherlock, Maigret, SpiderFoot and WhatsMyName files.
 - [Automatic email setup](auto-email-setup.md) puts the profile, pause, Gmail, review key, approval and daily run steps
   on one screen, opened from Home. Tested with fictional data only; no real Google sign-in or scheduled task was used.
 - Letter law gained nine states with official citations (see jurisdiction-letters.md). Indiana and Tennessee still need
