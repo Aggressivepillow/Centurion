@@ -13,8 +13,9 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 - PRs #68 and #69 added twelve manual broker forms (Release build-a0a516debab2). The owner installed that build on
   December 21 and could not find Batch review queue or a way to fill it, so [Add a listing](first-listing.md) and
   clearer empty screens followed.
-- [Search for me](self-search.md) opens a results file made outside Centurion, offers ready-made browser searches and saves
-  ticked pages together. The owner declined a paid search account, so the Brave pass is hidden. Tested with fictional data only.
+- [Next steps](next-steps.md) turns saved pages into emails to approve and one list of forms to send by hand.
+- [Search for me](self-search.md) searches all sites through pages the owner copies, opens a results file made
+  outside Centurion, offers single searches and saves ticked pages together. The owner declined a paid search account, so the Brave pass is hidden. Tested with fictional data only.
 - [Records and breaches](records-check.md) guides eleven official and free lookups the owner runs in their browser and reminds
   them to look again. Centurion does not see the results.
 - [Photo check](photo-check.md) finds hidden details in JPEG and PNG photos and saves a clean copy, offline.

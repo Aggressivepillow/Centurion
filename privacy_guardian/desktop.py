@@ -1667,6 +1667,9 @@ class App:
     def search_for_me(self):
         from .self_search import dialog
         dialog(self)
+    def next_steps(self):
+        from .search_flow import show
+        show(self)
     def photo_check(self):
         from .photo_details import dialog
         dialog(self)
