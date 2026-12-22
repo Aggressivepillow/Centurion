@@ -1,6 +1,7 @@
 """Desktop dialog for public procedure research, separate from the identity vault."""
 import tkinter as tk
 from tkinter import ttk,messagebox,filedialog
+from .desktop_layout import Choice,words
 from .procedure_research import Research,SCOPES,REQUIREMENTS,OUTCOMES
 
 def show(parent,root,registry,broker_id):
@@ -24,17 +25,17 @@ def show(parent,root,registry,broker_id):
     for key,options in (('scope',SCOPES),('outcome',OUTCOMES)):
         ttk.Label(dialog,text=key.title()).pack(anchor='w',padx=12)
         values[key]=tk.StringVar(value=latest.get(key,'other_or_unclear' if key=='scope' else 'blocked'))
-        ttk.Combobox(dialog,textvariable=values[key],values=options,state='readonly').pack(fill='x',padx=12,pady=3)
+        Choice(dialog,values[key],options).pack(fill='x',padx=12,pady=3)
     ttk.Label(dialog,text='Required categories observed (no values)').pack(anchor='w',padx=12,pady=4)
     grid=ttk.Frame(dialog);grid.pack(fill='x',padx=12)
     fields={}
     for n,key in enumerate(REQUIREMENTS):
         fields[key]=tk.BooleanVar(value=key in latest.get('requirements',[]))
-        ttk.Checkbutton(grid,text=key.replace('_',' '),variable=fields[key]).grid(row=n//3,column=n%3,sticky='w',padx=4)
+        ttk.Checkbutton(grid,text=words(key),variable=fields[key]).grid(row=n//3,column=n%3,sticky='w',padx=4)
     summary=tk.StringVar()
     def refresh():
         rows=research.history(broker_id)
-        lines=[r['reviewed']+' | '+r['outcome']+' | '+r['scope']+' | '+r['review_status'] for r in rows[:5]]
+        lines=[' | '.join((r['reviewed'],words(r['outcome']),words(r['scope']),words(r['review_status']))) for r in rows[:5]]
         if len(rows)>1:
             changed=[k for k in ('policy','form','scope','requirements','outcome') if rows[0][k]!=rows[1][k]]
             lines.insert(0,'Latest changes: '+(', '.join(changed) if changed else 'date only'))
@@ -54,5 +55,6 @@ def show(parent,root,registry,broker_id):
     buttons=ttk.Frame(dialog);buttons.pack(fill='x',padx=12,pady=10)
     ttk.Button(buttons,text='Record observed procedure',command=save).pack(side='left',padx=3)
     ttk.Button(buttons,text='Export public research',command=export).pack(side='left',padx=3)
+    ttk.Button(buttons,text='Close',command=dialog.destroy).pack(side='right',padx=3)
     ttk.Label(dialog,textvariable=summary,wraplength=710).pack(anchor='w',padx=12,pady=8)
     refresh();dialog.transient(parent);dialog.grab_set();parent.wait_window(dialog)

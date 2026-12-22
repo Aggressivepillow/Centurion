@@ -7,7 +7,7 @@ from .first_listing import count as saved_listings
 def attention(manual, email):
     """Group each due item once. Never copy free text or identifiers to Home."""
     groups = [
-        ("Unconfirmed delivery", "Check the mail ledger before retrying.", "delivery"),
+        ("Unconfirmed delivery", "Check your sent mail and this ledger before trying again.", "delivery"),
         ("Possible return", "Review recurrence evidence.", "delivery"),
         ("Manual decision", "Review the recorded delivery event.", "delivery"),
         ("Form follow-up", "Check the due form requests.", "requests"),
@@ -39,7 +39,7 @@ class Overview:
         self.app=app
         strip=ttk.Frame(app.profiles);strip.pack(fill='x',pady=(0,10))
         self.cards=[]
-        for col,(label,command) in enumerate([('External actions',lambda:app.navigate('maintenance')),
+        for col,(label,command) in enumerate([('External actions',lambda:app.navigate('planning')),
                 ('Form reviews due',lambda:app.navigate('requests')),('Email reviews due',lambda:app.navigate('delivery'))]):
             strip.columnconfigure(col,weight=1,uniform='home')
             card=ttk.LabelFrame(strip,text=label,padding=8)

@@ -82,7 +82,8 @@ def panel(app):
     def cancel(e):
         if e.widget is w and timer is not None:w.after_cancel(timer)
     w.bind('<Destroy>',cancel,add='+')
-    ttk.Button(controls,text='Load weekly route report',command=load).pack(side='left')
-    ttk.Button(controls,text='Refresh',command=refresh).pack(side='left')
-    ttk.Button(controls,text='Automation dashboard',command=lambda:(w.destroy(),app.automation_dashboard())).pack(side='left')
+    ttk.Button(controls,text='Load weekly route report',command=load).pack(side='left',padx=4)
+    ttk.Button(controls,text='Refresh',command=refresh).pack(side='left',padx=4)
+    ttk.Button(controls,text='Automation dashboard',command=lambda:(w.destroy(),app.automation_dashboard())).pack(side='left',padx=4)
+    ttk.Button(controls,text='Close',command=w.destroy).pack(side='right',padx=4)
     tick()

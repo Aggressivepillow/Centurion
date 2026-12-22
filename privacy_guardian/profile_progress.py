@@ -102,9 +102,10 @@ def progress(core,vault,profile_id,*,now=None):
                 omitted=omitted,today=today.isoformat())
 
 def draw(canvas,data):
+    from .desktop_layout import factor
     canvas.delete('all')
     if not data:return
-    width=max(660,canvas.winfo_width());step=(width-70)/6
+    f=factor(canvas);width=max(660,canvas.winfo_width()/f);step=(width-70)/6
     colors=('#f4a39c','#9ccafd','#cbb0ff','#91d9bd')
     peak=max(1,max(max(b) for b in data['buckets']))
     for j,label in enumerate(SERIES):
@@ -120,4 +121,5 @@ def draw(canvas,data):
             y=174-111*n/peak
             if n:canvas.create_rectangle(x-step*.07,y,x+step*.07,174,fill=colors[j],outline='')
             canvas.create_text(x,y-10,text=str(n),fill=colors[j],font=('Segoe UI',9,'bold'))
-        canvas.create_text(center,191,text=data['labels'][i],fill='#dedee8')
+        canvas.create_text(center,191,text=data['labels'][i],fill='#dedee8',font=('Segoe UI',9))
+    canvas.scale('all',0,0,f,min(f,max(.5*f,canvas.winfo_height()/208)))

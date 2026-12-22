@@ -1,0 +1,287 @@
+"""Window sizing, display scaling and plain-language values shared by every desktop screen.
+
+Local presentation only. Nothing here reads the vault, stores data or changes Windows settings.
+"""
+import re
+import sys
+import tkinter as tk
+from tkinter import ttk
+from tkinter.font import Font
+
+WORDS={'reserved':'Send not confirmed','followup_reserved':'Follow-up not confirmed','delivery_uncertain':'Delivery uncertain',
+       'smtp_accepted':'Accepted by mail server','self':'Own profile','explicit_subject_consent':'Adult with consent',
+       'mapped':'Documented route','unmapped':'No documented route','google':'Google','bing':'Bing','gmail':'Gmail','outlook':'Outlook',
+       'listing_url':'Listing URL','captcha':'CAPTCHA'}
+# Columns that hold fixed states. Names, addresses and other typed values are always shown exactly as saved.
+STATE_COLUMNS=frozenset(('State','Status','Confidence','Outcome','Scope','Review','Category','Priority','Readiness','Authorization','Due',
+    'Recommended review','Exposure state','Case state','Reported status','Reported state','Reported listing check','Registry','Event type',
+    'Source','Route','Watch state','Last outcome','Last search outcome','Pattern','Review pattern','Review type','Type','Tracker','Route review',
+    'History permission','Case permission','Follow-up','Current status','Activity','Metric','Priority reason','Enrollment'))
+STAMP=re.compile(r'(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(:\d\d(\.\d+)?)?(Z|\+00:00)?')
+
+def words(value):
+    """A fixed code such as observed_present as readable text. Dates and ordinary text pass through."""
+    text=str(value)
+    if text in WORDS:return WORDS[text]
+    if re.fullmatch(r'[a-z0-9]+(_[a-z0-9]+)+',text):text=text.replace('_',' ')
+    return text[:1].upper()+text[1:]
+
+def when(value):
+    """A stored UTC timestamp without seconds or offset; anything else unchanged."""
+    match=STAMP.fullmatch(value) if isinstance(value,str) else None
+    return match.group(1)+' '+match.group(2) if match else value
+
+def readable(data,indent=''):
+    """Nested local results as 'Label: value' lines instead of raw JSON."""
+    lines=[]
+    for key,value in data.items():
+        label=indent+words(key)
+        if isinstance(value,dict):
+            lines.append(label+':'+('' if value else ' none'));lines.extend(readable(value,indent+'    ').splitlines())
+        elif isinstance(value,(list,tuple)):
+            if any(isinstance(x,dict) for x in value):
+                lines.append(label+':')
+                for item in value:lines.append(indent+'    '+', '.join(words(k)+': '+_plain(x) for k,x in item.items()) if isinstance(item,dict) else indent+'    '+_plain(item))
+            else:lines.append(label+': '+(', '.join(_plain(x) for x in value) or 'none'))
+        else:lines.append(label+': '+_plain(value))
+    return '\n'.join(lines)
+
+def _plain(value):
+    if value is None:return 'none'
+    if isinstance(value,bool):return 'Yes' if value else 'No'
+    value=when(value)
+    return words(value) if isinstance(value,str) and (value in WORDS or '_' in value) else str(value)
+
+class Table(ttk.Treeview):
+    """Treeview that shows fixed states and UTC times in plain form."""
+    def insert(self,parent,index,iid=None,**kw):
+        if kw.get('values'):
+            names=self['columns']
+            kw['values']=tuple(words(when(v)) if isinstance(v,str) and v and i<len(names) and names[i] in STATE_COLUMNS else when(v)
+                               for i,v in enumerate(kw['values']))
+        return super().insert(parent,index,iid,**kw)
+
+class Choice(ttk.Combobox):
+    """Read-only list that shows readable labels while the given variable keeps the stored code."""
+    def __init__(self,master,variable,values=(),labels=None,**kw):
+        self.code=variable;self.names=labels or {};self.shown=tk.StringVar(master)
+        super().__init__(master,textvariable=self.shown,state='readonly',**kw)
+        self.set_values(values)
+        shown=self.shown.trace_add('write',self._picked);code=variable.trace_add('write',self._changed)
+        def release(event):
+            if event.widget is self:self.shown.trace_remove('write',shown);variable.trace_remove('write',code)
+        self.bind('<Destroy>',release,add='+')
+    def label(self,value):return self.names.get(value) or (words(value) if value else '')
+    def set_values(self,values):
+        self.codes={self.label(v):v for v in values}
+        self['values']=tuple(self.codes);self._changed()
+    def _picked(self,*_):
+        value=self.codes.get(self.shown.get(),self.shown.get())
+        if value!=self.code.get():self.code.set(value)
+    def _changed(self,*_):
+        text=self.label(self.code.get())
+        if text!=self.shown.get():self.shown.set(text)
+
+# --- display scaling -----------------------------------------------------------------------------
+
+def sharp_text():
+    """Ask Windows for real pixels instead of a stretched, blurry copy. Call before the first window."""
+    if sys.platform!='win32':return
+    try:
+        import ctypes
+        ctypes.WinDLL('shcore').SetProcessDpiAwareness(1)
+    except (OSError,AttributeError):pass
+
+def factor(widget):
+    """How much larger than 100% (96 dpi) text is drawn. Never below 1."""
+    try:return max(1.0,round(widget.winfo_fpixels('1i')/96,2))
+    except tk.TclError:return 1.0
+
+def usable(widget):
+    """Largest window size that leaves the title bar and taskbar on screen."""
+    f=factor(widget)
+    return max(320,widget.winfo_screenwidth()-int(16*f)),max(240,widget.winfo_screenheight()-int(88*f))
+
+def _pads(value,f):
+    parts=[int(float(str(x))) for x in (value if isinstance(value,(tuple,list)) else str(value).split() or [0])]
+    return tuple(int(x*f) for x in parts)
+
+def enlarge(widget,f):
+    """Scale fixed pixel sizes once so spacing and columns keep up with larger text."""
+    for child in widget.winfo_children():
+        if isinstance(child,tk.Toplevel):continue
+        if f>1 and not getattr(child,'_enlarged',False):
+            child._enlarged=True
+            manager=child.winfo_manager()
+            if manager in ('pack','grid'):
+                info=child.pack_info() if manager=='pack' else child.grid_info()
+                (child.pack_configure if manager=='pack' else child.grid_configure)(padx=_pads(info['padx'],f),pady=_pads(info['pady'],f))
+            if isinstance(child,(ttk.Frame,ttk.LabelFrame)) and child.cget('padding'):
+                child.configure(padding=_pads(child.cget('padding'),f))
+            if isinstance(child,ttk.Treeview):
+                for name in child['columns']:
+                    child.column(name,width=int(child.column(name,'width')*f),minwidth=int(child.column(name,'minwidth')*f))
+            elif isinstance(child,tk.Canvas):child.configure(height=int(child.winfo_fpixels(child.cget('height'))*f))
+            elif isinstance(child,(ttk.Label,tk.Label)):
+                limit=int(float(str(child.cget('wraplength') or 0)))
+                if limit:child.configure(wraplength=int(limit*f))
+        enlarge(child,f)
+
+# --- wrapping and window size --------------------------------------------------------------------
+
+def _descendants(widget):
+    for child in widget.winfo_children():
+        if isinstance(child,tk.Toplevel):continue
+        yield child
+        yield from _descendants(child)
+
+def wrap_labels(container):
+    """Let long text use a narrower line when its window is narrower than the designed width."""
+    for label in list(_descendants(container)):
+        if not isinstance(label,(ttk.Label,tk.Label)) or getattr(label,'_wraps',False) or label.winfo_manager()!='pack':continue
+        info=label.pack_info()
+        if str(info['side']) not in ('top','bottom'):continue
+        label._wraps=True
+        limit=int(float(str(label.cget('wraplength') or 0))) or 10000
+        margin=sum(_pads(info['padx'],1))*(1 if len(_pads(info['padx'],1))==2 else 2)+4
+        def refit(event=None,label=label,limit=limit,margin=margin):
+            try:
+                parent=label.master;inner=_pads(parent.cget('padding'),1) if isinstance(parent,ttk.Frame) and parent.cget('padding') else (0,)
+                room=parent.winfo_width()-margin-inner[0]-inner[2 if len(inner)>2 else 0]
+                width=min(limit,room)
+                if room>80 and int(float(str(label.cget('wraplength') or 0)))!=width:label.configure(wraplength=width)
+            except tk.TclError:pass
+        label.master.bind('<Configure>',refit,add='+');refit()
+
+def _growable(window):
+    return [w for w in _descendants(window) if isinstance(w,(ttk.Treeview,tk.Text,tk.Listbox)) and w.winfo_manager()]
+
+def scrollbars_first(container):
+    """Give scroll bars their space before the table or text they belong to, so they are never pushed out."""
+    for bar in list(_descendants(container)):
+        if isinstance(bar,(ttk.Scrollbar,tk.Scrollbar)) and bar.winfo_manager()=='pack':
+            first=bar.master.pack_slaves()[0]
+            if first is not bar:bar.pack_configure(before=first)
+
+def _fit_columns(table):
+    """Narrow the columns together when a table gets less width than designed, instead of losing the last ones."""
+    window=table.winfo_toplevel()
+    # A dialog is still at its unscaled size until fit() has finished with it.
+    if isinstance(window,tk.Toplevel) and not getattr(window,'_settled',False):return
+    names=table['columns'] if '#all' in str(table['displaycolumns']) else table['displaycolumns']
+    widths=[table.column(c,'width') for c in names];room=table.winfo_width()-4
+    if len(names)<2 or room<200 or sum(widths)<=room:return
+    for name,width in zip(names,widths):
+        size=int(width*room/sum(widths))
+        table.column(name,minwidth=min(size,table.column(name,'minwidth')),width=size)
+
+def _keep_footer(window):
+    """Give the rows under the table their space first, so longer text or a smaller window never hides buttons."""
+    rows=window.pack_slaves()
+    grows=[n for n,row in enumerate(rows) if row.pack_info()['expand']]
+    if not grows or any(str(row.pack_info()['side'])!='top' for row in rows):return
+    for row in rows[grows[-1]+1:]:row.pack_configure(side='bottom',before=window.pack_slaves()[0])
+
+def dark_title(window):
+    """Match the Windows title bar to the app's dark theme."""
+    if sys.platform!='win32':return
+    try:
+        import ctypes
+        from ctypes import wintypes
+        parent=ctypes.windll.user32.GetAncestor;parent.argtypes=[wintypes.HWND,wintypes.UINT];parent.restype=wintypes.HWND
+        on=ctypes.c_int(1);attribute=ctypes.WinDLL('dwmapi').DwmSetWindowAttribute
+        attribute.argtypes=[wintypes.HWND,wintypes.DWORD,ctypes.c_void_p,wintypes.DWORD]
+        attribute(parent(window.winfo_id(),2),20,ctypes.byref(on),4)
+    except (OSError,AttributeError,tk.TclError):pass
+
+def fit(window):
+    """Prepare a dialog the first time it appears: scale, wrap, keep every button on screen, center."""
+    from .desktop_theme import flow_rows
+    if getattr(window,'_fitted',False):return
+    window._fitted=True
+    dark_title(window)
+    if window.wm_overrideredirect():return
+    f=factor(window);screen=usable(window)
+    natural=(window.winfo_width(),window.winfo_height())==(window.winfo_reqwidth(),window.winfo_reqheight())
+    size=(window.winfo_width(),window.winfo_height()) if natural else (int(window.winfo_width()*f),int(window.winfo_height()*f))
+    for label in _descendants(window):
+        # Prompts from the standard library put any amount of text on one line.
+        if type(label) is tk.Label and not int(str(label.cget('wraplength') or 0)) and label.winfo_reqwidth()>560*f:label.configure(wraplength=int(560*f))
+    enlarge(window,f);scrollbars_first(window);window.update_idletasks()
+    # Measure before rows can wrap: afterwards a row reports only its widest control.
+    if natural:size=(window.winfo_reqwidth(),window.winfo_reqheight())
+    flow_rows(window);window.update_idletasks()
+    tables=_growable(window)
+    width,height=min(size[0],screen[0]),min(size[1],screen[1])
+    old=window.minsize()
+    if tables:
+        window.geometry(f'{width}x{height}');window.update_idletasks();wrap_labels(window);window.update_idletasks()
+        # Tables and text boxes give up rows first; the buttons under them must stay visible.
+        while window.winfo_reqheight()>height:
+            tallest=max(tables,key=lambda w:int(w.cget('height')))
+            if int(tallest.cget('height'))<=1:break
+            tallest.configure(height=int(tallest.cget('height'))-1);window.update_idletasks()
+        _keep_footer(window)
+        height=min(max(height,window.winfo_reqheight()),screen[1])
+        window.geometry(f'{width}x{height}')
+        window.minsize(min(max(int(old[0]*f),int(560*f)),width),min(window.winfo_reqheight(),height))
+    else:
+        # Nothing here can use spare room, so the window follows its content.
+        window.minsize(width,1);window.geometry('');wrap_labels(window);window.update_idletasks()
+        height=min(max(window.winfo_reqheight(),1),screen[1])
+    center(window,width,height);window._settled=True;window.update_idletasks()
+    for table in tables:
+        if isinstance(table,ttk.Treeview):_fit_columns(table)
+
+def center(window,width,height):
+    try:owner=window.nametowidget(window.transient()) if window.transient() else window.master.winfo_toplevel()
+    except (KeyError,tk.TclError,AttributeError):return
+    if not owner.winfo_viewable():return
+    x=owner.winfo_rootx()+(owner.winfo_width()-width)//2;y=owner.winfo_rooty()+(owner.winfo_height()-height)//2
+    screen=window.winfo_screenwidth(),window.winfo_screenheight()
+    middle=owner.winfo_rootx()+owner.winfo_width()//2
+    # Only the main display has a known size here; on another monitor stay centered on the owner.
+    if 0<=middle<screen[0]:x=max(0,min(x,screen[0]-width))
+    y=max(0,min(y,usable(window)[1]-height)) if 0<=middle<screen[0] else y
+    window.geometry(f'+{x}+{y}')
+
+def main_window(window,width=1250,height=800,least=(1000,620)):
+    """Open at the designed size, or smaller when the display cannot show it."""
+    f=factor(window);screen=usable(window)
+    width,height=min(int(width*f),screen[0]),min(int(height*f),screen[1])
+    window.minsize(min(int(least[0]*f),width),min(int(least[1]*f),height))
+    window.geometry(f'{width}x{height}')
+
+# --- cut-off table text --------------------------------------------------------------------------
+
+def _hint(event):
+    table=event.widget
+    row=table.identify_row(event.y);column=table.identify_column(event.x)
+    if getattr(table,'_hint_at',None)==(row,column):return
+    _hide(event);table._hint_at=(row,column)
+    if not row or not column or column=='#0' or table.identify_region(event.x,event.y)!='cell':return
+    text=str(table.set(row,column))
+    if Font(root=table,font=ttk.Style(table).lookup('Treeview','font') or ttk.Style(table).lookup('.','font')).measure(text)+8<=table.column(column,'width'):return
+    from .desktop_theme import PALETTE
+    tip=table._hint=tk.Toplevel(table);tip._fitted=True;tip.wm_overrideredirect(True)
+    tk.Label(tip,text=text,background=PALETTE['raised'],foreground=PALETTE['text'],wraplength=int(520*factor(table)),justify='left',padx=8,pady=5,relief='solid',borderwidth=1).pack()
+    tip.wm_geometry(f'+{event.x_root+14}+{event.y_root+18}')
+
+def _hide(event):
+    tip=getattr(event.widget,'_hint',None);event.widget._hint_at=event.widget._hint=None
+    if tip is not None:
+        try:tip.destroy()
+        except tk.TclError:pass
+
+def install(root):
+    """Apply the shared behavior to every current and future window of this app."""
+    def shown(event):
+        try:fit(event.widget)
+        except (tk.TclError,AttributeError):pass  # The window closed while it was being prepared.
+    root.bind_class('Toplevel','<Map>',shown,add='+')
+    def first(event):
+        if event.widget is root and not getattr(root,'_titled',False):root._titled=True;dark_title(root)
+    root.bind('<Map>',first,add='+')
+    root.bind_class('Treeview','<Motion>',_hint,add='+')
+    root.bind_class('Treeview','<Configure>',lambda event:_fit_columns(event.widget),add='+')
+    for name in ('<Leave>','<ButtonPress>','<MouseWheel>','<Destroy>'):root.bind_class('Treeview',name,_hide,add='+')

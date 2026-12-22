@@ -101,7 +101,7 @@ class BatchReviewUiTests(unittest.TestCase):
         v=self.core.unlock_vault(self.secret)
         OAuthStore(self.core.root,v).write('gmail',{'mailbox':'mail@example.invalid','credentials':{'scopes':SCOPES,'token_uri':TOKEN,'token':'t'}})
         self.app.render_plan(v)
-        email=[i for i in self.app.plan_tree.get_children() if self.app.plan_tree.item(i,'values')[2]=='review_email_request'][0]
+        email=[i for i in self.app.plan_tree.get_children() if self.app.plan_tree.item(i,'values')[2]=='Review email request'][0]
         self.app.plan_tree.selection_set(email)
         for typed,expected in (('send it',0),('SEND AUTOMATICALLY',1)):
             self.answers.append(True)
