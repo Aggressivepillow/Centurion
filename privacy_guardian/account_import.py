@@ -8,7 +8,7 @@ import io
 import re
 from pathlib import Path
 from urllib.parse import urlsplit
-from .account_cleanup import MAX_BATCH,add_batch,host_target,preview_batch
+from .account_cleanup import MAX_BATCH,add_batch,host_target,preview_batch,snapshot
 
 MAX_BYTES=4*1024*1024
 MAX_ROWS=20000
@@ -52,6 +52,8 @@ def dialog(app,v,profile,parent,done):
     except (ValueError,OSError,csv.Error):
         return messagebox.showinfo('Import accounts','That file could not be read. Export a CSV from Sherlock, Maigret, SpiderFoot or WhatsMyName.',parent=parent)
     if not result['sites']:return messagebox.showinfo('Import accounts','The file lists no accounts.',parent=parent)
+    try:tracked={r['host'] for r in snapshot(app.core.root,v,profile)['rows']}
+    except Exception:tracked=set()
     ticked=set();rows={r['host']:r for r in result['sites']}
     d=tk.Toplevel(parent);d.title('Import accounts');d.geometry('900x600');d.minsize(820,540);d.transient(parent)
     frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
@@ -59,10 +61,10 @@ def dialog(app,v,profile,parent,done):
     ttk.Label(frame,text='Which accounts are yours?',font=('Segoe UI',15,'bold')).pack(anchor='w')
     ttk.Label(frame,text='These tools often list accounts that belong to someone else or do not exist. Open each one, tick only your own and add them '
               'to Account cleanup. Only the website name is saved, and nothing is closed.',wraplength=840).pack(anchor='w',pady=6)
-    tree=app.tree(frame,[('Mine',70),('Website',260),('Account page',470)])
+    tree=app.tree(frame,[('Mine',100),('Website',250),('Account page',450)])
     message=tk.StringVar(d,value=f"{len(rows)} websites."+(f" {result['skipped']} rows were skipped because the address is not usable." if result['skipped'] else ''))
     ttk.Label(frame,textvariable=message,style='Warning.TLabel',wraplength=840).pack(anchor='w',pady=6)
-    for host,row in rows.items():tree.insert('','end',iid=host,values=('',host,row['url']))
+    for host,row in rows.items():tree.insert('','end',iid=host,values=('Tracked' if host in tracked else '',host,row['url']))
     def visit():
         host=app.selected(tree)
         if not host:return
@@ -73,6 +75,7 @@ def dialog(app,v,profile,parent,done):
     def toggle(_event=None):
         host=app.selected(tree)
         if not host:return
+        if host in tracked:return message.set('Account cleanup already tracks '+host+'.')
         if host not in ticked and len(ticked)>=MAX_BATCH:return message.set(f'Add these {MAX_BATCH} first, then import the file again for more.')
         ticked.symmetric_difference_update({host});tree.set(host,'Mine','✓' if host in ticked else '')
         save.configure(state='normal' if ticked else 'disabled',text=f'Add ticked ({len(ticked)})' if ticked else 'Add ticked')

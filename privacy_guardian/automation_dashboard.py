@@ -47,6 +47,7 @@ def ran(root,*,now=None,vault=None):
         else:
             state=st.get('status')
             if state in ('not_enabled','not_enrolled'):result='Off'
+            elif state=='ok' and st.get('problem'):result='Stopped: '+('Gmail sign-in' if st['problem']=='sign_in' else 'mail server connection')+' failed ('+str(st.get('sent',0))+' sent)'
             elif state=='ok':
                 parts=[str(st[k])+' '+label for k,label in COUNTS if type(st.get(k)) is int and st.get(k)]
                 result='OK'+(': '+', '.join(parts) if parts else ': nothing to do')
@@ -54,6 +55,27 @@ def ran(root,*,now=None,vault=None):
         late=bool(on and (when is None or now-when>STALE))
         out.append({'job':job,'what':what,'on':on,'last_run':when.isoformat() if when else None,'result':result,'late':late})
     return out
+
+def key_alert(root,*,now=None,backend=None):
+    """A short warning when daily runs have stopped, or soon will, because the local review key ended. Else None."""
+    from .auto_send import APPROVALS,waiting as approved
+    from .controls import paused,present,migration_blocked,RECOVERY
+    from .service_credentials import status as key_status
+    now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    if paused(root) or present(root,RECOVERY) or migration_blocked(root):return None
+    on=False
+    for _,setting,_,_ in JOBS:
+        if not (Path(root)/setting).is_file():continue
+        # An empty approval list stays on disk after every email was sent or cleared.
+        if setting==APPROVALS and approved(root,now)==0:continue
+        on=True
+    if not on:return None
+    k=key_status(root,now=now,backend=backend)
+    if not k['enrolled']:return None
+    if not k['valid']:return 'Daily runs have stopped. Renew the local review key.'
+    left=_when(k['expires'])-now
+    if left>=KEY_WARNING:return None
+    return 'Daily runs stop '+('today' if left.days<1 else 'in '+str(left.days)+(' day' if left.days==1 else ' days'))+'. Renew the local review key.'
 
 def waiting(root,vault,core,*,now=None,backend=None,jobs=None):
     """What needs the owner, most important first. Each row: (what, why, where)."""

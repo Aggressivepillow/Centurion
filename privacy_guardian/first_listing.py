@@ -4,7 +4,7 @@ Local only: nothing here searches, opens a site, sends a request or lifts a paus
 Observed details are matched in memory; the exposure ledger stores no raw details.
 """
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox,ttk
 from urllib.parse import urlsplit
 from .exposure import listing_url,LISTING_QUERY
 from .local_storage import connect_local
@@ -22,6 +22,43 @@ HELD={'identity_or_listing_review':'need more matching details. Add the listing 
       'scheduled_listing_recheck':'were last seen as gone',
       'authorization_review':'belong to a profile that is no longer active',
       'external_actions_paused':'wait until external actions are resumed'}
+
+def held_reason(profile,shown):
+    """Say what keeps a page with these details from being a confirmed match, or '' when nothing does. Explains discovery.match."""
+    from .discovery import normalized_set
+    labels={'emails':'email','phones':'phone','addresses':'address','birth_date':'birth date'}
+    mine={k:normalized_set(profile['attributes'],k) for k in labels};page={k:normalized_set(shown,k) for k in labels}
+    differ=[labels[k] for k in labels if mine[k] and page[k]-mine[k]]
+    if differ:return 'The '+' and '.join(differ)+' shown differs from your profile. If it is yours, add it to your profile. If not, this may be someone else.'
+    same={k for k in labels if mine[k]&page[k]}
+    contact=bool(same&{'emails','phones'})
+    if contact and len(same)>1:return ''
+    need='one more matching detail' if contact else 'a matching phone or email' if same else 'a matching phone or email and one more matching detail'
+    absent=[labels[k] for k in labels if page[k] and not mine[k]]
+    return 'It still needs '+need+'.'+(' Your profile has no '+' or '.join(absent)+' to compare with the page.' if absent else '')
+
+def new_alias(profile,name):
+    """A name shown on a page that could be another form of the owner's own name, or None. Unrelated names are never offered."""
+    from .discovery import normalize,normalized_set,values
+    from .name_variants import clean,suggestions
+    attrs=profile['attributes'];known=normalized_set(attrs,'legal_name')|normalized_set(attrs,'aliases')
+    try:name=clean(name)
+    except ValueError:return None
+    words=lambda x:{w.strip(".,'-’") for w in x.split() if len(w.strip(".,'-’"))>1}
+    if normalize(name) in known or not words(normalize(name))&set().union(*map(words,known)):return None
+    aliases=list(values(attrs,'aliases'))+[name]
+    try:suggestions({**profile,'attributes':{**attrs,'aliases':aliases}})
+    except ValueError:return None
+    return name if len(aliases)<=7 else None
+
+def offer_alias(v,profile_id,name,parent):
+    """Ask whether an unmatched name is the owner's, and save it as a search alias only on a yes. A name alone confirms nothing."""
+    from .discovery import values
+    profile=v.get(profile_id);name=new_alias(profile,name)
+    if not name or not messagebox.askyesno('Name not in your profile','The page shows this name:\n\n'+name+'\n\nDo you use this name? Yes adds it to your profile as a search alias, '
+        'so pages with it can be saved and searched for. Other details must still match before a request is prepared.',parent=parent):return False
+    v.set_aliases(profile_id,list(values(profile['attributes'],'aliases'))+[name],confirmed=True)
+    return True
 
 def count(root):
     """Saved listings, or None if that cannot be read. Opens no encrypted content."""
@@ -83,10 +120,10 @@ def own_profile(app,v,title):
               else 'Choose your own profile on Home / Identity vault first (Identify profiles shows the names), then come back to '+title+'.')
     return profile
 
-def dialog(app,url='',vault=None,profile=None):
+def dialog(app,url='',vault=None,profile=None,shown=None):
     """Add one listing. Asks for the vault once and picks the broker from the address.
 
-    Search for me passes its address, open vault and profile, and gets the window back. The owner still attests.
+    Search for me passes its address, open vault, profile and any details already known, and gets the window back. The owner still attests.
     """
     def show(v,profile=profile):
         profile=profile or own_profile(app,v,'Add a listing')
@@ -95,7 +132,7 @@ def dialog(app,url='',vault=None,profile=None):
         d=tk.Toplevel(app.w);d.title('Add a listing — local only');d.geometry('760x540');d.transient(app.w)
         frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True);frame.columnconfigure(1,weight=1)
         ttk.Label(frame,text='Add a page that shows your information',font=('Segoe UI',15,'bold')).grid(row=0,column=0,columnspan=2,sticky='w')
-        ttk.Label(frame,text='Copy the address from your browser, then enter only what that page shows about you. Leave the rest blank. '
+        ttk.Label(frame,text='Copy the address from your browser, then enter only what that page shows about you. Leave the rest blank and separate several with ;. '
                   'Nothing is sent, and the details are used only for matching. '+MATCH_RULE,wraplength=710).grid(row=1,column=0,columnspan=2,sticky='w',pady=8)
         values={k:tk.StringVar(d) for k in ('url',)+tuple(k for k,_ in FIELDS)};entries=[]
         site=tk.StringVar(d);message=tk.StringVar(d);reveal=tk.BooleanVar(d);attested=tk.BooleanVar(d)
@@ -106,6 +143,8 @@ def dialog(app,url='',vault=None,profile=None):
         def update_site(*_):
             url=values['url'].get().strip();broker=find_broker(brokers,url) if url else None
             site.set('Site: '+broker.name if broker else 'Site not recognized yet' if url else 'The site is recognized from the address')
+        for k,x in (shown or {}).items():
+            if k in values:values[k].set(x if isinstance(x,str) else '; '.join(x))
         values['url'].set(url);values['url'].trace_add('write',update_site);update_site()
         ttk.Checkbutton(frame,text='Show what I type',variable=reveal,command=lambda:[e.configure(show='' if reveal.get() else '*') for e in entries]).grid(row=9,column=1,sticky='w',pady=4)
         ttk.Checkbutton(frame,text='I looked at this page and it is about me',variable=attested).grid(row=10,column=1,sticky='w',pady=4)
@@ -113,20 +152,24 @@ def dialog(app,url='',vault=None,profile=None):
         def save():
             url=values['url'].get().strip();broker=find_broker(brokers,url)
             attrs={k:values[k].get().strip() for k,_ in FIELDS if values[k].get().strip()}
+            for k in ('emails','phones','addresses'):
+                if k in attrs:attrs[k]=[x.strip() for x in attrs[k].split(';') if x.strip()]
             issue=problem(url,broker)
             if not issue and 'legal_name' not in attrs:issue='Enter the name as the page shows it.'
             if not issue and not attested.get():issue='Confirm that you looked at the page and it is about you.'
             if issue:return message.set(issue)
             try:
+                offer_alias(v,profile,attrs['legal_name'],d)
                 saved=app.core.add_listing(v,profile,broker.id,url,attrs,confirmed=True)
                 confidence=app.core.exposure_ledger(v).get(saved)['confidence']
+                reason=held_reason(v.get(profile),attrs)
             except Exception:
                 return message.set('Not saved. Check that the name matches your profile or one of its aliases, then try again.')
             for value in values.values():value.set('')
             d.destroy();app.render_exposures(v);app.render_plan(v);app.navigate('planning')
             if app.plan_tree.exists(saved):app.plan_tree.selection_set(saved);app.plan_tree.see(saved)
             if confidence=='high_confidence':text='Saved as a confirmed match. The Recommended review column shows what comes next. Nothing has been sent.'
-            else:text='Saved, but not yet a confirmed match, so no request is prepared. '+MATCH_RULE+' A detail that differs from your profile also holds it. To update it, add the same address again.'
+            else:text='Saved, but not yet a confirmed match, so no request is prepared. '+reason+' To update it, add the same address again.'
             app.show_info('Add a listing',text)
         bar=ttk.Frame(frame);bar.grid(row=12,column=0,columnspan=2,sticky='e',pady=8)
         ttk.Button(bar,text='Save listing',command=save).pack(side='left',padx=4)

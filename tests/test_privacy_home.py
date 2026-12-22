@@ -35,6 +35,39 @@ class Overview(unittest.TestCase):
             (core.root/'RECOVERY_REVIEW_REQUIRED').touch()
             self.assertEqual(snapshot(core, [], rows)[-1], 'maintenance')
 
+    def test_key_alert_comes_before_reviews_but_not_recovery(self):
+        with tempfile.TemporaryDirectory() as t:
+            core = DesktopCore(t)
+            core.initialize_vault('fictional-long-passphrase')
+            rows = [{'state':'recurrence'}]
+            self.assertEqual(snapshot(core, [], rows, 'Daily runs have stopped.')[2:], ('1', 'Daily runs have stopped.', 'key'))
+            (core.root/'RECOVERY_REVIEW_REQUIRED').touch()
+            self.assertEqual(snapshot(core, [], rows, 'Daily runs have stopped.')[-1], 'maintenance')
+
+    def test_key_alert_offers_renewal_on_home(self):
+        import gc
+        import tkinter as tk
+        from unittest import mock
+        from privacy_guardian.desktop import App
+        try:
+            window = tk.Tk()
+        except tk.TclError:
+            self.skipTest('Tk display unavailable')
+        self.addCleanup(gc.collect)
+        self.addCleanup(window.destroy)
+        with tempfile.TemporaryDirectory() as folder:
+            core = DesktopCore(folder)
+            core.initialize_vault('fictional-long-passphrase')
+            app = App(window, core)
+            with mock.patch('privacy_guardian.automation_dashboard.key_alert', return_value='Daily runs stop today.'):
+                app.refresh_due()
+            self.assertEqual(app.overview.hint.cget('text'), 'Daily runs stop today.')
+            self.assertEqual(app.overview.next.cget('text'), 'Renew key')
+            with mock.patch.object(app, 'enroll_service_key') as enroll:
+                app.overview.next.invoke()
+            enroll.assert_called_once_with()
+            self.assertNotEqual(app.overview.next.cget('text'), 'Renew key')
+
     def test_attention_opens_delivery_without_modifying_it(self):
         import gc
         import tkinter as tk

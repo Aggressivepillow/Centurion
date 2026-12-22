@@ -194,6 +194,30 @@ JURISDICTIONS={
   'sources':('https://webserver.rilegislature.gov/Statutes/TITLE6/6-48.1/6-48.1-5.htm',
              'https://webserver.rilegislature.gov/Statutes/TITLE6/6-48.1/6-48.1-6.htm'),
  },
+ 'indiana':{
+  'label':'Indiana',
+  'law':'Indiana Consumer Data Protection Act',
+  'paragraph':'I am an Indiana resident and a consumer under the Indiana Consumer Data Protection Act, IC 24-15. '
+              'Under IC 24-15-3-1(b)(3) I request that you delete personal data provided by or obtained about me. '
+              'Under IC 24-15-3-1(b)(5) I opt out of the processing of my personal data for targeted advertising, the sale of personal data and profiling. '+US_TAIL,
+  'deadline_days':45,
+  'regulator':'Indiana Attorney General',
+  'complaint_url':'https://www.in.gov/attorneygeneral/consumers/dataprivacy-complaints',
+  'sources':('https://iga.in.gov/laws/2026/ic/titles/24',),
+ },
+ 'tennessee':{
+  # Section numbers can change when an act is codified, so the letter names the act and chapter instead.
+  'label':'Tennessee',
+  'law':'Tennessee Information Protection Act',
+  'paragraph':'I am a Tennessee resident and a consumer under the Tennessee Information Protection Act, 2023 Tenn. Pub. Acts ch. 408. '
+              'Under its consumer right to delete I request that you delete personal data provided by or obtained about me. '
+              'Under its consumer right to opt out I opt out of the processing of my personal data for targeted advertising, the sale of personal data and profiling. '+US_TAIL,
+  'deadline_days':45,
+  'regulator':'Tennessee Attorney General',
+  'complaint_url':'https://www.tn.gov/attorneygeneral/working-for-tennessee/consumer/file-a-complaint.html',
+  'sources':('https://wapp.capitol.tn.gov/apps/BillInfo/Default.aspx?BillNumber=HB1181&GA=113',
+             'https://www.capitol.tn.gov/Bills/113/Amend/HA0348.pdf'),
+ },
  'us_other':{
   'label':'Another US state',
   'law':'state privacy law',

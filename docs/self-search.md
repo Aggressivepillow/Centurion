@@ -10,7 +10,13 @@ Home, Exposure review and Jump to (Ctrl+K). The normal ways to use it are free a
 3. **Tick as mine** each page that is about you, then **Save ticked**. You confirm once that you looked at all of them.
    **Add a listing** opens [the usual window](first-listing.md) for pages where the file does not say what is shown.
 
-Saving uses the same matching rules as Add a listing. A page with too few matching details is saved but held.
+Saving uses the same [matching rules](first-listing.md) as Add a listing. A page with too few matching details shows **Saved,
+held**. Select it to see what it still needs.
+
+- **Add details** opens Add a listing with what is already known filled in. Add what else the page shows.
+- **Opt-out form** goes to that site's own form in Removal tracker, for sites that have a reviewed one. Use it when a page shows
+  only your name, as some MyLife and IDCrawl pages do. You open and fill in the form yourself. The held page stays held.
+- **A name not in your profile** is offered as a search alias before saving, when it resembles your own name.
 
 ## Results
 
@@ -22,7 +28,7 @@ Saving uses the same matching rules as Add a listing. A page with too few matchi
 | Couldn't check | The site or the search blocked the check |
 | Not checked | No result yet |
 
-A result is a lead, not proof. **Removal route** says whether Centurion has a request route for that site.
+A result is a lead, not proof. **Route** says whether Centurion has a request route for that site.
 
 ## Results file
 

@@ -21,11 +21,12 @@ def attention(manual, email):
     return [(count, *group) for count, group in zip(counts, groups) if count]
 
 
-def snapshot(core,manual,email):
+def snapshot(core,manual,email,alert=None):
     blocked=core.is_paused() or present(core.root,RECOVERY)
     state=status(core)
     if state=='fresh':hint='Create your vault and first profile';action='setup'
     elif state!='existing':hint='Check storage before continuing';action='maintenance'
+    elif alert:hint=alert;action='key'
     elif manual or email:
         count, label, _, _ = attention(manual, email)[0]
         hint = f"{label} ({count})"
@@ -96,13 +97,21 @@ class Overview:
         ttk.Button(frame, text="Close", command=dialog.destroy).grid(row=8, column=2)
         dialog.bind("<Escape>", lambda event: dialog.destroy())
 
+    def renew_key(self):
+        from .auto_email_setup import _renew
+        _renew(self.app);self.app.refresh_due()
+
     def update(self,manual,email):
-        state,a,b,hint,action=snapshot(self.app.core,manual,email)
+        from .automation_dashboard import key_alert
+        try:alert=key_alert(self.app.core.root)
+        except Exception:alert=None  # Unreadable status is shown in the automation dashboard.
+        state,a,b,hint,action=snapshot(self.app.core,manual,email,alert)
         for card,text in zip(self.cards,(state,a,b)):
             card.configure(text=text,style='Warning.TLabel' if text=='Paused' or text.isdigit() and int(text) else 'TLabel')
         self.hint.configure(text=hint)
         label,fn={'setup':('Start setup',self.app.show_first_run),
                   'maintenance':('Check storage',lambda:self.app.navigate('maintenance')),
+                  'key':('Renew key',self.renew_key),
                   'review':('Needs attention',self.show_attention),
                   'listing':('Add a listing',self.app.add_listing),
                   'profiles':('Choose profile',self.app.identify_profiles)}[action]

@@ -10,7 +10,7 @@ from privacy_guardian import desktop
 from privacy_guardian.batch_review import READY
 from privacy_guardian.desktop import App
 from privacy_guardian.desktop_core import DesktopCore
-from privacy_guardian.first_listing import HELD,count,find_broker,next_step,problem
+from privacy_guardian.first_listing import HELD,count,find_broker,held_reason,new_alias,next_step,problem
 from privacy_guardian.privacy_home import snapshot
 
 PASS='synthetic-listing-passphrase'
@@ -35,6 +35,24 @@ class Rules(unittest.TestCase):
         text=next_step('nothing_ready',[{'reason':'research_procedure'}]*2+[{'reason':'identity_or_listing_review'}])[0]
         self.assertIn('2 have no reviewed removal route yet',text);self.assertIn('1 need more matching details',text)
         self.assertFalse(set(READY)&set(HELD))
+
+    def test_reason_is_empty_only_for_a_confirmed_match(self):
+        from itertools import product
+        from privacy_guardian.discovery import Listing,Match,match
+        p={'authorization':'self','attributes':PERSON|{'addresses':'10 Example Street, Sampletown, PA 19000'}}
+        choices=[(None,x,other) for x,other in ((PERSON['emails'],'other@example.invalid'),('(555) 555-0100','5555550199'),
+                 ('10 Example Street, Sampletown, PA 19000','9 Other Road, Otherville, OH 43000'),('1970-01-01','1971-01-01'))]
+        for combo in product(*choices):
+            shown={'legal_name':PERSON['legal_name']}|{k:x for k,x in zip(('emails','phones','addresses','birth_date'),combo) if x}
+            self.assertEqual(held_reason(p,shown)=='',match(p,Listing('x','y','https://x.invalid/a',shown))==Match.HIGH,shown)
+        self.assertIn('differs from your profile',held_reason(p,{'phones':'5555550199'}))
+        self.assertIn('no birth date',held_reason(p,{'birth_date':'1970-01-01'}))
+
+    def test_only_related_unknown_names_can_become_aliases(self):
+        p={'authorization':'self','attributes':dict(PERSON)}
+        self.assertEqual(new_alias(p,' Fictional  Person '),'Fictional Person')
+        for name in (PERSON['legal_name'].upper(),'Someone Else','F L','','Person 7','<b>Person</b>',None):self.assertIsNone(new_alias(p,name),name)
+        p['attributes']['aliases']=['Alias '+c for c in 'abcdefg'];self.assertIsNone(new_alias(p,'Fictional Person'))
 
     def test_site_is_found_from_the_address(self):
         find=lambda url:find_broker(self.brokers,url)

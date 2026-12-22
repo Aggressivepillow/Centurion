@@ -201,6 +201,39 @@ class Window(Base):
         self.assertEqual(sorted(r['confidence'] for r in self.core.exposure_ledger(self.v).list(self.v)),['high_confidence','manual_review'])
         self.assertEqual(tree.item(pages['Spokeo'],'values')[1],'Already saved')
 
+    def open_results(self,*rows):
+        path=self.core.root.parent/'results.json';path.write_text(json.dumps(list(rows)),encoding='utf-8')
+        self.app.search_for_me();d=self.top(self_search.TITLE);tree=next(w for w in self.walk(d) if isinstance(w,ttk.Treeview))
+        with mock.patch('tkinter.filedialog.askopenfilename',return_value=str(path)):self.button(d,'Open results file').invoke()
+        return d,tree
+
+    def test_name_not_in_profile_is_offered_as_an_alias_and_still_held(self):
+        url='https://www.mylife.com/site/ob/init/ps-bgc.pubview?epid=abc123'
+        d,tree=self.open_results({'url':url,'result':'likely','name':'Fictional Searcher'});row='mylife/0'
+        def save():
+            tree.selection_set(row);self.window.update();self.button(d,'Tick as mine').invoke();self.button(d,'Save ticked').invoke();self.window.update()
+        with mock.patch.object(self_search.messagebox,'askyesno',side_effect=[True,False]) as ask:save()
+        self.assertIn('Fictional Searcher',ask.call_args[0][1])
+        self.assertEqual(self.core.exposure_ledger(self.v).list(self.v),[]);self.assertNotIn('aliases',self.v.get(self.pid)['attributes'])
+        self.button(d,'Untick').invoke()
+        with mock.patch.object(self_search.messagebox,'askyesno',return_value=True):save()
+        self.assertEqual(self.v.get(self.pid)['attributes']['aliases'],['Fictional Searcher'])
+        self.assertEqual([r['confidence'] for r in self.core.exposure_ledger(self.v).list(self.v)],['manual_review'])
+        self.assertEqual(tree.item(row,'values')[1],'Saved, held')
+        shown=' '.join(str(self.window.globalgetvar(str(w.cget('textvariable')))) for w in self.walk(d) if isinstance(w,ttk.Label) and str(w.cget('textvariable')))
+        self.assertIn('a matching phone or email and one more matching detail',shown)
+        # Finish it from here: the name is already filled in.
+        self.button(d,'Add details').invoke();child=self.top('Add a listing — local only');entries=[w for w in self.walk(child) if type(w) is ttk.Entry]
+        self.assertEqual([e.get() for e in entries[:2]],[url,'Fictional Searcher'])
+        entries[2].insert(0,PERSON['emails']);entries[3].insert(0,'555-555-0100; ');self.button(child,'about me').invoke();self.button(child,'Save listing').invoke();self.window.update()
+        self.assertEqual(tree.item(row,'values')[1],'Already saved')
+
+    def test_opt_out_form_button_only_selects_the_reviewed_form(self):
+        d,tree=self.open_results({'url':'https://www.idcrawl.com/fictional-searcher','result':'likely','name':PERSON['legal_name']})
+        tree.selection_set(next(x for x in tree.get_children() if '/' in x));self.window.update()
+        with mock.patch('webbrowser.open',side_effect=AssertionError):self.button(d,'Opt-out form').invoke()
+        self.assertIsNone(self.top(self_search.TITLE));self.assertEqual((self.app.active_page,self.app.rt.selection()),('requests',('idcrawl-assisted',)))
+
     def test_ready_made_link_asks_once_per_search(self):
         self.app.search_for_me();d=self.top(self_search.TITLE);tree=next(w for w in self.walk(d) if isinstance(w,ttk.Treeview))
         with mock.patch('webbrowser.open') as web,mock.patch.object(self_search.messagebox,'askyesno',return_value=True) as ask:

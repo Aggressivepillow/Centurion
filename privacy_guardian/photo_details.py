@@ -157,29 +157,37 @@ def dialog(app):
     frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
     bar=ttk.Frame(frame);bar.pack(side='bottom',fill='x',pady=(8,0))
     ttk.Label(frame,text='Check a photo for hidden details',font=('Segoe UI',15,'bold')).pack(anchor='w')
-    ttk.Label(frame,text='Photos can carry the place, time and camera they were taken with. Choose a JPEG or PNG photo before you share it. '
-              'Everything stays on this PC and your original is never changed.',wraplength=840).pack(anchor='w',pady=6)
-    name=tk.StringVar(d);message=tk.StringVar(d);state={'path':None}
+    ttk.Label(frame,text='Photos can carry the place, time and camera they were taken with. Choose JPEG or PNG photos before you share them. '
+              'Everything stays on this PC and your originals are never changed.',wraplength=840).pack(anchor='w',pady=6)
+    name=tk.StringVar(d);message=tk.StringVar(d);dirty=[]
     ttk.Label(frame,textvariable=name,wraplength=840).pack(anchor='w',pady=4)
-    tree=app.tree(frame,[('Hidden detail',260),('Value',540)])
+    tree=app.tree(frame,[('Photo',230),('Hidden detail',220),('Value',350)])
     ttk.Label(frame,textvariable=message,style='Warning.TLabel',wraplength=840).pack(anchor='w',pady=6)
-    pick=ttk.Button(bar,text='Choose photo');pick.pack(side='left',padx=4)
-    strip=ttk.Button(bar,text='Save a clean copy',state='disabled');strip.pack(side='left',padx=4)
+    pick=ttk.Button(bar,text='Choose photos');pick.pack(side='left',padx=4)
+    strip=ttk.Button(bar,text='Save clean copies',state='disabled');strip.pack(side='left',padx=4)
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4);bar.lift()
     def choose():
-        path=filedialog.askopenfilename(parent=d,title='Choose a photo',filetypes=[('Photos','*.jpg *.jpeg *.png'),('All files','*.*')])
-        if not path:return
-        tree.delete(*tree.get_children());strip.configure(state='disabled');state['path']=None;name.set(Path(path).name)
-        try:found=inspect(path)
-        except (ValueError,OSError,struct.error):return message.set('That photo could not be read. JPEG and PNG files work. Export iPhone HEIC photos as JPEG first.')
-        for k,(label,value) in enumerate(sorted(found.items(),key=lambda x:x[0]!='Location')):tree.insert('','end',iid=str(k),values=(label,value))
-        if found:state['path']=path;strip.configure(state='normal')
-        message.set(('This photo shows where it was taken. ' if 'Location' in found else '')+'Save a clean copy and share that one.' if found
-                    else 'No hidden details found. The picture itself can still show places, faces, screens or number plates.')
+        paths=filedialog.askopenfilenames(parent=d,title='Choose photos',filetypes=[('Photos','*.jpg *.jpeg *.png'),('All files','*.*')])
+        if not paths:return
+        tree.delete(*tree.get_children());dirty.clear();bad=[];place=0
+        for path in paths:
+            try:found=inspect(path)
+            except (ValueError,OSError,struct.error):bad.append(Path(path).name);continue
+            if found:dirty.append(path);place+='Location' in found
+            for label,value in sorted(found.items(),key=lambda x:x[0]!='Location'):tree.insert('','end',values=(Path(path).name,label,value))
+        strip.configure(state='normal' if dirty else 'disabled')
+        name.set(f'{len(paths)} chosen, {len(dirty)} with hidden details, {place} showing where it was taken.')
+        text='Save clean copies and share those.' if dirty else 'No hidden details found. The picture itself can still show places, faces, screens or number plates.' if len(bad)<len(paths) else ''
+        if bad:text+=' Could not be read: '+', '.join(bad[:3])+(f' and {len(bad)-3} more' if len(bad)>3 else '')+'. JPEG and PNG files work. Export iPhone HEIC photos as JPEG first.'
+        message.set(text.strip())
     def save():
-        try:target=clean(state['path'])
-        except (ValueError,OSError,struct.error):return message.set('The clean copy could not be saved. Your original is unchanged.')
-        strip.configure(state='disabled')
-        message.set('Saved '+target.name+' next to the original. Share that copy. The picture itself can still show places, faces, screens or number plates.')
+        done=[];failed=[]
+        for path in dirty:
+            try:done.append(clean(path).name)
+            except (ValueError,OSError,struct.error):failed.append(Path(path).name)
+        dirty.clear();strip.configure(state='disabled')
+        text=('Saved '+(done[0] if len(done)==1 else f'{len(done)} clean copies')+' next to the original. Share that instead. The picture itself can still show places, faces, screens or number plates.') if done else ''
+        if failed:text+=' No clean copy for '+', '.join(failed[:3])+(f' and {len(failed)-3} more' if len(failed)>3 else '')+'. The originals are unchanged.'
+        message.set(text.strip())
     pick.configure(command=choose);strip.configure(command=save)
     d.bind('<Escape>',lambda _:d.destroy());d.grab_set();pick.focus_set()
