@@ -152,7 +152,7 @@ class InitialRequestApprovalTests(AutoSendTests):
         from privacy_guardian.outbound import PROCEDURES
         from privacy_guardian.expanded_routes import EMAILS
         self.assertEqual([r['procedure_id'] for r in rows],list(auto_send.DESTINATIONS))
-        self.assertEqual(len(rows),27)
+        self.assertEqual(len(rows),23)
         for pid in set(EMAILS)-set(auto_send.DESTINATIONS):
             with self.assertRaises(ValueError):auto_send._initial_message(self.v,self.store,self.i,pid,None)
         for r in rows:self.assertEqual(str(r['message']['To']),PROCEDURES[r['procedure_id']]['recipient'])

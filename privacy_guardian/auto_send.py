@@ -14,7 +14,8 @@ This deliberately relaxes the per-send human approval rule, at the owner's expli
 - Every existing control still applies at send time: external-action pause, recovery and
   migration blocks, active-self authorization, 90-day procedure review, duplicate guard,
   saved-mailbox revision checks and delivery-uncertain handling (no retries).
-- A cap of 3 per run and per day. Unattended runs need the optional OS-protected local review
+- A cap of 3 per run and per day for the scheduled run. Send all now (send_next) is started by a person,
+  sends one approved message per call and has its own daily cap. Unattended runs need the optional OS-protected local review
   key and an enrolled saved Gmail mailbox. Status files contain counts only.
 
 Phase 1 of the owner's December 19, 2026 automation plan adds proactive initial requests: the
@@ -38,8 +39,13 @@ LIFETIME=timedelta(days=30)
 MAX_PER_RUN=3
 # Shorter than a day so a daily task that starts a little early is not held back.
 CAP_WINDOW=timedelta(hours=20)
+# Send all now: one at a time with a pause. Personal Gmail allows 500 emails a day (Google help, read December 22, 2026).
+MANUAL_PER_DAY=30
+MANUAL_PAUSE=20
 # Changing the general contact catalog cannot silently expand scheduled destinations.
 # Listed in sending order. The owner approved the people-search sites and marketing companies on December 21, 2026.
+# Every company here is on California's 2026 data broker registry, read December 22, 2026. ZoomInfo, Allant,
+# SearchQuarry and Traackr were removed that day, see docs/auto-send.md.
 DESTINATIONS={'privacy-beenverified-com':'privacy@beenverified.com',
               'privacy-peoplelooker-com':'privacy@peoplelooker.com',
               'privacy-ownerly-com':'privacy@ownerly.com',
@@ -47,14 +53,11 @@ DESTINATIONS={'privacy-beenverified-com':'privacy@beenverified.com',
               'privacy-recordsfinder-com':'privacy@recordsfinder.com',
               'privacy-staterecords-org':'privacy@staterecords.org',
               'privacy-courtcasefinder-com':'privacy@courtcasefinder.com',
-              'privacy-searchquarry-com':'privacy@searchquarry.com',
               'privacy-pipl-com':'privacy@pipl.com',
               'privacy-courtrecords-us':'privacy@courtrecords.us',
               'privacy-propertychecker-com':'privacy@propertychecker.com',
-              'traackr-influencer':'datarequest@traackr.com',
-              'apollo-privacy':'privacy@apollo.io','zoominfo-profile':'privacy@zoominfo.com',
+              'apollo-privacy':'privacy@apollo.io',
               'privacy-aidentified-com':'privacy@aidentified.com',
-              'privacy-allantgroup-com':'privacy@allantgroup.com',
               'privacy-aviato-co':'privacy@aviato.co',
               'privacy-circana-com':'privacy@circana.com',
               'privacy-clay-com':'privacy@clay.com',
@@ -97,7 +100,7 @@ def waiting(root,now=None):
     try:
         if p.is_symlink() or p.stat().st_size>65536:return None
         now=now or datetime.now(timezone.utc)
-        return sum(datetime.fromisoformat(a['expires'])>now for a in json.loads(p.read_text(encoding='utf-8'))['approvals'])
+        return sum(datetime.fromisoformat(a['expires'])>now and a.get('procedure_id') in DESTINATIONS for a in json.loads(p.read_text(encoding='utf-8'))['approvals'])
     except (OSError,ValueError,KeyError,TypeError):return None
 
 def summary(root,is_paused,now=None):
@@ -193,9 +196,20 @@ def revoke(root,vault,exposure_id=None,*,confirmed=False):
 
 def pending(root,vault,*,now=None):
     now=now or datetime.now(timezone.utc)
-    return [a for a in _read(root,vault.key) if datetime.fromisoformat(a['expires'])>now]
+    return [a for a in _read(root,vault.key) if datetime.fromisoformat(a['expires'])>now and a['procedure_id'] in DESTINATIONS]
 
-def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,now=None,limit=MAX_PER_RUN):
+def proven(delivery):
+    """True once the mail server has accepted one real request to a company on this list."""
+    return any(r['procedure_id'] in DESTINATIONS and r['state'] in ('smtp_accepted','acknowledged','completion_claimed') for r in delivery.list())
+
+def send_next(root,vault,*,confirmed=False,**kwargs):
+    """Send the next approved message for Send all now; same checks as a scheduled run. The caller pauses between calls."""
+    from .desktop_core import DesktopCore
+    if confirmed is not True:raise ValueError('Explicit send approval required')
+    if not proven(DesktopCore(root).delivery):raise ValueError('Send one email with the daily run first')
+    return run_with_vault(root,vault,limit=1,per_day=MANUAL_PER_DAY,window=timedelta(hours=24),**kwargs)
+
+def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,now=None,limit=MAX_PER_RUN,per_day=MAX_PER_RUN,window=CAP_WINDOW):
     from .desktop_core import DesktopCore
     from .oauth_store import OAuthStore
     from .removal import stamp
@@ -207,7 +221,7 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
     if type(limit) is not int or not 0<=limit<=MAX_PER_RUN:raise ValueError('Invalid send limit')
     rows=core.delivery.list();used={(r['profile_id'],r['procedure_id']) for r in rows}
     # A second run on the same day shares the first run's allowance. Requests sent by hand count too.
-    limit=max(0,min(limit,MAX_PER_RUN-sum(r['procedure_id'] in DESTINATIONS and r['created']>stamp(now-CAP_WINDOW) for r in rows)))
+    limit=max(0,min(limit,per_day-sum(r['procedure_id'] in DESTINATIONS and r['created']>stamp(now-window) for r in rows)))
     attempts=0;stop=False
     seen=set()
     for a in approvals:

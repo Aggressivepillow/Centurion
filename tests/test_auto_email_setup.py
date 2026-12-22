@@ -183,6 +183,54 @@ class HandOverTests(Base):
             set_paused(self.root,False,confirmed=True);app.automatic_email_requests()
         self.assertEqual([t.split(' ')[0] for t in seen],['View','Automatic'])
 
+    def sending(self,outcomes):
+        """Press Send all now with a fake mail server; returns the final text and how often it was asked to send."""
+        from privacy_guardian import desktop
+        try:window=tk.Tk()
+        except tk.TclError as e:raise unittest.SkipTest('No Tk display: '+str(e))
+        self.addCleanup(window.destroy);app=desktop.App(window,self.c);calls=[];text=[]
+        def walk(w):
+            for c in w.winfo_children():
+                yield c;yield from walk(c)
+        def button(parent,label):return next(w for w in walk(parent) if isinstance(w,ttk.Button) and w.cget('text')==label)
+        def smtp(*a):
+            outcome=outcomes[len(calls)] if len(calls)<len(outcomes) else None;calls.append(a)
+            if outcome=='stop':button(app.dialog,'Stop').invoke()
+            elif outcome=='pause':set_paused(self.root,True,confirmed=True)
+            elif outcome:raise outcome
+        real=window.wait_window
+        def wait(d):
+            if d.title()!='Send all now':return
+            app.dialog=d;label=next(w for w in walk(d) if isinstance(w,ttk.Label))
+            def close():
+                if any(isinstance(w,ttk.Button) and w.cget('text')=='Close' for w in walk(d)):text.append(d.getvar(str(label.cget('textvariable'))));d.destroy()
+                else:d.after(20,close)
+            close();real(d)
+        with mock.patch.object(app,'with_vault',side_effect=lambda fn:fn(self.v)),mock.patch.object(window,'wait_window',side_effect=wait),\
+             mock.patch.object(setup,'task_state',return_value='on'),mock.patch('tkinter.messagebox.askyesno',return_value=True),mock.patch.object(auto_send,'MANUAL_PAUSE',0),\
+             mock.patch('privacy_guardian.saved_send.smtp_send',side_effect=smtp),mock.patch('privacy_guardian.oauth_sessions.google_refresh',side_effect=lambda d:('fictional',d)):
+            setup.show(app,self.v);button(window,'Send all now').invoke()
+        return text[0],len(calls)
+
+    def ready_to_send(self,n=3):
+        self.person();self.gmail();self.key();self.approve()
+        self.assertFalse({r['key']:r for r in self.rows()}['approve']['send_all'])
+        rows=auto_send._read(self.root,self.v.key);auto_send._write(self.root,self.v.key,rows[1:n+1])
+        i=self.c.delivery.reserve(self.i,rows[0]['procedure_id']);self.c.delivery.finish(i,'smtp_accepted')
+        self.assertTrue({r['key']:r for r in self.rows()}['approve']['send_all'])
+
+    def test_send_all_now_sends_the_approved_emails(self):
+        self.ready_to_send();text,calls=self.sending([])
+        self.assertEqual(calls,3);self.assertIn('3 sent. All approved',text);self.assertEqual(auto_send.pending(self.root,self.v),[])
+
+    def test_send_all_now_stops_at_the_first_problem(self):
+        from privacy_guardian.outbound import NotSent
+        for outcomes,sent,left,words in (([None,OSError('lost')],1,1,'may or may not'),([NotSent('x')],0,3,'could not be reached'),(['stop'],1,2,'Stopped. Unsent'),(['pause'],1,2,'not paused')):
+            with self.subTest(words=words):
+                self.doCleanups();self.setUp();self.ready_to_send();text,calls=self.sending(outcomes)
+                self.assertEqual(calls,len(outcomes));self.assertIn(str(sent)+' sent.',text);self.assertIn(words,text)
+                set_paused(self.root,False,confirmed=True);self.assertEqual(len(auto_send.pending(self.root,self.v)),left)
+
     def test_add_profile_asks_again_for_a_bad_email(self):
         from privacy_guardian import desktop
         app=mock.Mock();app.with_vault.side_effect=lambda fn:fn(self.v)

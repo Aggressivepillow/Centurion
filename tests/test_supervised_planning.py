@@ -60,7 +60,9 @@ class Planning(unittest.TestCase):
         extra=set(PLANNING_ROUTES)-set(ROUTES)
         self.assertEqual(len(extra),216)
         # Only the owner-approved subset may be scheduled, each pinned to its reviewed address.
-        self.assertEqual(len(set(EMAILS)&set(DESTINATIONS)),24);self.assertTrue(PEOPLE_SEARCH<=set(DESTINATIONS))
+        self.assertEqual(len(set(EMAILS)&set(DESTINATIONS)),22)
+        self.assertEqual(PEOPLE_SEARCH-set(DESTINATIONS),{'privacy-searchquarry-com'})  # not a registered broker
+        self.assertEqual(ROUTES['zoominfo.com'],('form','zoominfo-assisted'))
         for pid in set(EMAILS)&set(DESTINATIONS):self.assertEqual(DESTINATIONS[pid],EMAILS[pid]['recipient'])
         with tempfile.TemporaryDirectory() as t:
             c=DesktopCore(t);v=Vault(c.vaultfile,generate_key())

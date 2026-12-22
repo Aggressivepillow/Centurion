@@ -121,7 +121,7 @@ class BatchReviewUiTests(unittest.TestCase):
         def drive(d):
             tree=[w for w in walk(d) if isinstance(w,ttk.Treeview)][0];box=[w for w in walk(d) if isinstance(w,tk.Text)][0]
             entry=[w for w in walk(d) if isinstance(w,ttk.Entry)][0];entry.insert(0,'SEND AUTOMATICALLY')
-            self.assertEqual(len(tree.get_children()),27)
+            self.assertEqual(len(tree.get_children()),23)
             self.press(d,'Approve included')  # nothing is included by default
             self.assertEqual(auto_send.pending(self.core.root,v),[])
             self.assertIn('privacy@beenverified.com',box.get('1.0','end'))

@@ -2289,7 +2289,7 @@ class App:
         def run(v):
             from . import auto_send
             from .oauth_store import OAuthStore
-            from .outbound import ProfileIssue
+            from .outbound import BY_EMAIL,ProfileIssue
             ids=sorted(v.active_self_ids())
             if not ids:return messagebox.showinfo('Automatic email requests','Add your own profile in Identity vault first.')
             pid=ids[0]
@@ -2305,12 +2305,14 @@ class App:
             except ValueError as e:return messagebox.showinfo('Automatic email requests',str(e)+'. Enroll Gmail in Mailbox authorization and resume external actions, then try again.')
             if not rows:return messagebox.showinfo('Automatic email requests','Every reviewed email route already has a request for this profile.')
             d=tk.Toplevel(self.w);d.title('Automatic email requests — exact messages');d.transient(self.w)
-            ttk.Label(d,text='Read each email, then choose Include or Skip. Included emails are sent from your saved Gmail by the scheduled task, at most '+str(auto_send.MAX_PER_RUN)+' per run. Each is sent once, exactly as shown, within 30 days. Each email gives that company your name and email (people-search sites also get your city and state), even if it has no record of you. Any change to your profile or mailbox cancels it. Pause external actions to stop everything.',wraplength=760,justify='left').pack(anchor='w',padx=10,pady=6)
+            ttk.Label(d,text='Read each email, then choose Include or Skip. Included emails are sent from your saved Gmail by the scheduled task, at most '+str(auto_send.MAX_PER_RUN)+' per run. Each is sent once, exactly as shown, within 30 days. Each email gives that company your name and email (people-search sites also get your city and state), even if it has no record of you. All of them are on California\'s 2026 data broker registry, meaning they told the state they sell personal data. Any change to your profile or mailbox cancels it. Pause external actions to stop everything.',wraplength=760,justify='left').pack(anchor='w',padx=10,pady=6)
             chosen={};count=tk.StringVar(value='0 of '+str(len(rows))+' included')
-            tree=ttk.Treeview(d,columns=('to','choice'),show='headings',height=8,selectmode='browse')
-            for k,t,w in (('to','Email to',520),('choice','Your choice',160)):tree.heading(k,text=t);tree.column(k,width=w)
-            for r in rows:tree.insert('','end',iid=r['procedure_id'],values=(r['message']['To'],'Not included'))
+            tree=ttk.Treeview(d,columns=('to','by','choice'),show='headings',height=8,selectmode='browse')
+            for k,t,w in (('to','Email to',330),('by','Finds you by',190),('choice','Your choice',160)):tree.heading(k,text=t);tree.column(k,width=w)
+            for r in rows:tree.insert('','end',iid=r['procedure_id'],values=(r['message']['To'],'Email address' if r['procedure_id'] in BY_EMAIL else 'Name, city and state','Not included'))
             tree.pack(fill='x',padx=10)
+            if not v.get(pid)['attributes'].get('records_email') and any(r['procedure_id'] in BY_EMAIL for r in rows):
+                ttk.Label(d,text='Sending from a new address? Companies that find you by email cannot match it. First add your usual address under Email companies may know in View / Edit Profile.',wraplength=760,justify='left').pack(anchor='w',padx=10,pady=(4,0))
             box=tk.Text(d,width=100,height=16,wrap='word');box.pack(fill='both',expand=True,padx=10,pady=6)
             def show(_event=None):
                 m=next(r['message'] for r in rows if r['procedure_id']==tree.selection()[0]) if tree.selection() else None
@@ -3032,9 +3034,9 @@ class App:
             dialog.geometry('950x650');dialog.minsize(760,560)
             ttk.Label(dialog,text='Select a row to show, add, edit or remove an individual value. Changes are local and staged until saved.',wraplength=720).pack(anchor='w',padx=12,pady=(10,5))
             ttk.Label(dialog,text='Authorization: Own profile   |   Profile ID: '+profile_id,wraplength=720).pack(anchor='w',padx=12,pady=5)
-            fields={'legal_name':'Legal name','aliases':'Search aliases','emails':'Email addresses','phones':'Phone numbers','addresses':'Saved addresses','usernames':'Search usernames','birth_date':'Birth date','employers':'Employers','education':'Education','websites':'Websites'}
-            hints={'birth_date':'Use YYYY-MM-DD.','legal_name':'One name; ordinary name punctuation.','aliases':'Up to seven aliases, with eight total name suggestions.','emails':'One email address per entry; up to eight.','phones':'One phone number per entry; up to eight. Include country code if needed; automated phone matching is US-only.','addresses':'One full address per entry; up to eight.','usernames':'2–64 letters, numbers, underscores, periods or hyphens; up to eight.','websites':'One website per entry. Do not include credentials or secret tokens.'}
-            single={'legal_name','birth_date'}
+            fields={'legal_name':'Legal name','aliases':'Search aliases','emails':'Email addresses','records_email':'Email companies may know','phones':'Phone numbers','addresses':'Saved addresses','usernames':'Search usernames','birth_date':'Birth date','employers':'Employers','education':'Education','websites':'Websites'}
+            hints={'birth_date':'Use YYYY-MM-DD.','legal_name':'One name; ordinary name punctuation.','aliases':'Up to seven aliases, with eight total name suggestions.','emails':'One email address per entry; up to eight.','records_email':'Your usual address, if removal emails go out from a different one. Given only to the marketing and work contact companies that look people up by email. Never used to send.','phones':'One phone number per entry; up to eight. Include country code if needed; automated phone matching is US-only.','addresses':'One full address per entry; up to eight.','usernames':'2–64 letters, numbers, underscores, periods or hyphens; up to eight.','websites':'One website per entry. Do not include credentials or secret tokens.'}
+            single={'legal_name','birth_date','records_email'}
             initial={}
             for field in fields:
                 value=profile['attributes'].get(field,[])
@@ -3089,7 +3091,7 @@ class App:
                 value=value.strip()
                 if not value:
                     messagebox.showinfo('Profile details','Use Remove selected to clear an entry.',parent=dialog);return None
-                if field=='emails' and not valid_email(value):
+                if field in ('emails','records_email') and not valid_email(value):
                     messagebox.showinfo('Profile details','That is not a valid single email address. Enter '+EMAIL_HELP+'.',parent=dialog);return None
                 return value
             def add():

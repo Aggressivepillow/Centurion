@@ -25,7 +25,7 @@ ROUTES={
  'lusha.com':('form','lusha-contact-optout'),
  'seamless.ai':('form','seamless-privacy'),
  'apollo.io':('email','apollo-privacy'),
- 'zoominfo.com':('email','zoominfo-profile'),
+ 'zoominfo.com':('form','zoominfo-assisted'),
  'traackr.com':('email','traackr-influencer'),
  'intelius.com':('form','peopleconnect-suppression'),
  'truthfinder.com':('form','peopleconnect-suppression'),

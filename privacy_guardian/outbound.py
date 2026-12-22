@@ -86,6 +86,20 @@ def subject(attrs,email_index=0):
         raise ProfileIssue('The legal name in your Centurion profile is missing or has characters that cannot be used.'+where+'then correct Legal name.')
     return name,email
 
+# These companies look people up by email. Letters to them, and only them, may name the saved records email.
+BY_EMAIL=frozenset(('apollo-privacy','privacy-aidentified-com','privacy-aviato-co','privacy-circana-com','privacy-clay-com',
+                    'privacy-cognism-com','privacy-convergemarketing-com','privacy-persistent-id','privacy-realsourcedata-com',
+                    'privacy-simiocloud-com','privacy-siteimpact-com','privacy-snov-io','privacy-usmarketinggrp-com'))
+
+def records_email(attrs,procedure_id,used):
+    """The address a company may already hold, for the companies in BY_EMAIL, or ''. Never used to send or receive."""
+    value=attrs.get('records_email') or ''
+    if isinstance(value,list):value=value[0] if value else ''
+    if procedure_id not in BY_EMAIL or not value or value.casefold()==used.casefold():return ''
+    try:return address(value)
+    except ValueError:
+        raise ProfileIssue('Email companies may know, in your Centurion profile, is not a valid single address. To fix it, open Home / Identity vault, View / Edit Profile, then change that entry to '+EMAIL_HELP+'.') from None
+
 _STORED=object()
 _STATES=frozenset('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split())
 
@@ -125,6 +139,8 @@ def build_request(vault,profile_id,procedure_id,sender,*,email_index=0,today=Non
     else:request+=' '
     place=city_state(attrs) if procedure_id in PEOPLE_SEARCH else ''
     if place:place='\nCity and state: '+place
+    known=records_email(attrs,procedure_id,subject_email)
+    if known:place+='\nMy records may be under this email address: '+known+' (please use it only to find and remove them)'
     msg.set_content(f"""Hello,\n\n{request}Please let me know your process and any lawful limitations. If you need to verify my identity, please provide your official verification procedure.\n\nName: {name}\nAssociated email: {subject_email}{place}\n\nPlease confirm the scope and outcome of the request. Thank you.\n""")
     return msg
 
