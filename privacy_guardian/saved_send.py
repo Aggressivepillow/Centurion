@@ -12,6 +12,9 @@ from .execution import send_exposure
 from .followup import send as followup
 from .renewal import send as renewal,eligible as renewal_eligible
 
+class SignInFailed(ValueError):
+    """The saved Gmail sign-in could not be renewed; no request was reserved or sent."""
+
 def send(root,vault,registry,delivery,operations,store,action,identifier,*,procedure_id=None,
          approve,confirmed=False,mailbox_reviewed=False,refresh_google=None,transport=None,today=None,approval_guard=None):
     if confirmed is not True:raise ValueError('Explicit saved Gmail send authorization required')
@@ -25,7 +28,8 @@ def send(root,vault,registry,delivery,operations,store,action,identifier,*,proce
     if action=='renewal':
         renewal_eligible(root,vault,registry,delivery,operations,identifier,today=today)
     if approval_guard is not None:approval_guard()
-    mailbox,token,revision=token_for_review(store,'gmail',confirmed=True,refresh_google=refresh_google,include_revision=True)
+    try:mailbox,token,revision=token_for_review(store,'gmail',confirmed=True,refresh_google=refresh_google,include_revision=True)
+    except Exception:raise SignInFailed('Saved Gmail sign-in unavailable; nothing was sent') from None
     def guard():
         if approval_guard is not None:approval_guard()
         current=store.read('gmail')

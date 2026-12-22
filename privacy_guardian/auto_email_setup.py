@@ -103,7 +103,10 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
         else:
             skipped=last.get('skipped');sent=last.get('sent')
             note=' Last run '+day+': '+str(sent if type(sent) is int else 0)+' sent.'
-            if type(skipped) is int and skipped:note+=' '+str(skipped)+' skipped: reconnect Gmail if its sign-in ended, then check step 5.'
+            if last.get('problem')=='sign_in':note+=' Gmail sign-in failed: reconnect in step 3. Unsent emails stay approved.'
+            elif last.get('problem'):note+=' The mail server could not be reached. Unsent emails stay approved for the next run.'
+            if type(last.get('uncertain')) is int and last['uncertain']:note+=' '+str(last['uncertain'])+' may or may not have been sent: check Email requests and do not resend.'
+            if type(skipped) is int and skipped:note+=' '+str(skipped)+' skipped because the email or request had changed: check step 5.'
     ok=all(r['state']=='done' for r in rows);title='Daily run'
     if task=='on':add('daily',title,'done','Turned on in Windows. Sends at most '+str(auto_send.MAX_PER_RUN)+' approved emails a day while you are signed in.'+note,'Turn off')
     elif task=='unknown':add('daily',title,'check','Centurion could not ask Windows whether the daily run is on. Look for '+TASK+' in Task Scheduler.'+note,'Turn on')
