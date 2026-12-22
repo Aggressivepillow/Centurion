@@ -2,6 +2,8 @@
 
 Added December 16, 2026 at the owner's explicit request. I advised against it, and it should not be enabled for real data until the build has passed owner acceptance.
 
+**Set it up:** Home > Automatic email setup lists every step, shows what is missing and opens the right screen for each one. See [Automatic email setup](auto-email-setup.md).
+
 **What it sends:** only the initial removal email for an exposure whose Removal plan recommendation is "review_email_request" (currently the Apollo, ZoomInfo and Traackr procedures). No follow-ups, recurrence renewals, web forms, verification links or replies.
 
 **How you approve:** select the exposure in Removal plan and choose Standing approval (auto-send). The app shows the exact message (From, To, Subject and body) that would be sent. Approve it and type `SEND AUTOMATICALLY`. The approval:

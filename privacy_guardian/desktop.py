@@ -488,6 +488,9 @@ class App:
         self.report_summary=tk.StringVar(value='Locked — report not loaded.')
         ttk.Label(self.reports,textvariable=self.report_summary,wraplength=930).pack(anchor='w',pady=8)
         self.report_tree=self.tree(self.reports,[('Category',220),('Metric',510),('Count',100)])
+    def automatic_email_setup(self):
+        from .auto_email_setup import open_setup
+        open_setup(self)
     def automation_dashboard(self):
         """Phase 5: one screen with what ran, what waits on you, and what is due next."""
         def show(v):
@@ -519,7 +522,7 @@ class App:
             def go(action):
                 d.destroy()
                 action()
-            for title,action in [('Inbox queue',self.automatic_inbox_handling),('Returning listings',self.monthly_rechecks),('Due follow-ups',self.show_review_queue)]:
+            for title,action in [('Automatic email setup',self.automatic_email_setup),('Inbox queue',self.automatic_inbox_handling),('Returning listings',self.monthly_rechecks),('Due follow-ups',self.show_review_queue)]:
                 ttk.Button(bar,text=title,command=lambda fn=action:go(fn)).pack(side='left',padx=4)
             ttk.Button(bar,text='Close',command=d.destroy).pack(side='left',padx=4)
             refresh();d.grab_set();self.w.wait_window(d)
@@ -1694,7 +1697,7 @@ class App:
             self.with_vault(show)
     def build_mailauth(self):
         ttk.Label(self.mailauth,text='Optional encrypted mailbox authorization',font=('Segoe UI',16,'bold')).pack(anchor='w',pady=(0,8))
-        ttk.Label(self.mailauth,text='Use a dedicated mailbox and your own OAuth desktop client registration. Provider permissions can be broader than the read-only review performed here. No saved credential can authorize unattended sends.',wraplength=900).pack(anchor='w',pady=(0,12))
+        ttk.Label(self.mailauth,text='Use a dedicated mailbox and your own OAuth desktop client registration. Provider permissions can be broader than the read-only review performed here. Automatic emails use the saved Gmail sign-in only for exact messages you approved. Automatic email setup on Home shows what is still missing.',wraplength=900).pack(anchor='w',pady=(0,12))
         self.oauth_provider=tk.StringVar(value='gmail')
         bar=ttk.Frame(self.mailauth);bar.pack(fill='x')
         ttk.Combobox(bar,textvariable=self.oauth_provider,values=['gmail','outlook'],state='readonly',width=18).pack(side='left',padx=4)
@@ -1852,6 +1855,7 @@ class App:
         checks=ttk.Frame(self.planning);checks.pack(fill='x',pady=4)
         ttk.Button(checks,text='Verify original listing',command=self.verify_original_listing).pack(side='left',padx=4)
         ttk.Button(checks,text='Automation dashboard',command=self.automation_dashboard).pack(side='left',padx=4)
+        ttk.Button(checks,text='Automatic email setup',command=self.automatic_email_setup).pack(side='left',padx=4)
         ttk.Button(checks,text='Automatic email requests',command=self.automatic_email_requests).pack(side='left',padx=4)
         ttk.Button(checks,text='Automatic inbox handling',command=self.automatic_inbox_handling).pack(side='left',padx=4)
         ttk.Button(checks,text='Monthly re-checks',command=self.monthly_rechecks).pack(side='left',padx=4)
@@ -2558,7 +2562,7 @@ class App:
         except Exception:messagebox.showerror('Release check','Version check unavailable.')
     def enroll_service_key(self):
         if sys.platform not in ('win32','linux'):return messagebox.showinfo('Local review','No supported OS credential provider. Continue using locked or manually unlocked monitoring.')
-        if not messagebox.askyesno('Optional OS key enrollment','Allow this OS account to decrypt the full vault key without a passphrase for up to 30 days? Linux requires an available unlocked Secret Service keyring. Other software running as this account may be able to recover the key, including access to saved OAuth credentials. The scheduled review itself is local-only. Use only on a trusted computer. This does not install a task.'):return
+        if not messagebox.askyesno('Optional OS key enrollment','Allow this OS account to decrypt the full vault key without a passphrase for up to 30 days? Linux requires an available unlocked Secret Service keyring. Other software running as this account may be able to recover the key, including access to saved OAuth credentials. The scheduled review itself is local-only, but automatic emails and the other daily runs you turn on also use this key. Use only on a trusted computer. This does not install a task.'):return
         secret=self.ask_secret('Vault passphrase')
         if secret is None:return
         try:
