@@ -28,7 +28,7 @@ class Planning(unittest.TestCase):
             self.assertEqual(PLANNING_ROUTES[domain], ('form',pid))
         self.assertNotIn('apps.melissa.com', PLANNING_ROUTES)
         # The owner can pre-approve these emails, so they come before the same sites' manual forms.
-        self.assertEqual(len(PEOPLE_SEARCH),9)
+        self.assertEqual(len(PEOPLE_SEARCH),11)
         for pid in PEOPLE_SEARCH:self.assertEqual(PLANNING_ROUTES[EMAILS[pid]['target']], ('email',pid))
         self.assertTrue(set(MANUAL_FORMS).isdisjoint(PREFILL))
         for pid, (_, url, _) in MANUAL_FORMS.items():
@@ -39,11 +39,28 @@ class Planning(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     reviewed_url(pid, date(2026,12,21))
 
+    def test_site_groups_added_december_21(self):
+        from privacy_guardian.expanded_routes import COURT_RECORD_STATES
+        from privacy_guardian.browser_assist import reviewed_url
+        # One address answers for every state court-record site. The misspelled, unreachable directory entry stays out.
+        self.assertEqual(len(set(COURT_RECORD_STATES)),48)
+        for state in COURT_RECORD_STATES:self.assertEqual(PLANNING_ROUTES[state+'courtrecords.us'],('email','privacy-courtrecords-us'))
+        self.assertNotIn('massachusetsscourtrecords.us',PLANNING_ROUTES)
+        self.assertEqual(sum(d.endswith('arrests.org') for d in PLANNING_ROUTES),36)
+        self.assertNotIn('ohioarrests-request',MANUAL_FORMS)
+        for domain,pid in (('courtrec.com','courtrec-optout'),('publicrecords.us','publicrecordsus-optout'),('propertyrecs.com','propertyrecs-optout'),
+                           ('fastpeoplesearch.com','fastpeoplesearch-optout'),('usphonebook.com','usphonebook-optout'),('alabamaarrests.org','alabamaarrests-request')):
+            self.assertEqual(PLANNING_ROUTES[domain],('form',pid))
+        self.assertEqual(reviewed_url('absolutepeoplesearch-optout',date(2026,12,21)),'https://absolutepeoplesearch.com/public.php?funct=optout')
+        # Marketing additions were not approved for scheduled sending.
+        for pid in ('privacy-semcasting-com','privacy-ventiveiq-com','privacy-anteriad-com','privacy-crunchbase-com'):
+            self.assertIn(pid,EMAILS);self.assertNotIn(pid,DESTINATIONS)
+
     def test_review_ready_and_separate_from_automation(self):
         extra=set(PLANNING_ROUTES)-set(ROUTES)
-        self.assertEqual(len(extra),104)
+        self.assertEqual(len(extra),216)
         # Only the owner-approved subset may be scheduled, each pinned to its reviewed address.
-        self.assertEqual(len(set(EMAILS)&set(DESTINATIONS)),22);self.assertTrue(PEOPLE_SEARCH<=set(DESTINATIONS))
+        self.assertEqual(len(set(EMAILS)&set(DESTINATIONS)),24);self.assertTrue(PEOPLE_SEARCH<=set(DESTINATIONS))
         for pid in set(EMAILS)&set(DESTINATIONS):self.assertEqual(DESTINATIONS[pid],EMAILS[pid]['recipient'])
         with tempfile.TemporaryDirectory() as t:
             c=DesktopCore(t);v=Vault(c.vaultfile,generate_key())
@@ -54,7 +71,7 @@ class Planning(unittest.TestCase):
                 c.exposure_ledger(v).add(v,i,brokers[domain],'https://'+domain+'/example',attrs,attested=True)
             args=c.root,v,c.registry,c.delivery,c.operations
             rows=prepare(*args,today=date(2026,12,21))['items']
-            self.assertEqual(len(rows),104)
+            self.assertEqual(len(rows),216)
             for row in rows:
                 pid=row['procedure_id'];preview=row['preview']
                 if pid in EMAILS:self.assertEqual(preview['recipient'],EMAILS[pid]['recipient'])

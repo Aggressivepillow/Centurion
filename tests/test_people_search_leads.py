@@ -10,7 +10,7 @@ from privacy_guardian.operations import PROCEDURES
 from privacy_guardian.expanded_routes import MANUAL_FORMS
 
 DOMAINS=["cyberbackgroundchecks.com","truepeoplesearch.com","mylife.com","thatsthem.com","usphonebook.com","searchpeoplefree.com","peoplesearchnow.com"]
-PROMOTED={"mylife.com","searchpeoplefree.com","peoplesearchnow.com"}
+PROMOTED={"usphonebook.com","mylife.com","searchpeoplefree.com","peoplesearchnow.com"}
 
 class PeopleSearchLeadsTests(unittest.TestCase):
     def test_research_only_and_time_bounded(self):

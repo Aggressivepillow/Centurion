@@ -71,8 +71,8 @@ class BrokerExpansionTests(unittest.TestCase):
             self.assertTrue(open_lead(*args,'form',confirmed=True,today=today,opener=lambda u:seen.append(u) or True))
             self.assertEqual(seen,[info['form']])
             self.assertNotIn('fictional',seen[0])
-            # RocketReach and Whitepages gained manual routes reviewed Dec 21, which are not yet current on this date.
-            expected='revalidate_procedure' if domain in ('rocketreach.co','whitepages.com') else 'research_procedure'
+            # RocketReach, Whitepages and FastPeopleSearch gained manual routes reviewed Dec 21, which are not yet current on this date.
+            expected='revalidate_procedure' if domain in ('rocketreach.co','whitepages.com','fastpeoplesearch.com') else 'research_procedure'
             self.assertEqual(self.c.inspect_plan_item(self.v,i,today=today)['recommended_action'],expected)
         self.assertEqual(self.c.delivery.list(),[])
 
