@@ -10,8 +10,8 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 - PRs #68 and #69 added twelve manual broker forms (Release build-a0a516debab2). The owner installed that build on
   December 21 and could not find Batch review queue or a way to fill it, so [Add a listing](first-listing.md) and
   clearer empty screens followed.
-- [Search for me](self-search.md) checks each searchable site through the owner's Brave key and passes chosen pages to Add
-  a listing. Tested with fake answers only; no live Brave search was made.
+- [Search for me](self-search.md) opens a results file made outside Centurion, offers ready-made browser searches and saves
+  ticked pages together. The owner declined a paid search account, so the Brave pass is hidden. Tested with fictional data only.
 - [Automatic email setup](auto-email-setup.md) puts the profile, pause, Gmail, review key, approval and daily run steps
   on one screen, opened from Home. Tested with fictional data only; no real Google sign-in or scheduled task was used.
 - Letter law gained nine states with official citations (see jurisdiction-letters.md). Indiana and Tennessee still need

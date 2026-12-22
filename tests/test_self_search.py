@@ -9,7 +9,7 @@ from datetime import datetime,timedelta,timezone
 from pathlib import Path
 from tkinter import ttk
 from unittest import mock
-from privacy_guardian import desktop,self_search
+from privacy_guardian import desktop,search_import,self_search
 from privacy_guardian.desktop import App
 from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.search_api import MAX_MONTHLY,SearchBudget,SearchRefused
@@ -147,22 +147,22 @@ class Window(Base):
         rows=[r for r in sites(self.core.registry) if r[0].id in ('spokeo','radaris')]
         with mock.patch.object(self_search,'sites',return_value=rows):
             self_search.dialog(self.app,transport=fake);d=self.top(self_search.TITLE);start=self.button(d,'Start search')
+            self.assertFalse(start.winfo_ismapped());self.button(d,'Paid option').invoke()
             tree=next(w for w in self.walk(d) if isinstance(w,ttk.Treeview));entry=next(w for w in self.walk(d) if type(w) is ttk.Entry)
-            start.invoke();self.assertFalse(tree.get_children())
-            entry.insert(0,'fake-key');start.invoke();self.assertFalse(tree.get_children())
+            start.invoke();entry.insert(0,'fake-key');start.invoke()
+            self.assertEqual({tree.item(x,'values')[1] for x in tree.get_children()},{'Not checked'})
             self.button(d,'Send my name').invoke();start.invoke()
-            self.pump(lambda:len(tree.get_children())==2 and str(start.cget('state'))=='normal')
-        first=tree.get_children()[0];self.assertEqual(tree.item(first,'values')[:2],('Likely you','Spokeo'))
-        self.assertEqual(tree.item(tree.get_children()[1],'values')[0],'Nothing found')
-        add=self.button(d,'Add as listing');self.assertEqual(str(add.cget('state')),'disabled')
-        tree.selection_set(first);self.window.update();self.assertEqual(str(add.cget('state')),'normal');add.invoke()
+            self.pump(lambda:tree.item(tree.get_children()[1],'values')[1]=='Nothing found' and str(start.cget('state'))=='normal')
+        first=tree.get_children()[0];self.assertEqual(tree.item(first,'values')[1:3],('Likely you','Spokeo'))
+        tree.selection_set(first);self.window.update()
+        self.assertEqual(str(self.button(d,'Tick as mine').cget('state')),'disabled')  # the search did not say what the page shows
+        self.button(d,'Add a listing').invoke()
         child=self.top('Add a listing — local only');entries=[w for w in self.walk(child) if type(w) is ttk.Entry]
         self.assertEqual(entries[0].get(),'https://www.spokeo.com/fictional')
         for e,k in zip(entries[1:4],('legal_name','emails','phones')):e.insert(0,PERSON[k])
         self.button(child,'Save listing').invoke();self.assertTrue(child.winfo_exists())  # still needs the owner's own look
         self.button(child,'about me').invoke();self.button(child,'Save listing').invoke();self.window.update()
-        self.assertIn('Saved as a confirmed match',self.info[-1]);self.assertEqual(tree.item(first,'values')[0],'Already saved')
-        self.assertEqual(str(add.cget('state')),'disabled')
+        self.assertIn('Saved as a confirmed match',self.info[-1]);self.assertEqual(tree.item(first,'values')[1],'Already saved')
 
     def test_closing_the_window_stops_the_search(self):
         calls=[]
@@ -176,7 +176,65 @@ class Window(Base):
 
     def test_paused_and_no_profile(self):
         self.core.set_paused(True,confirmed=True);self.app.search_for_me()
-        self.assertIsNone(self.top(self_search.TITLE));self.assertIn('paused',self.info[-1])
-        self.v.revoke(self.pid);self.app.search_for_me();self.assertIn('Search for me',self.info[-1])
+        d=self.top(self_search.TITLE)
+        with mock.patch('webbrowser.open',side_effect=AssertionError):
+            self.button(d,'Search whole web').invoke();self.button(d,'Start search').invoke()
+        d.destroy();self.v.revoke(self.pid);self.app.search_for_me();self.assertIn('Search for me',self.info[-1])
+
+    def test_open_file_tick_and_save_together(self):
+        path=self.core.root.parent/'results.json'
+        page=lambda site,**kw:{'url':f'https://www.{site}.com/fictional','result':'likely','title':'Fictional','name':PERSON['legal_name']}|kw
+        path.write_text(json.dumps({'results':[page('spokeo',phone=PERSON['phones'],email=PERSON['emails']),page('whitepages',phone=PERSON['phones']),
+            page('radaris',name='Someone Else'),page('nuwber',name=''),{'site':'mylife.com','result':'nothing found'},{'url':'https://unknown.example.invalid/x'}]}),encoding='utf-8')
+        self.app.search_for_me();d=self.top(self_search.TITLE);tree=next(w for w in self.walk(d) if isinstance(w,ttk.Treeview))
+        with mock.patch('tkinter.filedialog.askopenfilename',return_value=str(path)):self.button(d,'Open results file').invoke()
+        pages={tree.item(x,'values')[2]:x for x in tree.get_children() if '/' in x};self.assertEqual(set(pages),{'Spokeo','Whitepages','Radaris','Nuwber'})
+        mark=self.button(d,'Tick as mine');save=self.button(d,'Save ticked')
+        self.assertEqual(self.core.exposure_ledger(self.v).list(self.v),[])
+        for name in ('Spokeo','Whitepages','Radaris','Nuwber'):
+            tree.selection_set(pages[name]);self.window.update();mark.invoke()
+        self.assertEqual(save.cget('text'),'Save ticked (3)')
+        with mock.patch.object(self_search.messagebox,'askyesno',return_value=False):save.invoke()
+        self.assertEqual(self.core.exposure_ledger(self.v).list(self.v),[])
+        with mock.patch.object(self_search.messagebox,'askyesno',return_value=True) as ask:save.invoke()
+        self.assertIn('you looked at each one',ask.call_args[0][1])
+        self.assertEqual(sorted(r['confidence'] for r in self.core.exposure_ledger(self.v).list(self.v)),['high_confidence','manual_review'])
+        self.assertEqual(tree.item(pages['Spokeo'],'values')[1],'Already saved')
+
+    def test_ready_made_link_asks_once_per_search(self):
+        self.app.search_for_me();d=self.top(self_search.TITLE);tree=next(w for w in self.walk(d) if isinstance(w,ttk.Treeview))
+        with mock.patch('webbrowser.open') as web,mock.patch.object(self_search.messagebox,'askyesno',return_value=True) as ask:
+            self.button(d,'Search selected site').invoke();web.assert_not_called()
+            tree.selection_set('spokeo');self.button(d,'Search selected site').invoke();tree.selection_set('radaris');self.button(d,'Search selected site').invoke()
+        self.assertEqual((web.call_count,ask.call_count),(2,1));self.assertIn('site%3Aradaris.com',web.call_args[0][0])
+
+class Files(Base):
+    def load(self,name,text):
+        path=self.core.root.parent/name;path.write_text(text,encoding='utf-8')
+        return search_import.load(path,self.core.registry.list())
+    def test_formats(self):
+        r=self.load('a.csv','URL,Result,Name,Phone\nhttps://www.spokeo.com/x,likely you,Fictional Searcher,555-555-0100;555-555-0101\n,none,,\n')
+        lead=r['sites']['spokeo']['leads'][0]
+        self.assertEqual((lead['result'],lead['shown'],r['skipped']),('likely',{'legal_name':'Fictional Searcher','phones':['555-555-0100','555-555-0101']},1))
+        r=self.load('a.txt','https://www.spokeo.com/x\nhttps://www.spokeo.com/x\n\nnonsense\n')
+        self.assertEqual((r['sites']['spokeo']['result'],len(r['sites']['spokeo']['leads']),r['skipped']),('possible',1,1))
+        r=self.load('a.json',json.dumps([{'site':'spokeo.com','result':'blocked'},{'site':'www.radaris.com','result':'nothing found'}]))
+        self.assertEqual({k:v['result'] for k,v in r['sites'].items()},{'spokeo':'unchecked','radaris':'none'})
+
+    def test_untrusted_rows_and_files(self):
+        bad=[{'url':u} for u in ('http://www.spokeo.com/x','https://www.spokeo.com/','https://spokeo.com.evil.invalid/x','https://a@www.spokeo.com/x','https://www.spokeo.com:444/x','javascript:alert(1)','file:///c:/x','https://[bad')]
+        bad+=['text',7,None,{},{'site':'spokeo.com','result':'likely'},{'url':'https://www.spokeo.com/x','name':'a\x00b'},{'url':'https://www.spokeo.com/x','name':'n'*301}]
+        r=self.load('a.json',json.dumps(bad));self.assertEqual((r['sites'],r['skipped']),({},len(bad)))
+        r=self.load('a.json',json.dumps([{'url':'https://www.spokeo.com/x?id=1'}]));self.assertIsNone(r['sites']['spokeo']['leads'][0]['save_url'])
+        for name,text in (('a.exe','x'),('a.json','{}'),('a.json','nope'),('a.txt','x\n'*1001),('a.txt','x'*(1024*1024+1))):
+            with self.assertRaises(ValueError):self.load(name,text)
+
+    def test_links_use_only_profile_details(self):
+        p=self.v.get(self.pid);terms=search_import.terms(p)
+        self.assertEqual(terms['Name and city: Fictional Q Searcher, Sampletown PA'],'"Fictional Q Searcher" "Sampletown" PA')
+        self.assertIn('Phone: (555) 555-0100',terms);self.assertIn('Address: 10 Example Street, Sampletown, PA 19000',terms)
+        self.assertEqual(search_import.link(p,'Phone: (555) 555-0100','DuckDuckGo','spokeo.com'),
+            'https://duckduckgo.com/?q=site%3Aspokeo.com+%28%22555-555-0100%22+OR+%22%28555%29+555-0100%22%29')
+        with self.assertRaises(KeyError):search_import.link(p,'Name: Someone Else','Google')
 
 if __name__=='__main__':unittest.main()

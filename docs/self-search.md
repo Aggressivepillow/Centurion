@@ -1,53 +1,79 @@
 # Search for me
 
-**Search for me** checks which sites seem to have a page about you, so requests go only where there is something to
-remove. It is on Home, Exposure review and Jump to (Ctrl+K).
+**Search for me** collects pages that seem to be about you, so requests go only where there is something to remove. It is on
+Home, Exposure review and Jump to (Ctrl+K). The normal ways to use it are free and need no account.
 
-1. Paste your own Brave Search API key. It is used for this window only and is not saved.
-2. Agree to what is sent and click **Start search**. Each site takes about two to three seconds. **Stop** ends the run
-   after the current site, and **Start search** then continues with the sites not checked yet.
-3. Select a result, open the page and look at it. **Add as listing** opens [Add a listing](first-listing.md) with the address
-   filled in. You enter what the page shows and confirm that it is about you.
+1. **Open results file** loads findings made outside Centurion, for example by an assistant you asked to search. Or select a
+   site, choose what to search for and click **Search selected site** or **Search whole web**. That opens Google, Bing or
+   DuckDuckGo in your browser with the search filled in.
+2. Select a result, click **Open page** and look at it.
+3. **Tick as mine** each page that is about you, then **Save ticked**. You confirm once that you looked at all of them.
+   **Add a listing** opens [the usual window](first-listing.md) for pages where the file does not say what is shown.
 
-**Search without a key** opens the free [guided review](guided-review.md), which uses Google or Bing in your browser.
+Saving uses the same matching rules as Add a listing. A page with too few matching details is saved but held.
 
 ## Results
 
 | Result | Meaning |
 |---|---|
-| Likely you | The preview shows your name with your email or phone, or your name with your city and no other contact details |
-| Possible | A page turned up, but the preview does not show enough to tell |
-| Nothing found | Brave returned no page. The site may still list you |
-| Couldn't check | The search failed, was stopped or reached the monthly limit |
+| Likely you | The search or the file says the page matches you |
+| Possible | A page turned up, but there is not enough to tell |
+| Nothing found | The search showed no page. The site may still list you |
+| Couldn't check | The site or the search blocked the check |
+| Not checked | No result yet |
 
 A result is a lead, not proof. **Removal route** says whether Centurion has a request route for that site.
+
+## Results file
+
+A `.json`, `.csv` or `.txt` file, up to 1 MB and 1,000 rows. A `.txt` file has one page address per line. JSON is
+`{"results": [...]}` or a plain list, and CSV has a header row. The fields are the same:
+
+| Field | Content |
+|---|---|
+| `url` | Full `https://` address of the page. Required for likely and possible |
+| `site` | Domain, for a site without a page, such as `spokeo.com` |
+| `result` | `likely`, `possible`, `nothing found` or `blocked` |
+| `title` | Short page title, optional |
+| `name`, `phone`, `email`, `address`, `birth_date` | What the page shows, optional. Separate several with `;` or use a JSON list. A page needs `name` to be ticked |
+
+```json
+{"results": [
+  {"url": "https://www.spokeo.com/fictional", "result": "likely", "name": "Fictional Person", "phone": "555-555-0100"},
+  {"site": "radaris.com", "result": "nothing found"},
+  {"site": "nuwber.com", "result": "blocked"}
+]}
+```
+
+The file is untrusted. Rows with an unknown site, a home page or an unsafe address are skipped and counted. Its labels are
+hints, and nothing is saved without your tick and confirmation. Opening it contacts no site and works while external actions
+are paused. The file holds personal details: keep it on your PC, name it `centurion-results*` so Git ignores it, and delete it
+when you are done.
 
 ## Which sites
 
 People-search and professional directories with a removal route or current research, likeliest first. Marketing and risk
-companies publish no pages about people, so there is nothing to search. Use their opt-out requests instead.
+companies publish no pages about people, so there is nothing to search. Use their opt-out requests instead. A results file may
+name any site in the Broker directory.
 
-Court and arrest sites that cover one state are checked only for states in your profile's complete addresses. Without a complete
-address all of them are included, last. If the monthly limit is reached first, the rest show as Couldn't check.
+Court and arrest sites that cover one state are listed only for states in your profile's complete addresses. Without a complete
+address all of them are included, last.
 
-## Limits and privacy
+## Privacy
 
-- Broker sites are never contacted by the search. Only the documented Brave endpoint is used, one query per site, with no
-  retries and no further result pages.
-- Brave receives your name and the site address. Your city and state are added only if you tick that box. Email, phone, street
-  address and birth date are compared on this PC and never sent.
-- Results and previews stay in memory and are gone when the window closes, because Brave's terms restrict storing them.
-  Only a listing you add yourself is saved.
-- The limit of 100 searches per UTC month is shared with the other Brave searches. Inside one run the gap between searches is
-  2 seconds instead of 60. Brave documents 50 requests per second.
-- The local limit is not a billing limit. Set a spending limit in the Brave account.
-- Nothing runs on its own. Pause external actions blocks a search and stops a running one.
-- The run stops if Brave refuses the key or fails three times in a row.
+- Centurion does not contact broker sites from this window. You open pages yourself.
+- A ready-made search sends the chosen name, phone, email or address to the search engine and may stay in your browser history.
+  Centurion shows exactly what will be sent and asks once per search and engine. Searches are blocked while paused.
+- Results stay in memory and are gone when the window closes. Only pages you save are kept.
 
-Pricing, terms, search operators and the request reference were reviewed December 21, 2026: $5 per 1,000 searches with $5 of free
-credit each month.
-- https://api-dashboard.search.brave.com/documentation/pricing
-- https://api-dashboard.search.brave.com/terms-of-service
-- https://api-dashboard.search.brave.com/api-reference/web/search/post
+## Paid option (hidden, off by default)
 
-Tests use fictional people and fake answers. No live search has been made, so real result quality is unknown.
+**Paid option** shows an automatic pass through the owner's own Brave Search API key. The owner chose not to use it, so it is
+never needed. It sends the name and one site per query, plus city and state only if ticked. The key is not saved. It shares the
+limit of 100 searches per UTC month with the other Brave searches, waits 2 seconds between sites inside one run instead of 60,
+and stops when Brave refuses the key or fails three times in a row. That limit is not a billing limit.
+
+Brave's [pricing](https://api-dashboard.search.brave.com/documentation/pricing), [terms](https://api-dashboard.search.brave.com/terms-of-service)
+and [request reference](https://api-dashboard.search.brave.com/api-reference/web/search/post) were reviewed December 21, 2026.
+
+Tests use fictional people, made-up files and fake answers. No live search has been made from this window.

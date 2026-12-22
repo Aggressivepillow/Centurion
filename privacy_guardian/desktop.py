@@ -1033,7 +1033,7 @@ class App:
             messagebox.showinfo('Unverified reply candidates',detail or 'No matching recent headers. This does not prove that there are no replies.')
         except Exception:messagebox.showerror('Mailbox','Review failed. Check token, scope and provider settings. No case changes made.')
     def build_exposures(self):
-        ttk.Label(self.exposures,text='Search for me checks many sites at once for pages about you. Already found one? Click Add a listing and paste its address. The searches and watches below use the broker and self profile selected on the other pages.',wraplength=900).pack(anchor='w')
+        ttk.Label(self.exposures,text='Search for me gathers pages that may be about you and saves them together. Already found one? Click Add a listing and paste its address. The searches and watches below use the broker and self profile selected on the other pages.',wraplength=900).pack(anchor='w')
         bar=ttk.Frame(self.exposures);bar.pack(fill='x',pady=8)
         for name,fn in [('Search for me',self.search_for_me),('Search Google',lambda:self.search_exposure('google')),('Search Bing',lambda:self.search_exposure('bing')),('Add a listing',self.add_listing),('List / due',self.list_exposures),('All due reviews',self.show_review_queue),('Open listing',self.open_exposure),('History',self.exposure_history)]:
             ttk.Button(bar,text=name,command=fn).pack(side='left',padx=3)

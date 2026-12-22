@@ -1,6 +1,7 @@
 """Search for me: one owner-started pass over the sites that publish pages about people.
 
-Uses the optional Brave Search API once per site. Broker sites are never contacted, nothing is submitted, and
+Free ways: a results file made outside Centurion, or ready-made searches in the owner's browser (search_import). The
+optional Brave Search API pass asks once per site. Centurion never contacts broker sites here, nothing is submitted, and
 results stay in memory until the window closes. A result is a lead, not proof, and no result is not proof of absence.
 """
 import re
@@ -144,8 +145,8 @@ ENDINGS={'complete':'Finished.',
          'refused':'Brave refused the search. Check your key, your plan and your spending limit, then try again.',
          'unavailable':'Brave could not be reached several times in a row, so the search stopped. Try again later.',
          'changed':'External actions were paused or your profile changed, so the search stopped.'}
-HELP=('Centurion asks Brave Search about each site and compares the answers with your profile on this PC. The sites themselves are not '
-      'visited and nothing is submitted. "Nothing found" only means Brave showed no page. The site may still list you.')
+HELP=('Open a results file, or pick a site and open a ready-made search for it. Tick the pages that are yours and save them together. '
+      '"Nothing found" only means the search showed no page. The site may still list you.')
 
 def saved_urls(app,v,profile):
     if not (app.core.root/'exposures.vault').is_file():return set()
@@ -154,78 +155,120 @@ def saved_urls(app,v,profile):
 
 def dialog(app,transport=None):
     def show(v):
-        from .first_listing import dialog as add_dialog,own_profile
+        from . import search_import as files
+        from .first_listing import MATCH_RULE,dialog as add_dialog,own_profile
+        from .planning import PLANNING_ROUTES
         profile=own_profile(app,v,TITLE)
         if profile is None:return
-        if app.core.is_paused():
-            return app.show_info(TITLE,'External actions are paused, and a search sends your name to Brave. Use Resume external actions on Removal plan first.')
-        area=places(active_self(v,profile));lived={p[-2:] for p in area}
-        rows=sites(app.core.registry,states=lived);skipped=len(sites(app.core.registry))-len(rows);routes={b.id:r for b,r in rows};names={b.id:b.name for b,_ in rows}
-        status={i:None for i in names};leads={};state={'thread':None,'stop':Event(),'poll':None,'saved':saved_urls(app,v,profile)}
-        d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('980x640');d.minsize(860,560);d.transient(app.w)
+        person=active_self(v,profile);area=places(person)
+        rows=sites(app.core.registry,states={p[-2:] for p in area});known={b.id:b for b,_ in rows}
+        searchable=set(known);status={i:None for i in known};leads={};ticked=set();agreed_terms=set()
+        state={'stop':Event(),'poll':None,'saved':saved_urls(app,v,profile)}
+        try:terms=files.terms(person)
+        except ValueError:terms={}
+        d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('1040x680');d.minsize(900,580);d.transient(app.w)
         frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
         # Packed from the bottom first so the buttons stay visible when the display scale leaves less room.
         bar=ttk.Frame(frame);bar.pack(side='bottom',fill='x',pady=(8,0))
         ttk.Label(frame,text='Find sites that may list you',font=('Segoe UI',15,'bold')).pack(anchor='w')
-        ttk.Label(frame,text=HELP,wraplength=920).pack(anchor='w',pady=6)
-        top=ttk.Frame(frame);top.pack(fill='x',pady=2);actions=ttk.Frame(frame)
-        key=tk.StringVar(d);agreed=tk.BooleanVar(d);near=tk.BooleanVar(d);message=tk.StringVar(d);detail=tk.StringVar(d)
-        ttk.Label(top,text='Brave Search API key (not saved)').pack(side='left')
-        entry=ttk.Entry(top,textvariable=key,show='*',width=30);entry.pack(side='left',padx=8,fill='x',expand=True)
-        start=ttk.Button(actions,text='Start search');start.pack(side='left',padx=4)
-        halt=ttk.Button(actions,text='Stop',state='disabled',command=lambda:(state['stop'].set(),message.set('Stopping after the current site...')));halt.pack(side='left',padx=4)
-        free=ttk.Button(actions,text='Search without a key',command=lambda:(d.destroy(),app.guided_review_session()));free.pack(side='right')
-        consent=ttk.Checkbutton(frame,text='Send my name and each site to Brave. I set a spending limit there.',variable=agreed);consent.pack(anchor='w',pady=2)
-        nearby=ttk.Checkbutton(frame,text='Also send my city and state, which helps if my name is common',variable=near)
+        ttk.Label(frame,text=HELP,wraplength=980).pack(anchor='w',pady=6)
+        message=tk.StringVar(d);detail=tk.StringVar(d);key=tk.StringVar(d);agreed=tk.BooleanVar(d);near=tk.BooleanVar(d)
+        top=ttk.Frame(frame);top.pack(fill='x',pady=2)
+        opener=ttk.Button(top,text='Open results file');opener.pack(side='left',padx=(0,12))
+        term=tk.StringVar(d,value=next(iter(terms),''));engine=tk.StringVar(d,value='Google')
+        seek=ttk.Button(top,text='Search selected site');whole=ttk.Button(top,text='Search whole web')
+        whole.pack(side='right',padx=4);seek.pack(side='right',padx=4)
+        ttk.Combobox(top,textvariable=engine,values=tuple(files.ENGINES),state='readonly',width=11).pack(side='right',padx=4)
+        ttk.Combobox(top,textvariable=term,values=tuple(terms),state='readonly',width=20).pack(side='right',fill='x',expand=True,padx=4)
+        seek.lift();whole.lift()
+        # Optional Brave search: hidden until asked for, because it needs an account and can cost money.
+        extra=ttk.Frame(frame)
+        line=ttk.Frame(extra);line.pack(fill='x')
+        ttk.Label(line,text='Brave Search API key (not saved)').pack(side='left')
+        entry=ttk.Entry(line,textvariable=key,show='*',width=24);entry.pack(side='left',padx=8,fill='x',expand=True)
+        start=ttk.Button(line,text='Start search');start.pack(side='left',padx=4)
+        halt=ttk.Button(line,text='Stop',state='disabled',command=lambda:(state['stop'].set(),message.set('Stopping after the current site...')));halt.pack(side='left',padx=4)
+        consent=ttk.Checkbutton(extra,text='Send my name and each site to Brave. I set a spending limit there.',variable=agreed);consent.pack(anchor='w',pady=2)
+        nearby=ttk.Checkbutton(extra,text='Also send my city and state, which helps if my name is common',variable=near)
         if area:nearby.pack(anchor='w',pady=2)
-        actions.pack(fill='x',pady=2);actions.lift()  # keep Tab order top to bottom
-        ttk.Label(frame,textvariable=message,style='Warning.TLabel',wraplength=920).pack(anchor='w',pady=4)
-        tree=app.tree(frame,[('Result',150),('Site',180),('Page',350),('Removal route',160)])
-        ttk.Label(bar,textvariable=detail,wraplength=920).pack(anchor='w',pady=(0,6))
+        notice=ttk.Label(frame,textvariable=message,style='Warning.TLabel',wraplength=980);notice.pack(anchor='w',pady=4)
+        tree=app.tree(frame,[('Mine',60),('Result',165),('Site',180),('Page',340),('Removal route',165)])
+        ttk.Label(bar,textvariable=detail,wraplength=980).pack(anchor='w',pady=(0,6))
         view=ttk.Button(bar,text='Open page',state='disabled');view.pack(side='left',padx=4)
-        add=ttk.Button(bar,text='Add as listing',state='disabled');add.pack(side='left',padx=4)
+        mark=ttk.Button(bar,text='Tick as mine',state='disabled');mark.pack(side='left',padx=4)
+        save=ttk.Button(bar,text='Save ticked',state='disabled');save.pack(side='left',padx=4)
+        add=ttk.Button(bar,text='Add a listing');add.pack(side='left',padx=4)
         ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
+        more=ttk.Button(bar,text='Paid option');more.pack(side='right',padx=4)
         bar.lift()
-        def pending():return [i for i in status if status[i] in (None,'unchecked')]
+        def pending():return [i for i in status if i in searchable and (status[i] is None or status[i]['result']=='unchecked')]
         def is_saved(lead):return lead['save_url'] in state['saved']
+        def can_tick(lead):return bool(lead and lead['save_url'] and not is_saved(lead) and lead.get('shown',{}).get('legal_name'))
         def render():
             chosen=app.selected(tree);tree.delete(*tree.get_children());leads.clear();lines=[]
             for n,i in enumerate(status):
-                row=status[i] if isinstance(status[i],dict) else None
-                route='Yes' if routes[i] else 'Not yet'
-                if row and row['leads']:
-                    for k,lead in enumerate(row['leads']):
-                        leads[f'{i}/{k}']=lead
-                        lines.append((ORDER.index(lead['result']),n,f'{i}/{k}',('Already saved' if is_saved(lead) else LABELS[lead['result']],names[i],lead['title'] or lead['url'],route)))
-                elif status[i]:
-                    result=row['result'] if row else status[i]
-                    lines.append((ORDER.index(result),n,i,(LABELS[result],names[i],'—',route)))
+                row=status[i];route='Yes' if known[i].domain in PLANNING_ROUTES else 'Not yet'
+                for k,lead in enumerate(row['leads'] if row else ()):
+                    iid=f'{i}/{k}';leads[iid]=lead
+                    label='Already saved' if is_saved(lead) else LABELS[lead['result']]
+                    lines.append((ORDER.index(lead['result']),n,iid,('✓' if lead['url'] in ticked else '',label,known[i].name,lead['title'] or lead['url'],route)))
+                if not row or not row['leads']:
+                    result=row['result'] if row else None
+                    lines.append((ORDER.index(result) if result else len(ORDER),n,i,('',LABELS.get(result,'Not checked'),known[i].name,'—',route)))
             for _,_,iid,cells in sorted(lines):tree.insert('','end',iid=iid,values=cells)
             if chosen and tree.exists(chosen):tree.selection_set(chosen)
+            save.configure(state='normal' if ticked else 'disabled',text=f'Save ticked ({len(ticked)})' if ticked else 'Save ticked')
             select()
         def summary():
-            counts={k:0 for k in ORDER}
-            for s in status.values():
-                if s:counts[s['result'] if isinstance(s,dict) else s]+=1
-            return ', '.join(f'{LABELS[k]}: {counts[k]}' for k in ORDER)
+            counts={k:sum(bool(s) and s['result']==k for s in status.values()) for k in ORDER}
+            return ', '.join(f'{LABELS[k]}: {counts[k]}' for k in ORDER)+'.'
         def select(_event=None):
             lead=leads.get(app.selected(tree))
             view.configure(state='normal' if lead else 'disabled')
-            add.configure(state='normal' if lead and lead['save_url'] and not is_saved(lead) else 'disabled')
+            mark.configure(state='normal' if can_tick(lead) else 'disabled',text='Untick' if lead and lead['url'] in ticked else 'Tick as mine')
             if not lead:return detail.set('')
-            extra='' if lead['save_url'] else ' This address cannot be saved with Add a listing. Open the page, then use Custom URL removal on Exposure review.'
-            detail.set(lead['why']+'. '+lead['url']+extra)
+            text=lead['why']+'. '+lead['url']
+            if not lead['save_url']:text+=' This address cannot be saved here. Open the page, then use Custom URL removal on Exposure review.'
+            elif not is_saved(lead) and not can_tick(lead):text+=' Open the page, then use Add a listing to enter what it shows.'
+            detail.set(text)
+        def open_file():
+            from tkinter import filedialog
+            path=filedialog.askopenfilename(parent=d,title='Open results file',filetypes=[('Results files','*.json *.csv *.txt')])
+            if not path:return
+            try:result=files.load(path,app.core.registry.list())
+            except Exception:return message.set('That file could not be read. Use a results file ending in .json, .csv or .txt.')
+            for i,row in result['sites'].items():
+                known.setdefault(i,result['brokers'][i]);old=status.get(i)
+                if old and old['leads']:
+                    have={x['save_url'] or x['url'] for x in row['leads']}
+                    row['leads']+=[x for x in old['leads'] if (x['save_url'] or x['url']) not in have]
+                    row['leads'].sort(key=lambda x:ORDER.index(x['result']));row['result']=row['leads'][0]['result']
+                status[i]=row
+            render()
+            message.set(f"Opened results for {len(result['sites'])} sites. "+summary()+(f" {result['skipped']} rows were skipped because the site or address is not usable." if result['skipped'] else '')
+                        +' The file holds personal details, so delete it when you are done.')
+        def search_link(site):
+            if app.core.is_paused():return message.set('External actions are paused. Use Resume external actions on Removal plan first.')
+            chosen=app.selected(tree);broker=known[chosen.split('/')[0]] if site and chosen else None
+            if site and not broker:return message.set('Select a site in the list first.')
+            if not term.get():return message.set('Your profile has no name that can be searched.')
+            seen=(term.get(),engine.get())
+            if seen not in agreed_terms and not messagebox.askyesno(TITLE,f'Open a {engine.get()} search in your browser? It sends this to {engine.get()} and may stay in your browser history:\n\n{term.get()}',parent=d):return
+            agreed_terms.add(seen)
+            v.require_external_actions()
+            if active_self(v,profile)!=person:return message.set('Your profile changed. Close this window and open it again.')
+            import webbrowser
+            webbrowser.open(files.link(person,term.get(),engine.get(),broker.domain if broker else None))
         def busy(on):
             start.configure(state='disabled' if on else 'normal');halt.configure(state='normal' if on else 'disabled')
-            for w in (entry,consent,nearby,free):w.configure(state='disabled' if on else 'normal')
+            for w in (entry,consent,nearby,opener,add,more):w.configure(state='disabled' if on else 'normal')
         def begin():
             secret=key.get().strip()
-            if not secret:return message.set('Paste your Brave Search API key, or use Search without a key.')
+            if app.core.is_paused():return message.set('External actions are paused. Use Resume external actions on Removal plan first.')
+            if not secret:return message.set('Paste your Brave Search API key, or use the free ways above.')
             if not agreed.get():return message.set('Tick the first box to agree to what is sent.')
             todo=pending()
-            if not todo:
-                for i in status:status[i]=None
-                todo=pending()
+            if not todo:return message.set('Every site has a result. Close and reopen this window to start over.')
             events=SimpleQueue();state['stop']=Event();total=len(todo);done=[0]
             place=area[0] if area and near.get() else ''
             def work():
@@ -238,36 +281,60 @@ def dialog(app,transport=None):
                     try:event=events.get_nowait()
                     except Empty:break
                     if isinstance(event,str):ended=event;break
-                    status[event['broker_id']]=event if event['leads'] else event['result'];done[0]+=1;changed=True
+                    status[event['broker_id']]=event;done[0]+=1;changed=True
                 if changed:render()
                 if ended:
                     busy(False);return message.set(ENDINGS[ended]+' '+summary())
                 if changed:message.set(f'Checked {done[0]} of {total} sites. '+summary())
                 state['poll']=d.after(150,poll)
             busy(True);message.set(f'Checking {total} sites, about two to three seconds each...')
-            state['thread']=Thread(target=work,daemon=True);state['thread'].start();poll()
+            Thread(target=work,daemon=True).start();poll()
+        def paid():
+            if extra.winfo_manager():return extra.pack_forget()
+            extra.pack(fill='x',before=notice,pady=4);extra.lift(top);entry.focus_set()
+            try:left=SearchBudget(app.core.root).remaining()
+            except Exception:left=0
+            message.set(f'Optional. Checks {len(pending())} sites through your own Brave account, which can cost money. {left} of {MAX_MONTHLY} searches left this month.')
         def open_page():
             lead=leads.get(app.selected(tree))
-            if lead and messagebox.askyesno(TITLE,'Open this page in your normal browser? The site may record your visit.',parent=d):
+            if lead and messagebox.askyesno(TITLE,'Open this page in your normal browser? The site may record your visit.\n\n'+lead['url'],parent=d):
                 import webbrowser
                 webbrowser.open(lead['url'])
+        def toggle(_event=None):
+            lead=leads.get(app.selected(tree))
+            if can_tick(lead):ticked.symmetric_difference_update({lead['url']});render()
+        def save_ticked():
+            chosen=[(iid.split('/')[0],lead) for iid,lead in leads.items() if lead['url'] in ticked and can_tick(lead)]
+            if not chosen or not messagebox.askyesno(TITLE,f'Save {len(chosen)} page(s)?\n\nConfirm that you looked at each one and it is about you. Nothing is sent to any site.',parent=d):return
+            confirmed=held=failed=0
+            for i,lead in chosen:
+                try:
+                    saved=app.core.add_listing(v,profile,i,lead['save_url'],lead['shown'],confirmed=True)
+                    if app.core.exposure_ledger(v).get(saved)['confidence']=='high_confidence':confirmed+=1
+                    else:held+=1
+                    ticked.discard(lead['url'])
+                except Exception:failed+=1
+            state['saved']=saved_urls(app,v,profile);render();app.render_exposures(v);app.render_plan(v)
+            text=f'Saved. Confirmed matches: {confirmed}. Held until more details match: {held}.'
+            if failed:text+=f' Not saved: {failed}, because the name on the page does not match your profile or an alias.'
+            message.set(text+(' '+MATCH_RULE if held else '')+(' See Removal plan for the next step.' if confirmed else ''))
         def add_page():
             lead=leads.get(app.selected(tree))
-            if not lead or not lead['save_url']:return
-            child=add_dialog(app,lead['save_url'],v,profile)
+            child=add_dialog(app,lead['save_url'] if lead and lead['save_url'] and not is_saved(lead) else '',v,profile)
             def back(event):
                 if event.widget is not child or not d.winfo_exists():return
-                state['saved']=saved_urls(app,v,profile);render();d.grab_set()
+                state['saved']=saved_urls(app,v,profile)
+                ticked.difference_update({x['url'] for x in leads.values() if is_saved(x)});render();d.grab_set()
             child.bind('<Destroy>',back,add='+')
         def closed(event):
             if event.widget is not d:return
             state['stop'].set()
             if state['poll'] is not None:d.after_cancel(state['poll'])
-        start.configure(command=begin);view.configure(command=open_page);add.configure(command=add_page)
-        tree.bind('<<TreeviewSelect>>',select);d.bind('<Destroy>',closed,add='+');d.bind('<Escape>',lambda _:d.destroy())
-        try:left=SearchBudget(app.core.root).remaining()
-        except Exception:left=0
-        message.set(f'{len(rows)} sites to check.'+(f' {skipped} court and arrest sites for states not in your profile are skipped.' if skipped else '')+f' {left} of {MAX_MONTHLY} searches left this month.'
-                    +(' The likeliest sites are checked first.' if left<len(rows) else ''))
-        d.grab_set();entry.focus_set()
+        opener.configure(command=open_file);seek.configure(command=lambda:search_link(True));whole.configure(command=lambda:search_link(False))
+        start.configure(command=begin);more.configure(command=paid);view.configure(command=open_page);mark.configure(command=toggle)
+        save.configure(command=save_ticked);add.configure(command=add_page)
+        tree.bind('<<TreeviewSelect>>',select);tree.bind('<space>',toggle)
+        d.bind('<Destroy>',closed,add='+');d.bind('<Escape>',lambda _:d.destroy())
+        render();message.set(f'{len(rows)} sites publish pages about people. None are checked until you open a results file or search.')
+        d.grab_set();opener.focus_set()
     app.with_vault(show)
