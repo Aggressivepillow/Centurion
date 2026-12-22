@@ -43,6 +43,8 @@ class Rules(unittest.TestCase):
         for url,word in (('whitepages.com/x','https://'),('https://unknown.example.invalid/x','Broker directory'),('https://[bad','complete'),
                          ('https://www.whitepages.com/','home page'),('https://www.whitepages.com/x?id=1','?')):
             self.assertIn(word,problem(url,find(url)),url)
+        page='https://www.mylife.com/site/ob/init/ps-bgc.pubview'
+        self.assertIsNone(problem(page+'?epid=FICTIONAL1',find(page)));self.assertIn('epid=',problem(page,find(page)))
         good='https://www.whitepages.com/name/fictional';self.assertIsNone(problem(good,find(good)))
 
     def test_home_suggests_first_listing_until_one_exists(self):

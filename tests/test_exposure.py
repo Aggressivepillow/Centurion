@@ -63,6 +63,20 @@ class ExposureTests(unittest.TestCase):
         i=self.add()
         with self.assertRaises(ValueError):self.l.record(self.v,i,'explicit_absence')
 
+    def test_only_reviewed_listing_parameter_is_kept(self):
+        from types import SimpleNamespace as N
+        from privacy_guardian.verification_transport import resolve_target
+        b=N(domain='mylife.com',validate=lambda:None);page='https://www.mylife.com/site/ob/init/ps-bgc.pubview'
+        good=page+'?epid=FICTIONAL-123'
+        self.assertEqual(listing_url(good,b),good)
+        self.assertEqual(listing_url(page+'?utm_source=x&epid=FICTIONAL-123&email=a%40example.invalid',b),good)
+        for u in (page,page+'?id=1',page+'?epid=',page+'?epid=a&epid=b',page+'?epid=a%40b',page+'?epid='+'a'*129,good+'#x',
+                  'https://www.mylife.com/other?epid=FICTIONAL-123','https://www.mylife.com/site/ob/init/ps-bgc.pubview/x?epid=1'):
+            with self.assertRaises(ValueError,msg=u):listing_url(u,b)
+        with self.assertRaises(ValueError):listing_url('https://example.invalid/site/ob/init/ps-bgc.pubview?epid=1',self.b)
+        # The unattended checker requests only a path, so it must refuse rather than read the wrong page.
+        with self.assertRaises(ValueError):resolve_target(good,b,('www.mylife.com',),resolver=lambda *a:self.fail())
+
     def test_stale_observation_refused(self):
         i=self.add()
         later=self.now+timedelta(days=1)

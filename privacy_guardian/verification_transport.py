@@ -30,6 +30,7 @@ def resolve_target(url,broker,hosts,*,resolver=None):
         or parts.hostname not in hosts
         or not re.fullmatch(r'[a-z0-9-]+(?:\.[a-z0-9-]+)+',parts.hostname)
         or not any(c.isalpha() for c in parts.hostname)
+        or parts.query  # only the path is requested, so a query-based listing would be read as the wrong page
         or not parts.path.isascii()):
         raise ValueError('Unsupported listing destination')
     records=(resolver or socket.getaddrinfo)(parts.hostname,443,socket.AF_INET,socket.SOCK_STREAM,socket.IPPROTO_TCP)

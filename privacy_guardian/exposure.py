@@ -4,6 +4,7 @@ No unattended requests, scraping, or inferred removal from search failures.
 import hashlib
 import hmac
 import json
+import re
 import sqlite3
 import uuid
 from contextlib import contextmanager
@@ -24,16 +25,29 @@ def active_self(vault,profile_id):
     if profile.get('authorization')!='self':raise ValueError('Active self profile required')
     return profile
 
+# Sites whose listing page is identified by one reviewed query parameter: domain -> (exact path, parameter).
+LISTING_QUERY={'mylife.com':('/site/ob/init/ps-bgc.pubview','epid')}
+
+def _listing_query(p,broker):
+    """The single reviewed identifier for this exact page, or '' for every other address. Other parameters are dropped."""
+    path,name=LISTING_QUERY.get(broker.domain,(None,None))
+    if path is None or p.path!=path:return ''
+    values=[v for k,_,v in (part.partition('=') for part in p.query.split('&')) if k==name]
+    if len(values)!=1 or not re.fullmatch(r'[A-Za-z0-9._~-]{1,128}',values[0]):raise ValueError('Listing identifier missing or invalid')
+    return name+'='+values[0]
+
 def listing_url(value,broker):
     if not isinstance(value,str) or len(value)>2048 or any(ord(c)<33 or ord(c)==127 for c in value) or '\\' in value:
         raise ValueError('Invalid listing URL')
     p=urlsplit(value)
-    if p.scheme!='https' or not p.hostname or p.username or p.password or p.port not in (None,443) or p.query or p.fragment:
+    if p.scheme!='https' or not p.hostname or p.username or p.password or p.port not in (None,443) or p.fragment:
         raise ValueError('Use the HTTPS listing URL without query parameters or fragments')
     if p.hostname!=broker.domain and not p.hostname.endswith('.'+broker.domain):
         raise ValueError('Listing is outside selected broker domain')
     if not p.path or p.path=='/':raise ValueError('Use a specific listing, not a homepage')
-    return urlunsplit(('https',p.hostname,p.path,'',''))
+    query=_listing_query(p,broker)
+    if p.query and not query:raise ValueError('Use the HTTPS listing URL without query parameters or fragments')
+    return urlunsplit(('https',p.hostname,p.path,query,''))
 
 def search_url(vault,profile_id,broker,engine='google',*,approved_names=None,approved_addresses=None):
     vault.require_external_actions()

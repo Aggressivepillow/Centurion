@@ -12,7 +12,9 @@ hidden unless **Show what I type** is ticked.
 The matching rules are unchanged. A confirmed match needs the name plus two other details that match the profile, and at
 least one must be an email or phone number. Anything less, or a detail that differs from the profile, is saved but held
 for review. Add the same address again with more details to update it. A name that does not match is not saved.
-Addresses with a query or fragment, home pages and sites outside the Broker directory are refused with a reason.
+MyLife identifies a listing by a code after `?epid=` on one page, so that code is kept and everything else after the ? is
+dropped. The unattended page checker refuses such a listing, so check it yourself. Other addresses with a query or
+fragment, home pages and sites outside the Broker directory are refused with a reason.
 
 The window is local. It opens no site, sends nothing and does not lift a pause. Observed details are matched in memory and
 are not stored.

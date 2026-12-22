@@ -6,7 +6,7 @@ Observed details are matched in memory; the exposure ledger stores no raw detail
 import tkinter as tk
 from tkinter import ttk
 from urllib.parse import urlsplit
-from .exposure import listing_url
+from .exposure import listing_url,LISTING_QUERY
 from .local_storage import connect_local
 
 FIELDS=(('legal_name','Name shown'),('emails','Email shown'),('phones','Phone shown'),
@@ -61,6 +61,11 @@ def problem(url,broker):
     except ValueError:return 'That is not a complete web address.'
     if p.scheme!='https' or not p.hostname:return 'Paste the full address, starting with https://'
     if broker is None:return 'That site is not in the Broker directory. Check the address, or use Custom URL removal on Exposure review.'
+    reviewed=LISTING_QUERY.get(broker.domain,(None,None))
+    if p.path==reviewed[0] and not p.fragment:
+        try:listing_url(url,broker)
+        except ValueError:return 'Copy the full address of your listing again. It must include '+reviewed[1]+'= and its code.'
+        return None
     if p.query or p.fragment:return 'Use the address of your own listing page, without anything from a ? or # onwards. If the page only opens with that part, it cannot be saved here.'
     if p.path in ('','/'):return 'Use the address of your own listing, not the site’s home page.'
     try:listing_url(url,broker)
