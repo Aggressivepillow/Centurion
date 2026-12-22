@@ -2695,9 +2695,6 @@ class App:
         ttk.Button(extra,text='Edit usernames',command=self.edit_usernames).pack(side='left',padx=4)
         ttk.Button(extra,text='Letter law',command=self.letter_law).pack(side='left',padx=4)
         ttk.Button(extra,text='First-run setup',command=self.show_first_run).pack(side='left',padx=4)
-        ttk.Button(extra,text='Consent overview',command=self.show_consent_overview).pack(side='left',padx=4)
-        ttk.Button(extra,text='Adult consent / status',command=self.local_consent).pack(side='left',padx=4)
-        ttk.Button(extra,text='Adult subject cases',command=self.adult_subject_cases).pack(side='left',padx=4)
         ttk.Button(extra,text='Previous removal history',command=self.provider_history).pack(side='left',padx=4)
         self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)])
         ttk.Label(self.profiles,text='Use fictional data during the pilot. Preserve the wrapped key and encrypted backup separately.').pack(anchor='w',pady=8)
@@ -2761,133 +2758,6 @@ class App:
         ttk.Label(dialog,text='Only completed actions advance this session. You can close setup at any time. Your passphrase is never saved by the wizard.',wraplength=770).pack(anchor='w',padx=12,pady=8)
         ttk.Button(dialog,text='Close',command=dialog.destroy).pack(pady=8)
         dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)
-    def show_consent_overview(self):
-        def show(v):
-            from . import consent_overview as consent
-            dialog=tk.Toplevel(self.w);dialog.title('Friends and family — local consent');dialog.geometry('1160x570')
-            ttk.Label(dialog,text='Profile IDs only. Adult permissions are operator-recorded local attestations, not independently verified legal authority. History and case permissions are separate; no representative external action is enabled.',wraplength=1100).pack(anchor='w',padx=10,pady=8)
-            tree=self.tree(dialog,[('Profile ID',300),('Authorization',190),('History permission',155),('History expiry',120),('Case permission',185),('Case expiry',120)])
-            indexed={}
-            info=tk.StringVar()
-            ttk.Label(dialog,textvariable=info,wraplength=1100).pack(anchor='w',padx=10,pady=6)
-            def refresh():
-                indexed.clear();tree.delete(*tree.get_children());info.set('Consent status unavailable')
-                try:
-                    rows=consent.overview(v)
-                    for row in rows:
-                        i=row['id'];indexed[i]={k:val for k,val in row.items() if k!='id'}
-                        tree.insert('','end',iid=i,values=(i,row['authorization'],row['history'],row['history_expires'] or '—',row['cases'],row['cases_expires'] or '—'))
-                    info.set(f"{len(rows)} profiles. Expiring and incomplete adult permissions are shown first. Select an ID to manage it.")
-                except Exception:messagebox.showerror('Consent overview','Unable to load current consent.',parent=dialog)
-            def withdraw(scope):
-                i=self.chosen(tree,'a profile')
-                if i not in indexed:return
-                if not messagebox.askyesno('Withdraw local permission','Withdraw '+('both history and case permissions' if scope=='history_and_cases' else 'case permission only')+' for this selected adult? Stored encrypted records remain, but the withdrawn scopes cannot be read or updated until new consent is recorded. No provider records change.',parent=dialog):return
-                try:consent.withdraw(v,i,scope,expected=indexed[i],confirmed=True);refresh()
-                except Exception:messagebox.showerror('Consent overview','Withdrawal rejected; refresh and verify the selected profile.',parent=dialog)
-            def select_profile(open_dashboard=False):
-                i=self.chosen(tree,'a profile')
-                if not i:return
-                try:
-                    if consent.status(v,i)!=indexed[i]:raise ValueError('Changed')
-                    self.render_profiles(v)
-                    if not self.pt.exists(i):raise ValueError('Unavailable')
-                    self.pt.selection_set(i);self.pt.see(i)
-                    dialog.destroy()
-                    if open_dashboard:self.selected_profile_report()
-                except Exception:messagebox.showerror('Consent overview','Profile changed; refresh.',parent=dialog)
-            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
-            ttk.Button(bar,text='Selected person report',command=lambda:select_profile(True)).pack(side='left',padx=4)
-            ttk.Button(bar,text='Select in identity vault',command=select_profile).pack(side='left',padx=4)
-            ttk.Button(bar,text='Withdraw history + cases',command=lambda:withdraw('history_and_cases')).pack(side='left',padx=4)
-            ttk.Button(bar,text='Withdraw cases only',command=lambda:withdraw('cases_only')).pack(side='left',padx=4)
-            ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
-            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
-            dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)
-        self.with_vault(show)
-    def adult_subject_cases(self):
-        i=self.selected(self.pt)
-        if not i:return messagebox.showinfo('Adult cases','Identify and select the adult subject profile first.')
-        def show(v):
-            from . import representative_cases as cases
-            dialog=tk.Toplevel(self.w);dialog.title('Adult subject cases — local only');dialog.geometry('1180x640')
-            ttk.Label(dialog,text='Separate adult consent is required to keep subject-reported case records. The subject performs their own requests and reports the actual outcome. This screen cannot send searches, messages, forms or representative requests.',wraplength=990).pack(anchor='w',padx=10,pady=8)
-            status=tk.StringVar()
-            ttk.Label(dialog,textvariable=status).pack(anchor='w',padx=10)
-            tree=self.tree(dialog,[('Broker domain',220),('Reported state',260),('Updated',110),('Reported listing check',300),('Next review',120)])
-            domain=tk.StringVar();state=tk.StringVar(value='planned');check=tk.StringVar(value=cases.CHECK_OUTCOMES[-1])
-            displayed={}
-            def refresh():
-                displayed['profile']=v.get(i)
-                current=cases.status(v,i)
-                status.set('Case consent: '+('current until '+current['expires'] if current['current'] else 'not current')+' | history consent: '+words(current['history_consent'])+' | external actions disabled')
-                tree.delete(*tree.get_children())
-                if current['current']:
-                    for row in cases.cases(v,i):
-                        observed=row.get('listing_check',{})
-                        tree.insert('','end',iid=row['domain'],values=(row['domain'],row['state'],row['updated'],observed.get('outcome','Not reported'),cases.case_due(row).isoformat()))
-            def grant():
-                if not messagebox.askyesno('Separate case permission','Confirm the adult subject explicitly agrees to local tracking of their own reported privacy requests, distinct from historical reports. Permission lasts at most 90 days and never beyond current history consent. No external authorization is granted.',parent=dialog):return
-                try:cases.grant(v,i,adult_confirmed=True,subject_confirmed=True,scope_confirmed=True,expected=displayed['profile']);refresh()
-                except Exception:messagebox.showerror('Adult cases','Current adult local history consent is required first.',parent=dialog)
-            def withdraw():
-                if messagebox.askyesno('Withdraw case permission','Stop viewing and updating these case records? This does not withdraw history consent or delete stored records.',parent=dialog):
-                    try:cases.withdraw(v,i,confirmed=True,expected=displayed['profile']);refresh()
-                    except Exception:messagebox.showerror('Adult cases','Withdrawal rejected.',parent=dialog)
-            def clear():
-                if messagebox.askyesno('Clear local cases','Delete these case records from the active vault? Backups may retain them. No provider records change.',parent=dialog):
-                    try:cases.clear(v,i,confirmed=True);refresh()
-                    except Exception:messagebox.showerror('Adult cases','Clear rejected.',parent=dialog)
-            def select(event=None):
-                chosen=self.selected(tree)
-                if chosen:domain.set(chosen)
-            def record():
-                if not messagebox.askyesno('Record subject report','Confirm the selected adult subject authorized local tracking and personally reported this actual status, or agreed to the local plan. No verified deletion is inferred.',parent=dialog):return
-                try:cases.record(v,i,domain.get(),state.get(),attested=True,expected=displayed['profile']);refresh()
-                except Exception:
-                    tree.delete(*tree.get_children());status.set('Review unavailable; close and reopen after checking consent.')
-                    messagebox.showerror('Adult cases','Record rejected: check current consent, domain and valid status transition.',parent=dialog)
-            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=5)
-            ttk.Button(bar,text='Grant / renew case consent',command=grant).pack(side='left',padx=4)
-            ttk.Button(bar,text='Withdraw case consent',command=withdraw).pack(side='left',padx=4)
-            ttk.Button(bar,text='Clear local cases',command=clear).pack(side='left',padx=4)
-            def requirements():
-                from .agent_requirements import lookup
-                chosen=domain.get()
-                if not chosen:return messagebox.showinfo('Agent requirements','Select a broker domain first.',parent=dialog)
-                info=lookup(chosen)
-                messagebox.showinfo('Agent requirements — reference only',words(info['status'])+'\n\n'+info['requirements']+'\n\nSource: '+(info['source'] or 'Not yet reviewed')+'\n\nNo representative submission is enabled. Check applicable law and current provider policy.',parent=dialog)
-            ttk.Button(bar,text='Agent requirements',command=requirements).pack(side='left',padx=4)
-            bar2=ttk.Frame(dialog);bar2.pack(fill='x',pady=5)
-            ttk.Combobox(bar2,textvariable=domain,values=cases.eligible(),state='readonly',width=30).pack(side='left',padx=4)
-            Choice(bar2,state,cases.STATES,width=30).pack(side='left',padx=4)
-            ttk.Button(bar2,text='Record local status',command=record).pack(side='left',padx=4)
-            ttk.Button(bar2,text='Close',command=dialog.destroy).pack(side='right',padx=4)
-            def record_check():
-                if not messagebox.askyesno('Subject-reported listing check','Confirm the selected adult personally inspected their own listing and explicitly permits storing this reported outcome locally. This is not independent verification or permission to contact the broker.',parent=dialog):return
-                try:cases.record_check(v,i,domain.get(),check.get(),attested=True,subject_confirmed=True,expected=displayed['profile']);refresh()
-                except Exception:
-                    tree.delete(*tree.get_children());status.set('Review unavailable; close and reopen after checking consent.')
-                    messagebox.showerror('Adult cases','Check rejected: current consent and a completed case are required.',parent=dialog)
-            bar3=ttk.Frame(dialog);bar3.pack(fill='x',pady=5)
-            Choice(bar3,check,cases.CHECK_OUTCOMES,width=42).pack(side='left',padx=4)
-            ttk.Button(bar3,text='Record subject-reported listing check',command=record_check).pack(side='left',padx=4)
-            tree.bind('<<TreeviewSelect>>',select)
-            refresh();dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
-        self.with_vault(show)
-    def local_consent(self):
-        i=self.selected(self.pt)
-        if not i:return messagebox.showinfo('Consent','Identify and select the correct profile first.')
-        def run(v):
-            from . import provider_history as history
-            data=v.get(i);state=history.consent_state(data)
-            if data['authorization']!='explicit_subject_consent':
-                return messagebox.showinfo('Consent','Selected profile status: '+words(state)+'. Only adult representative profiles use this record.')
-            if not messagebox.askyesno('Adult local-only consent','Current status: '+words(state)+'.\n\nConfirm the adult subject has explicitly authorized you to store and review their prior removal history locally for 90 days. They can withdraw permission at any time. No external searches, disclosures, or requests are authorized. Do not proceed for a minor or without permission. Recording or renewing this attestation also ends any existing separate case permission. Obtain that permission again if needed. Record or renew?'):return
-            c=history.record_consent(v,i,adult_confirmed=True,subject_confirmed=True,local_only_confirmed=True,expected=data)
-            messagebox.showinfo('Consent','Local-only attestation expires '+c['expires']+'. External representative actions remain disabled.')
-        self.with_vault(run)
-
     def provider_history(self):
         i=self.selected(self.pt)
         if not i:return messagebox.showinfo('History','Identify and select the correct profile first.')
@@ -2918,8 +2788,8 @@ class App:
                     refresh()
                     messagebox.showinfo('History',str(result['added'])+' added; '+str(result['duplicates'])+' duplicates skipped. No verified removals added.',parent=dialog)
                 except Exception:
-                    tree.delete(*tree.get_children());status.set('Review unavailable; close and reopen after checking consent.')
-                    messagebox.showerror('History','Import rejected: check consent, header, dates, domains, statuses and row limits.',parent=dialog)
+                    tree.delete(*tree.get_children());status.set('Review unavailable; close and reopen this window.')
+                    messagebox.showerror('History','Import rejected: check header, dates, domains, statuses and row limits.',parent=dialog)
             def clear():
                 if not messagebox.askyesno('Delete local history','Delete this profile’s imported history from the active vault? Existing backups may retain it; this does not change provider records.',parent=dialog):return
                 try:history.clear_history(v,i,confirmed=True);refresh()
@@ -3147,9 +3017,7 @@ class App:
         self.with_vault(show)
 
     def add_profile(self):
-        answer=messagebox.askyesnocancel('Authorization','Is this your own profile? Choose No only for an adult who has explicitly consented.')
-        if answer is None:return
-        if not answer and not messagebox.askyesno('Consent','Confirm explicit permission from this adult subject.'):return
+        if not messagebox.askyesno('Your own profile','Centurion keeps profiles for your own information only. Is this profile about you?'):return
         from .outbound import EMAIL_HELP,valid_email
         attrs={}
         for name,label in (('legal_name','Legal name (required; hidden while typing)'),('emails','Email address (optional; hidden)'),('phones','Phone number (optional; hidden)'),('addresses','Home address (optional; hidden)')):
@@ -3160,7 +3028,7 @@ class App:
             if value is None:return
             if value.strip():attrs[name]=value.strip()
         if 'legal_name' not in attrs:return messagebox.showerror('Profile','Name required.')
-        def add(v):v.put(attrs,'self' if answer else 'explicit_subject_consent');self.render_profiles(v)
+        def add(v):v.put(attrs,'self');self.render_profiles(v)
         self.with_vault(add)
     def choose_search_names(self,v,profile_id,engine,parent):
         from .name_variants import suggestions

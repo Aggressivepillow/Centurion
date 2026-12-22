@@ -8,9 +8,7 @@ New selected-profile dashboard tab displays explicit local counts and denominato
 
 ## Selected person reports
 
-In Identity vault, open Consent overview and choose Selected person report, or select a profile
-and open Reports > Profile dashboard. The report stays local. Grant history permission and
-adult case permission separately only when the adult has consented. Withdrawal removes access.
+Select a profile in Identity vault and open Reports > Profile dashboard. The report stays local.
 The open report rechecks permissions every 30 seconds and clears the display on a change.
 
 90-day activity uses six 15-day UTC intervals. Counts are events and can include repeated observations.

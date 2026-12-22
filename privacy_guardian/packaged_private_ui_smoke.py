@@ -3,7 +3,7 @@ from datetime import datetime,timezone,date,timedelta
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from .desktop_core import DesktopCore
-from . import account_cleanup,prevention_checklist,consent_overview
+from . import account_cleanup,prevention_checklist
 from .provider_history import record_consent
 from .representative_cases import grant
 
@@ -95,7 +95,7 @@ def run(window,app_class):
             app.pt.selection_set(other)
             before_other=v.get(other)
             def cancel_edit(dialog):
-                t=table(dialog);require(len(values(t))==10,'all fields visible')
+                t=table(dialog);require(len(values(t))==11,'all fields visible')
                 require(t.item('legal_name:0','values')[2]=='********','name masked')
                 button(dialog,'Show selected').invoke()
                 require(t.item('legal_name:0','values')[2]=='Fictional Interface Other','explicit reveal')
@@ -171,19 +171,12 @@ def run(window,app_class):
                 require(values(t)==rows,'timeline stable refresh')
                 button(dialog,'Close').invoke()
             exercise(app.reports,'Exposure timeline','Personal exposure timeline',history)
-            def consent(dialog):
-                t=table(dialog);t.selection_set(adult)
-                before=len(errors)
-                renew()
-                answers.append(True);button(dialog,'Withdraw cases only').invoke()
-                require(len(errors)==before+1 and consent_overview.status(v,adult,today=today)['cases']=='current','stale consent rejected')
-                button(dialog,'Refresh').invoke();t.selection_set(adult)
-                answers.append(True);button(dialog,'Withdraw history + cases').invoke()
-                state=consent_overview.status(v,adult,today=today)
-                require(state['history']=='consent_required' and state['cases']=='parent_permission_required','withdrawal persisted')
-                button(dialog,'Close').invoke()
-            exercise(app.profiles,'Consent overview','Friends and family — local consent',consent)
-            require(len(errors)==2 and not external and core.is_paused(),'only expected errors; no browser visits')
+            labels={w.cget('text') for w in walk(app.profiles) if isinstance(w,desktop.ttk.Button)}
+            require(not labels&{'Consent overview','Adult consent / status','Adult subject cases'},'consent screens removed')
+            # An older profile for another adult still loads and can be withdrawn with Revoke.
+            app.pt.selection_set(adult);answers.append(True);button(app.profiles,'Revoke').invoke()
+            require(v.get(adult)['authorization']=='revoked','older adult profile revoked')
+            require(len(errors)==1 and not external and core.is_paused(),'only expected errors; no browser visits')
         finally:
             desktop.messagebox.showinfo,desktop.messagebox.showerror,desktop.messagebox.askyesno,desktop.simpledialog.askstring,app.ask_secret,webbrowser.open,window.report_callback_exception=original
     return True

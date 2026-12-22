@@ -10,6 +10,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 - 134 form procedures, 68 email procedures (27 of them can be approved for automatic sending) and letter wording for
   20 places are in the catalog. Count them from the code before quoting them, because they change often.
 - Light mode was removed on December 22, 2026. The app is dark only.
+- The adult consent screens were removed and Add profile is for the owner only. See [own profile only](own-profile-only.md).
 - PRs #68 and #69 added twelve manual broker forms (Release build-a0a516debab2). The owner installed that build on
   December 21 and could not find Batch review queue or a way to fill it, so [Add a listing](first-listing.md) and
   clearer empty screens followed.
