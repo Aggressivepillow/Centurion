@@ -73,13 +73,32 @@ PEOPLE_SEARCH_CHANNELS=(
     ('privacy@courtcasefinder.com', 'https://courtcasefinder.com/do-not-sell-share-my-personal-information', 'removal of my records from search results and opt out of sale and sharing'),
     ('privacy@searchquarry.com', 'https://www.searchquarry.com/privacy-choices/', 'deletion of my personal information and opt out of its sale and sharing'),
     ('privacy@pipl.com', 'https://pipl.com/privacy-center', 'deletion of my personal information and opt out of its sale and sharing'),
+    ('privacy@courtrecords.us', 'https://courtrecords.us/do-not-sell-share-my-personal-information/', 'removal of my records from search results on CourtRecords.us and its state court record sites, and opt out of sale and sharing'),
+    ('privacy@propertychecker.com', 'https://www.propertychecker.com/do-not-sell-share-my-personal-information', 'removal of my records from search results and opt out of sale and sharing'),
 )
+# Sites whose own opt-out page names the CourtRecords.us address, so one email covers them. Read December 21, 2026.
+COURT_RECORD_STATES='''
+    alabama alaska arizona arkansas california colorado connecticut delaware florida georgia hawaii idaho
+    illinois indiana iowa kansas kentucky louisiana maine maryland michigan minnesota mississippi missouri
+    montana nebraska nevada newhampshire newjersey newmexico newyork northcarolina northdakota ohio oklahoma
+    oregon pennsylvania southcarolina southdakota tennessee texas utah vermont virginia washington
+    westvirginia wisconsin wyoming'''.split()
 PEOPLE_SEARCH=set()
 for recipient,source,scope in PEOPLE_SEARCH_CHANNELS:
     domain=recipient.split('@')[1]
     pid='privacy-'+domain.replace('.','-')
     PEOPLE_SEARCH.add(pid)
     EMAILS[pid]=dict(recipient=recipient,source=source,reviewed='2026-12-21',scope=scope,target=domain,sender_domain=domain)
+
+# Marketing data companies whose own pages accept requests by email, read December 21, 2026. Supervised only.
+for recipient,source,scope in (
+    ('privacychoice@semcasting.com', 'https://www.semcasting.com/privacy_choice', 'opt out of the use and sale of my personal information'),
+    ('privacy@ventiveiq.com', 'https://ventiveiq.com/privacy-policy/', 'opt out of sale and sharing'),
+    ('privacy@anteriad.com', 'https://anteriad.com/privacy-policy', 'removal of my personal information from the marketing database'),
+    ('privacy@crunchbase.com', 'https://about.crunchbase.com/terms-of-service/texas-data-broker-privacy-policy', 'personal information deletion where applicable'),
+):
+    domain=recipient.split('@')[1]
+    EMAILS['privacy-'+domain.replace('.','-')]=dict(recipient=recipient,source=source,reviewed='2026-12-21',scope=scope,target=domain,sender_domain=domain)
 
 # Fixed, first-party forms. The owner must review and submit each one.
 ASSISTED={
@@ -139,7 +158,46 @@ MANUAL_FORMS = {
     'contactout-removal': ('ContactOut', 'https://contactout.com/optout', 'business profile removal'),
     'wiza-directory': ('Wiza', 'https://wiza.co/optout-directory', 'public directory removal'),
     'lead411-privacy': ('Lead411', 'https://www.lead411.com/your-privacy-choices/', 'personal information rights request'),
+    'fastpeoplesearch-optout': ('FastPeopleSearch', 'https://www.fastpeoplesearch.com/optout', 'people search record sale opt-out'),
+    'usphonebook-optout': ('USPhoneBook', 'https://www.usphonebook.com/removal', 'people search record opt-out'),
+    'gladiknow-optout': ('Glad I Know', 'https://gladiknow.com/opt-out', 'people search record removal'),
+    'peoplewin-optout': ('PeopleWin', 'https://peoplewin.com/optout', 'one listing per request, by profile URL'),
+    'allpeople-removal': ('AllPeople', 'https://allpeople.com/removal', 'professional directory record removal'),
+    'locatefamily-removal': ('LocateFamily', 'https://www.locatefamily.com/removal2.html', 'listing removal by page and line'),
+    'absolutepeoplesearch-optout': ('Absolute People Search', 'https://absolutepeoplesearch.com/public.php?funct=optout', 'personal information removal'),
+    'usrecords-request': ('USRecords.net', 'https://www.usrecords.net/request-portal', 'personal information deletion or sale opt-out'),
+    'uswarrants-request': ('USWarrants.org', 'https://www.uswarrants.org/request-portal-2/', 'personal information deletion or sale opt-out'),
+    'courtrec-optout': ('Court Rec', 'https://dashboard.courtrec.com/opt-out', 'removal by name, address and phone record'),
+    'publicrecordsinfo-optout': ('PublicRecords.info', 'https://dashboard.publicrecords.info/opt-out', 'removal by name, address and phone record'),
+    'publicrecordsus-optout': ('PublicRecords.us', 'https://dashboard.mypublicrecords.us/opt-out', 'removal by name, address and phone record'),
+    'propertyrec-optout': ('Property Rec', 'https://dashboard.propertyrec.com/opt-out', 'removal by name, address and phone record'),
+    'propertyrecord-optout': ('Property Record', 'https://dashboard.propertyrecord.com/opt-out', 'removal by name, address and phone record'),
+    'propertyrecs-optout': ('Property Recs', 'https://dashboard.mypropertyrecs.com/opt-out', 'removal by name, address and phone record'),
+    'truecaller-unlisting': ('Truecaller', 'https://www.truecaller.com/unlisting', 'phone number unlisting'),
+    'findem-privacy': ('Findem', 'https://www.findem.ai/privacy-rights', 'professional data deletion'),
+    'bookyourdata-optout': ('Bookyourdata', 'https://optout.bookyourdata.com', 'sale opt-out, deletion or both'),
+    'deepsync-optout': ('Deep Sync', 'https://privacy.deepsync.com/', 'marketing sale opt-out or deletion'),
+    'porchgroupmedia-optout': ('PGM Solutions (Porch Group Media)', 'https://optout.porchgroupmedia.com/', 'marketing database removal'),
+    'l2data-optout': ('L2 Data', 'https://l2-data.com/optout1-667457/', 'contact information removal, outside California'),
+    'movingleads-optout': ('MovingLeads', 'https://www.movingleads.com/opt-out-new', 'sale opt-out or personal information deletion'),
 }
+
+# State arrest-record sites of one publisher. Each page was read December 21, 2026 and offers "Delete my personal information".
+ARREST_PORTALS=(
+    ('request-portal', '''
+    alaska arkansas california colorado fl georgia hawaii illinois iowa kentucky louisiana michigan
+    minnesota missouri montana ms nh nm ny pennsylvania ri sc tennessee virginia washington wisconsin wv
+    wyoming'''),
+    ('the-privacy-request-portal', '''
+    kansas maine nebraska nevada texas utah'''),
+    ('privacy-request-portal', '''
+    alabama'''),
+    ('data-portal', '''
+    nj'''),
+)
+for path,names in ARREST_PORTALS:
+    for name in names.split():
+        MANUAL_FORMS[name+'arrests-request']=(name+'arrests.org','https://www.'+name+'arrests.org/'+path,'personal information deletion or sale opt-out')
 
 
 # The supervised planner can prepare a request. It does not authorize a probe,
@@ -154,8 +212,13 @@ def supervised_routes():
             routes[domain]=('email',pid)
     for pid,(_,url,_) in {**ASSISTED, **MANUAL_FORMS}.items():
         domain=urlsplit(url).hostname.removeprefix('www.')
-        domain={'privacy.leadiq.com':'leadiq.com','optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com','apps.melissa.com':'melissa.com'}.get(domain,domain)
+        domain={'dashboard.courtrec.com':'courtrec.com','dashboard.publicrecords.info':'publicrecords.info',
+                'dashboard.mypublicrecords.us':'publicrecords.us','dashboard.propertyrec.com':'propertyrec.com',
+                'dashboard.propertyrecord.com':'propertyrecord.com','dashboard.mypropertyrecs.com':'propertyrecs.com',
+                'optout.bookyourdata.com':'bookyourdata.com','privacy.deepsync.com':'deepsync.com',
+                'optout.porchgroupmedia.com':'porchgroupmedia.com','privacy.leadiq.com':'leadiq.com','optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com','apps.melissa.com':'melissa.com'}.get(domain,domain)
         # An email route the owner can pre-approve comes before the same site's manual form.
         if pid not in ('syncme-remove-info','zoominfo-assisted') and routes.get(domain,('',''))[1] not in PEOPLE_SEARCH:
             routes[domain]=('form',pid)
+    for state in COURT_RECORD_STATES:routes[state+'courtrecords.us']=('email','privacy-courtrecords-us')
     return routes
