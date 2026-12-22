@@ -152,6 +152,7 @@ class App:
         phonebar=ttk.Frame(self.privacy_services);phonebar.pack(fill='x',pady=5)
         ttk.Button(phonebar,text='Phone privacy / Do Not Call',command=self.phone_privacy).pack(side='left',padx=4)
         ttk.Button(phonebar,text='Account cleanup',command=self.account_cleanup).pack(side='left',padx=4)
+        ttk.Button(phonebar,text='Photo check',command=self.photo_check).pack(side='left',padx=4)
         ttk.Button(phonebar,text='Prevention checklist',command=self.prevention_checklist).pack(side='left',padx=4)
         self.st=self.tree(self.privacy_services,[('Service',180),('State',280),('Next review',240),('Due',80)])
     def prevention_checklist(self):
@@ -1612,6 +1613,9 @@ class App:
     def show_info(self,title,text):messagebox.showinfo(title,text,parent=self.w)
     def search_for_me(self):
         from .self_search import dialog
+        dialog(self)
+    def photo_check(self):
+        from .photo_details import dialog
         dialog(self)
     def records_check(self):
         from .records_check import dialog

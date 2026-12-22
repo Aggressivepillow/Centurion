@@ -27,6 +27,8 @@ something needs follow-up.
 - Pause external actions blocks opening pages. Recording an answer still works.
 - To add a state's direct court or voter page, use its official site only and add it to `STATE_LINKS` in `records_check.py`.
 
+[Photo check](photo-check.md) finds and removes hidden details in a photo before you share it.
+
 ## Tools left out
 
 Reviewed December 22, 2026 from the owner's list:

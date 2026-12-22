@@ -15,6 +15,7 @@ def picker(app):
     choices.update({"Review due tasks":app.show_review_queue,
                     "Batch review queue":app.batch_review_queue,"Add a listing":app.add_listing,
                     "Search for me":app.search_for_me,"Records and breaches":app.records_check,
+                    "Photo check":app.photo_check,
                     "Automatic email setup":app.automatic_email_setup,
                     "Automation dashboard":app.automation_dashboard,
                     "Profile dashboard":app.selected_profile_report,
