@@ -85,7 +85,7 @@ class Desk:
             label=data['registry']+' registry — phone ending '+data['number'][-4:]
             actions=STATES;visit=('phone_guide',)
         elif kind in ('adult_consent_review','adult_case_review'):
-            label='Local adult consent review — use Identity vault / Adult subject cases' if kind=='adult_consent_review' else 'Local adult case update — use Identity vault / Adult subject cases'
+            label="Older profile for another adult — revoke or delete it in Identity vault"
             # No queue-based renewal, status update or external visit.
         elif kind=='authorization_review':
             label='Authorization unavailable — no action'

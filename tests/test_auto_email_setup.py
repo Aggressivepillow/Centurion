@@ -235,7 +235,7 @@ class HandOverTests(Base):
         from privacy_guardian import desktop
         app=mock.Mock();app.with_vault.side_effect=lambda fn:fn(self.v)
         app.ask_secret.side_effect=['Fictional Setup Person','one@example.invalid two@example.invalid',' one@example.invalid ','','']
-        with mock.patch.object(desktop.messagebox,'askyesnocancel',return_value=True),mock.patch.object(desktop.messagebox,'showinfo') as info:desktop.App.add_profile(app)
+        with mock.patch.object(desktop.messagebox,'askyesno',return_value=True),mock.patch.object(desktop.messagebox,'showinfo') as info:desktop.App.add_profile(app)
         info.assert_called_once();i,=self.v.active_self_ids()
         self.assertEqual(self.v.get(i)['attributes']['emails'],'one@example.invalid')
 

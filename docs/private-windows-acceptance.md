@@ -195,7 +195,7 @@ Record only pass/fail/blocked, test date, application commit, and nonsensitive o
 | A03 | First run with fictional self profile | Encrypted vault, external activity paused | Not run locally |
 | A04 | Close, reopen, wrong passphrase | No unintended disclosure; correct passphrase unlocks | Not run locally |
 | A05 | Local discovery enrollment and fictional outcome | Correct scoped reminder/history, no web action | Not run locally |
-| A06 | Fictional adult consent and withdrawal | Scoped local permission only, withdrawal honored | Not run locally |
+| A06 | Add profile, answer No to the own-profile question | Nothing is added | Not run locally |
 | A06b | New private workbenches | Fictional custom URL, account and breach cases; dashboard counts and revocation enforced; no external action | Not run locally |
 | A07 | Encrypted backup inspection | Verified backup; restore inspection only, no overwrite | Not run locally |
 | A07b | Compare operational backup | Pause required; revoked consent and changed request states flagged; tamper rejected; no merge or activation | Not run locally |
@@ -250,7 +250,7 @@ Use a disposable Windows VM/account, patched OS, restricted file permissions and
 - [ ] Launch from clean extracted directory and confirm dark mode and every navigation page.
 - [ ] Use First-run setup to create encrypted vault and fictional self profile; confirm paused external actions.
 - [ ] Enroll a few curated discovery reminders, record fictional local outcomes; check history and dashboard counts.
-- [ ] Review consent overview using fictional adult records only, separately grant/withdraw local history and case permission; verify external actions remain blocked.
+- [ ] In Add profile, answer No to the question about your own profile and confirm nothing is added.
 - [ ] Create encrypted backup and inspect recovery in a new directory. Never overwrite live vault. Backup coverage is limited.
 - [ ] Register locked-review task from reviewed source against exact selected executable, manually invoke, confirm current timestamp and local aggregate counts.
 - [ ] Sign out/in and restart disposable VM/account, confirm task execution and status freshness; unregister after test.

@@ -88,11 +88,11 @@ Goal: one screen showing what ran, what waits on the owner, and what is due next
 7. [Coverage expansion](coverage-expansion.md). Added 481 research entries, 47 individually supervised email choices and 21 supervised form options.
 8. Owner review queue, confirmation handling and follow-up reminders. Merged in PR #28.
 9. Per-profile history graphs, progress and deadlines. Merged in PR #29.
-10. Family consent and individual case reports. Merged in PR #29.
+10. Family consent and individual case reports. Merged in PR #29. The consent screens were removed later, see [own profile only](own-profile-only.md).
 
 ## Longer-term ideas
 More reviewed email routes and form adapters from the research catalogs, per-jurisdiction letters for more places
-(`laws.py`), friends' profiles (each with recorded consent).
+(`laws.py`).
 
 ## December 21 extensions
 

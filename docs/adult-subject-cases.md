@@ -1,5 +1,7 @@
 # Adult subject-reported privacy cases
 
+> Removed from the desktop app on December 22, 2026. See [own profile only](own-profile-only.md). Kept as a record of the stored format.
+
 Identity vault / Adult subject cases supports a separate, optional permission to maintain case records for an adult representative profile. Current local history consent is a prerequisite; case permission expires after at most 90 days, never later than history consent. Renewal, independent withdrawal, and deletion are explicit. Existing history-only consent does not enable cases. Revocation and expiry block case access and changes; clear remains available. New cases are limited to currently documented domains and must start planned. The adult subject personally performs requests and reports outcomes. Store only domain, status and date inside the encrypted profile. No free-text notes, identity documents, legal authorization artifacts, automated searches, messaging, submission, or representative action. Subject-reported completion is not verified deletion. This is an operator attestation, not independent proof of consent or legal agency. Minors are outside this workflow. No background reminders, case history timeline or profile-report integration yet. Tests use synthetic profiles.
 
 ## Subject-reported post-completion checks

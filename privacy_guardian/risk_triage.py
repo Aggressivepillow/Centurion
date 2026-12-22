@@ -8,7 +8,7 @@ RULES=(
     ('repeated_possible_match','discovery_patterns',('repeated_potential_match',),'Medium',3,'Repeated possible matches','Inspect the specific listing and corroborate identity.'),
     ('due_possible_match','discovery_patterns',('due_potential_match',),'Medium',3,'Due potential-match reviews','Review the due watch and inspect actual evidence.'),
     ('repeated_access_limits','discovery_patterns',('repeated_access_limit',),'Medium',2,'Repeated discovery access limits','Try another approved search method; do not bypass access controls.'),
-    ('adult_case_reviews','adult_subject_cases',('due',),'Medium',2,'Due adult subject case reviews','Ask the adult subject for an update if permission is current; record locally.'),
+    ('adult_case_reviews','adult_subject_cases',('due',),'Medium',2,'Older profile for another adult','Profiles are for your own information. Revoke or delete this one in Identity vault.'),
     ('observed_recurrence','exposures',('observed_recurrence',),'High',5,'Reappeared listing','Inspect listing; review prior request and eligible follow-up.'),
     ('observed_present','exposures',('observed_present',),'High',4,'Observed listing present','Review evidence and official removal route.'),
     ('orphaned_request_review','request_link_health',('unavailable',),'High',4,'Linked request exposure unavailable','Reconcile the original request locally; do not resend or assign a new exposure automatically.'),

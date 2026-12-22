@@ -1,3 +1,5 @@
 # Private friends and family consent overview
 
+> Removed from the desktop app on December 22, 2026. See [own profile only](own-profile-only.md). Kept as a record of the stored format.
+
 At 6634782 application and both Windows builds passed. Identity vault / Consent overview displays opaque profile IDs, separate local history and adult subject-case permissions, expiration dates and priority ordering. Explicit scope withdrawal can remove case permission alone or both permissions atomically, retaining encrypted records and rejecting changed status snapshots. Renewal of expired or missing history permission clears any old case grant; new case consent must be recorded separately. Existing full-profile revocation stays irreversible in normal UI. No external representative authorization, authenticated identity/age proof, new legal authority, automatic renewal, or child workflow. Individual consent still depends on an adult's real permission; retained data and old backups are not secure-erased. Separate installations remain the preferred isolation model. New tests and UI await CI and local synthetic testing.

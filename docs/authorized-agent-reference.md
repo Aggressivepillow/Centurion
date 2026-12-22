@@ -1,5 +1,7 @@
 # Authorized-agent policy reference — 2026-12-14
 
+> Removed from the desktop app on December 22, 2026. See [own profile only](own-profile-only.md). Kept as a record of the stored format.
+
 Identity vault / Adult subject cases / Agent requirements shows public policy notes for an exact selected mapped domain. Eight mapped domains across five provider groups have reference entries. No other domain is presumed to accept agents. References expire after 90 days and are not proof of eligibility or authority. The app cannot transmit documents, contact providers, submit representative requests or treat local consent as legal authority. No changes to active_self or outbound guards.
 
 Sources:
