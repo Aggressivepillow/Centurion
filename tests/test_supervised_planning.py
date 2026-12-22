@@ -53,7 +53,7 @@ class Planning(unittest.TestCase):
             self.assertEqual(PLANNING_ROUTES[domain],('form',pid))
         self.assertEqual(reviewed_url('absolutepeoplesearch-optout',date(2026,12,21)),'https://absolutepeoplesearch.com/public.php?funct=optout')
         # Marketing additions were not approved for scheduled sending.
-        for pid in ('privacy-semcasting-com','privacy-ventiveiq-com','privacy-anteriad-com','privacy-leadpost-com','privacy-crunchbase-com'):
+        for pid in ('privacy-semcasting-com','privacy-ventiveiq-com','privacy-anteriad-com','privacy-crunchbase-com'):
             self.assertIn(pid,EMAILS);self.assertNotIn(pid,DESTINATIONS)
 
     def test_review_ready_and_separate_from_automation(self):

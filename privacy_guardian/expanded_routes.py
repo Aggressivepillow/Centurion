@@ -95,7 +95,6 @@ for recipient,source,scope in (
     ('privacychoice@semcasting.com', 'https://www.semcasting.com/privacy_choice', 'opt out of the use and sale of my personal information'),
     ('privacy@ventiveiq.com', 'https://ventiveiq.com/privacy-policy/', 'opt out of sale and sharing'),
     ('privacy@anteriad.com', 'https://anteriad.com/privacy-policy', 'removal of my personal information from the marketing database'),
-    ('privacy@leadpost.com', 'https://leadpost.com/privacy-policy/', 'personal information deletion where applicable'),
     ('privacy@crunchbase.com', 'https://about.crunchbase.com/terms-of-service/texas-data-broker-privacy-policy', 'personal information deletion where applicable'),
 ):
     domain=recipient.split('@')[1]
@@ -175,16 +174,12 @@ MANUAL_FORMS = {
     'propertyrecord-optout': ('Property Record', 'https://dashboard.propertyrecord.com/opt-out', 'removal by name, address and phone record'),
     'propertyrecs-optout': ('Property Recs', 'https://dashboard.mypropertyrecs.com/opt-out', 'removal by name, address and phone record'),
     'truecaller-unlisting': ('Truecaller', 'https://www.truecaller.com/unlisting', 'phone number unlisting'),
-    'lusha-removal': ('Lusha', 'https://www.lusha.com/privacy-center/request-removal/', 'professional profile removal'),
     'findem-privacy': ('Findem', 'https://www.findem.ai/privacy-rights', 'professional data deletion'),
     'bookyourdata-optout': ('Bookyourdata', 'https://optout.bookyourdata.com', 'sale opt-out, deletion or both'),
-    'dataaxle-privacy': ('Data Axle', 'https://www.data-axle.com/privacy-rights-request/', 'sale opt-out or personal information deletion'),
-    'epsilon-privacy': ('Epsilon', 'https://legal.epsilon.com/dsr', 'consumer privacy request'),
     'deepsync-optout': ('Deep Sync', 'https://privacy.deepsync.com/', 'marketing sale opt-out or deletion'),
     'porchgroupmedia-optout': ('PGM Solutions (Porch Group Media)', 'https://optout.porchgroupmedia.com/', 'marketing database removal'),
     'l2data-optout': ('L2 Data', 'https://l2-data.com/optout1-667457/', 'contact information removal, outside California'),
     'movingleads-optout': ('MovingLeads', 'https://www.movingleads.com/opt-out-new', 'sale opt-out or personal information deletion'),
-    'versium-optout': ('Versium', 'https://versium.com/ccpa-opt-out/', 'marketing data opt-out'),
 }
 
 # State arrest-record sites of one publisher. Each page was read December 21, 2026 and offers "Delete my personal information".
@@ -220,7 +215,7 @@ def supervised_routes():
         domain={'dashboard.courtrec.com':'courtrec.com','dashboard.publicrecords.info':'publicrecords.info',
                 'dashboard.mypublicrecords.us':'publicrecords.us','dashboard.propertyrec.com':'propertyrec.com',
                 'dashboard.propertyrecord.com':'propertyrecord.com','dashboard.mypropertyrecs.com':'propertyrecs.com',
-                'optout.bookyourdata.com':'bookyourdata.com','legal.epsilon.com':'epsilon.com','privacy.deepsync.com':'deepsync.com',
+                'optout.bookyourdata.com':'bookyourdata.com','privacy.deepsync.com':'deepsync.com',
                 'optout.porchgroupmedia.com':'porchgroupmedia.com','privacy.leadiq.com':'leadiq.com','optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com','apps.melissa.com':'melissa.com'}.get(domain,domain)
         # An email route the owner can pre-approve comes before the same site's manual form.
         if pid not in ('syncme-remove-info','zoominfo-assisted') and routes.get(domain,('',''))[1] not in PEOPLE_SEARCH:

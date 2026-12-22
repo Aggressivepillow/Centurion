@@ -1,6 +1,6 @@
 # Supervised planning
 
-Batch review covers 216 additional sites: 113 through 66 supervised email routes and 103 through official forms from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://www.clay.com/privacy), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The automated probe list and one-click forms remain unchanged.
+Batch review covers 216 additional sites: 113 through 65 supervised email routes and 103 through official forms from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://www.clay.com/privacy), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The automated probe list and one-click forms remain unchanged.
 
 ## Manual forms reviewed December 21, 2026
 
@@ -60,8 +60,8 @@ The owner asked for as many sources as possible. More than 300 sites without a r
 - Court Rec, PublicRecords.info, PublicRecords.us, Property Rec, Property Record and Property Recs share one design: search by name, address and phone, and remove each match. Remove all three kinds of record.
 - 36 state arrest sites such as alabamaarrests.org, plus USRecords.net and USWarrants.org, have a request form with a delete option and a human check. The form asks for your street address. Twelve sites of the same group showed no such form and were left out.
 - 48 state court-record sites such as alabamacourtrecords.us name the same address, privacy@courtrecords.us, so one email covers them. PropertyChecker is run by the same company and has its own address.
-- Professional and marketing data by form: Truecaller, Lusha, Findem, Bookyourdata, Data Axle, Epsilon, Deep Sync, PGM Solutions, L2 Data, MovingLeads and Versium. Rights and required fields differ. L2's form is for people outside California.
-- Marketing and business data by supervised email: Semcasting, VentiveIQ, Anteriad, LeadPost and Crunchbase. Crunchbase's page describes Texas rights.
+- Professional and marketing data by form: Truecaller, Findem, Bookyourdata, Deep Sync, PGM Solutions, L2 Data and MovingLeads. Rights and required fields differ. L2's form is for people outside California.
+- Marketing and business data by supervised email: Semcasting, VentiveIQ, Anteriad and Crunchbase. Crunchbase's page describes Texas rights.
 
 Not added: CallerSmart needs an account and a phone code. VoterRecords, VeriPages, PeopleByName and Lookify stopped at a human check or refused the page. ClustrMaps, PeekYou, Rehold and Dataveria no longer run as people-search sites, or could not be reached. FreePeopleDirectory sends people to Spokeo. 411.com and PeopleSearch.com are run by Whitepages. State arrestrecords.org and peoplerecords.org sites showed no request form or did not open.
 

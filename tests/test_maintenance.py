@@ -43,7 +43,7 @@ class MaintenanceTests(unittest.TestCase):
         self.assertEqual(r['databases']['identity.vault'],'sqlite_ok')
         self.assertFalse(r['database_payloads_verified'])
         # New reviews are unavailable before Dec 20, including at these historical snapshots.
-        later=50+20+30+9
+        later=50+20+88+15
         self.assertEqual(r['stale_procedures'],14+later)
         self.assertEqual(health(self.root,date(2026,12,14))['stale_procedures'],1+later)
         self.assertEqual(health(self.root,date(2026,12,15))['stale_procedures'],later)

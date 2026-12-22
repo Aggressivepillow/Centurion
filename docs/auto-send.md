@@ -26,7 +26,7 @@ Added December 16, 2026 at the owner's explicit request. I advised against it, a
 - Record-search sites added when the owner asked for as many sources as possible: CourtRecords.us and PropertyChecker, both run by InfoPay. The same address appears on the opt-out pages of 48 state sites such as alabamacourtrecords.us, so one CourtRecords.us email names all of them. Letters include city and state as above.
 - Business contact and marketing companies: Traackr, Apollo, ZoomInfo, Aidentified, Allant, Aviato, Circana, Clay, Cognism, Converge Marketing, Persistent ID, RealSource Data, SimioCloud, Site Impact, Snov.io and US Marketing Group.
 
-The other 42 companies in the email catalog stay one at a time. Their pages could not be read again, need a device ID, portal or fixed wording, or cover only one state, profession or account type.
+The other 41 companies in the email catalog stay one at a time. Their pages could not be read again, need a device ID, portal or fixed wording, or cover only one state, profession or account type.
 
 An email tells the company your name and email address even if it has no record of you. No reply, a refusal or a request to verify who you are is possible. If you already sent a company's web form, skip its email.
 
