@@ -55,6 +55,27 @@ def ran(root,*,now=None,vault=None):
         out.append({'job':job,'what':what,'on':on,'last_run':when.isoformat() if when else None,'result':result,'late':late})
     return out
 
+def key_alert(root,*,now=None,backend=None):
+    """A short warning when daily runs have stopped, or soon will, because the local review key ended. Else None."""
+    from .auto_send import APPROVALS,waiting as approved
+    from .controls import paused,present,migration_blocked,RECOVERY
+    from .service_credentials import status as key_status
+    now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    if paused(root) or present(root,RECOVERY) or migration_blocked(root):return None
+    on=False
+    for _,setting,_,_ in JOBS:
+        if not (Path(root)/setting).is_file():continue
+        # An empty approval list stays on disk after every email was sent or cleared.
+        if setting==APPROVALS and approved(root,now)==0:continue
+        on=True
+    if not on:return None
+    k=key_status(root,now=now,backend=backend)
+    if not k['enrolled']:return None
+    if not k['valid']:return 'Daily runs have stopped. Renew the local review key.'
+    left=_when(k['expires'])-now
+    if left>=KEY_WARNING:return None
+    return 'Daily runs stop '+('today' if left.days<1 else 'in '+str(left.days)+(' day' if left.days==1 else ' days'))+'. Renew the local review key.'
+
 def waiting(root,vault,core,*,now=None,backend=None,jobs=None):
     """What needs the owner, most important first. Each row: (what, why, where)."""
     from .controls import paused

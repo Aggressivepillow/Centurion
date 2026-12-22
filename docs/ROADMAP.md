@@ -130,5 +130,7 @@ Merged and published, awaiting owner test. Tested with fictional data only.
 |#80|Records and breaches checks|records-check.md|
 |#81|Offline photo check|photo-check.md|
 |#82|Username results in Account cleanup|account-cleanup.md|
+|#84|Indiana and Tennessee letters|jurisdiction-letters.md|
+|Next|Home warning before the daily runs' key ends|privacy-home.md|
 
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.

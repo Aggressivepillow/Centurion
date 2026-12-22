@@ -36,7 +36,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 
 - No reviewed broker confirmation-link route exists yet (Phase 2 leaves all confirmations to the owner); add one
   only from a broker's own documentation.
-- The local review key used by scheduled jobs expires every 30 days; Google OAuth clients in "Testing" expire refresh
+- The local review key used by scheduled jobs expires every 30 days, and Home warns in the last 7 days; Google OAuth clients in "Testing" expire refresh
   tokens after 7 days. Both need the owner to renew.
 
 ## How to pick up the work
