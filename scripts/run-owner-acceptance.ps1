@@ -145,15 +145,18 @@ try {
                 $fresh = $null
                 do {
                     Start-Sleep -Milliseconds 700
-                    $info = Get-ScheduledTaskInfo -TaskName $taskName -TaskPath '\'
                     if ((Get-ScheduledTask -TaskName $taskName -TaskPath '\').State -ne 'Running' -and (Test-Path -LiteralPath $statusPath)) {
                         $data = Get-Content -LiteralPath $statusPath -Raw | ConvertFrom-Json
                         $when = [DateTimeOffset]$data.checked_at
-                        if ($when -gt $previous) { $fresh = $data; $previous = $when; break }
+                        if ($when -gt $previous) {
+                            # Read the exit code only after the task has stopped. Read earlier, it can still say "running".
+                            $info = Get-ScheduledTaskInfo -TaskName $taskName -TaskPath '\'
+                            $fresh = $data; $previous = $when; break
+                        }
                     }
                 } while ((Get-Date) -lt $deadline)
                 if ($null -eq $fresh) { throw "Run $run produced no fresh snapshot" }
-                if ($info.LastTaskResult -ne 0 -or $fresh.format -cne 'PG-LOCKED-MONITOR-1' -or $fresh.status -cne 'ok' -or $fresh.total -ne 2 -or $fresh.external_actions_paused -ne $true -or $fresh.authorization_checked -ne $false) { throw "Run $run returned an unexpected result" }
+                if ($info.LastTaskResult -ne 0 -or $fresh.format -cne 'PG-LOCKED-MONITOR-1' -or $fresh.status -cne 'ok' -or $fresh.total -ne 2 -or $fresh.external_actions_paused -ne $true -or $fresh.authorization_checked -ne $false) { throw "Run $run returned an unexpected result (exit $($info.LastTaskResult), status $($fresh.status), total $($fresh.total))" }
             }
             $after = @(Get-FileHash -LiteralPath $ledgers -Algorithm SHA256 | ForEach-Object Hash)
             if (($before -join ',') -cne ($after -join ',') -or (Test-Path -LiteralPath (Join-Path $fixtureRoot 'identity.vault'))) { throw 'Review changed ledgers or created identity storage' }
