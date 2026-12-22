@@ -1,6 +1,6 @@
-"""Contrast checks for the desktop palettes, independent of the display server."""
+"""Contrast checks for the desktop palette, independent of the display server."""
 import unittest
-from privacy_guardian.desktop_theme import PALETTES
+from privacy_guardian.desktop_theme import PALETTE
 
 def luminance(color):
     rgb=[int(color[i:i+2],16)/255 for i in (1,3,5)]
@@ -18,13 +18,13 @@ class DesktopThemeTests(unittest.TestCase):
                ('disabled','bg'),('disabled','panel'),
                ('selected_text','selected'),('selected_text','selected_hover'),
                ('selected_text','pressed')]
-        for mode,p in PALETTES.items():
-            for foreground,background in pairs:
-                with self.subTest(mode=mode,foreground=foreground,background=background):
-                    self.assertGreaterEqual(contrast(p[foreground],p[background]),4.5)
+        p=PALETTE
+        for foreground,background in pairs:
+            with self.subTest(foreground=foreground,background=background):
+                self.assertGreaterEqual(contrast(p[foreground],p[background]),4.5)
 
     def test_dark_status_and_focus_tokens(self):
-        p=PALETTES['dark']
+        p=PALETTE
         for role in ('success','warning','danger'):
             for surface in ('bg','panel','raised'):
                 with self.subTest(role=role,surface=surface):

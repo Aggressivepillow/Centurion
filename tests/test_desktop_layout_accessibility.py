@@ -1,7 +1,7 @@
 """Automated layout and keyboard checks for the desktop pages (owner checks E10/Q02).
 
 Needs a Tk display (a Windows desktop, or Xvfb on Linux) and skips otherwise. For every
-navigation page at several display scalings and both themes it asserts that text controls
+navigation page at several display scalings it asserts that text controls
 are not clipped (allocated size at least their requested size) and that Tab traversal
 reaches every focusable control. Synthetic temporary vault only; no network.
 
@@ -67,41 +67,38 @@ class LayoutAccessibilityTests(unittest.TestCase):
     def each_page(self):
         original=self.window.tk.call('tk','scaling')
         try:
-            for mode in ('dark','light'):
-                if self.app.theme_mode!=mode:self.app.toggle_theme()
-                for geometry,scaling in (('1250x800',1.0),('1250x800',1.25),('1250x800',1.5),('1000x620',1.0),('1000x620',1.5)):
-                    self.window.geometry(geometry)
-                    # Windows reports 96 dpi as scaling 1.333 (72/96*... ) so these approximate 100/125/150%.
-                    self.window.tk.call('tk','scaling',scaling*1.3333)
-                    self.settle()
-                    for key in self.app.pages:
-                        self.app.navigate(key);self.settle()
-                        yield mode,geometry+'@'+str(scaling),key
+            for geometry,scaling in (('1250x800',1.0),('1250x800',1.25),('1250x800',1.5),('1000x620',1.0),('1000x620',1.5)):
+                self.window.geometry(geometry)
+                # Windows reports 96 dpi as scaling 1.333 (72/96*... ) so these approximate 100/125/150%.
+                self.window.tk.call('tk','scaling',scaling*1.3333)
+                self.settle()
+                for key in self.app.pages:
+                    self.app.navigate(key);self.settle()
+                    yield geometry+'@'+str(scaling),key
         finally:
             self.window.geometry('1250x800')
             self.window.tk.call('tk','scaling',original)
-            if self.app.theme_mode!='dark':self.app.toggle_theme()
             self.settle()
 
     def test_text_controls_are_not_clipped(self):
         problems=[]
-        for mode,scaling,key in self.each_page():
+        for scaling,key in self.each_page():
             page=self.app.pages[key][0]
             for widget in walk(page):
                 if isinstance(widget,TEXT_CONTROLS) and managed(widget) and widget.winfo_ismapped()==0 and widget.master.winfo_ismapped():
-                    problems.append('%s/%s/%s %s %r not shown (no space)'%(mode,scaling,key,widget.winfo_class(),text_of(widget)[:30]))
+                    problems.append('%s/%s %s %r not shown (no space)'%(scaling,key,widget.winfo_class(),text_of(widget)[:30]))
                     continue
                 if not isinstance(widget,TEXT_CONTROLS) or not viewable(widget) or not text_of(widget).strip() and not isinstance(widget,(ttk.Entry,ttk.Combobox)):
                     continue
                 short_w=widget.winfo_reqwidth()-widget.winfo_width()
                 short_h=widget.winfo_reqheight()-widget.winfo_height()
                 if short_w>SLACK or short_h>SLACK:
-                    problems.append('%s/%s/%s %s %r short by %dx%d px'%(mode,scaling,key,widget.winfo_class(),text_of(widget)[:30],max(short_w,0),max(short_h,0)))
+                    problems.append('%s/%s %s %r short by %dx%d px'%(scaling,key,widget.winfo_class(),text_of(widget)[:30],max(short_w,0),max(short_h,0)))
         self.assertEqual(problems,[],'Clipped controls:\n'+'\n'.join(problems[:40]))
 
     def test_tab_traversal_reaches_every_focusable_control(self):
         problems=[]
-        for mode,scaling,key in self.each_page():
+        for scaling,key in self.each_page():
             if not scaling.endswith('@1.0'):continue
             page=self.app.pages[key][0]
             targets=[w for w in walk(page) if isinstance(w,FOCUSABLE) and viewable(w) and not disabled(w) and str(w.cget('takefocus')) not in ('0',)]
@@ -114,7 +111,7 @@ class LayoutAccessibilityTests(unittest.TestCase):
                 reached.add(str(nxt))
                 current=nxt
             missing=[str(w) for w in targets if str(w) not in reached]
-            if missing:problems.append('%s/%s: %d of %d focusable controls unreachable, e.g. %s'%(mode,key,len(missing),len(targets),missing[0]))
+            if missing:problems.append('%s: %d of %d focusable controls unreachable, e.g. %s'%(key,len(missing),len(targets),missing[0]))
         self.assertEqual(problems,[],'\n'.join(problems[:40]))
 
     def test_every_page_has_a_focusable_control_or_is_informational(self):

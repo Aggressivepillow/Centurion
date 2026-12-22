@@ -185,7 +185,7 @@ try {
         source_commit = $ExpectedCommit
         synthetic_only = $true
         checks = $results
-        manual_remaining = $(if ($uiPassed) { @('Look at the app once in dark and light mode (appearance cannot be automated)', 'A09 hourly/logon/reboot task timing', 'A10 installer lifecycle') } else { @('Q01-Q10 visual and interactive checks', 'E01-E11 profile editor checks', 'L01-L04 research leads and letter law checks', 'A09 hourly/logon/reboot task timing', 'A10 installer lifecycle') })
+        manual_remaining = $(if ($uiPassed) { @('Look at the app once (appearance cannot be automated)', 'A09 hourly/logon/reboot task timing', 'A10 installer lifecycle') } else { @('Q01-Q10 visual and interactive checks', 'E01-E11 profile editor checks', 'L01-L04 research leads and letter law checks', 'A09 hourly/logon/reboot task timing', 'A10 installer lifecycle') })
     } | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath $resultsPath -Encoding UTF8
     Write-Host "Results written to $resultsPath"
     if (-not $KeepFiles -and (Test-Path -LiteralPath $session)) { Remove-Item -LiteralPath $session -Recurse -Force }

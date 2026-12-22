@@ -19,7 +19,7 @@ from tempfile import TemporaryDirectory
 
 CHECKS=(
     ('Q01','Launch: window opens, dark theme, readable contrast, no errors'),
-    ('Q02','Navigation: every page opens in both themes, no clipped controls, Tab reaches every control'),
+    ('Q02','Navigation: every page opens, no clipped controls, Tab reaches every control'),
     ('Q03','First-run vault: fictional profile stored, external actions paused'),
     ('Q04','Reopen: wrong passphrase rejected, correct one unlocks'),
     ('Q05','Directory: broker research and manual route information available offline'),
@@ -33,7 +33,7 @@ CHECKS=(
     ('E07','Save: changes saved and external actions paused'),
     ('E08','Reopen: edited values present after restart; wrong passphrase refused'),
     ('E09','Isolation: the second profile is unchanged'),
-    ('E10','Keyboard and layout: editor controls reachable by Tab, not clipped, both themes'),
+    ('E10','Keyboard and layout: editor controls reachable by Tab, not clipped'),
     ('E11','Backup after edit: encrypted backup verifies; inspection copy shows edited values'),
     ('Q07','Profile editor: all E checks pass'),
     ('Q08','Backup: encrypted backup, inspection-only recovery, existing folder not overwritten'),
@@ -42,7 +42,7 @@ CHECKS=(
     ('L02','Letter law: Texas shows TDPSA, 45 days and the Attorney General page; save is local'),
     ('L03','Letter law: Texas persists on reopen; switching to Generic letter saves'),
     ('L04','Letter preview with Texas cites 541.051 and contains only name and selected email'),
-    ('Q10','Exit: app closes cleanly, reopens with the same explicit test root and remembers the theme'),
+    ('Q10','Exit: app closes cleanly, reopens with the same explicit test root'),
 )
 FORMAT='PG-OWNER-UI-CHECKS-1'
 EDITOR='View / Edit Profile — local only'
@@ -147,7 +147,7 @@ def run(results_path=None):
     from . import __version__,desktop
     from .desktop import App
     from .desktop_core import DesktopCore
-    from .desktop_theme import PALETTES
+    from .desktop_theme import PALETTE
     from . import ui_audit,laws
     from .backup_set import verify_backup,recover_inspection
     results={cid:{'id':cid,'title':title,'status':'blocked','note':'Not reached'} for cid,title in CHECKS}
@@ -175,30 +175,27 @@ def run(results_path=None):
             def q01():
                 require(window.winfo_viewable(),'main window not shown')
                 require(window.title().startswith('Centurion '+__version__),'unexpected window title')
-                require(app.theme_mode=='dark' and app.active_page=='profiles','did not open in dark mode on Identity vault')
-                low=ui_audit.low_contrast(PALETTES['dark'])+ui_audit.low_contrast(PALETTES['light'])
+                require(window.cget('background')==PALETTE['bg'] and app.active_page=='profiles','did not open in dark mode on Identity vault')
+                low=ui_audit.low_contrast(PALETTE)
                 require(not low,'low contrast: '+'; '.join(low[:3]))
                 drv.clean('Q01')
-                return 'Window shown in dark mode; all text colour pairs at least 4.5:1 in both themes'
+                return 'Window shown in dark mode; all text colour pairs at least 4.5:1'
             check('Q01',q01)
 
             def q02():
                 problems=[]
-                for mode in ('dark','light'):
-                    if app.theme_mode!=mode:app.toggle_theme()
-                    for geometry in ('1250x800','1000x620'):
-                        window.geometry(geometry);settle()
-                        for key in app.pages:
-                            app.navigate(key);settle()
-                            page=app.pages[key][0]
-                            problems+=['%s %s %s: clipped %s'%(mode,geometry,key,p) for p in ui_audit.clipped(page)]
-                            if geometry=='1250x800':
-                                problems+=['%s %s: Tab misses %s'%(mode,key,p) for p in ui_audit.unreachable(page,settle)]
-                if app.theme_mode!='dark':app.toggle_theme()
+                for geometry in ('1250x800','1000x620'):
+                    window.geometry(geometry);settle()
+                    for key in app.pages:
+                        app.navigate(key);settle()
+                        page=app.pages[key][0]
+                        problems+=['%s %s: clipped %s'%(geometry,key,p) for p in ui_audit.clipped(page)]
+                        if geometry=='1250x800':
+                            problems+=['%s: Tab misses %s'%(key,p) for p in ui_audit.unreachable(page,settle)]
                 window.geometry('1250x800');app.navigate('profiles');settle()
                 require(not problems,'; '.join(problems[:3])+(' (+%d more)'%(len(problems)-3) if len(problems)>3 else ''))
                 drv.clean('Q02')
-                return '%d pages x 2 themes x 2 window sizes: nothing clipped, Tab reaches every control'%len(app.pages)
+                return '%d pages x 2 window sizes: nothing clipped, Tab reaches every control'%len(app.pages)
             check('Q02',q02)
 
             def q03():
@@ -351,15 +348,10 @@ def run(results_path=None):
                 before=vault().get(state['test']);paused=core.is_paused()
                 drv.yes+=[False];drv.button(dialog,'Save changes').invoke()
                 notes['E06']=('pass','Answering No left the stored profile unchanged') if vault().get(state['test'])==before and core.is_paused()==paused else ('fail','declined save changed data or pause state')
-                # E10: editor layout and keyboard in both themes.
-                problems=[]
-                for mode in ('dark','light'):
-                    if app.theme_mode!=mode:app.toggle_theme()
-                    dialog.update_idletasks();dialog.update()
-                    problems+=[mode+': clipped '+p for p in ui_audit.clipped(dialog)]
-                    problems+=[mode+': Tab misses '+p for p in ui_audit.unreachable(dialog,dialog.update)]
-                if app.theme_mode!='dark':app.toggle_theme()
-                notes['E10']=('fail','; '.join(problems[:3])) if problems else ('pass','Editor: nothing clipped and Tab reaches every control in both themes')
+                # E10: editor layout and keyboard.
+                dialog.update_idletasks();dialog.update()
+                problems=['clipped '+p for p in ui_audit.clipped(dialog)]+['Tab misses '+p for p in ui_audit.unreachable(dialog,dialog.update)]
+                notes['E10']=('fail','; '.join(problems[:3])) if problems else ('pass','Editor: nothing clipped and Tab reaches every control')
                 # E07: confirmed save pauses external actions.
                 core.set_paused(False,confirmed=True)
                 drv.yes+=[True];drv.button(dialog,'Save changes').invoke()
@@ -507,15 +499,11 @@ def run(results_path=None):
                 """Q10 and E08: close the app cleanly, then reopen the same explicit test root."""
                 nonlocal window,app
                 drv.close_toplevels()
-                if app.theme_mode!='light':app.toggle_theme()
                 drv.restore()
                 window.destroy()
                 window=tk.Tk();drv.w=window
                 drv.__init__(desktop,window,App(window,DesktopCore(root)))
                 app=drv.app;settle()
-                require(app.theme_mode=='light','light mode was not remembered after reopening')
-                app.toggle_theme();settle()
-                require(app.theme_mode=='dark','could not switch back to dark mode')
                 drv.secrets+=[WRONG];drv.button(app.profiles,'List IDs').invoke()
                 require(len(drv.errors)==1 and not app.pt.get_children(),'wrong passphrase not refused after reopen')
                 drv.secrets+=[SECRET];drv.button(app.profiles,'List IDs').invoke()
@@ -523,7 +511,7 @@ def run(results_path=None):
                 drv.errors.clear();drv.clean('reopen')
             def q10():
                 reopen()
-                return 'Closed without errors; reopened with the same test root; light mode remembered; profiles listed'
+                return 'Closed without errors; reopened with the same test root; profiles listed'
             check('Q10',q10,('Q03',))
 
             def e08():
@@ -553,7 +541,7 @@ def run(results_path=None):
              'passed':sum(r['status']=='pass' for r in ordered),'failed':sum(r['status']=='fail' for r in ordered),
              'blocked':sum(r['status']=='blocked' for r in ordered),
              'network_attempts':network,'browser_opens':browser,
-             'still_manual':'Look at the app once in each theme; these checks cannot judge appearance.',
+             'still_manual':'Look at the app once; these checks cannot judge appearance.',
              'checks':ordered}
     if results_path is not None:
         path=Path(results_path)
