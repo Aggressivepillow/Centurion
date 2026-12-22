@@ -24,13 +24,14 @@ class LawCatalogueTests(unittest.TestCase):
         expected={'california':'1798.105','colorado':'6-1-1306(1)(d)','connecticut':'42-518(a)(3)','oregon':'646A.574(1)(c)',
                   'texas':'541.051(b)(3)','virginia':'59.1-577(A)(3)','eu':'Article 17(1)','uk':'Article 17(1)','canada':'4.5.3',
                   'delaware':'12D-104(a)(3)','kentucky':'367.3615(2)(c)','maryland':'14-4705(b)(4)','minnesota':'325M.14, subd. 1(d)','montana':'30-14-2808(1)(c)',
-                  'nebraska':'87-1107(2)(c)','new_hampshire':'507-H:4, I(c)','new_jersey':'56:8-166.10(a)(3)','rhode_island':'6-48.1-5(e)(2)'}
+                  'nebraska':'87-1107(2)(c)','new_hampshire':'507-H:4, I(c)','new_jersey':'56:8-166.10(a)(3)','rhode_island':'6-48.1-5(e)(2)',
+                  'indiana':'24-15-3-1(b)(3)','tennessee':'2023 Tenn. Pub. Acts ch. 408'}
         for key,cite in expected.items():self.assertIn(cite,laws.JURISDICTIONS[key]['paragraph'])
         self.assertEqual(set(expected)|{'us_other'},set(laws.JURISDICTIONS))
     def test_state_letters_keep_one_readable_shape(self):
-        for key in ('delaware','kentucky','maryland','minnesota','montana','nebraska','new_hampshire','new_jersey','rhode_island'):
+        for key in ('delaware','kentucky','maryland','minnesota','montana','nebraska','new_hampshire','new_jersey','rhode_island','indiana','tennessee'):
             entry=laws.JURISDICTIONS[key];text=entry['paragraph']
-            self.assertTrue(text.startswith('I am a '+entry['label']+' resident'));self.assertIn('delete personal data',text);self.assertIn('I opt out',text)
+            self.assertTrue(text.startswith(('I am a ' if key!='indiana' else 'I am an ')+entry['label']+' resident'));self.assertIn('delete personal data',text);self.assertIn('I opt out',text)
             self.assertTrue(text.endswith(laws.US_TAIL));self.assertNotIn('https://',text)
 
 class JurisdictionLetterTests(unittest.TestCase):

@@ -112,3 +112,23 @@ Phases 26–37 merged in PRs #55–66 and shipped in build da76ef6b5098, awaitin
 |35|Searchable navigation and Back|
 |36|Registry startup and indexed lookups|
 |37|Credential, approval and failure-path audit|
+
+## December 21 and 22 additions
+
+Merged and published, awaiting owner test. Tested with fictional data only.
+
+| PR | Scope | Document |
+|---|---|---|
+|#68, #69|Twelve more manual broker forms|coverage-expansion.md|
+|#70–#73|Add a listing, clearer empty screens, nine state letters and ten manual people-search routes|first-listing.md, jurisdiction-letters.md|
+|#74|22 more companies for automatic emails|auto-send.md|
+|#75|MyLife listing addresses|first-listing.md|
+|#76|Automatic email setup screen|auto-email-setup.md|
+|#77|Opt-out routes for 112 more sites|coverage-expansion.md|
+|#78|Search for me from free results files|self-search.md|
+|#79|Light mode removed|direct-discovery-and-theme.md|
+|#80|Records and breaches checks|records-check.md|
+|#81|Offline photo check|photo-check.md|
+|#82|Username results in Account cleanup|account-cleanup.md|
+
+No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.

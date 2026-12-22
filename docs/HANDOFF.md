@@ -4,9 +4,12 @@ This repository is set up so that Claude, ChatGPT (Codex), Grok or another assis
 GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md](ROADMAP.md).
 
 ## Current state (update this section when it changes)
-- Reviewed December 21, 2026 against main at da76ef6b5098. Phases 26–37 merged in PRs #55–66. See ROADMAP.md and
-  authorization-audit.md. CI, desktop and browser builds passed on that commit and it is published as Release
-  build-da76ef6b5098, tested with fictional data only.
+- Reviewed December 22, 2026 against main at d5a185e33856, published as Release build-d5a185e33856 and tested with
+  fictional data only. Phases 26–37 merged in PRs #55–66 and the later work in PRs #68–82. See ROADMAP.md and
+  authorization-audit.md.
+- 134 form procedures, 68 email procedures (27 of them can be approved for automatic sending) and letter wording for
+  20 places are in the catalog. Count them from the code before quoting them, because they change often.
+- Light mode was removed on December 22, 2026. The app is dark only.
 - PRs #68 and #69 added twelve manual broker forms (Release build-a0a516debab2). The owner installed that build on
   December 21 and could not find Batch review queue or a way to fill it, so [Add a listing](first-listing.md) and
   clearer empty screens followed.
@@ -18,8 +21,8 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 - [Account cleanup](account-cleanup.md) imports username results from Sherlock, Maigret, SpiderFoot and WhatsMyName files.
 - [Automatic email setup](auto-email-setup.md) puts the profile, pause, Gmail, review key, approval and daily run steps
   on one screen, opened from Home. Tested with fictional data only; no real Google sign-in or scheduled task was used.
-- Letter law gained nine states with official citations (see jurisdiction-letters.md). Indiana and Tennessee still need
-  their official text read.
+- Letter law gained eleven states with official citations (see jurisdiction-letters.md). Iowa and Utah stay on the
+  general wording because their deletion right does not reach data a broker collected elsewhere.
 - No roadmap phase is left unbuilt. The owner will test manually later and asked for work to continue meanwhile on
   parts that need no manual testing.
 - All five automation phases merged in PRs #18 and #20–23. Remembered Windows unlock requires local confirmation.
