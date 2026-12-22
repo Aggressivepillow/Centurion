@@ -55,6 +55,23 @@ class DashboardTests(unittest.TestCase):
         set_paused(self.root,True,confirmed=True)
         self.assertEqual(self.whats()[0],'External actions are paused')
 
+    def test_key_alert_warns_before_and_after_daily_runs_stop(self):
+        def alert(days):return dash.key_alert(self.root,now=start+timedelta(days=days),backend=Fake)
+        start=self.now-timedelta(days=1)
+        enroll_key(self.root,self.secret,confirmed=True,now=start,backend=Fake)
+        self.assertIsNone(alert(29))  # no daily run is turned on
+        self.status('auto-send-approvals.json',{'format':'PG-AUTO-SEND-1','approvals':[],'mac':''})
+        self.assertIsNone(alert(29))  # nothing left to send
+        (self.root/'inbox-auto.json').write_text('{}')
+        self.assertIsNone(alert(10))
+        self.assertIn('stop in 5 days',alert(24.5));self.assertIn('stop in 1 day.',alert(28.5));self.assertIn('stop today',alert(29.5))
+        self.assertIn('have stopped',alert(31))
+        set_paused(self.root,True,confirmed=True);self.assertIsNone(alert(31))
+
+    def test_key_alert_ignores_a_key_that_was_never_set_up(self):
+        (self.root/'inbox-auto.json').write_text('{}')
+        self.assertIsNone(dash.key_alert(self.root,backend=Fake))
+
     def test_tracker_items_from_phases_2_and_4(self):
         req=self.c.delivery.reserve(self.i,'apollo-privacy',message_id='<dash@example.invalid>')
         self.c.delivery.finish(req,'smtp_accepted');self.c.delivery.review(req,'manual_review',attested=True)
