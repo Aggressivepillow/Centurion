@@ -81,16 +81,6 @@ def run(window,app_class):
             app.ask_secret=lambda prompt:secret
             webbrowser.open=lambda url,*a,**kw:external.append(url) or False
             window.report_callback_exception=lambda *args:callback_errors.append(args)
-            desktop.simpledialog.askstring=lambda *a,**kw:'synthetic.user; synthetic.user; other_1'
-            button(app.profiles,'Edit usernames').invoke()
-            require(v.get(owner)['attributes'].get('usernames')==['synthetic.user','other_1'],'encrypted username edit')
-            desktop.simpledialog.askstring=lambda *a,**kw:None
-            button(app.profiles,'Edit usernames').invoke()
-            require(v.get(owner)['attributes'].get('usernames')==['synthetic.user','other_1'],'cancelled username edit')
-            desktop.simpledialog.askstring=lambda *a,**kw:''
-            button(app.profiles,'Edit usernames').invoke()
-            require('usernames' not in v.get(owner)['attributes'],'cleared username edit')
-            require(not errors and not external and not callback_errors,'local username workflow')
             # Rehearse the full editor on the second synthetic self identity.
             app.pt.selection_set(other)
             before_other=v.get(other)

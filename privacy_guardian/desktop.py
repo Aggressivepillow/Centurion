@@ -1773,37 +1773,21 @@ class App:
             self.show_oauth_status(v)
         self.with_vault(run)
     def build_planning(self):
-        ttk.Label(self.planning,text='Select a planned exposure to review a linked email request or open an official form. Forms are never submitted for you. Emails send automatically only after you approve them in Automatic email requests or Standing approval.',wraplength=900).pack(anchor='w')
-        bar=ttk.Frame(self.planning);bar.pack(fill='x',pady=8)
-        ttk.Button(bar,text='Refresh plan',command=self.refresh_plan).pack(side='left',padx=4)
-        ttk.Button(bar,text='Add a listing',command=self.add_listing).pack(side='left',padx=4)
-        ttk.Button(bar,text='Batch review queue',command=self.batch_review_queue).pack(side='left',padx=4)
-        ttk.Button(bar,text='Pause new external actions',command=lambda:self.change_pause(True)).pack(side='left',padx=4)
-        ttk.Button(bar,text='Resume external actions',command=lambda:self.change_pause(False)).pack(side='left',padx=4)
+        ttk.Label(self.planning,text='Next steps splits your saved listings into emails Centurion can send for you and a list to do by hand. You approve every email first, and forms are never submitted for you.',wraplength=900).pack(anchor='w')
+        bar=button_row(self.planning,(('Next steps',self.next_steps),('Refresh plan',self.refresh_plan),('Add a listing',self.add_listing)))
+        self.pause_button=ttk.Button(bar,command=lambda:self.change_pause(not self.core.is_paused()));self.pause_button.pack(side='right',padx=4)
         self.pause_status=tk.StringVar()
         ttk.Label(self.planning,textvariable=self.pause_status).pack(anchor='w',pady=4)
         self.plan_hint=tk.StringVar(value='Click Refresh plan to show your saved listings, or Add a listing to save your first one.')
         ttk.Label(self.planning,textvariable=self.plan_hint,wraplength=900).pack(anchor='w',pady=4)
         self.plan_tree=self.tree(self.planning,[('Broker ID',230),('Procedure',220),('Recommended review',260),('Exposure state',210)])
-        actions=ttk.Frame(self.planning);actions.pack(fill='x',pady=8)
-        ttk.Button(actions,text='Review selected email',command=self.send_selected_plan).pack(side='left',padx=4)
-        ttk.Button(actions,text='Use saved Gmail',command=lambda:self.saved_gmail_action('exposure')).pack(side='left',padx=4)
-        ttk.Button(actions,text='Open selected form',command=self.open_selected_plan).pack(side='left',padx=4)
-        ttk.Button(actions,text='Standing approval (auto-send)',command=self.grant_standing_approval).pack(side='left',padx=4)
-        ttk.Button(actions,text='Revoke standing approvals',command=self.revoke_standing_approvals).pack(side='left',padx=4)
-        ttk.Button(actions,text='Request details',command=self.inspect_selected_plan).pack(side='left',padx=4)
-        ttk.Button(actions,text='Track listing request',command=self.track_listing_request).pack(side='left',padx=4)
-        ttk.Button(actions,text='Research lead',command=self.show_research_lead).pack(side='left',padx=4)
-        checks=ttk.Frame(self.planning);checks.pack(fill='x',pady=4)
-        ttk.Button(checks,text='Verify original listing',command=self.verify_original_listing).pack(side='left',padx=4)
-        ttk.Button(checks,text='Automation dashboard',command=self.automation_dashboard).pack(side='left',padx=4)
-        ttk.Button(checks,text='Automatic email setup',command=self.automatic_email_setup).pack(side='left',padx=4)
-        ttk.Button(checks,text='Automatic email requests',command=self.automatic_email_requests).pack(side='left',padx=4)
-        ttk.Button(checks,text='Automatic inbox handling',command=self.automatic_inbox_handling).pack(side='left',padx=4)
-        ttk.Button(checks,text='Monthly re-checks',command=self.monthly_rechecks).pack(side='left',padx=4)
-        ttk.Button(checks,text='Post-claim follow-ups',command=self.show_post_claim_followups).pack(side='left',padx=4)
-        ttk.Button(checks,text='Profile follow-ups',command=self.show_profile_followups).pack(side='left',padx=4)
-        ttk.Button(checks,text='Scheduled verification enrollment',command=self.manage_verification_enrollment).pack(side='left',padx=4)
+        actions=button_row(self.planning,(('Use saved Gmail',lambda:self.saved_gmail_action('exposure')),('Open selected form',self.open_selected_plan),('Verify original listing',self.verify_original_listing)))
+        More(actions,(('Automatic emails',(('Automatic email setup',self.automatic_email_setup),('Automatic email requests',self.automatic_email_requests),('Automatic inbox handling',self.automatic_inbox_handling),
+                        ('Standing approval (auto-send)',self.grant_standing_approval),('Revoke standing approvals',self.revoke_standing_approvals))),
+                      ('Selected listing',(('Request details',self.inspect_selected_plan),('Track listing request',self.track_listing_request),('Research lead',self.show_research_lead),
+                        ('Review selected email',self.send_selected_plan),('Scheduled verification enrollment',self.manage_verification_enrollment))),
+                      ('Reviews and follow-ups',(('Batch review queue',self.batch_review_queue),('Monthly re-checks',self.monthly_rechecks),('Post-claim follow-ups',self.show_post_claim_followups),
+                        ('Profile follow-ups',self.show_profile_followups)))))
         self.refresh_pause_status()
     def manage_verification_enrollment(self):
         i=self.selected(self.plan_tree)
@@ -2007,7 +1991,7 @@ class App:
         def run(v):
             from .research_handoff import selected,open_lead
             try:r=selected(self.core.root,v,self.core.registry,i)
-            except ValueError:return messagebox.showinfo('Research lead','No current research lead for this listing. '+('External actions are paused; resume them in Removal plan first.' if self.core.is_paused() else 'Use Open selected form or Review selected email if its broker has a documented route.'))
+            except ValueError:return messagebox.showinfo('Research lead','No current research lead for this listing. '+('External actions are paused; resume them in Removal plan first.' if self.core.is_paused() else 'Use Open selected form or Use saved Gmail if its broker has a documented route.'))
             dialog=tk.Toplevel(self.w);dialog.title('Unverified research lead');dialog.geometry('760x300')
             ttk.Label(dialog,text=r['domain']+' — research only; not a verified adapter',font=('Segoe UI',14,'bold')).pack(anchor='w',padx=10,pady=10)
             ttk.Label(dialog,text=r['note']+' No profile or listing data is sent by this app. Verify the official instructions and check previous requests before any manual submission.',wraplength=700).pack(anchor='w',padx=10,pady=8)
@@ -2049,6 +2033,7 @@ class App:
         self.mode.set(summary(self.core.root,self.core.is_paused()))
     def refresh_pause_status(self):
         self.refresh_mode()
+        self.pause_button.configure(text='Resume external actions' if self.core.is_paused() else 'Pause new external actions')
         from .controls import migration_blocked,present,RECOVERY
         if migration_blocked(self.core.root) or present(self.core.root,RECOVERY):self.pause_status.set('Inspection-only or retired/pending migration — resume blocked')
         else:self.pause_status.set('Paused' if self.core.is_paused() else 'New external actions allowed; individual consent still required')
@@ -2064,7 +2049,7 @@ class App:
         self.plan_tree.delete(*self.plan_tree.get_children())
         for r in rows:
             self.plan_tree.insert('','end',iid=r['exposure_id'],values=(r['broker_id'],r['procedure_id'] or '—',r['recommended_action'],r['state']))
-        self.plan_hint.set(str(len(rows))+' saved listing'+('' if len(rows)==1 else 's')+'. Batch review queue gathers the ones that are ready.' if rows else 'No listings are saved yet. Click Add a listing to save a page you found about yourself.')
+        self.plan_hint.set(str(len(rows))+' saved listing'+('' if len(rows)==1 else 's')+'. Next steps shows what to do for each one.' if rows else 'No listings are saved yet. Click Add a listing to save a page you found about yourself.')
         self.refresh_pause_status()
     def batch_review_queue(self):
         """Prepare all ready items for one sitting; every item is still approved individually."""
@@ -2593,17 +2578,11 @@ class App:
             self.unlock_button=ttk.Button(row,command=self.configure_unlock)
             self.unlock_button.pack(side='left',padx=12)
             self.refresh_unlock()
-        bar=ttk.Frame(self.profiles);bar.pack(fill='x',pady=10)
-        for name,cmd in [('Initialize',self.init_vault),('List IDs',self.list_profiles),('Identify profiles',self.identify_profiles),('Add profile',self.add_profile),('Edit aliases',self.edit_aliases),('Edit addresses',self.edit_addresses),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')),('Backup',self.backup),('Backup set',self.backup_set)]:
-            ttk.Button(bar,text=name,command=cmd).pack(side='left',padx=3)
-        extra=ttk.Frame(self.profiles);extra.pack(fill='x',pady=4)
-        ttk.Button(extra,text='View / Edit Profile',command=self.view_profile).pack(side='left',padx=4)
-        ttk.Button(extra,text='Edit usernames',command=self.edit_usernames).pack(side='left',padx=4)
-        ttk.Button(extra,text='Letter law',command=self.letter_law).pack(side='left',padx=4)
-        ttk.Button(extra,text='First-run setup',command=self.show_first_run).pack(side='left',padx=4)
-        ttk.Button(extra,text='Previous removal history',command=self.provider_history).pack(side='left',padx=4)
+        bar=button_row(self.profiles,(('View / Edit Profile',self.view_profile),('Add profile',self.add_profile),('List IDs',self.list_profiles),('Identify profiles',self.identify_profiles),('Backup set',self.backup_set)))
+        More(bar,(('Selected profile',(('Letter law',self.letter_law),('Previous removal history',self.provider_history),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')))),
+                  ('Vault',(('First-run setup',self.show_first_run),('Backup',self.backup)))))
         self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)])
-        ttk.Label(self.profiles,text='Use fictional data during the pilot. Preserve the wrapped key and encrypted backup separately.').pack(anchor='w',pady=8)
+        ttk.Label(self.profiles,text='Tested with fictional data only. Keep the wrapped key and the encrypted backup in separate places.').pack(anchor='w',pady=8)
     def show_first_run(self):
         from .first_run import status,initialize,add_owner,setup_step
         dialog=tk.Toplevel(self.w);dialog.title('Private setup wizard');dialog.geometry('850x535')
@@ -2750,7 +2729,7 @@ class App:
 
     def with_vault(self,fn):
         if not self.core.vaultfile.exists():
-            return messagebox.showinfo('No vault yet','Create your encrypted vault first. Open Home / Identity vault and click First-run setup.')
+            return messagebox.showinfo('No vault yet','Create your encrypted vault first. Open Home / Identity vault and click Start setup.')
         try:vault=self.open_desktop_vault()
         except Exception:return messagebox.showerror('Vault locked','The vault could not be unlocked. Check your passphrase and try again. Nothing was changed.')
         if vault is None:return
@@ -2760,13 +2739,6 @@ class App:
         except Exception:
             messagebox.showerror('Not completed','This step was stopped. '+('External actions are paused, so anything that contacts a website or mailbox is blocked. Resume them in Removal plan when you are ready.' if self.core.is_paused()
                 else 'The record may have changed, be past its review date or need an earlier step first. Refresh the list and try again.')+' No details were logged.')
-    def init_vault(self):
-        a=self.ask_secret('New unique passphrase (12+ characters)')
-        if a is None:return
-        b=self.ask_secret('Repeat passphrase')
-        if a!=b:return messagebox.showerror('Vault','The two passphrases do not match. No vault was created.')
-        try:self.core.initialize_vault(a);messagebox.showinfo('Vault','Initialized. Keep your wrapped key and passphrase safe.')
-        except Exception:messagebox.showerror('Vault','No vault was created. Use at least 12 characters, and check that this data folder does not already hold a vault.')
     def render_profiles(self,v):
         self.pt.delete(*self.pt.get_children())
         for i in v.list_profiles():self.pt.insert('','end',iid=i,values=(i,v.get(i)['authorization']))
@@ -2984,35 +2956,6 @@ class App:
         if parent is not self.w and parent.winfo_exists():parent.grab_set()
         return tuple(result)
 
-    def edit_aliases(self):
-        profile_id=self.selected(self.pt)
-        if not profile_id:return messagebox.showinfo('Aliases','Select an active self profile first.')
-        def run(v):
-            from .exposure import active_self
-            profile=active_self(v,profile_id)
-            old=profile['attributes'].get('aliases',[])
-            if isinstance(old,str):old=[old]
-            value=simpledialog.askstring('Search aliases','Enter your own alternate names, separated by semicolons. Replaces saved aliases; blank clears. Search suggestions are reviewed before disclosure.',initialvalue='; '.join(old),show='*',parent=self.w)
-            if value is None:return
-            aliases=[a.strip() for a in value.split(';') if a.strip()]
-            v.set_aliases(profile_id,aliases,confirmed=True)
-            messagebox.showinfo('Aliases','Encrypted aliases updated. Legal name and profile ID unchanged.')
-        self.with_vault(run)
-
-    def edit_addresses(self):
-        profile_id=self.selected(self.pt)
-        if not profile_id:return messagebox.showinfo('Addresses','Select an active self profile first.')
-        def run(v):
-            from .exposure import active_self
-            profile=active_self(v,profile_id)
-            old=profile['attributes'].get('addresses',[])
-            if isinstance(old,str):old=[old]
-            value=simpledialog.askstring('Addresses','Enter your own current and previous addresses, separated by semicolons. Replaces saved addresses; blank clears. No external disclosure.',initialvalue='; '.join(old),show='*',parent=self.w)
-            if value is None:return
-            v.set_addresses(profile_id,[a.strip() for a in value.split(';') if a.strip()],confirmed=True)
-            messagebox.showinfo('Addresses','Encrypted addresses updated; profile ID unchanged.')
-        self.with_vault(run)
-
     def letter_law(self):
         """Choose which reviewed law a profile's request letters cite. Stored locally; nothing is sent."""
         from . import laws
@@ -3045,20 +2988,6 @@ class App:
         bar=ttk.Frame(dialog);bar.pack(fill='x',padx=8,pady=8)
         ttk.Button(bar,text='Save',command=save).pack(side='left',padx=4)
         ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
-    def edit_usernames(self):
-        profile_id=self.selected(self.pt)
-        if not profile_id:return messagebox.showinfo('Usernames','Select an active self profile first.')
-        def run(v):
-            from .exposure import active_self
-            profile=active_self(v,profile_id)
-            old=profile['attributes'].get('usernames',[])
-            if isinstance(old,str):old=[old]
-            value=simpledialog.askstring('Search usernames','Enter up to eight of your own usernames separated by semicolons. Use 2–64 ASCII letters, digits, underscores, periods or hyphens; start with a letter, digit or underscore. Blank clears. Saved locally; separate approval required for search.',initialvalue='; '.join(old),show='*',parent=self.w)
-            if value is None:return
-            v.set_usernames(profile_id,[u.strip() for u in value.split(';') if u.strip()],confirmed=True,expected=profile)
-            messagebox.showinfo('Usernames','Encrypted search usernames updated. No external disclosure.')
-        self.with_vault(run)
-
     def change_profile(self,action):
         i=self.chosen(self.pt,'a profile')
         if not i:return

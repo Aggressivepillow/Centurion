@@ -7,7 +7,7 @@ Owner request: automate as much as practical. Items 1–6 keep the assisted-only
 | 1 | One-command owner acceptance | n/a | `scripts/run-owner-acceptance.ps1` | No |
 | 2 | Layout and keyboard checks | CI | `tests/test_desktop_layout_accessibility.py` | No |
 | 3 | Next-day scheduler check | n/a | `scripts/check-scheduled-review.ps1` | No |
-| 4 | Batch review queue | Manual | Removal plan > Batch review queue | No: each item is still approved individually |
+| 4 | Batch review queue | Manual | Removal plan > More tools > Batch review queue | No: each item is still approved individually |
 | 5 | Count-only reminders | Off | `register-review.ps1 -Notify` | No |
 | 6 | Weekly official-route check | Weekly CI | `.github/workflows/route-check.yml` | No: public pages only |
 | 7 | Scheduled self-discovery, notify only | Off | Exposure review > Scheduled discovery (opt-in); `register-scheduled-discovery.ps1` | Yes: unattended searches, stored API key |

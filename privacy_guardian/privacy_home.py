@@ -54,7 +54,7 @@ class Overview:
         self.next=ttk.Button(row);self.next.pack(side='right')
         ttk.Button(row,text='Automatic email setup',command=app.automatic_email_setup).pack(side='right',padx=4)
         tools=ttk.Frame(app.profiles);tools.pack(fill='x',pady=(0,12))
-        for text,command in (('Search for me',app.search_for_me),('Next steps',app.next_steps),('Records and breaches',app.records_check),('Exposure report',app.selected_profile_report),
+        for text,command in (('Search for me',app.search_for_me),('Next steps',app.next_steps),('Records and breaches',app.records_check),
                              ('Activity',app.automation_dashboard)):
             ttk.Button(tools,text=text,command=command).pack(side='left',padx=4)
 
