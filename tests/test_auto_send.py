@@ -132,9 +132,9 @@ class InitialRequestApprovalTests(AutoSendTests):
 
     def test_one_grant_per_route_across_both_paths(self):
         self.approve();self.grant_all()
-        self.assertEqual(len(auto_send.pending(self.root,self.v,now=self.now)),3)
+        self.assertEqual(len(auto_send.pending(self.root,self.v,now=self.now)),len(auto_send.DESTINATIONS))
         self.approve()
-        self.assertEqual(len(auto_send.pending(self.root,self.v,now=self.now)),3)
+        self.assertEqual(len(auto_send.pending(self.root,self.v,now=self.now)),len(auto_send.DESTINATIONS))
         self.assertEqual(self.run_auto()['sent'],3)
 
     def test_destination_and_limits(self):
@@ -147,9 +147,9 @@ class InitialRequestApprovalTests(AutoSendTests):
         rows=auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i)
         from privacy_guardian.outbound import PROCEDURES
         from privacy_guardian.expanded_routes import EMAILS
-        self.assertEqual([r['procedure_id'] for r in rows],sorted(set(PROCEDURES)-set(EMAILS)))
-        self.assertEqual(len(rows),3)
-        for pid in EMAILS:
+        self.assertEqual([r['procedure_id'] for r in rows],list(auto_send.DESTINATIONS))
+        self.assertEqual(len(rows),25)
+        for pid in set(EMAILS)-set(auto_send.DESTINATIONS):
             with self.assertRaises(ValueError):auto_send._initial_message(self.v,self.store,self.i,pid,None)
         for r in rows:self.assertEqual(str(r['message']['To']),PROCEDURES[r['procedure_id']]['recipient'])
 
@@ -161,12 +161,32 @@ class InitialRequestApprovalTests(AutoSendTests):
         byto={str(r['message']['To']):r['message'] for r in rows}
         for call in self.sent:
             m=call[3];self.assertEqual(m.get_content().replace('\r\n','\n'),byto[str(m['To'])].get_content().replace('\r\n','\n'))
-        self.run_auto();self.run_auto()
-        self.assertEqual(len(self.sent),len(rows))
+        # People-search sites go first, and every later run stays within the cap.
+        self.assertEqual({str(c[3]['To']) for c in self.sent},{'privacy@beenverified.com','privacy@peoplelooker.com','privacy@ownerly.com'})
+        while len(self.sent)<len(rows):self.assertIn(self.run_auto()['sent'],range(1,auto_send.MAX_PER_RUN+1))
         self.assertEqual(sorted(x['procedure_id'] for x in self.c.delivery.list()),sorted(r['procedure_id'] for r in rows))
         # Already used routes are no longer offered and nothing is sent twice.
         self.assertEqual(auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i),[])
         self.assertEqual(self.run_auto()['sent'],0);self.assertEqual(len(self.sent),len(rows))
+
+    def test_only_included_emails_are_sent(self):
+        rows=auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i)
+        pick=next(r for r in rows if r['procedure_id']=='privacy-pipl-com')
+        auto_send.grant_initial(self.root,self.v,self.c.delivery,self.store,self.i,{pick['procedure_id']:pick['digest']},confirmed=True,now=self.now)
+        self.assertEqual(self.run_auto()['sent'],1);self.assertEqual(self.run_auto()['sent'],0)
+        self.assertEqual([str(c[3]['To']) for c in self.sent],['privacy@pipl.com'])
+
+    def test_city_and_state_only_for_people_search(self):
+        from privacy_guardian.outbound import build_request,city_state
+        i=self.v.put(dict(self.attrs,addresses=['1 Example Street, Unit 2, Example City, tx 75001']),'self')
+        def body(pid):return build_request(self.v,i,pid,'mail@example.invalid').get_content()
+        text=body('privacy-infotracer-com')
+        self.assertIn('City and state: Example City, TX',text)
+        self.assertNotIn('Example Street',text);self.assertNotIn('75001',text)
+        self.assertNotIn('City and state',body('privacy-clay-com'));self.assertNotIn('City and state',body('apollo-privacy'))
+        self.assertNotIn('City and state',build_request(self.v,self.i,'privacy-infotracer-com','mail@example.invalid').get_content())
+        for unclear in ('Example City','1 Example Street, Example City','1 Example Street, Example City, ZZ 75001','1 Example Street, 12, TX',5,[]):
+            self.assertEqual(city_state({'addresses':unclear}),'',unclear)
 
     def test_stale_preview_or_unknown_route_refused(self):
         rows=auto_send.initial_candidates(self.root,self.v,self.c.delivery,self.store,self.i)
@@ -200,7 +220,7 @@ class InitialRequestApprovalTests(AutoSendTests):
     def test_consumed_approvals_keep_history_without_enabling_sends(self):
         from privacy_guardian import automation_dashboard as dash
         self.grant_all()
-        self.assertGreater(self.run_auto()['sent'],0)
+        while auto_send.pending(self.root,self.v,now=self.now):self.assertGreater(self.run_auto()['sent'],0)
         job=dash.ran(self.root,vault=self.v,now=self.now+timedelta(days=5))[0]
         self.assertFalse(job['on']);self.assertFalse(job['late'])
         self.assertIn('sent',job['result'])

@@ -2262,7 +2262,7 @@ class App:
         def run(v):
             from . import auto_send
             from .oauth_store import OAuthStore
-            ids=v.active_self_ids()
+            ids=sorted(v.active_self_ids())
             if not ids:return messagebox.showinfo('Automatic email requests','Add your own profile in Identity vault first.')
             pid=ids[0]
             if len(ids)>1:
@@ -2274,18 +2274,40 @@ class App:
             except ValueError as e:return messagebox.showinfo('Automatic email requests',str(e)+'. Enroll Gmail in Mailbox authorization and resume external actions, then try again.')
             if not rows:return messagebox.showinfo('Automatic email requests','Every reviewed email route already has a request for this profile.')
             d=tk.Toplevel(self.w);d.title('Automatic email requests — exact messages');d.transient(self.w)
-            ttk.Label(d,text='These '+str(len(rows))+' emails would be sent from your saved Gmail by the scheduled task, at most '+str(auto_send.MAX_PER_RUN)+' per run. Each is sent once, exactly as shown, within 30 days. Any change to your profile or mailbox cancels it. Pause external actions to stop everything.',wraplength=760,justify='left').pack(anchor='w',padx=10,pady=6)
-            box=tk.Text(d,width=100,height=24,wrap='word');box.pack(fill='both',expand=True,padx=10)
-            for r in rows:
-                m=r['message'];box.insert('end','To: '+str(m['To'])+'\nFrom: '+str(m['From'])+'\nSubject: '+str(m['Subject'])+'\n\n'+m.get_content()+'\n'+'-'*70+'\n')
-            box.configure(state='disabled')
+            ttk.Label(d,text='Read each email, then choose Include or Skip. Included emails are sent from your saved Gmail by the scheduled task, at most '+str(auto_send.MAX_PER_RUN)+' per run. Each is sent once, exactly as shown, within 30 days. Each email gives that company your name and email (people-search sites also get your city and state), even if it has no record of you. Any change to your profile or mailbox cancels it. Pause external actions to stop everything.',wraplength=760,justify='left').pack(anchor='w',padx=10,pady=6)
+            chosen={};count=tk.StringVar(value='0 of '+str(len(rows))+' included')
+            tree=ttk.Treeview(d,columns=('to','choice'),show='headings',height=8,selectmode='browse')
+            for k,t,w in (('to','Email to',520),('choice','Your choice',160)):tree.heading(k,text=t);tree.column(k,width=w)
+            for r in rows:tree.insert('','end',iid=r['procedure_id'],values=(r['message']['To'],'Not included'))
+            tree.pack(fill='x',padx=10)
+            box=tk.Text(d,width=100,height=16,wrap='word');box.pack(fill='both',expand=True,padx=10,pady=6)
+            def show(_event=None):
+                m=next(r['message'] for r in rows if r['procedure_id']==tree.selection()[0]) if tree.selection() else None
+                box.configure(state='normal');box.delete('1.0','end')
+                if m:box.insert('end','To: '+str(m['To'])+'\nFrom: '+str(m['From'])+'\nSubject: '+str(m['Subject'])+'\n\n'+m.get_content())
+                box.configure(state='disabled')
+            def choose(include):
+                if not tree.selection():return
+                k=tree.selection()[0]
+                if include:chosen[k]=next(r['digest'] for r in rows if r['procedure_id']==k)
+                else:chosen.pop(k,None)
+                tree.set(k,'choice','Included' if include else 'Skipped');count.set(str(len(chosen))+' of '+str(len(rows))+' included')
+                following=tree.next(k)
+                if following:tree.selection_set(following);tree.focus(following);tree.see(following);show()
+            tree.bind('<<TreeviewSelect>>',show)
+            first=rows[0]['procedure_id'];tree.selection_set(first);tree.focus(first);show()
+            pick=ttk.Frame(d);pick.pack(fill='x',padx=10)
+            ttk.Button(pick,text='Include this email',command=lambda:choose(True)).pack(side='left')
+            ttk.Button(pick,text='Skip this email',command=lambda:choose(False)).pack(side='left',padx=4)
+            ttk.Label(pick,textvariable=count).pack(side='left',padx=8)
             typed=tk.StringVar()
             row=ttk.Frame(d);row.pack(fill='x',padx=10,pady=8)
-            ttk.Label(row,text='Type SEND AUTOMATICALLY to approve all:').pack(side='left')
+            ttk.Label(row,text='Type SEND AUTOMATICALLY to approve the included emails:').pack(side='left')
             ttk.Entry(row,textvariable=typed,width=24).pack(side='left',padx=6)
             def approve():
+                if not chosen:return messagebox.showinfo('Automatic email requests','Include at least one email first.',parent=d)
                 if typed.get()!='SEND AUTOMATICALLY':return messagebox.showinfo('Automatic email requests','Not approved.',parent=d)
-                try:result=auto_send.grant_initial(self.core.root,v,self.core.delivery,store,pid,{r['procedure_id']:r['digest'] for r in rows},confirmed=True)
+                try:result=auto_send.grant_initial(self.core.root,v,self.core.delivery,store,pid,dict(chosen),confirmed=True)
                 except ValueError as e:return messagebox.showerror('Automatic email requests',str(e),parent=d)
                 d.destroy();self.refresh_mode()
                 from .one_folder import updater_script,launch_job
@@ -2294,7 +2316,7 @@ class App:
                     try:launch_job(script,'Schedule','AutoSend')
                     except Exception:messagebox.showerror('Automatic email requests','Could not open the scheduler window.')
                 elif not script:messagebox.showinfo('Automatic email requests','Approved. Register the daily task with deploy/windows/register-auto-send.ps1.')
-            ttk.Button(row,text='Approve all',command=approve).pack(side='left',padx=4)
+            ttk.Button(row,text='Approve included',command=approve).pack(side='left',padx=4)
             ttk.Button(row,text='Cancel',command=d.destroy).pack(side='left')
             d.grab_set();self.w.wait_window(d)
         self.with_vault(run)
