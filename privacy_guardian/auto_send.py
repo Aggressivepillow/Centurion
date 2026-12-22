@@ -36,8 +36,31 @@ STATUS='auto-send-status.json'
 LIFETIME=timedelta(days=30)
 MAX_PER_RUN=3
 # Changing the general contact catalog cannot silently expand scheduled destinations.
-DESTINATIONS={'traackr-influencer':'datarequest@traackr.com',
-              'apollo-privacy':'privacy@apollo.io','zoominfo-profile':'privacy@zoominfo.com'}
+# Listed in sending order. The owner approved the people-search sites and marketing companies on December 21, 2026.
+DESTINATIONS={'privacy-beenverified-com':'privacy@beenverified.com',
+              'privacy-peoplelooker-com':'privacy@peoplelooker.com',
+              'privacy-ownerly-com':'privacy@ownerly.com',
+              'privacy-infotracer-com':'privacy@infotracer.com',
+              'privacy-recordsfinder-com':'privacy@recordsfinder.com',
+              'privacy-staterecords-org':'privacy@staterecords.org',
+              'privacy-courtcasefinder-com':'privacy@courtcasefinder.com',
+              'privacy-searchquarry-com':'privacy@searchquarry.com',
+              'privacy-pipl-com':'privacy@pipl.com',
+              'traackr-influencer':'datarequest@traackr.com',
+              'apollo-privacy':'privacy@apollo.io','zoominfo-profile':'privacy@zoominfo.com',
+              'privacy-aidentified-com':'privacy@aidentified.com',
+              'privacy-allantgroup-com':'privacy@allantgroup.com',
+              'privacy-aviato-co':'privacy@aviato.co',
+              'privacy-circana-com':'privacy@circana.com',
+              'privacy-clay-com':'privacy@clay.com',
+              'privacy-cognism-com':'privacy@cognism.com',
+              'privacy-convergemarketing-com':'privacy@convergemarketing.com',
+              'privacy-persistent-id':'privacy@persistent.id',
+              'privacy-realsourcedata-com':'privacy@realsourcedata.com',
+              'privacy-simiocloud-com':'privacy@simiocloud.com',
+              'privacy-siteimpact-com':'dataprivacy@siteimpact.com',
+              'privacy-snov-io':'help@snov.io',
+              'privacy-usmarketinggrp-com':'privacy@usmarketinggrp.com'}
 
 def _checked(pid,msg):
     if pid not in DESTINATIONS or msg.get_all('To',[])!=[DESTINATIONS[pid]] or 'Cc' in msg or 'Bcc' in msg:
@@ -103,19 +126,19 @@ def _context(root,vault,registry,delivery,operations,store,exposure_id,today):
     return row,data,_checked(row['procedure_id'],msg)
 
 def _initial_message(vault,store,profile_id,procedure_id,today):
-    from .outbound import build_request,EXPANDED_EMAILS
-    if procedure_id in EXPANDED_EMAILS:raise ValueError('Supervised request only')
+    from .outbound import build_request
+    if procedure_id not in DESTINATIONS:raise ValueError('Supervised request only')
     saved=store.read('gmail')
     if saved is None:raise ValueError('Enroll a saved Gmail mailbox first')
     return _checked(procedure_id,build_request(vault,profile_id,procedure_id,saved[1]['mailbox'],today=today))
 
 def initial_candidates(root,vault,delivery,store,profile_id,*,today=None):
     """Reviewed email procedures with no request yet for this self profile, with exact messages."""
-    from .outbound import PROCEDURES,procedure,EXPANDED_EMAILS
+    from .outbound import procedure
     used={r['procedure_id'] for r in delivery.list() if r['profile_id']==profile_id}
     rows=[]
-    for pid in sorted(PROCEDURES):
-        if pid not in DESTINATIONS or pid in used or pid in EXPANDED_EMAILS:continue
+    for pid in DESTINATIONS:
+        if pid in used:continue
         try:procedure(pid,today)
         except ValueError:continue  # needs revalidation: never pre-approve a stale route
         msg=_initial_message(vault,store,profile_id,pid,today)
@@ -131,7 +154,7 @@ def grant_initial(root,vault,delivery,store,profile_id,digests,*,confirmed=False
         if pid not in current or not hmac.compare_digest(current[pid]['digest'],str(d)):raise ValueError('Message changed since preview; review again')
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     approvals=[a for a in _read(root,vault.key) if not (a['profile_id']==profile_id and a['procedure_id'] in digests)]
-    for pid,d in sorted(digests.items()):
+    for pid,d in sorted(digests.items(),key=lambda x:list(DESTINATIONS).index(x[0])):
         approvals.append({'kind':'initial','exposure_id':None,'profile_id':profile_id,'procedure_id':pid,'digest':str(d),
                           'granted':now.isoformat(),'expires':(now+LIFETIME).isoformat()})
     _write(root,vault.key,approvals)

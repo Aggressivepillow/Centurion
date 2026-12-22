@@ -5,7 +5,7 @@ from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.batch_review import prepare
 from privacy_guardian.auto_send import DESTINATIONS
 from privacy_guardian.vault import Vault,generate_key
-from privacy_guardian.expanded_routes import EMAILS,ASSISTED,MANUAL_FORMS
+from privacy_guardian.expanded_routes import EMAILS,ASSISTED,MANUAL_FORMS,PEOPLE_SEARCH
 
 class Planning(unittest.TestCase):
     def test_manual_routes(self):
@@ -20,14 +20,16 @@ class Planning(unittest.TestCase):
         for domain, pid in (('mylife.com','mylife-deletion'), ('usa-people-search.com','usapeoplesearch-optout'),
                             ('searchpeoplefree.com','searchpeoplefree-optout'), ('peoplesearchnow.com','peoplesearchnow-optout'),
                             ('advancedbackgroundchecks.com','advancedbackgroundchecks-optout'), ('checkpeople.com','checkpeople-suppression'),
-                            ('ufind.name','ufind-removal'), ('infotracer.com','infotracer-optout'), ('recordsfinder.com','recordsfinder-optout'),
-                            ('courtcasefinder.com','courtcasefinder-optout'), ('whitepages.com','whitepages-suppression'), ('rocketreach.co','rocketreach-removal'), ('swordfish.ai','swordfish-removal'),
+                            ('ufind.name','ufind-removal'), ('whitepages.com','whitepages-suppression'), ('rocketreach.co','rocketreach-removal'), ('swordfish.ai','swordfish-removal'),
                             ('salesintel.io','salesintel-optout'), ('coresignal.com','coresignal-privacy'),
                             ('hireez.com','hireez-sale-optout'), ('socialcatfish.com','socialcatfish-optout'),
                             ('spydialer.com','spydialer-optout'), ('searchbug.com','searchbug-optout'),
-                            ('pipl.com','pipl-removal'), ('wiland.com','wiland-privacy'), ('melissa.com','melissa-privacy')):
+                            ('wiland.com','wiland-privacy'), ('melissa.com','melissa-privacy')):
             self.assertEqual(PLANNING_ROUTES[domain], ('form',pid))
         self.assertNotIn('apps.melissa.com', PLANNING_ROUTES)
+        # The owner can pre-approve these emails, so they come before the same sites' manual forms.
+        self.assertEqual(len(PEOPLE_SEARCH),9)
+        for pid in PEOPLE_SEARCH:self.assertEqual(PLANNING_ROUTES[EMAILS[pid]['target']], ('email',pid))
         self.assertTrue(set(MANUAL_FORMS).isdisjoint(PREFILL))
         for pid, (_, url, _) in MANUAL_FORMS.items():
             self.assertEqual(reviewed_url(pid, date(2026,12,21)), url)
@@ -39,8 +41,10 @@ class Planning(unittest.TestCase):
 
     def test_review_ready_and_separate_from_automation(self):
         extra=set(PLANNING_ROUTES)-set(ROUTES)
-        self.assertEqual(len(extra),99)
-        self.assertTrue(set(EMAILS).isdisjoint(DESTINATIONS))
+        self.assertEqual(len(extra),104)
+        # Only the owner-approved subset may be scheduled, each pinned to its reviewed address.
+        self.assertEqual(len(set(EMAILS)&set(DESTINATIONS)),22);self.assertTrue(PEOPLE_SEARCH<=set(DESTINATIONS))
+        for pid in set(EMAILS)&set(DESTINATIONS):self.assertEqual(DESTINATIONS[pid],EMAILS[pid]['recipient'])
         with tempfile.TemporaryDirectory() as t:
             c=DesktopCore(t);v=Vault(c.vaultfile,generate_key())
             attrs={'legal_name':'Synthetic Owner','emails':'test@example.invalid','phones':'5555550100'}
@@ -50,7 +54,7 @@ class Planning(unittest.TestCase):
                 c.exposure_ledger(v).add(v,i,brokers[domain],'https://'+domain+'/example',attrs,attested=True)
             args=c.root,v,c.registry,c.delivery,c.operations
             rows=prepare(*args,today=date(2026,12,21))['items']
-            self.assertEqual(len(rows),99)
+            self.assertEqual(len(rows),104)
             for row in rows:
                 pid=row['procedure_id'];preview=row['preview']
                 if pid in EMAILS:self.assertEqual(preview['recipient'],EMAILS[pid]['recipient'])
