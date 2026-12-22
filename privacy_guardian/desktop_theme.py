@@ -1,24 +1,17 @@
-"""Accessible local desktop themes; no changes to Windows system settings."""
+"""Accessible local dark desktop theme; no changes to Windows system settings."""
 import tkinter as tk
 from tkinter import ttk
 
 # Keep text contrast high while using matte charcoal surfaces instead of black.
 # Status colors are available for semantic labels, not for decorative accents.
-PALETTES={
- 'dark':dict(bg='#1E1F24',panel='#2A2C33',field='#25262D',raised='#333640',
+PALETTE=dict(bg='#1E1F24',panel='#2A2C33',field='#25262D',raised='#333640',
              text='#E8E8EC',muted='#B9BBC6',disabled='#A3A6B3',border='#737684',
              selected='#B79CFF',selected_text='#24212D',selected_hover='#C8B4FF',
              pressed='#9E84F2',hover='#373942',focus='#C8B4FF',
-             success='#A9D6B7',warning='#F0CE94',danger='#F0A7B0'),
- 'light':dict(bg='#F1F5F9',panel='#FFFFFF',field='#FFFFFF',raised='#E5EAF1',
-              text='#172033',muted='#475569',disabled='#475569',border='#8795A8',
-              selected='#215C99',selected_text='#FFFFFF',selected_hover='#174D88',
-              pressed='#143F70',hover='#DDE7F3',focus='#215C99',
-              success='#24683E',warning='#805400',danger='#A32639')
-}
+             success='#A9D6B7',warning='#F0CE94',danger='#F0A7B0')
 
-def apply(root,mode):
-    p=PALETTES[mode];style=ttk.Style(root);style.theme_use('clam')
+def apply(root):
+    p=PALETTE;style=ttk.Style(root);style.theme_use('clam')
     root.configure(background=p['bg'])
     style.configure('.',background=p['bg'],foreground=p['text'],font=('Segoe UI',10),
                     bordercolor=p['border'],lightcolor=p['panel'],darkcolor=p['panel'],

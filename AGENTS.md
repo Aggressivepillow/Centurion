@@ -38,8 +38,8 @@ production-ready or "done" for real use.
   per-route approval in the app, and the owner tests each phase on their PC before the next one starts.
 - Do not mark failing gates green, skip or disable tests, or ignore container/dependency audit findings.
 - Stacked PRs: retarget them to `main` before merging, or the stacked changes can miss `main`.
-- The owner chose dark mode only: do not work on light mode. Do not add code signing (owner decision: not needed
-  while the app is not shared).
+- The owner chose dark mode only and light mode was removed: do not add it back. Do not add code signing
+  (owner decision: not needed while the app is not shared).
 
 ## Layout
 - `privacy_guardian/` – flat package of modules (desktop UI, vault, discovery, removal, mail, reporting, labs, CLIs).

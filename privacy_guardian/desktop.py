@@ -12,32 +12,6 @@ from .outbound import PROCEDURES
 from .monitor import write_status,read_status
 from .review_queue import queue as review_queue
 
-UI_SETTINGS='ui-settings.json'
-
-def load_theme(root):
-    """The remembered light/dark choice for this data folder; dark when unset or unreadable."""
-    import json
-    from .local_storage import checked_file
-    try:
-        path=Path(root)/UI_SETTINGS
-        if checked_file(path,missing_ok=True) is None:return 'dark'
-        with open(path,encoding='utf-8') as f:data=json.loads(f.read(4096))
-        return data['theme'] if isinstance(data,dict) and data.get('theme') in ('dark','light') else 'dark'
-    except (OSError,ValueError,KeyError):return 'dark'
-
-def save_theme(root,mode):
-    """Remember the light/dark choice. Holds only the theme name; failure never blocks the app."""
-    import json,os
-    if mode not in ('dark','light'):return
-    target=Path(root)/UI_SETTINGS;temp=target.with_name(UI_SETTINGS+'.tmp')
-    try:
-        fd=os.open(temp,os.O_WRONLY|os.O_CREAT|os.O_TRUNC,0o600)
-        with os.fdopen(fd,'w',encoding='utf-8') as f:f.write(json.dumps({'theme':mode}))
-        os.replace(temp,target)
-    except OSError:
-        try:os.unlink(temp)
-        except OSError:pass
-
 class App:
     def __init__(self,window,core):
         self.w=window;self.core=core;self.due_signature=()
@@ -46,16 +20,13 @@ class App:
         self.monitor_thread=None;self.monitor_stop=None;self.monitor_events=None
         window.title(f'Centurion {__version__} — local development pilot')
         window.geometry('1250x800');window.minsize(1000,620)
-        self.theme_mode=load_theme(core.root)
         from .desktop_theme import apply
-        apply(window,self.theme_mode)
+        apply(window)
         outer=ttk.Frame(window,padding=12);outer.pack(fill='both',expand=True)
         header=ttk.Frame(outer);header.pack(fill='x')
         ttk.Label(header,text='Centurion',font=('Segoe UI',22,'bold')).pack(side='left')
-        self.theme_button=ttk.Button(header,text='Switch to '+('dark' if self.theme_mode=='light' else 'light')+' mode',command=self.toggle_theme)
-        self.theme_button.pack(side='right')
         from .monitoring import configure
-        ttk.Button(header,text='Notifications',command=lambda:configure(self)).pack(side='right',padx=6)
+        ttk.Button(header,text='Notifications',command=lambda:configure(self)).pack(side='right')
         self.mode=tk.StringVar();self.refresh_mode()
         ttk.Label(outer,textvariable=self.mode).pack(anchor='w',pady=(0,12))
         self.notice=tk.StringVar(value='Loading...')
@@ -73,9 +44,9 @@ class App:
         content=ttk.Frame(outer);content.pack(fill='both',expand=True)
         ttk.Label(content,textvariable=self.page_title,font=('Segoe UI',16,'bold')).pack(anchor='w',pady=(2,4))
         # Pages scroll vertically when the window is smaller than their content, so no control is squeezed out of view.
-        from .desktop_theme import PALETTES
+        from .desktop_theme import PALETTE
         host=ttk.Frame(content);host.pack(fill='both',expand=True)
-        self.page_canvas=tk.Canvas(host,highlightthickness=0,borderwidth=0,background=PALETTES[self.theme_mode]['bg'])
+        self.page_canvas=tk.Canvas(host,highlightthickness=0,borderwidth=0,background=PALETTE['bg'])
         self.page_scroll=ttk.Scrollbar(host,orient='vertical',command=self.page_canvas.yview)
         self.page_canvas.configure(yscrollcommand=self.page_scroll.set)
         self.page_scroll.pack(side='right',fill='y');self.page_canvas.pack(side='left',fill='both',expand=True)
@@ -160,13 +131,6 @@ class App:
             if top<view_top:self.page_canvas.yview_moveto(top/total)
             elif bottom>view_bottom:self.page_canvas.yview_moveto(max(0,bottom-self.page_canvas.winfo_height())/total)
         except (tk.TclError,AttributeError):return
-    def toggle_theme(self):
-        from .desktop_theme import apply,PALETTES
-        self.theme_mode='light' if self.theme_mode=='dark' else 'dark'
-        apply(self.w,self.theme_mode)
-        self.page_canvas.configure(background=PALETTES[self.theme_mode]['bg'])
-        self.theme_button.configure(text='Switch to '+('dark' if self.theme_mode=='light' else 'light')+' mode')
-        save_theme(self.core.root,self.theme_mode)
 
     def build_privacy_services(self):
         from .services import CATALOG
@@ -3389,10 +3353,8 @@ def main():
             c=DesktopCore(t)
             assert len(c.registry.list())>=1002 and len(c.procedures())>=6
             w=tk.Tk();w.withdraw();app=App(w,c);w.update_idletasks()
-            assert app.theme_mode=='dark' and app.active_page=='profiles'
+            assert app.active_page=='profiles'
             for page in app.pages:app.navigate(page);w.update_idletasks()
-            app.toggle_theme();assert app.theme_mode=='light'
-            app.toggle_theme();assert app.theme_mode=='dark'
             w.destroy()
         from .packaged_recovery_smoke import run as recovery_smoke
         recovery_smoke()

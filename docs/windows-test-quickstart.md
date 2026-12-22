@@ -63,7 +63,7 @@ From a trusted checkout of this repository (run in the same PowerShell window as
 
 Add `-SkipScheduler` to skip the task rehearsal, or `-KeepFiles` to keep the extracted folder. Results: A01 (archive/manifest/files), S01 and S02 (packaged smoke tests), A08 (scheduler rehearsal with its own task name `PrivacyGuardian-SyntheticAcceptance`, never your real task), A12 (cleanup). This build (like 33640e5) includes the fixture option the scheduler rehearsal needs, so run it without `-SkipScheduler`.
 
-**S03 automated owner checks (builds after 2ad251e).** On builds that include the `--owner-ui-checks` option, the script also runs S03: the packaged app drives its own real windows against a brand-new temporary fictional vault and records Q01-Q10, E01-E11 and L01-L04 individually in the results file, with every network connection and browser open refused and counted. When S03 passes, the only manual step left in sections 4 to 4b is to look at the app once in dark and light mode, because appearance cannot be judged automatically. The dcc236e ZIP above includes this option. Older ZIPs (2ad251e and before) predate it, so the script records S03 as skipped and the manual checks below apply to them. To run the checks on their own: `PrivacyGuardian.exe --owner-ui-checks "$HOME\PG-owner-ui-checks.json"` (exit code 0 means every check passed; a window appears briefly while they run, so leave the mouse and keyboard alone for about a minute).
+**S03 automated owner checks (builds after 2ad251e).** On builds that include the `--owner-ui-checks` option, the script also runs S03: the packaged app drives its own real windows against a brand-new temporary fictional vault and records Q01-Q10, E01-E11 and L01-L04 individually in the results file, with every network connection and browser open refused and counted. When S03 passes, the only manual step left in sections 4 to 4b is to look at the app once, because appearance cannot be judged automatically. The dcc236e ZIP above includes this option. Older ZIPs (2ad251e and before) predate it, so the script records S03 as skipped and the manual checks below apply to them. To run the checks on their own: `PrivacyGuardian.exe --owner-ui-checks "$HOME\PG-owner-ui-checks.json"` (exit code 0 means every check passed; a window appears briefly while they run, so leave the mouse and keyboard alone for about a minute).
 
 Scheduled discovery, scheduled backups and auto-send (docs/automation.md, docs/auto-send.md) are off by default. Leave them unenrolled for this first session; if you try them, use only fictional profiles, a disposable mailbox and example.invalid recipients, and never enroll a real API key, mailbox or profile until acceptance passes and you approve real-data use.
 
@@ -90,7 +90,7 @@ Use a fictional identity (e.g. Test Example, test@example.invalid), a test-only 
 | Q07 Profile editor | All E-checks in section 4a pass | Not run |
 | Q08 Backup | Encrypted test backup; recovery inspection only, no overwrite | Not run |
 | Q09 Pause | No external handoff or submission while paused | Not run |
-| Q10 Exit | App closes cleanly; reopen with same explicit test root; a light/dark choice made before closing is kept (dcc236e and later) | Not run |
+| Q10 Exit | App closes cleanly; reopen with same explicit test root | Not run |
 
 Record only ID, pass/fail/blocked, date and nonsensitive symptoms. If reporting a visual problem, use a screenshot of fictional data only. If a check requires a network connection or live provider, mark blocked and stop that check. No automatic third-party removal or real exposure verification is demonstrated by these tests.
 
@@ -109,7 +109,7 @@ Use two fictional self profiles, for example "Test Example" and "Second Example"
 | E07 Save | Save changes and confirm same person | Saved; Removal plan shows external actions paused | Not run |
 | E08 Reopen | Close the app, reopen with the same explicit test root and test passphrase | Edited values present; wrong passphrase still refused | Not run |
 | E09 Isolation | Open "Second Example" in the editor | Its values are unchanged | Not run |
-| E10 Keyboard and layout | Tab through the editor and its buttons; check light and dark mode | Every control reachable by keyboard; no clipped text or buttons; readable contrast | Not run |
+| E10 Keyboard and layout | Tab through the editor and its buttons | Every control reachable by keyboard; no clipped text or buttons; readable contrast | Not run |
 | E11 Backup after edit | Maintenance: create an encrypted backup into a new folder outside the test root, then inspect-recover it into another new folder | Backup verifies; recovered copy is inspection only and shows the edited values | Not run |
 
 Leave external actions paused after E07. Do not resume them for this fictional profile.
