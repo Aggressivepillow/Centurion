@@ -32,37 +32,108 @@ OUTCOME={'use_form':'Moves to Do these yourself, with their opt-out link.','conf
 NOT_LISTED='not_listed'
 STATUS={'no_record':'No record found',NOT_LISTED:'Not listed when you looked'}
 
-def _any(phrases):return '|'.join(re.escape(p) for p in phrases)
-FORM=r'(?:form|page|portal|tool|cent(?:er|re)|website|web site)\b'
+# Wording rules. Each sentence is judged alone, so "nothing was deleted" or "for future requests" cannot count as an answer.
+_WHO=r"(?:information|data|details|records?|profiles?|listings?|names?|files?|you|account|entry|entries)"
+_MORE=r"(?:additional|more|further|extra|missing|sufficient|enough|the following)"
+_INFO=r"(?:[a-z]+ ){0,2}(?:information|details?|identifiers?|data points?)"
+_NEED=r"(?:need|needs|requires?|requesting|provide|providing|send|submit|supply|include|gather|let us have|ask you for|(?:respond|reply)(?: to [a-z ]{1,20})? with|waiting for|awaiting)"
+_FIELD=(r"(?:full name|first and last name|date of birth|birth ?date|(?:postal|mailing|home|street|current|previous|physical|billing) address(?:es)?|post ?code|zip code|state you live|phone number|"
+        r"url|link to (?:your|the|each)|copy of|passport|driver'?s? licen[cs]e|photo id|identification|government[- ]issued|last (?:4|four)|social security|power of attorney|advertising id)")
+_FORM=(r"(?:web ?forms?|portal|opt[- ]?out (?:request )?(?:form|page|tool|site|website|cent(?:er|re)|link)|privacy cent(?:er|re)|self[- ]service (?:tool|page|cent(?:er|re))|"
+       r"(?:request|removal|deletion|suppression|privacy|online|rights|submission|following|appropriate|this|the|our) (?:[a-z]+ )?form|(?:request|removal|deletion|suppression|privacy choices|privacy rights) (?:page|tool|website))\b")
+_GO=r"(?:visit|use|using|utili[sz]e|go to|complete|completing|fill(?:ing)? (?:out|in)|submit|submitted|submitting|resubmit|through|via|follow|access|send it)"
+_ASKED=r"(?:opt[- ]?out|opt you out|remov(?:e|ed|al)|delet(?:e|ed|ion)|(?:submit|make|file|exercise)\b.{0,30}\b(?:requests?|rights))"
+_OURS=r"(?:in|on|within|from|by) (?:our|the|any of our) (?:[a-z]+ ){0,2}(?:databases?|systems?|records|files|sites?|websites?|platforms?|network)"
+_FINISHED=r"(?:removed|deleted|erased|expunged|purged|suppressed|opted[- ]out|unsubscribed|blocked|excluded)"
+_CLOSED=r"(?:completed|processed|fulfilled|honou?red|actioned)"
+_HOW=r"(?:now |already |just |successfully |permanently |fully |also |been )*"
+_BYMAIL=r"(?:e-?mail|mailbox|inbox|this address)"
+
+def _rx(*parts):return re.compile('|'.join(r'(?:'+p+')' for p in parts))
 PATTERNS={
- 'use_form':(r"\bopt[- ]?out (?:request )?"+FORM,r"\b(?:visit|use|using|go to|complete|fill (?:out|in)|submit|through|via|follow)\b.{0,80}\b(?:opt[- ]?out|removal|suppression|privacy|deletion|online|web|request) (?:request )?"+FORM,r"\bself[- ]service\b"),
- 'confirm':(_any([p for p in PHRASES['confirmation_requested'] if p!='confirm your request']+['confirmation link','validate your email']),
-            r"\b(?:please|must|need to|have to|required to) (?:confirm|verify) your (?:opt[- ]?out |removal |deletion |privacy )?request\b",
-            r"\b(?:click|follow|use|tap|open)\b.{0,60}\b(?:link|button)\b.{0,60}\b(?:confirm|verify|complete|finali[sz]e)\b",r"\b(?:confirm|verify|complete|finali[sz]e)\b.{0,60}\b(?:by )?(?:clicking|following)\b"),
- 'more_info':(_any(PHRASES['information_requested']+('confirm your identity','proof of identity','verify ownership','confirm ownership')),
-              r"\b(?:need|require|provide|send|supply|reply with|include)\b.{0,50}\b(?:additional|more|further|the following) (?:information|details)\b",
-              r"\b(?:please|need you to|must|could you|can you) (?:provide|send|supply|include|reply with)\b.{0,80}\b(?:full name|date of birth|address(?:es)?|phone|url|link to|copy of|identification|id)\b"),
- 'no_record':(r"\b(?:unable to|could not|couldn't|cannot|can't|can not|did not|didn't|not able to) (?:find|locate|identify|match)\b",
-              r"\bno (?:matching |such )?(?:records?|results?|information|data|listings?|match(?:es)?|profiles?)\b.{0,40}\b(?:found|about you|on file|associated|matching|for you|in our)\b",
-              r"\b(?:do not|don't) (?:currently )?(?:have|hold|maintain|store|possess) any (?:personal |of your )?(?:records?|information|data)\b",r"\bnot (?:found )?in our (?:database|systems?|records)\b"),
- 'denied':(_any(PHRASES['possible_denial']+MANUAL['review_refusal']),r"\bnot (?:required|obligated) to (?:comply|delete|remove|honou?r)\b",r"\b(?:does|do) not apply to (?:you|your request|residents)\b",r"\bnot eligible\b"),
- 'done':(_any(PHRASES['possible_completion_claim']),r"\b(?:has|have) been (?:successfully |permanently )?(?:removed|deleted|suppressed|opted[- ]out|completed)\b",
-         r"\b(?:we|we've|we have) (?:have )?(?:successfully |permanently )?(?:removed|deleted|suppressed|opted you out|completed)\b"),
- 'received':(_any(PHRASES['possible_acknowledgment']),r"\b(?:received|receipt of) your\b",r"\bthank you for (?:contacting|your (?:request|email|message|inquiry))\b",r"\bbeing (?:processed|reviewed)\b",r"\bwithin \d+ (?:business |calendar |working )?days\b"),
+ 'use_form':_rx(r"\bsubmit\b.{0,40}\brequests?\b.{0,15}\b(?:at|using|via|through)\b.{0,20}\blinks?\b",r"\b"+_ASKED+r"\b.{0,40}\b(?:do so|done) (?:at|on|using|via|through|here)\b",r"\b(?:click|use|follow)\b.{0,40}\b(?:links?|here|button)\b.{0,10}\bto "+_ASKED,_GO+r"\b.{0,100}\b"+_FORM,_ASKED+r"\b.{0,70}\b(?:visit|click|go to|use|follow)\b.{0,50}\b(?:links?|here|site|website|page|methods)\b",r"\b(?:visit|go to|use)\b.{0,40}\b(?:site|website|links?|page)\b.{0,30}\bto .{0,25}"+_ASKED,
+   r"\b(?:do|does|can) ?not accept\b.{0,60}\b(?:requests?\b.{0,40}\b"+_BYMAIL+"|"+_BYMAIL+r"\b.{0,60}\brequests?)",r"\brequests? (?:sent|submitted|made)\b.{0,40}\b"+_BYMAIL+r"\b.{0,20}\b(?:are not|cannot be|will not be) (?:processed|accepted|reviewed)",
+   r"\b"+_BYMAIL+r"\b.{0,60}\bnot (?:an? |intended |monitored |being )?.{0,40}\b(?:requests?|dsrs?)\b"),
+ 'confirm':_rx(r"\b(?:verification|confirmation) link\b",r"\b(?:verification|one-time|confirmation) code\b",r"\b(?:please|must|need to|have to|required to) (?:confirm|verify|validate) (?:your (?:e-?mail|(?:opt[- ]?out |removal |deletion |privacy |data )*request)|that you)\b",
+   r"\b(?:click|follow|use|tap|open|press)\b.{0,60}\b(?:link|button|here|below)\b.{0,60}\b(?:confirm|verify|validate|finish|finali[sz]e|complete your|continue)\b",r"\bclick to (?:confirm|verify)\b",
+   r"\b(?:confirm|verify|validate|finish|finali[sz]e|complete your)\b.{0,70}\b(?:click(?:ing)?|following|using|tap|press)\b.{0,40}\b(?:link|button|here|below)\b",r"\bconfirmation (?:is )?required\b"),
+ 'more_info':_rx(r"\b"+_NEED+r"\b.{0,60}\b"+_MORE+r" "+_INFO+r"\b",r"\b"+_NEED+r"\b.{0,30}\binformation (?:below|listed)\b",r"\b"+_MORE+r" "+_INFO+r" (?:is |are )?(?:still )?(?:required|needed|necessary)\b",r"\bwithout "+_MORE+r" "+_INFO,
+   r"\b(?:"+_NEED+r"|confirm|need is)\b.{0,90}\b"+_FIELD+r"\b",r"\b(?:verify|confirm|validate|prove|establish) (?:your|the requester's) identity\b",r"\bproof of (?:identity|residency|address)\b",r"\bidentity verification\b",r"\b(?:verify|confirm) ownership\b",
+   r"\b(?:verify|confirm|provide)\b.{0,20}\blast (?:4|four)\b"),
+ 'no_record':_rx(r"\b(?:unable to|could not|couldn't|cannot|can't|can not|did not|didn't|do not|don't|does not|doesn't|not able to|not been able to|have not|haven't|were not)\b (?:currently |presently |actually |appear to )?(?:find|found|locate|located|identify|identified|match|see|have|hold|possess|maintain|store|contain)\b (?:on file )?(?:.{0,45}\b)?"+_WHO+r"\b",
+   r"\bno (?:longer (?:possess|hold|have|maintain|store)\b.{0,40}\b(?:information|data|records?)|(?:matching |such |active |personal |relevant )*(?:records?|results?|information|data|listings?|match(?:es)?|profiles?|files?)\b.{0,70}\b(?:found|about you|on file|associated|matching|match|for you|in our|on you|linked|stored|on this person|of you|relating to you))\b",
+   r"\b(?:have|has|hold|holds|maintain|maintains|possess) (?:no|none of the) (?:matching |such |personal )*(?:records?|information|data|files?)\b",
+   r"\b(?:not|cannot|can't|couldn't|never|wasn't|weren't)\b(?: be| been)? (?:found|located|identified|existed|exist|present|listed|match\w*)\b.{0,30}\b"+_OURS,r"\b(?:does|did|do) not (?:exist|appear)\b.{0,30}\b"+_OURS,
+   r"\bnot (?:present )?"+_OURS,r"\bnothing (?:for us )?to (?:delete|erase|remove)\b",r"\bnothing (?:was )?(?:matched|found|on file)\b",r"\b(?:returned|provided|yielded|showed) no (?:results?|match(?:es)?|records?)\b"),
+ 'denied':_rx(r"\b(?:unable|not able) to (?:process|honou?r|fulfil+|complete|comply|delete|remove|act on)\b",r"\b(?:cannot|can't|can not|will not|won't|could not|couldn't) (?:be )?(?:process|honou?r|fulfil+|complete|comply|delete|remove|act on)(?:e?d)?\b",
+   r"\b(?:declin(?:e|es|ed|ing)|reject(?:s|ed|ing)?|refus(?:e|es|ed|ing)|den(?:y|ies|ied|ying))\b",r"\bnot (?:be )?(?:required|obligated|obliged|taking action|eligible)\b(?! to (?:provide|submit|send|do|have|create))",
+   r"\bnot (?:subject to|covered by)\b",r"\bnot been (?:completed|processed) (?:due|because)\b",r"\b(?:does|do) not (?:apply|cover)\b",r"\bapply only to\b",r"\b(?:is|are|be) exempt\b",r"\b(?:unable to|could not|couldn't|cannot|can't|not able to|failed to) (?:verify|confirm|validate) (?:your|the|you)\b(?! e-?mail)",
+   r"\bclosed (?:it |your request |the request )?(?:without|because)\b",r"\b(?:has|have) not (?:been )?"+_FINISHED+r"\b(?! yet)",r"\b(?:required|entitled|obligated|need|must|will) (?:to |continue to )?(?:keep|retain)\b(?!.{0,40}\b(?:record of|record that|suppress|your request|copy of this))",r"\bwe retain your\b"),
+ 'done':_rx(r"\b(?:has|have|was|were|is|are)(?:n't)? "+_HOW+_FINISHED+r"\b",r"\b(?:we|we've|has|have) (?:have )?"+_HOW+r"(?:"+_FINISHED+r"\b(?!.{0,15}\brequest)|opted you out|applied your opt[- ]?out|added (?:you|your|them|it)\b.{0,50}\bsuppression)",
+   r"\badded to our suppression\b",r"\b(?:deletion|removal|opt[- ]?out) (?:is |was )?(?:completed?|success(?:ful)?)\b"),
+ 'received':_rx(r"\b(?:received|receipt of|got|logged|have) your\b.{0,30}\b(?:requests?|message|e-?mail|inquiry|enquiry|submission|ticket)\b",r"\brequests? (?:has been |was |is )?(?:successfully )?(?:received|submitted|approved|logged|on file)\b",r"\b(?:being|be) (?:processed|reviewed|handled|worked on)\b",
+   r"\bunder review\b",r"\b(?:working on|begun processing|currently processing)\b",r"\bwithin (?:\d+|[a-z-]+) (?:\(\d+\) )?(?:business |calendar |working )?(?:days|hours)\b",r"\b(?:we|team|you|specialists?)(?:'ll| will| aim to)\b.{0,40}\b(?:review|get back|be in touch|respond|reply|contact|reach out|process|e-?mail|write|let you know|delete|remove|fulfil+|complete|hear)\b",
+   r"\bticket (?:has been|number|request|#)",r"\bout of (?:the )?office\b",r"\bauto(?:matic|mated)?[- ]?(?:reply|response|acknowledge?ment)\b",r"\bnot (?:yet )?been (?:completed|processed)\b"),
 }
-PATTERNS={k:re.compile('|'.join(v)) for k,v in PATTERNS.items()}
-# "Once your data has been removed" is a promise, and "if we cannot find you" is a warning. Neither is an answer yet.
-MAYBE=re.compile(r"\b(?:if|once|after|when|until|unless|should you)\b")
+CLOSING=re.compile(r"\brequests?\b.{0,50}\b(?:has|have|was|were|is) "+_HOW+r"(?:marked as )?"+_CLOSED+r"\b|\b(?:we|we've) (?:have )?"+_HOW+r"(?:marked\b.{0,30}\bas )?"+_CLOSED+r"\b.{0,40}\brequests?\b|\brequest types we (?:have )?processed\b|\b(?:this|it) (?:was|has been) actioned\b|\bmarked\b.{0,30}\bas "+_CLOSED+r"\b")
+# "Once your data has been removed" is a promise and "if we cannot find you" is a warning. Neither is an answer yet.
+MAYBE=re.compile(r"\b(?:if|once|after|when|until|unless|should you|whether)\b")
+DOUBT=re.compile(r"\b(?:not|never|nothing|no (?:data|records?|information)|cannot|can't|\w+n't|may|might|will|would|partially|constitute)\b")
+# Offers and small talk that name a form or more details without asking for anything.
+SMALL=re.compile(r"\b(?:(?:for|with|any) (?:future|other|general|additional|further|more|billing)\b.{0,20}\b(?:requests?|questions?|matters?|inquiries|enquiries|complaints)|if (?:you|there) (?:have|are|need|require)\b.{0,30}\b(?:questions?|assistance|help|information|details)"
+                 r"|(?:do|does|did|are|is) not (?:need|require|have|asking|required)\b.{0,20}\b(?:to|you)|no (?:further|additional|need)\b.{0,40}\b(?:required|needed|necessary|to)|need not|already|previous request|(?:you|have|was|were|been) submitted|requests submitted|track|passwords?|billing|support|we also|thank you for|thanks for)\b")
+WILL=re.compile(r"\b(?:we|team|you|someone|specialists?)(?:'ll| will| may)\b.{0,40}\b(?:contact|reach|reply|e-?mail|let you|be in touch|send you|verify|write|notify|receive)\b|\bwill (?:send|contact|reach|let)\b|\bif (?:we|any|additional|more|further)\b")
+OPTIONAL=re.compile(r"\b(?:if you (?:believe|think|feel|would|wish|want|have|received|need)|should you|based on other|another e-?mail)\b")
+RECHECK=re.compile(r"\bif you (?:would|wish|want)\b")
+OPEN=re.compile(r"\b(?:remains? open|still (?:checking|working|reviewing|open)|not (?:yet )?(?:been )?(?:completed|processed)(?: yet)?|(?:we|team)(?:'ll| will)\b.{0,30}\b(?:review|check|search|delete|remove|process|suppress)|will be (?:deleted|removed|suppressed|processed)|cannot confirm|can't confirm|in progress|under review|next update|yet)\b")
+LIMITED=re.compile(r"\b(?:beyond|longer than|for longer|other than|except|exception|under these terms|marketing database|outside|your request|record of receiving|receiv|so far|at this stage|newsletter|in our inbox)\b")
+WEAK_THANKS=re.compile(r"\b(?:thank you|thanks) for\b")
+
+def _read(text):
+    """(meanings most likely first, the one it is sure about or '')."""
+    if not isinstance(text,str):return [],''
+    text=re.sub(r'https?://\S+?(?=[.,;:!?)]*(?:\s|$))','link',clean(text,MAX_TEXT).replace('\u2019',"'"));text=re.sub(r'\n[ \t]*\n','\n.\n',text)
+    found,offered,closing,still,recheck=set(),set(),False,False,False
+    for sentence in re.split(r'(?<=[.!?:;])\s+',hint_text(text)):
+        sentence=re.sub(r"^(?:.{0,30}, )?after (?:(?!\bwill\b)[^,]){1,80}, ",'',re.sub(r"\bfor (?:more|further|additional) (?:information|details)(?: (?:about|on) (?!your)[^,]{1,60})?, ",'',sentence))
+        sentence=re.sub(r'\bafter (?:[a-z]+ ){1,5}(?:search|review|check|investigation)\b','',sentence)
+        if OPEN.search(sentence):still=True
+        if WEAK_THANKS.search(sentence):offered.add('received')
+        small=SMALL.search(sentence);maybe=MAYBE.search(sentence)
+        def early(pattern):
+            m=pattern.search(sentence);return m and not DOUBT.search(sentence[:m.end()])
+        for kind,pattern in PATTERNS.items():
+            if not pattern.search(sentence):continue
+            if kind in ('done','no_record','denied') and maybe:continue
+            if kind=='done' and not early(pattern):continue
+            if kind=='no_record' and (LIMITED.search(sentence) or re.search(r'\b(?:without|sufficient|enough|problems?)\b',sentence)):
+                still=True;continue
+            if kind=='denied' and re.search(r'\bnot (?:yet )?(?:been )?(?:declined|refused|rejected|denied)\b|\brequests (?:sent|submitted)\b|\byet\b(?!,)|\bwithin \d+',sentence):continue
+            if kind in ('use_form','confirm','more_info'):
+                if small or WILL.search(sentence):continue
+                if kind=='more_info' and PATTERNS['denied'].search(sentence) and not re.search(r'\b(?:please|need|require)\b',sentence):continue
+                if kind=='use_form' and re.search(r'\b(?:received|status|we process|review of)\b',sentence):continue
+                if OPTIONAL.search(sentence):offered.add(kind);recheck=recheck or bool(RECHECK.search(sentence));continue
+            found.add(kind)
+        if early(CLOSING) and not maybe:closing=True
+    if closing:found.add('received' if still else 'done')
+    settled=found&{'done','no_record','denied'}
+    if not settled:found|=offered-{'received'}
+    main=found-{'received'}
+    if main=={'use_form','no_record'} or main=={'more_info','no_record'}:sure=(main-{'no_record'}).pop()  # an ask can wait on their list; a wrong "no record" would close the request
+    elif len(main)==1:sure=next(iter(main))
+    else:sure='received' if found=={'received'} else ''
+    if sure=='no_record' and still or sure in ('no_record','done') and recheck:sure=''  # they offer to look again
+    if not found:found=offered
+    return [k for k in KINDS if k in found],sure
 
 def suggest(text):
     """Every meaning the wording could have, most likely first. Untrusted hints only."""
-    if not isinstance(text,str):return []
-    content=hint_text(clean(text,MAX_TEXT).replace('\u2019',"'"));found=set()
-    for sentence in re.split(r'(?<=[.!?:;])\s+',content):
-        for kind,pattern in PATTERNS.items():
-            if kind in ('done','no_record','denied') and MAYBE.search(sentence):continue
-            if pattern.search(sentence):found.add(kind)
-    return [k for k in KINDS if k in found]
+    return _read(text)[0]
+
+def guess(text):
+    """The one meaning the wording clearly has, or '' when it is unclear or points two ways."""
+    return _read(text)[1]
 
 def domain_of(pid):
     from .planning import PLANNING_ROUTES
@@ -147,10 +218,11 @@ def dialog(app,v,profile,*,text='',procedure=None,saved=None):
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
     def content():return box.get('1.0','end-1c')
     def show(*_):
-        found=suggest(content());code=kind.get();text=OUTCOME.get(code,'')
+        found,sure=_read(content());code=kind.get();text=OUTCOME.get(code,'')
         if not picked['kind']:
             asks=[k for k in found if k!='received']
-            if len(asks)>1:text='This could mean more than one thing: '+', '.join(KINDS[k] for k in asks)+'. Check before saving. '+text
+            if len(asks)>1 and sure:text='It also mentions: '+', '.join(KINDS[k] for k in asks if k!=sure)+'. Check before saving. '+text
+            elif found and not sure:text='Not sure what this one means. It mentions: '+', '.join(KINDS[k] for k in found)+'. Read it and choose what it says.'
             elif not found and content().strip():text='Centurion does not recognize this wording. Read it and choose what it says.'
         message.set(text);save.configure(state='normal' if code and who.get() else 'disabled')
     def read(_event=None):
@@ -158,7 +230,7 @@ def dialog(app,v,profile,*,text='',procedure=None,saved=None):
         box.edit_modified(False);picked['busy']=True
         try:
             if not picked['who']:who.set(company(content(),sent) or (next(iter(sent)) if len(sent)==1 else ''))
-            if not picked['kind']:kind.set((suggest(content()) or [''])[0])
+            if not picked['kind']:kind.set(guess(content()))
         finally:picked['busy']=False
         show()
     def chose(name):
