@@ -259,6 +259,23 @@ class DeliveryLedger:
             db.execute('UPDATE followup SET state=? WHERE request_id=?',(result,request_id))
             db.execute('UPDATE delivery SET state=?,updated=?,next_review=? WHERE id=?',(row['prior_state'] if accepted else 'delivery_uncertain',t,stamp(now+timedelta(days=14)) if accepted else None,request_id))
             db.execute('INSERT INTO delivery_events(request_id,state,occurred) VALUES (?,?,?)',(request_id,'followup_'+result,t))
+    def release_followup(self,request_id,expected):
+        """Undo a follow-up reservation when nothing was handed to the mail server, so its one use is not lost."""
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT * FROM delivery WHERE id=?',(request_id,)).fetchone()
+            used=db.execute('SELECT prior_state,state FROM followup WHERE request_id=?',(request_id,)).fetchone()
+            last=db.execute('SELECT id,state FROM delivery_events WHERE request_id=? ORDER BY id DESC LIMIT 1',(request_id,)).fetchone()
+            if (not row or row['state']!='followup_reserved' or not used or used['state']!='reserved' or used['prior_state']!=expected['state']
+                or expected['id']!=request_id or not last or last['state']!='followup_reserved'):
+                raise ValueError('Only an unsent follow-up reservation can be released')
+            db.execute('DELETE FROM followup WHERE request_id=?',(request_id,))
+            db.execute('DELETE FROM delivery_events WHERE id=?',(last['id'],))
+            db.execute('UPDATE delivery SET state=?,updated=?,next_review=? WHERE id=?',(expected['state'],expected['updated'],expected['next_review'],request_id))
+    def followups_since(self,when):
+        """Procedures of follow-ups reserved after this time, for the daily limit."""
+        with self.connect() as db:
+            return [r[0] for r in db.execute('SELECT d.procedure_id FROM followup f JOIN delivery d ON d.id=f.request_id WHERE f.created>?',(when,))]
     def followup_used(self,request_id):
         with self.connect() as db:
             return bool(db.execute('SELECT 1 FROM followup WHERE request_id=?',(request_id,)).fetchone())

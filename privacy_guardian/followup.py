@@ -3,11 +3,23 @@ from datetime import datetime,timezone
 from pathlib import Path
 from email import policy
 from email.parser import BytesParser
-from .outbound import build_request,HOSTS,smtp_send,address
+from .outbound import build_request,procedure,HOSTS,NotSent,smtp_send,address
 from .mail_transport import xoauth2
 from .execution import selection
 from .exposure import active_self
 from .removal import stamp
+
+def _unlinked(root,vault,registry,row,today):
+    """A request sent to the company without choosing one page. Refused once every page saved there was seen gone."""
+    from .exposure import ExposureLedger
+    from .planning import PLANNING_ROUTES
+    procedure(row['procedure_id'],today)
+    path=Path(root)/'exposures.vault'
+    if not path.is_file():return ()
+    here={b.id for b in registry.list() if PLANNING_ROUTES.get(b.domain)==('email',row['procedure_id'])}
+    pages=[(i,d['state'],d['updated']) for i,d in ExposureLedger(path,vault.key).active_snapshot(vault) if d['profile_id']==row['profile_id'] and d['broker_id'] in here]
+    if pages and all(state=='operator_observed_absent' for _,state,_ in pages):raise ValueError('Every page saved there was gone when last seen')
+    return tuple(pages)
 
 def eligible(root,vault,registry,delivery,operations,request_id,*,now=None,today=None):
     root=Path(root)
@@ -16,8 +28,11 @@ def eligible(root,vault,registry,delivery,operations,request_id,*,now=None,today
     vault.require_external_actions()
     now=now or datetime.now(timezone.utc)
     row=next((r for r in delivery.list() if r['id']==request_id),None)
-    if not row or row.get('renewal_digest') or not row.get('exposure_id') or row['state'] not in ('smtp_accepted','acknowledged') or not row['next_review'] or row['next_review']>stamp(now) or delivery.followup_used(request_id):
-        raise ValueError('Only a due linked request with unused follow-up allowance is eligible')
+    if not row or row.get('renewal_digest') or row['state'] not in ('smtp_accepted','acknowledged') or not row['next_review'] or row['next_review']>stamp(now) or delivery.followup_used(request_id):
+        raise ValueError('Only a due request with unused follow-up allowance is eligible')
+    if not row.get('exposure_id'):
+        active_self(vault,row['profile_id'])
+        return row,_unlinked(root,vault,registry,row,today)
     route,data=selection(root,vault,registry,delivery,operations,row['exposure_id'],today=today)
     if route['recommended_action']!='review_existing_email' or route['procedure_id']!=row['procedure_id'] or data['profile_id']!=row['profile_id'] or data['state'] not in ('observed_present','observed_recurrence'):
         raise ValueError('Current exposure or route not eligible')
@@ -57,6 +72,9 @@ def send(root,vault,registry,delivery,operations,request_id,provider,sender,toke
     delivery.reserve_followup(request_id,row,str(msg['Message-ID']),reserved_at)
     try:
         (transport or smtp_send)(provider,sender,token,msg)
+    except NotSent:
+        delivery.release_followup(request_id,row)
+        return {'state':'not_sent'}
     except Exception:
         delivery.finish_followup(request_id,False,now)
         return {'state':'followup_delivery_uncertain','id':request_id}

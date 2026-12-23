@@ -17,7 +17,11 @@ domain, no redirects, no page body, no retries. The result is stored as a hint:
 |---|---|
 | 404 or 410 | Page missing (404 or 410) |
 | 2xx | May be back: check it |
+| 401, 403 or 429 | Site blocks checks: look yourself |
 | anything else, or no answer | Could not tell |
+
+A site that answers 401, 403 or 429 is refusing automatic checks. None of its pages is asked again, by the daily run or by the
+buttons in Verify original listing. Look at them yourself in [Check back](check-back.md).
 
 ## What it does not do
 It never records presence or absence in the exposure ledger and never reopens a request by itself: a status code is not
