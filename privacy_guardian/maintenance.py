@@ -9,12 +9,13 @@ from contextlib import closing
 from .backup_set import check_db,read_db,regular
 from .local_keys import change_passphrase,unlock
 from .operations import PROCEDURES as FORMS
-from .outbound import PROCEDURES as EMAILS
+from .outbound import PROCEDURES,NO_EMAIL
 from datetime import date
 from .oauth_store import OAuthStore
 from .vault import Vault
 from .controls import migration_blocked,present,RETIRED,PENDING,RECOVERY
 
+EMAILS={pid:p for pid,p in PROCEDURES.items() if pid not in NO_EMAIL}
 DATABASES=('identity.vault','exposures.vault','oauth.vault','registry.db','operations.db','delivery.db','search-budget.db','service-runs.db')
 def health(root,today=None):
     root=Path(root);today=today or date.today()

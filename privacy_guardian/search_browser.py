@@ -12,7 +12,10 @@ from urllib.parse import parse_qs,urlencode,urlsplit
 from .search_import import ENGINES,terms
 
 GROUP=8            # more sites per search would push most of them off the first results page
-FULL_PAGE=8        # with this many results a missing site may simply be on a later page
+# Checked December 22, 2026 with public and made-up names: Google and Bing ignored a list of sites and showed pages from
+# anywhere, and Google also hid the page addresses. DuckDuckGo kept to the list.
+GROUP_ENGINE='DuckDuckGo'
+HEADINGS=('h1','h2','h3')
 MAX_HTML=8*1024*1024
 HOSTS={'google':'Google','bing':'Bing','duckduckgo':'DuckDuckGo'}
 NOTHING=re.compile(r'did not match any documents|no results (?:found|for)|there are no results|no more results',re.I)
@@ -57,23 +60,28 @@ def _target(href):
     return href
 
 class _Links(HTMLParser):
+    """Results are links with a heading, as all three search engines mark them. Menus, footers and related searches are not."""
     def __init__(self):
-        super().__init__(convert_charrefs=True);self.items=[];self.text=[];self.open=False;self.hidden=0
+        super().__init__(convert_charrefs=True);self.items={};self.text=[];self.item=None;self.link=self.open=False;self.hidden=self.heading=0
     def handle_starttag(self,tag,attrs):
         if tag in ('script','style'):self.hidden+=1
+        # A new block ends the last result, so its preview cannot pick up the next result's text.
+        if tag in ('li','article') or tag in HEADINGS and not self.link:self.item=None
+        if tag in HEADINGS:self.heading+=1
         if tag!='a':return
-        url=_target(dict(attrs).get('href') or '')
-        self.open=bool(url)
-        if url and not (self.items and self.items[-1]['url']==url):self.items.append({'url':url,'title':'','description':''})
+        url=_target(dict(attrs).get('href') or '');self.link=True;self.open=bool(url)
+        if url:self.item=self.items.setdefault(url,{'url':url,'title':'','description':''})
     def handle_endtag(self,tag):
         if tag in ('script','style') and self.hidden:self.hidden-=1
-        if tag=='a':self.open=False
+        if tag in HEADINGS and self.heading:self.heading-=1
+        if tag in ('li','article'):self.item=None
+        if tag=='a':self.link=self.open=False
     def handle_data(self,data):
         if self.hidden or not data.strip():return
         self.text.append(data)
-        if self.items:
-            field='title' if self.open else 'description'
-            if len(self.items[-1][field])<2000:self.items[-1][field]+=' '+' '.join(data.split())
+        if self.item is None or self.link and not (self.open and self.heading):return
+        field='title' if self.link else 'description'
+        if len(self.item[field])<2000:self.item[field]+=' '+' '.join(data.split())
 
 def page(raw):
     """Read one copied page: {'engine','query','items','nothing'}, or None when it is not a search results page."""
@@ -82,7 +90,7 @@ def page(raw):
     engine,q=_engine(m[1].decode('utf-8','replace')) if m else (None,'')
     if not q:return None
     start=raw.find(b'<');parser=_Links();parser.feed(raw[max(start,0):].decode('utf-8','replace'));parser.close()
-    items=[dict(x,title=x['title'].strip(),description=x['description'].strip()) for x in parser.items]
+    items=[dict(x,title=x['title'].strip(),description=x['description'].strip()) for x in parser.items.values() if x['title'].strip()]
     return {'engine':engine,'query':q,'items':items,'nothing':bool(NOTHING.search(' '.join(parser.text)))}
 
 def same(a,b):return ' '.join(a.split()).casefold()==' '.join(b.split()).casefold()
@@ -100,18 +108,24 @@ def shown(profile,item):
         if facts[key] and len(found)==1:result[field]=[found[0]]
     return result
 
+def elsewhere(brokers,found):
+    """True when results are only from sites that were not asked for: the engine ignored the list of sites."""
+    hosts=[urlsplit(x['url']).hostname or '' for x in found['items']]
+    return bool(hosts) and not any(h==b.domain or h.endswith('.'+b.domain) for h in hosts for b in brokers)
+
 def collect(profile,brokers,found):
-    """Leads from one copied page for the sites it searched: {broker_id: row}. Sites it cannot settle are left out."""
+    """Leads from one copied page for the sites it searched: {broker_id: row}. Sites it cannot settle are left out.
+
+    A site missing from a page with results may be on a later page, so only a page that says nothing was found settles it.
+    """
     from .self_search import read
-    hosts={urlsplit(x['url']).hostname for x in found['items']};rows={}
-    if not hosts and not found['nothing']:return {}
-    full=len({x['url'] for x in found['items']})>=FULL_PAGE and len(brokers)>1
+    rows={}
     for b in brokers:
         leads=read(profile,b,found['items'])
         for lead in leads:
             lead['shown']=shown(profile,next(x for x in found['items'] if x['url']==lead['url']))
         if leads:rows[b.id]={'broker_id':b.id,'result':leads[0]['result'],'leads':leads}
-        elif not full:rows[b.id]={'broker_id':b.id,'result':'none','leads':[]}
+        elif found['nothing'] and not found['items']:rows[b.id]={'broker_id':b.id,'result':'none','leads':[]}
     return rows
 
 def clipboard_number():

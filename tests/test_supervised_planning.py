@@ -1,11 +1,11 @@
 import tempfile,unittest
-from datetime import date
+from datetime import date,timedelta
 from privacy_guardian.planning import PLANNING_ROUTES,ROUTES
 from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.batch_review import prepare
 from privacy_guardian.auto_send import DESTINATIONS
 from privacy_guardian.vault import Vault,generate_key
-from privacy_guardian.expanded_routes import EMAILS,ASSISTED,MANUAL_FORMS,PEOPLE_SEARCH
+from privacy_guardian.expanded_routes import CHECKED,EMAILS,ASSISTED,FORM_REVIEWED,MANUAL_FORMS,NO_EMAIL,PEOPLE_SEARCH,UNCONFIRMED
 
 class Planning(unittest.TestCase):
     def test_manual_routes(self):
@@ -32,12 +32,13 @@ class Planning(unittest.TestCase):
         for pid in PEOPLE_SEARCH:self.assertEqual(PLANNING_ROUTES[EMAILS[pid]['target']], ('email',pid))
         self.assertTrue(set(MANUAL_FORMS).isdisjoint(PREFILL))
         for pid, (_, url, _) in MANUAL_FORMS.items():
-            self.assertEqual(reviewed_url(pid, date(2026,12,21)), url)
+            day=date(2026,12,22 if pid in FORM_REVIEWED else 21)
+            self.assertEqual(reviewed_url(pid, day), url)
             with self.assertRaises(ValueError):
-                reviewed_url(pid, date(2026,12,20))
+                reviewed_url(pid, day-timedelta(days=1))
             with patch.dict(PROCEDURES[pid], form=url+'/other'):
                 with self.assertRaises(ValueError):
-                    reviewed_url(pid, date(2026,12,21))
+                    reviewed_url(pid, day)
 
     def test_site_groups_added_december_21(self):
         from privacy_guardian.expanded_routes import COURT_RECORD_STATES
@@ -56,11 +57,33 @@ class Planning(unittest.TestCase):
         for pid in ('privacy-semcasting-com','privacy-ventiveiq-com','privacy-anteriad-com','privacy-crunchbase-com'):
             self.assertIn(pid,EMAILS);self.assertNotIn(pid,DESTINATIONS)
 
+    def test_companies_that_refuse_email_get_their_form(self):
+        from privacy_guardian.operations import PROCEDURES as FORMS
+        from privacy_guardian.outbound import BY_EMAIL,PROCEDURES,build_request
+        from privacy_guardian.route_check import routes
+        self.assertTrue(set(NO_EMAIL)<=set(PROCEDURES))  # earlier requests keep their name
+        self.assertFalse(set(NO_EMAIL)&(set(DESTINATIONS)|BY_EMAIL|{pid for _,pid in PLANNING_ROUTES.values()}))
+        self.assertFalse(set(NO_EMAIL)&{r['procedure_id'] for r in routes()})
+        for domain,pid in (('simiocloud.com','simiocloud-optout'),('clickagy.com','clickagy-privacy'),
+                           ('datasys.com','datasys-privacy'),('statsocial.com','statsocial-optout'),('zoominfo.com','zoominfo-assisted')):
+            self.assertEqual(PLANNING_ROUTES[domain],('form',pid))
+        with tempfile.TemporaryDirectory() as t:
+            v=Vault(DesktopCore(t).vaultfile,generate_key())
+            i=v.put({'legal_name':'Synthetic Owner','emails':'test@example.invalid'},'self')
+            for pid in NO_EMAIL:
+                with self.assertRaisesRegex(ValueError,'by email'):build_request(v,i,pid,'test@example.invalid',today=date(2026,12,22))
+        self.assertEqual(EMAILS['privacy-affinity-co']['recipient'],'support@affinity.co')
+        # Every form says whether the last check reached it, and an unconfirmed one keeps its older review date.
+        self.assertTrue(set(UNCONFIRMED)<=set(FORMS)|set(EMAILS))
+        for pid,p in FORMS.items():
+            self.assertIn('Not confirmed on '+CHECKED if pid in UNCONFIRMED else 'The page opened on '+CHECKED,p['note'])
+        for pid in UNCONFIRMED:self.assertLess({**FORMS,**EMAILS}[pid]['reviewed'],CHECKED)
+
     def test_review_ready_and_separate_from_automation(self):
         extra=set(PLANNING_ROUTES)-set(ROUTES)
         self.assertEqual(len(extra),216)
         # Only the owner-approved subset may be scheduled, each pinned to its reviewed address.
-        self.assertEqual(len(set(EMAILS)&set(DESTINATIONS)),22)
+        self.assertEqual(len(set(EMAILS)&set(DESTINATIONS)),21)
         self.assertEqual(PEOPLE_SEARCH-set(DESTINATIONS),{'privacy-searchquarry-com'})  # not a registered broker
         self.assertEqual(ROUTES['zoominfo.com'],('form','zoominfo-assisted'))
         for pid in set(EMAILS)&set(DESTINATIONS):self.assertEqual(DESTINATIONS[pid],EMAILS[pid]['recipient'])
@@ -72,7 +95,7 @@ class Planning(unittest.TestCase):
             for domain in extra:
                 c.exposure_ledger(v).add(v,i,brokers[domain],'https://'+domain+'/example',attrs,attested=True)
             args=c.root,v,c.registry,c.delivery,c.operations
-            rows=prepare(*args,today=date(2026,12,21))['items']
+            rows=prepare(*args,today=date(2026,12,22))['items']
             self.assertEqual(len(rows),216)
             for row in rows:
                 pid=row['procedure_id'];preview=row['preview']
@@ -80,5 +103,5 @@ class Planning(unittest.TestCase):
                 else:self.assertEqual(preview['form'],{**ASSISTED,**MANUAL_FORMS}[pid][1])
             self.assertEqual(prepare(*args,today=date(2027,4,1))['items'],[])
             c.set_paused(True,confirmed=True)
-            self.assertEqual(prepare(*args,today=date(2026,12,21))['items'],[])
+            self.assertEqual(prepare(*args,today=date(2026,12,22))['items'],[])
             self.assertFalse(c.delivery.list())

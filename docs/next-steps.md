@@ -13,6 +13,8 @@ request covers several sites.
 
 The line at the top counts requests started and still to do. "Site says done" is the site's claim, not proof.
 
+**A company wrote back?** Click **Sort a reply** and paste the email. See [Sort a reply](reply-sort.md).
+
 **Pages held for more details** are listed too. You ticked them as yours, and a request here names you, not the page. The page itself
 stays held in Removal plan until more details match. Pages last seen as gone are left out.
 

@@ -926,8 +926,9 @@ class App:
         if not token:return None
         return provider,sender,token
     def choose_email_route(self):
-        from .outbound import procedure
-        ids=sorted(PROCEDURES,key=lambda k:PROCEDURES[k]['sender_domain'])
+        from .outbound import procedure,NO_EMAIL
+        from .expanded_routes import check_note
+        ids=sorted(set(PROCEDURES)-set(NO_EMAIL),key=lambda k:PROCEDURES[k]['sender_domain'])
         d=tk.Toplevel(self.w);d.title('Choose one email destination');d.transient(self.w)
         ttk.Label(d,text='Review the recipient, scope and source. Only continue if this request applies to you.').pack(padx=12,pady=8)
         choice=ttk.Combobox(d,state='readonly',width=75,values=[PROCEDURES[k]['recipient'] for k in ids])
@@ -936,7 +937,7 @@ class App:
         ttk.Label(d,textvariable=info,wraplength=590,justify='left').pack(anchor='w',padx=12,pady=10)
         def show(event):
             p=PROCEDURES[ids[choice.current()]]
-            info.set(p['scope']+'\nReviewed '+p['reviewed']+'\n'+p['source'])
+            info.set(p['scope']+'\nReviewed '+p['reviewed']+'. '+check_note(ids[choice.current()])+'\n'+p['source'])
         def select():
             if choice.current()<0:return
             pid=ids[choice.current()]
@@ -1762,6 +1763,10 @@ class App:
                     dialog.destroy();self.refresh_delivery();self.refresh_due()
                 except Exception:messagebox.showerror('Reply review','Request changed or outcome unavailable. Reopen and review.',parent=dialog)
             ttk.Button(bar,text='Record independently reviewed outcome',command=save,state='normal' if prepared['actions'] else 'disabled').pack(side='left',padx=4)
+            def sort():
+                from .reply_sort import dialog as sort_reply
+                dialog.destroy();sort_reply(self,v,prepared['request']['profile_id'],text=result['plain_text'],procedure=result['procedure_id'])
+            ttk.Button(bar,text='Sort into Next steps',command=sort).pack(side='left',padx=4)
             ttk.Button(bar,text='Close preview',command=dialog.destroy).pack(side='left',padx=4)
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(run)

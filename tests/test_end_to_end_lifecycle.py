@@ -67,14 +67,14 @@ class LifecycleTests(unittest.TestCase):
             root=Path(t);c=DesktopCore(root)
             v=Vault(root/'identity.vault',generate_key())
             attrs={'legal_name':'Synthetic Person','emails':'synthetic@example.invalid','phones':'5555550100'}
-            profile=v.put(attrs,'self');now=datetime(2026,12,14,tzinfo=timezone.utc)
+            profile=v.put(attrs,'self');now=datetime(2026,12,22,tzinfo=timezone.utc)
             l=c.exposure_ledger(v)
             url='https://inmar.com/fictional'
             i=l.add(v,profile,c.broker('inmar'),url,attrs,attested=True,now=now)
             self.assertEqual(c.inspect_plan_item(v,i,today=now.date())['recommended_action'],'review_official_form')
             seen=[]
             self.assertTrue(c.open_plan_form(v,i,confirmed=True,today=now.date(),opener=lambda u:seen.append(u) or True))
-            self.assertEqual(seen,['https://inmar.bigidprivacy.cloud/consumer/'])
+            self.assertEqual(seen,['https://inmar.bigidprivacy.cloud/consumer/#/N13fbJBDTu/1'])
             cases=ServiceCases(root,v)
             req=start(root,v,c.registry,i,confirmed=True,now=now)
             cases.record(req,'submitted',attested=True,now=now)

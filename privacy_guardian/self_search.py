@@ -23,6 +23,8 @@ PUBLIC={'people_search':0,'People Search':0,'professional':1}
 LABELS={'likely':'Likely you','possible':'Possible','none':'Nothing found','unchecked':"Couldn't check"}
 ORDER=tuple(LABELS)
 MAX_FAILURES=3
+# "495 people found", "70,572 matches", "80,365 John Smith's profiles"
+MANY=re.compile(r"(?<![\d,.-])(?!1\s)\d[\d,]*\s+(?:people\b|matches\b|records for\b)|\bfound\s+(?!1\s)\d[\d,]*\s+(?:[^\W\d][\w.'’-]*\s+){0,4}profiles\b",re.I)
 STATE_NAMES=dict(zip('AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC'.split(),
     'alabama,alaska,arizona,arkansas,california,colorado,connecticut,delaware,florida,georgia,hawaii,idaho,illinois,indiana,iowa,kansas,kentucky,louisiana,maine,maryland,massachusetts,michigan,minnesota,mississippi,missouri,montana,nebraska,nevada,new hampshire,new jersey,new mexico,new york,north carolina,north dakota,ohio,oklahoma,oregon,pennsylvania,rhode island,south carolina,south dakota,tennessee,texas,utah,vermont,virginia,washington,west virginia,wisconsin,wyoming,district of columbia'.split(',')))
 
@@ -80,9 +82,10 @@ def judge(profile,title,description):
     contact=[label for key,label in (('email_match','email'),('phone_match','phone')) if facts[key]]
     place=_place_shown(profile,text)
     matched=['name']+(['city'] if place else [])+contact
-    # Another person's phone or email in the preview outweighs a shared city, never a matching contact.
-    likely=bool(contact) or place and not facts['conflicting_contacts']
-    return 'likely' if likely else 'possible','Matches: '+', '.join(matched)
+    many=bool(MANY.search(raw))
+    # Another person's phone or email, or a list of many people, outweighs a shared city, never a matching contact.
+    likely=bool(contact) or place and not facts['conflicting_contacts'] and not many
+    return 'likely' if likely else 'possible','Matches: '+', '.join(matched)+('. Looks like a list of people with this name' if many and not contact else '')
 
 def read(profile,broker,items):
     """Turn provider results into in-memory leads on this broker's own pages."""
@@ -269,7 +272,7 @@ def dialog(app,transport=None):
         def search_all():
             todo=[known[i] for i in pending()]
             if not todo:return message.set('Every site has a result. Tick the pages that are yours, or close and reopen this window to start over.')
-            batches=browser.groups(todo);text,name=term.get(),engine.get()
+            batches=browser.groups(todo);text,name=term.get(),browser.GROUP_ENGINE
             if state['number'] is None:state['number']=browser.clipboard_number()
             if state['number'] is None:return message.set('This works on Windows only. Use a results file or search one site at a time.')
             if not agree(text,name,f'Search {len(todo)} sites with {len(batches)} {name} pages, one after another in your browser? Centurion reads a page only after you copy it, and only while this search is running.'):return
@@ -308,6 +311,7 @@ def dialog(app,transport=None):
             if found is None or found['engine']!=s['engine'] or not browser.same(found['query'],s['query']):
                 return message.set('What you copied is not the search page Centurion opened, so it was ignored.')
             rows=browser.collect(person,s['batches'][s['at']],found)
+            if browser.elsewhere(s['batches'][s['at']],found):return finish(f"{s['engine']} ignored the list of sites and showed other pages, so nothing on that page was used.")
             if not rows and not found['items']:return message.set('No results could be read from that page. If it asks you to prove you are human, do that first. Then press Ctrl+A and Ctrl+C again.')
             for i,row in rows.items():merge(i,row)
             render();message.set(summary());advance()

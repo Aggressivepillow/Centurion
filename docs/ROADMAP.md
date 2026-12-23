@@ -135,5 +135,6 @@ Merged and published, awaiting owner test. Tested with fictional data only.
 |#86|Home warning before the daily runs' key ends|privacy-home.md|
 |#90|One search for all sites, then emails to approve and a by-hand list|next-steps.md|
 |Next|Find my accounts and account deletion links|account-tools.md|
+|Next|Sort a pasted reply into Next steps|reply-sort.md|
 
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.
