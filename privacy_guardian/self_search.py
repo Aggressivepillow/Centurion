@@ -24,7 +24,7 @@ LABELS={'likely':'Likely you','possible':'Possible','none':'Nothing found','unch
 ORDER=tuple(LABELS)
 MAX_FAILURES=3
 # "495 people found", "70,572 matches", "80,365 John Smith's profiles"
-MANY=re.compile(r"(?<![\d,.-])(?!1\s)\d[\d,]*\s+(?:people\b|matches\b|records for\b)|\bfound\s+(?!1\s)\d[\d,]*\s+(?:[^\W\d][\w.'’-]*\s+){0,4}profiles\b",re.I)
+MANY=re.compile(r"\((?!1\s)\d[\d,]*\s+found\)|(?<![\d,.-])(?!1\s)\d[\d,]*\s+(?:people\b|matches\b|records for\b)|\bfound\s+(?!1\s)\d[\d,]*\s+(?:[^\W\d][\w.'’-]*\s+){0,4}profiles\b",re.I)
 STATE_NAMES=dict(zip('AL AK AZ AR CA CO CT DE FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA RI SC SD TN TX UT VT VA WA WV WI WY DC'.split(),
     'alabama,alaska,arizona,arkansas,california,colorado,connecticut,delaware,florida,georgia,hawaii,idaho,illinois,indiana,iowa,kansas,kentucky,louisiana,maine,maryland,massachusetts,michigan,minnesota,mississippi,missouri,montana,nebraska,nevada,new hampshire,new jersey,new mexico,new york,north carolina,north dakota,ohio,oklahoma,oregon,pennsylvania,rhode island,south carolina,south dakota,tennessee,texas,utah,vermont,virginia,washington,west virginia,wisconsin,wyoming,district of columbia'.split(',')))
 
