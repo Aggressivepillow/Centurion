@@ -100,11 +100,13 @@ class InboxAutoTests(unittest.TestCase):
         self.assertIn('not proof',self.shown[-1])
 
     def test_information_and_denial_go_to_manual_review(self):
-        for body in ('Additional information required to locate your record.','Request denied for this record.'):
+        from privacy_guardian.reply_sort import notes
+        for body,kind in (('Additional information required to locate your record.','more_info'),('Request denied for this record.','denied')):
             with self.subTest(body=body):
                 self.setUp()
                 r=self.handle([self.message(body)])
                 self.assertEqual((r['recorded'],self.state()),(1,'manual_review'))
+                self.assertEqual(list(notes(self.c.delivery).values()),[{'kind':kind,'current':True}])
 
     def test_unclear_replies_go_to_the_owner(self):
         r=self.handle([self.message('If you have questions, the request is not complete yet.'),self.message('Thanks for writing to us. Regards.')])

@@ -1762,6 +1762,10 @@ class App:
                     dialog.destroy();self.refresh_delivery();self.refresh_due()
                 except Exception:messagebox.showerror('Reply review','Request changed or outcome unavailable. Reopen and review.',parent=dialog)
             ttk.Button(bar,text='Record independently reviewed outcome',command=save,state='normal' if prepared['actions'] else 'disabled').pack(side='left',padx=4)
+            def sort():
+                from .reply_sort import dialog as sort_reply
+                dialog.destroy();sort_reply(self,v,prepared['request']['profile_id'],text=result['plain_text'],procedure=result['procedure_id'])
+            ttk.Button(bar,text='Sort into Next steps',command=sort).pack(side='left',padx=4)
             ttk.Button(bar,text='Close preview',command=dialog.destroy).pack(side='left',padx=4)
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(run)
