@@ -136,7 +136,7 @@ class DashboardUiTests(unittest.TestCase):
             def walk(w):
                 for c in w.winfo_children():
                     yield c;yield from walk(c)
-            buttons=[w for w in walk(app.planning) if isinstance(w,ttk.Button) and w.cget('text')=='Automation dashboard']
+            buttons=[w for w in walk(app.profiles) if isinstance(w,ttk.Button) and w.cget('text')=='Activity']
             self.assertEqual(len(buttons),1);buttons[0].invoke()
         d=[w for w in window.winfo_children() if isinstance(w,tk.Toplevel) and w.title()=='Automation dashboard']
         self.assertEqual(len(d),1)

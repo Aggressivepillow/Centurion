@@ -79,6 +79,13 @@ class Flow(base.Window):
             self.assertEqual([r['confidence'] for r in self.core.exposure_ledger(self.v).list(self.v)],['high_confidence'])
             self.button(d,'Next steps').invoke()
         self.assertIsNone(self.top(self_search.TITLE));self.assertIsNotNone(self.top(search_flow.TITLE))
+    def test_pausing_ends_the_search_before_another_copy_is_read(self):
+        clip={'n':1};opened=[]
+        with mock.patch.object(browser,'clipboard_number',side_effect=lambda:clip['n']),mock.patch.object(browser,'clipboard_html',side_effect=AssertionError) as reads,\
+             mock.patch('webbrowser.open',side_effect=opened.append),mock.patch.object(self_search.messagebox,'askyesno',return_value=True):
+            self_search.dialog(self.app);d=self.top(self_search.TITLE);start=self.button(d,'Search all sites');start.invoke();self.assertEqual(len(opened),1)
+            self.core.set_paused(True,confirmed=True);clip['n']+=1
+            self.pump(lambda:str(start.cget('state'))=='normal');reads.assert_not_called();self.assertEqual(len(opened),1)
     def test_paused_search_opens_nothing(self):
         self.core.set_paused(True,confirmed=True);self_search.dialog(self.app);d=self.top(self_search.TITLE)
         with mock.patch('webbrowser.open',side_effect=AssertionError),mock.patch.object(browser,'clipboard_number',return_value=1):self.button(d,'Search all sites').invoke()
