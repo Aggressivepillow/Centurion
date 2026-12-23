@@ -103,7 +103,8 @@ address all of them are included, last.
 **Paid option** shows an automatic pass through the owner's own Brave Search API key. The owner chose not to use it, so it is
 never needed. It sends the name and one site per query, plus city and state only if ticked. The key is not saved. It shares the
 limit of 100 searches per UTC month with the other Brave searches, waits 2 seconds between sites inside one run instead of 60,
-and stops when Brave refuses the key or fails three times in a row. That limit is not a billing limit.
+and stops when Brave refuses the key or fails three times in a row. That limit is not a billing limit. Clicking Stop or closing
+the window also ends the pass, and a search that was still being prepared is not sent.
 
 Brave's [pricing](https://api-dashboard.search.brave.com/documentation/pricing), [terms](https://api-dashboard.search.brave.com/terms-of-service)
 and [request reference](https://api-dashboard.search.brave.com/api-reference/web/search/post) were reviewed December 21, 2026.
