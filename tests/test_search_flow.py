@@ -26,8 +26,11 @@ def duck(query,*results,none=False):
 class Pages(base.Base):
     def brokers(self,*ids):return [self.core.broker(i) for i in ids]
     def test_groups_cover_every_site_once(self):
-        rows=[b for b,_ in self_search.sites(self.core.registry)];parts=browser.groups(rows)
-        self.assertEqual([b for g in parts for b in g],rows);self.assertLessEqual(max(map(len,parts)),browser.GROUP)
+        rows=[b for b,_ in self_search.sites(self.core.registry)];p=self.v.get(self.pid)
+        for term in ('Name: '+NAME,'Phone: (555) 555-0100'):
+            parts=browser.groups(p,term,rows);self.assertEqual([b for g in parts for b in g],rows);self.assertLessEqual(max(map(len,parts)),browser.GROUP)
+            self.assertLessEqual(max(len(browser.query(p,term,g)) for g in parts),browser.MAX_QUERY);self.assertGreater(len(parts[0]),8)
+        with mock.patch.object(browser,'MAX_QUERY',10):self.assertEqual(browser.groups(p,'Name: '+NAME,rows[:3]),[[b] for b in rows[:3]])
     def test_query_and_link(self):
         p=self.v.get(self.pid);q=browser.query(p,'Name: '+NAME,self.brokers('spokeo','radaris'))
         self.assertEqual(q,f'"{NAME}" (site:spokeo.com OR site:radaris.com)')
@@ -98,7 +101,11 @@ class Flow(base.Window):
             first=[b.id for b,_ in rows][:2];home=next(b for b,_ in rows if b.id==first[0]).domain
             copy(copied(opened[0],(f'https://www.{home}/fictional',NAME,'(555) 555-0100 search@example.invalid')))
             self.assertEqual(len(opened),2);self.button(d,'Skip this page').invoke()
-            self.assertEqual(start.cget('text'),'Search 2 more sites');after=reads.call_count;clip['n']+=1
+            # The site the first page left out is asked for again by itself. The skipped one is not.
+            self.assertEqual(len(opened),3);missing=next(b for b,_ in rows if b.id==first[1]).domain;skipped=rows[2][0].domain
+            self.assertIn(missing,opened[2]);self.assertNotIn(home,opened[2]);self.assertNotIn(skipped,opened[2])
+            copy(copied(opened[2],text='No results found for this'));self.assertEqual(len(opened),3)
+            self.assertEqual(start.cget('text'),'Search 1 more sites');after=reads.call_count;clip['n']+=1
             for _ in range(60):self.window.update();base.time.sleep(.01)
             self.assertEqual(reads.call_count,after)  # the clipboard is left alone once the search ends
             row=next(x for x in tree.get_children() if '/' in x);tree.selection_set(row);self.window.update()
@@ -113,6 +120,14 @@ class Flow(base.Window):
             self_search.dialog(self.app);d=self.top(self_search.TITLE);start=self.button(d,'Search all sites');start.invoke();self.assertEqual(len(opened),1)
             self.core.set_paused(True,confirmed=True);clip['n']+=1
             self.pump(lambda:str(start.cget('state'))=='normal');reads.assert_not_called();self.assertEqual(len(opened),1)
+    def test_a_round_that_settles_nothing_is_not_repeated(self):
+        opened=[]
+        with mock.patch.object(browser,'clipboard_number',return_value=1),mock.patch('webbrowser.open',side_effect=opened.append),mock.patch.object(self_search.messagebox,'askyesno',return_value=True):
+            self_search.dialog(self.app);d=self.top(self_search.TITLE);start=self.button(d,'Search all sites');start.invoke()
+            for _ in range(40):
+                if str(start.cget('state'))=='normal':break
+                self.button(d,'Skip this page').invoke()
+            self.assertEqual(str(start.cget('state')),'normal');self.assertEqual(len(opened),len(set(opened)))
     def test_search_stops_when_the_engine_ignores_the_sites(self):
         clip={'n':1,'raw':b''};opened=[]
         with mock.patch.object(browser,'clipboard_number',side_effect=lambda:clip['n']),mock.patch.object(browser,'clipboard_html',side_effect=lambda:clip['raw']) as reads,\
