@@ -11,6 +11,7 @@ The result is only a hint and is stored as such: 404/410 -> "page missing", 2xx 
 presence or absence. When a listing may be back the owner is notified (counts only), opens the listing, and if it is
 really back clicks "It's back": that records the owner's observation and reopens the request (tracker `recurrence`),
 so the Phase 3 one-click form or the supervised email renewal can be used again. Pause external actions stops it.
+A site that answers 401, 403 or 429 is refusing automatic checks, so none of its pages is asked again.
 Stored per check: exposure id, time, hint and HTTP status. No URLs, names or page content.
 """
 import hashlib
@@ -32,7 +33,8 @@ GAP_SECONDS=5
 EMAIL_STATES=('smtp_accepted','acknowledged','completion_claimed')
 FORM_STATES=('submitted','acknowledged','completion_claimed')
 HINTS={'not_found_status_hint':'still_gone','reachable_status_only':'may_be_back'}
-LABELS={'reviewed':'Reviewed since last check','still_gone':'Page missing (404 or 410)','may_be_back':'May be back: check it','unknown':'Could not tell'}
+BLOCKED=(401,403,429)
+LABELS={'blocked':'Site blocks checks: look yourself','reviewed':'Reviewed since last check','still_gone':'Page missing (404 or 410)','may_be_back':'May be back: check it','unknown':'Could not tell'}
 
 def _mac(key,data):
     k=HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=b'PG-RECHECK-1').derive(key)
@@ -80,6 +82,17 @@ def _last(delivery):
                 entry['signal_at'] = row['checked']
         return latest
 
+def blocked(delivery):
+    """Listings whose site refused an automatic check. They are never asked automatically again; the owner looks instead."""
+    with delivery.connect() as db:
+        if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='listing_rechecks'").fetchone():return set()
+        return {r[0] for r in db.execute('SELECT DISTINCT exposure_id FROM listing_rechecks WHERE http_status IN (?,?,?)',BLOCKED)}
+
+def refusing(vault,ledger,delivery):
+    """Sites that refused an automatic check. One refusal covers every page saved there."""
+    refused=blocked(delivery)
+    return {d['broker_id'] for i,d in ledger.active_snapshot(vault) if i in refused} if refused else set()
+
 def _request(i,broker,profile_id,emails,forms):
     """The request made for this listing, as (kind, procedure_id, request_id or None, state, updated), or None."""
     from .planning import ROUTES
@@ -100,6 +113,7 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
     if not (root/'exposures.vault').is_file():return []
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     ledger=ExposureLedger(root/'exposures.vault',vault.key);brokers={b.id:b for b in registry.list()};last=_last(delivery)
+    closed=refusing(vault,ledger,delivery)
     out=[]
     emails={(r['exposure_id'],r['profile_id'],r['procedure_id']):r for r in delivery.list()
             if r.get('exposure_id') and r['state'] in EMAIL_STATES}
@@ -122,7 +136,9 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
                                               and data['updated']<=prior['signal_at']),
                     'was_absent':row['state']=='operator_observed_absent',
                     'last_checked':prior['checked'] if prior else None,'last_result':hint,
-                    'due':base<=stamp(now-INTERVAL)})
+                    'broker_id':broker.id,'blocked':broker.id in closed,
+                    'due':broker.id not in closed and base<=stamp(now-INTERVAL)})
+        if broker.id in closed and hint in (None,'unknown'):out[-1]['last_result']='blocked'
     from .listing_verification import all_followup_rows
     reviews={r['id']:r for r in all_followup_rows(root,vault,registry,delivery,now=now)}
     for item in out:
@@ -141,7 +157,9 @@ def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=N
     core=DesktopCore(root);_table(core.delivery)
     due=[x for x in listings(root,vault,core.registry,core.delivery,core.operations,now=now) if x['due']]
     result={'possible_returns':0,'checked':0,'still_gone':0,'may_be_back':0,'unknown':0,'waiting':max(0,len(due)-MAX_PER_RUN)}
+    closed=set()
     for n,item in enumerate(due[:MAX_PER_RUN]):
+        if item['broker_id'] in closed:continue
         if n:sleep(GAP_SECONDS)
         require_running(root)
         if scheduled and not enabled(root,vault):
@@ -152,6 +170,7 @@ def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=N
         hint=HINTS.get(r['classification'],'unknown')
         with core.delivery.connect() as db:
             db.execute('INSERT INTO listing_rechecks(exposure_id,checked,result,http_status) VALUES (?,?,?,?)',(item['exposure_id'],stamp(now),hint,r.get('http_status')))
+        if r.get('http_status') in BLOCKED:closed.add(item['broker_id'])
         if hint=='may_be_back' and (item['previously_missing'] or (item['was_absent'] and item['last_result']!='may_be_back')):
             result['possible_returns']+=1
         result['checked']+=1;result[hint]+=1

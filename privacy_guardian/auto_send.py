@@ -2,8 +2,8 @@
 
 This deliberately relaxes the per-send human approval rule, at the owner's explicit request
 (December 16, 2026). Guardrails:
-- Only initial exposure emails for the existing reviewed email procedures. No follow-ups,
-  renewals, forms, verification links or mailbox actions.
+- Only initial emails for the existing reviewed email procedures, and the one status follow-up per request
+  that the owner read and approved in Check back. No renewals, forms, verification links or mailbox actions.
 - A standing approval is created in the app for ONE exposure after the owner reads the exact
   rendered message. It pins a digest of From/To/Subject/body (Message-ID excluded), expires
   after 30 days and is consumed by the first attempt to hand it to the mail server. Any profile,
@@ -22,6 +22,9 @@ Phase 1 of the owner's December 19, 2026 automation plan adds proactive initial 
 owner reviews every rendered message for the reviewed email procedures not yet used for a self
 profile and grants them together. Each one is still a separate single-use, digest-pinned
 approval for (profile, procedure) and goes through the same send path and duplicate guard.
+
+A follow-up approval (kind 'followup') pins the exact message and the request as it stood. If anything about the request
+changes first, such as a recorded reply, the approval is dropped. Follow-ups share the same daily limits.
 """
 import hashlib
 import hmac
@@ -167,6 +170,44 @@ def grant_initial(root,vault,delivery,store,profile_id,digests,*,confirmed=False
     _write(root,vault.key,approvals)
     return {'approved':len(digests),'expires':(now+LIFETIME).isoformat()}
 
+def _reply_waiting(delivery,vault,row):
+    from .inbox_auto import pending_reviews
+    return any((r['profile_id'],r['procedure_id'])==(row['profile_id'],row['procedure_id']) for r in pending_reviews(delivery,vault))
+
+def _followup_message(root,vault,registry,delivery,operations,store,request_id,today):
+    from .followup import build,eligible
+    vault.require_external_actions()
+    saved=store.read('gmail')
+    if saved is None:raise ValueError('Enroll a saved Gmail mailbox first')
+    try:
+        row,_=eligible(root,vault,registry,delivery,operations,request_id,today=today)
+        if row['procedure_id'] not in DESTINATIONS or _reply_waiting(delivery,vault,row):raise ValueError('Follow-up not available')
+    except (KeyError,ValueError):raise LookupError('Follow-up not available') from None
+    return row,_checked(row['procedure_id'],build(vault,row,saved[1]['mailbox'],today=today))
+
+def preview_followup(root,vault,registry,delivery,operations,store,request_id,*,today=None):
+    """The exact status follow-up for one unanswered request, for display before approving. Sends nothing."""
+    _,msg=_followup_message(root,vault,registry,delivery,operations,store,request_id,today)
+    return msg,message_digest(msg)
+
+def grant_followup(root,vault,registry,delivery,operations,store,request_id,expected_digest,*,confirmed=False,mailbox_reviewed=False,today=None,now=None):
+    if confirmed is not True or mailbox_reviewed is not True:raise ValueError('Check the mailbox and approve the exact message first')
+    row,msg=_followup_message(root,vault,registry,delivery,operations,store,request_id,today)
+    digest=message_digest(msg)
+    if not hmac.compare_digest(digest,str(expected_digest)):raise ValueError('Message changed since preview; review again')
+    now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
+    approvals=[a for a in _read(root,vault.key) if a.get('request_id')!=request_id]
+    approvals.append({'kind':'followup','exposure_id':None,'request_id':request_id,'request_updated':row['updated'],'profile_id':row['profile_id'],
+                      'procedure_id':row['procedure_id'],'digest':digest,'granted':now.isoformat(),'expires':(now+LIFETIME).isoformat()})
+    _write(root,vault.key,approvals)
+    return {'approved':True,'expires':(now+LIFETIME).isoformat()}
+
+def revoke_followup(root,vault,request_id):
+    approvals=_read(root,vault.key)
+    keep=[a for a in approvals if a.get('request_id')!=request_id]
+    if keep!=approvals:_write(root,vault.key,keep)
+    return {'removed':len(approvals)-len(keep)}
+
 def preview(root,vault,registry,delivery,operations,store,exposure_id,*,today=None):
     """Exact message that a standing approval would pin, for display before granting."""
     _,_,msg=_context(root,vault,registry,delivery,operations,store,exposure_id,today)
@@ -219,27 +260,34 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
     remaining=[];result={'sent':0,'uncertain':0,'skipped':0,'expired':0}
     if type(limit) is not int or not 0<=limit<=MAX_PER_RUN:raise ValueError('Invalid send limit')
     rows=core.delivery.list();used={(r['profile_id'],r['procedure_id']) for r in rows}
-    # A second run on the same day shares the first run's allowance. Requests sent by hand count too.
-    limit=max(0,min(limit,per_day-sum(r['procedure_id'] in DESTINATIONS and r['created']>stamp(now-window) for r in rows)))
+    # A second run on the same day shares the first run's allowance. Requests and follow-ups sent by hand count too.
+    since=stamp(now-window)
+    recent=[r['procedure_id'] for r in rows if r['created']>since]+core.delivery.followups_since(since)
+    limit=max(0,min(limit,per_day-sum(pid in DESTINATIONS for pid in recent)))
     attempts=0;stop=False
     seen=set()
     for a in approvals:
         if datetime.fromisoformat(a['expires'])<=now:result['expired']+=1;continue
         pair=(a['profile_id'],a['procedure_id'])
-        if pair in seen or pair[1] not in DESTINATIONS or datetime.fromisoformat(a['granted'])>now:
+        follow=a.get('kind')=='followup';key=('followup',a.get('request_id')) if follow else pair
+        if key in seen or pair[1] not in DESTINATIONS or datetime.fromisoformat(a['granted'])>now:
             result['skipped']+=1;continue
-        seen.add(pair)
-        if pair in used:result['skipped']+=1;continue  # already requested another way: never a second email
+        seen.add(key)
+        if not follow and pair in used:result['skipped']+=1;continue  # already requested another way: never a second email
         if stop or attempts>=limit:remaining.append(a);continue
         initial=a.get('kind')=='initial'
         try:
             if initial:msg=_initial_message(vault,store,a['profile_id'],a['procedure_id'],today)
+            elif follow:
+                row=next((r for r in rows if r['id']==a['request_id']),None)
+                if row is None or (row['profile_id'],row['procedure_id'])!=pair or row['updated']!=a['request_updated']:raise LookupError
+                _,msg=_followup_message(root,vault,core.registry,core.delivery,core.operations,store,a['request_id'],today)
             else:
                 row,data,msg=_context(root,vault,core.registry,core.delivery,core.operations,store,a['exposure_id'],today)
                 if data['profile_id']!=a['profile_id'] or row['procedure_id']!=pair[1]:raise LookupError
             if not hmac.compare_digest(message_digest(msg),a['digest']):raise LookupError
         except LookupError:
-            result['skipped']+=1;continue  # changed message: drop the approval, never send a different text
+            result['skipped']+=1;continue  # changed message or answered request: drop the approval, never send a different text
         except Exception:
             result['skipped']+=1;remaining.append(a);continue
         attempts+=1
@@ -253,6 +301,10 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
             if initial:
                 r=send(root,vault,core.registry,core.delivery,core.operations,store,'initial',a['profile_id'],procedure_id=a['procedure_id'],
                        approve=approve,confirmed=True,approval_guard=current_approval,refresh_google=refresh_google,transport=transport,today=today)
+            elif follow:
+                r=send(root,vault,core.registry,core.delivery,core.operations,store,'followup',a['request_id'],mailbox_reviewed=True,
+                       approve=approve,confirmed=True,approval_guard=current_approval,refresh_google=refresh_google,transport=transport,today=today)
+                r=dict(r,state=r['state'].removeprefix('followup_'))
             else:
                 r=send(root,vault,core.registry,core.delivery,core.operations,store,'exposure',a['exposure_id'],
                        approve=approve,confirmed=True,approval_guard=current_approval,refresh_google=refresh_google,transport=transport,today=today)

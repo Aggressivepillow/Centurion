@@ -9,7 +9,7 @@ from .listing_verification import context
 from .planning import ROUTES
 from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES as EMAILS
-from .exposure import active_self
+from .exposure import ExposureLedger,active_self
 
 class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):return None
@@ -41,6 +41,9 @@ def checked_target(root,vault,registry,delivery,i,*,today=None):
     vault.require_external_actions()
     _,data,broker=context(root,vault,registry,delivery,i)
     profile=active_self(vault,data['profile_id'])
+    from .recheck import refusing
+    if broker.id in refusing(vault,ExposureLedger(vault.path.parent/'exposures.vault',vault.key),delivery):
+        raise ValueError('This site refuses automatic checks; inspect manually')
     route=ROUTES.get(broker.domain)
     if route is None:raise ValueError('No current mapped route; inspect manually')
     kind,pid=route;proc=(EMAILS if kind=='email' else FORMS).get(pid)
