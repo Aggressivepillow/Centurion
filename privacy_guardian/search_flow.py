@@ -45,23 +45,24 @@ def steps(app,v,profile,*,today=None):
     for broker,data in saved(app,v,profile):
         kind,pid=PLANNING_ROUTES.get(broker.domain,(None,None))
         if kind=='email' and pid in auto_send.DESTINATIONS and _fresh(EMAILS[pid]['reviewed'],today):
-            row=emails.setdefault(pid,{'sites':[],'address':auto_send.DESTINATIONS[pid],
+            row=emails.setdefault(pid,{'sites':[],'pages':[],'address':auto_send.DESTINATIONS[pid],
                 'status':EMAIL_STATES.get(sent[pid],CHECK) if pid in sent else 'Approved, not sent yet' if pid in approved else TODO})
         elif kind=='form':
             p=FORMS[pid];state=tracked.get(pid,{})
-            row=manual.setdefault(pid,{'sites':[],'kind':'form','what':'Fill in the opt-out form','link':p['form'],'note':p['note'],
+            row=manual.setdefault(pid,{'sites':[],'pages':[],'domain':broker.domain,'kind':'form','what':'Fill in the opt-out form','link':p['form'],'note':p['note'],
                 'status':FORM_STATES.get(state.get('state'),TODO),'due':(state.get('due') or '')[:10],'ready':_fresh(p['reviewed'],today)})
         else:
             target=data['url'].split('?')[0];case=cases.get(target,{});found=lead(broker.domain)
-            row={'sites':[],'kind':'page','procedure':pid,'target':target,'ready':True,'status':CASE_STATES.get(case.get('state'),TODO),
+            row={'sites':[],'pages':[],'domain':broker.domain,'kind':'page','procedure':pid,'target':target,'ready':True,'status':CASE_STATES.get(case.get('state'),TODO),
                  'due':(case.get('next_review') or '')[:10] if case.get('state') in CASE_STATES else ''}
             if kind=='email':
-                row.update(what='Email '+EMAILS[pid]['recipient']+' yourself',link=EMAILS[pid]['source'],note='The link is the company’s own privacy page. Check there that the address is still right.')
+                row.update(to=EMAILS[pid]['recipient'],what='Email '+EMAILS[pid]['recipient']+' yourself',link=EMAILS[pid]['source'],note='The link is the company’s own privacy page. Check there that the address is still right.')
             elif found and _fresh(found['research_date'],today):
                 row.update(what='Fill in the opt-out form (link not confirmed)',link=found['form'],note='Centurion could not confirm this form on the site itself. Check that you are on the right site before entering anything.')
             else:row.update(what='Find the opt-out link on the page',link=data['url'],note='Centurion knows no opt-out page for this site. Look for "Do not sell" or "Privacy" at the bottom of the page.')
             manual[data['url']]=row
         if broker.name not in row['sites']:row['sites'].append(broker.name)
+        if data['url'] not in row['pages']:row['pages'].append(data['url'])
     _replies(app,profile,emails,manual,today)
     return emails,manual
 
@@ -73,15 +74,16 @@ def _replies(app,profile,emails,manual,today):
         if not meaning:continue
         # The form this reply asks for is already a row of its own when a page was saved there.
         if meaning['current'] and meaning['kind']=='use_form' and PLANNING_ROUTES.get(reply_sort.domain_of(pid)) in [('form',k) for k in manual]:continue
-        row=emails.pop(pid,None);sites=row['sites'] if row else []
-        for key in [k for k,m in manual.items() if m.get('procedure')==pid]:sites+=[s for s in manual.pop(key)['sites'] if s not in sites]
+        row=emails.pop(pid,None);sites=row['sites'] if row else [];pages=row['pages'] if row else []
+        for key in [k for k,m in manual.items() if m.get('procedure')==pid]:
+            old=manual.pop(key);sites+=[s for s in old['sites'] if s not in sites];pages+=[p for p in old['pages'] if p not in pages]
         sites=sites or [name];kind=meaning['kind'] if meaning['current'] else None
         if kind in reply_sort.HAND and r['state'] in ('manual_review','acknowledged'):
             what,button,note=reply_sort.HAND[kind];link=''
             if kind=='use_form':link,extra=form_link(pid,today);note+=extra
-            manual['reply:'+pid]={'sites':sites,'kind':'reply','request':r['id'],'form':kind=='use_form','what':what,'link':link,'note':note,'button':button,
+            manual['reply:'+pid]={'sites':sites,'pages':pages,'domain':reply_sort.domain_of(pid),'kind':'reply','request':r['id'],'form':kind=='use_form','what':what,'link':link,'note':note,'button':button,
                 'ready':True,'status':TODO if r['state']=='manual_review' else SENT,'due':(r['next_review'] or '')[:10]}
-        else:emails[pid]={'sites':sites,'address':EMAILS[pid]['recipient'],'status':reply_sort.STATUS.get(kind) or EMAIL_STATES.get(r['state'],CHECK)}
+        else:emails[pid]={'sites':sites,'pages':pages,'address':EMAILS[pid]['recipient'],'status':reply_sort.STATUS.get(kind) or EMAIL_STATES.get(r['state'],CHECK)}
 
 def form_link(pid,today):
     """The opt-out page Centurion already knows for an emailed company. Never a link from its reply."""
@@ -105,10 +107,20 @@ def mark_sent(app,v,profile,key,row):
         service=ServiceCases(app.core.root,v);i=service.add(profile,'broker-form',row['target'],confirmed=True)
         service.record(i,'submitted',attested=True)
 
+def open_row(app,v,profile,key,row):
+    """Open one by-hand link in the owner's browser after they asked for it. Fills in and sends nothing."""
+    v.require_external_actions();active_self(v,profile)
+    if row['kind']=='form':app.core.launch(key,confirmed=True)
+    else:
+        import webbrowser
+        webbrowser.open(row['link'])
+
 def dialog(app,v,profile):
-    from . import auto_send
+    from . import auto_send,by_hand
     from .oauth_store import OAuthStore
-    store=OAuthStore(app.core.root,v);included={};messages={};emails={};manual={}
+    # Opened only when needed: the saved mailbox refuses to open while external actions are paused.
+    store=lambda:OAuthStore(app.core.root,v)
+    included={};messages={};emails={};manual={}
     d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('1000x680');d.minsize(960,600);d.transient(app.w)
     frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
     bar=ttk.Frame(frame);bar.pack(side='bottom',fill='x',pady=(8,0))
@@ -122,7 +134,9 @@ def dialog(app,v,profile):
     approve=ttk.Button(row,text='Approve included',state='disabled');approve.pack(side='left',padx=4)
     setup=ttk.Button(row,text='Automatic email setup');setup.pack(side='left',padx=4)
     ttk.Label(row,textvariable=note,wraplength=480).pack(side='left',padx=8)
-    ttk.Label(frame,text='2. Do these yourself',font=('Segoe UI',11,'bold')).pack(anchor='w',pady=(6,2))
+    row=ttk.Frame(frame);row.pack(fill='x',pady=(6,2))
+    ttk.Label(row,text='2. Do these yourself',font=('Segoe UI',11,'bold')).pack(side='left')
+    each=ttk.Button(row,text='Do these one by one',state='disabled');each.pack(side='left',padx=12)
     hand=app.tree(frame,[('Site',250),('What to do',330),('Status',160),('Check back',120)]);hand.configure(height=6)
     ttk.Label(bar,textvariable=detail,wraplength=940).pack(anchor='w',pady=(0,6))
     visit=ttk.Button(bar,text='Open link',state='disabled');visit.pack(side='left',padx=(0,4))
@@ -135,7 +149,7 @@ def dialog(app,v,profile):
         emails.clear();manual.clear();messages.clear()
         a,b=steps(app,v,profile);emails.update(a);manual.update(b);problem=''
         if any(r['status']==TODO for r in emails.values()):
-            try:messages.update({r['procedure_id']:r for r in auto_send.initial_candidates(app.core.root,v,app.core.delivery,store,profile) if r['procedure_id'] in emails})
+            try:messages.update({r['procedure_id']:r for r in auto_send.initial_candidates(app.core.root,v,app.core.delivery,store(),profile) if r['procedure_id'] in emails})
             except Exception:problem='External actions are paused. Resume them on Removal plan first.' if app.core.is_paused() else 'Add your email address to your profile first.' if not v.get(profile)['attributes'].get('emails') else 'Finish Automatic email setup first, then come back here.'
         for pid in list(included):
             if pid not in messages or messages[pid]['digest']!=included[pid] or emails[pid]['status']!=TODO:included.pop(pid)
@@ -144,7 +158,7 @@ def dialog(app,v,profile):
         for key,r in sorted(manual.items(),key=lambda x:x[1]['status']!=TODO):hand.insert('','end',iid=key,values=(', '.join(r['sites']),r['what'],r['status'],r['due']))
         for tree in (mails,hand):
             if tree.chosen and tree.exists(tree.chosen):tree.selection_set(tree.chosen)
-        message.set(progress(emails,manual))
+        message.set(progress(emails,manual));each.configure(state='normal' if by_hand.waiting(manual) else 'disabled')
         waiting=sum(r['status']=='Approved, not sent yet' for r in emails.values())
         note.set(problem or (f'{waiting} approved. Automatic email setup sends them.' if waiting else 'None of your saved sites accept email.' if not emails else ''))
         approve.configure(state='normal' if included else 'disabled',text=f'Approve included ({len(included)})' if included else 'Approve included')
@@ -166,7 +180,7 @@ def dialog(app,v,profile):
     def approve_included():
         if not included or not messagebox.askyesno(TITLE,f'Approve {len(included)} email(s)?\n\n'+'\n'.join(', '.join(emails[p]['sites'])+': '+emails[p]['address'] for p in included)
             +'\n\nEach is sent once, exactly as you read it, from your saved Gmail within 30 days. Changing your profile or mailbox cancels it.',parent=d):return
-        try:result=auto_send.grant_initial(app.core.root,v,app.core.delivery,store,profile,dict(included),confirmed=True)
+        try:result=auto_send.grant_initial(app.core.root,v,app.core.delivery,store(),profile,dict(included),confirmed=True)
         except Exception:
             included.clear();refresh();return note.set('Not approved. Something changed, so read the emails again.')
         included.clear();app.refresh_mode();refresh();note.set(f"{result['approved']} approved. Automatic email setup sends them.")
@@ -175,12 +189,7 @@ def dialog(app,v,profile):
         if not r or not r['link']:return
         if app.core.is_paused():return message.set('External actions are paused. Resume them on Removal plan first.')
         if not messagebox.askyesno(TITLE,'Open this in your normal browser? Fill it in yourself, then come back and click I sent it.\n\n'+r['link'],parent=d):return
-        try:
-            v.require_external_actions();active_self(v,profile)
-            if r['kind']=='form':app.core.launch(key,confirmed=True)
-            else:
-                import webbrowser
-                webbrowser.open(r['link'])
+        try:open_row(app,v,profile,key,r)
         except Exception:message.set('This link is due for a fresh check, so Centurion did not open it.' if not r['ready'] else 'The link was not opened. Try again.')
     def record():
         key=app.selected(hand);r=manual.get(key)
@@ -199,11 +208,15 @@ def dialog(app,v,profile):
         child=reply_sort.dialog(app,v,profile,saved=saved)
         # Take the focus back only when that window closes, not when one of its own widgets does.
         if child:child.bind('<Destroy>',lambda e:d.after_idle(d.grab_set) if e.widget is child and d.winfo_exists() else None,add='+')
+    def one_by_one():
+        def closed():
+            if d.winfo_exists():refresh();d.grab_set()
+        by_hand.dialog(app,v,profile,start=app.selected(hand),closed=closed)
     def leave(action):d.destroy();action()
     def no_search():
         if messagebox.askyesno(TITLE,NO_SEARCH+'\n\nReview those emails one by one now?',parent=d):leave(app.automatic_email_requests)
     read.configure(command=read_email);approve.configure(command=approve_included);setup.configure(command=lambda:leave(app.automatic_email_setup))
-    visit.configure(command=open_link);mark.configure(command=record);absent.configure(command=not_there);pasted.configure(command=sort_reply);others.configure(command=no_search)
+    each.configure(command=one_by_one);visit.configure(command=open_link);mark.configure(command=record);absent.configure(command=not_there);pasted.configure(command=sort_reply);others.configure(command=no_search)
     for tree in (mails,hand):tree.bind('<<TreeviewSelect>>',select)
     d.bind('<Escape>',lambda _:d.destroy());refresh();d.grab_set();d.focus_set()
     return d
