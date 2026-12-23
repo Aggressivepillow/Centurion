@@ -101,6 +101,43 @@ class WindowTests(unittest.TestCase):
             self.assertLessEqual(box[2],canvas.winfo_width());self.assertLessEqual(box[3],canvas.winfo_height())
             canvas.destroy()
 
+class SimplePageTests(unittest.TestCase):
+    def setUp(self):
+        try:self.w=tk.Tk()
+        except tk.TclError as error:raise unittest.SkipTest('No Tk display available: '+str(error))
+        tmp=tempfile.TemporaryDirectory();self.addCleanup(tmp.cleanup);self.addCleanup(self.w.destroy)
+        self.app=desktop.App(self.w,DesktopCore(tmp.name));self.w.geometry('1000x620');self.settle()
+
+    def settle(self):
+        for _ in range(4):self.w.update_idletasks();self.w.update()
+
+    def test_everyday_pages_first_and_others_on_request(self):
+        shown=lambda:{k for k,b in self.app.nav_buttons.items() if b.winfo_manager()}
+        self.assertEqual(shown(),set(desktop.EVERYDAY))
+        self.app.navigate('reports');self.settle()
+        self.assertEqual(shown(),set(self.app.pages))
+        self.app.toggle_pages();self.assertEqual(shown(),set(desktop.EVERYDAY))
+
+    def test_more_tools_open_inside_the_scrolled_page(self):
+        self.assertTrue(self.app.more_tools)
+        for key,more in self.app.more_tools:
+            with self.subTest(page=key):
+                self.app.navigate(key);self.settle();self.assertFalse(more.winfo_ismapped())
+                more.button.invoke();self.settle()
+                page=self.app.pages[key][0]
+                for child in page.winfo_children():
+                    if child.winfo_manager():self.assertTrue(child.winfo_ismapped(),str(child))
+                for tool in more.tools:self.assertTrue(tool.winfo_viewable(),tool.cget('text'))
+                more.button.invoke();self.settle();self.assertFalse(more.winfo_ismapped())
+
+    def test_jump_finds_tucked_tools(self):
+        from privacy_guardian.quick_navigation import picker
+        picker(self.app);dialog=[x for x in self.w.winfo_children() if isinstance(x,tk.Toplevel)][0]
+        names=[x for f in dialog.winfo_children() for t in f.winfo_children() if isinstance(t,ttk.Treeview) for x in t.get_children()]
+        dialog.destroy()
+        for _,more in self.app.more_tools:
+            for tool in more.tools:self.assertIn(tool.cget('text'),names)
+
 class MessageTests(unittest.TestCase):
     def setUp(self):
         try:self.w=tk.Tk()

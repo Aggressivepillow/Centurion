@@ -24,7 +24,9 @@ phone and birth date are not sent. Pause external actions blocks the search. It 
 ## The Linux environment
 
 The tools run in a separate WSL 2 environment called `Centurion-Tools`, in `%USERPROFILE%\CenturionTools`. It does not touch any other Linux
-environment. Windows drives and Windows programs are switched off inside it, and the tools run without administrator rights. Usernames and the
+environment. Windows drives and Windows programs are switched off inside it. WSL also shares the Windows clipboard, windows and sound with every
+Linux environment, so `run.sh` hides those for each search and then runs the tools without administrator rights. They still have normal internet
+access. An environment set up before December 22, 2026 lacks this, so Centurion asks you to run the setup below once more. Usernames and the
 name go in over standard input, so they are not in a Windows command line or file. Work files stay in memory and are removed after each
 tool. Only the names of unreliable sites are kept, for three days.
 

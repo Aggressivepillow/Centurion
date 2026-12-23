@@ -97,6 +97,7 @@ def unreliable(label,tool):
 
 def main():
     os.umask(0o077)
+    if hasattr(os,'geteuid') and os.geteuid()==0:say(event='refused');return 2   # run.sh drops root first
     try:asked=json.loads(sys.stdin.readline());names,person=asked['usernames'],asked.get('name')
     except (ValueError,KeyError,TypeError,AttributeError):names=person=None
     if (not isinstance(names,list) or len(names)>8 or not all(isinstance(n,str) and USERNAME.fullmatch(n) for n in names)

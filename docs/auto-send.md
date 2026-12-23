@@ -35,7 +35,7 @@ Taken off the list on December 22, 2026 after their pages were read again:
 
 An approval already given for one of these is dropped, not sent.
 
-PeopleLooker answered the first real email by pointing to its web form, although its policy (section 18.3, read December 22) accepts requests by email.
+A company may answer by pointing to its web form. PeopleLooker has one, although its policy (section 18.3, read December 22) accepts requests by email.
 
 The other 41 companies in the email catalog stay one at a time. Their pages could not be read again, need a device ID, portal or fixed wording, or cover only one state, profession or account type.
 

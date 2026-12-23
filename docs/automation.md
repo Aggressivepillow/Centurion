@@ -7,7 +7,7 @@ Owner request: automate as much as practical. Items 1–6 keep the assisted-only
 | 1 | One-command owner acceptance | n/a | `scripts/run-owner-acceptance.ps1` | No |
 | 2 | Layout and keyboard checks | CI | `tests/test_desktop_layout_accessibility.py` | No |
 | 3 | Next-day scheduler check | n/a | `scripts/check-scheduled-review.ps1` | No |
-| 4 | Batch review queue | Manual | Removal plan > Batch review queue | No: each item is still approved individually |
+| 4 | Batch review queue | Manual | Removal plan > More tools > Batch review queue | No: each item is still approved individually |
 | 5 | Count-only reminders | Off | `register-review.ps1 -Notify` | No |
 | 6 | Weekly official-route check | Weekly CI | `.github/workflows/route-check.yml` | No: public pages only |
 | 7 | Scheduled self-discovery, notify only | Off | Exposure review > Scheduled discovery (opt-in); `register-scheduled-discovery.ps1` | Yes: unattended searches, stored API key |
@@ -19,7 +19,7 @@ Items 7–9 all need the optional OS-protected local review key (Maintenance > E
 ## 7. Scheduled self-discovery (notify only)
 - Runs up to 1–5 due discovery-watch searches per run for one enrolled self profile. It uses the existing Brave Search API path, which sends only the legal name and the broker domain, and keeps the 60-second spacing and the 100-per-month local cap.
 - The API key is stored with OS protection, bound to the data directory, and expires after 30 days. Enrolling again replaces it; Revoke deletes it.
-- Provider terms limit storing results, so it keeps only the number of new unverified candidates per broker and shows a count-only reminder. Use Exposure review > Due API searches to see the links. It never records observations, completes watches or contacts brokers.
+- Provider terms limit storing results, so it keeps only the number of new unverified candidates per broker and shows a count-only reminder. Use Search for me to see the pages. It never records observations, completes watches or contacts brokers.
 - A provider-side billing limit is your responsibility; the local cap is not a billing control.
 
 ## 8. Scheduled encrypted backups

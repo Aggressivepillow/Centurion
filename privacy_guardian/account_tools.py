@@ -12,11 +12,11 @@ import sys
 from pathlib import Path
 
 DISTRO='Centurion-Tools'
-RUNNER='/opt/centurion/scan.py'
+RUNNER='/opt/centurion/run.sh'   # root only to hide the Windows desktop from the tools, then the centurion user
 TOOLS=('Sherlock','Maigret','SpiderFoot','Name search')
 MAX_OUTPUT=8*1024*1024
 USERNAME=re.compile(r'[A-Za-z0-9_][A-Za-z0-9_.-]{1,63}')
-MISSING=('The account search tools are not set up on this PC. Run deploy\\account-tools\\setup.ps1 from the Centurion repository once, '
+MISSING=('The account search tools are not set up on this PC, or need a safety update. Run deploy\\account-tools\\setup.ps1 from the current Centurion repository once, '
          'then try again. Import list still works without them.')
 
 def _wsl():return str(Path(os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'wsl.exe')
@@ -26,9 +26,13 @@ def _names():
     r=subprocess.run([_wsl(),'--list','--quiet'],capture_output=True,timeout=20,creationflags=_flags(),env={**os.environ,'WSL_UTF8':'1'})
     return r.stdout.decode('utf-8','replace').replace('\0','').split() if r.returncode==0 else []
 
-def installed(*,platform=None,names=_names):
+def _current():
+    return subprocess.run([_wsl(),'-d',DISTRO,'-u','centurion','--exec','test','-x',RUNNER],capture_output=True,timeout=60,creationflags=_flags()).returncode==0
+
+def installed(*,platform=None,names=_names,current=_current):
+    """False also for an environment made before run.sh, whose tools could reach the Windows clipboard."""
     if (platform or sys.platform)!='win32':return False
-    try:return DISTRO in names()
+    try:return DISTRO in names() and current()
     except (OSError,subprocess.SubprocessError):return False
 
 def usernames(text):
@@ -45,7 +49,7 @@ def search_name(profile):
     return f'{words[0]} {words[-1]}' if len(words)>1 and all(len(w)<=40 for w in (words[0],words[-1])) else None
 
 def _start():
-    return subprocess.Popen([_wsl(),'-d',DISTRO,'--exec',RUNNER],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,creationflags=_flags())
+    return subprocess.Popen([_wsl(),'-d',DISTRO,'-u','root','--exec',RUNNER],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,creationflags=_flags())
 
 def scan(names,name=None,*,stop,emit=lambda event:None,start=_start):
     """Returns {'accounts':[{'url','tools'}],'failed':[tool]} or None when stopped. `stop` is a threading.Event."""
@@ -64,7 +68,7 @@ def scan(names,name=None,*,stop,emit=lambda event:None,start=_start):
     failed=[];result=None;size=0
     try:
         p.stdin.write((json.dumps({'usernames':names,'name':name})+'\n').encode());p.stdin.flush()
-        for line in p.stdout:
+        while line:=p.stdout.readline(MAX_OUTPUT+1):
             size+=len(line)
             if size>MAX_OUTPUT:raise ValueError('Too much output')
             event=json.loads(line)
@@ -113,6 +117,8 @@ def dialog(app,v,profile,parent,done,*,ready=installed,runner=scan):
                                '\n\nEach website sees what is searched and your internet address. Your email, address and phone are not sent. '
                                'Results from your name often belong to other people. This can take several minutes per line. '
                                'Usernames you enter are saved in your encrypted profile.',parent=parent):return
+    try:v.require_external_actions()
+    except ValueError:return messagebox.showinfo(title,'External actions are paused, or this is a recovery copy. Nothing was searched.',parent=parent)
     if names!=saved:
         try:v.set_usernames(profile,names,confirmed=True,expected=current)
         except Exception:return messagebox.showerror(title,'The usernames could not be saved. Close this window and try again.',parent=parent)
@@ -146,6 +152,7 @@ def dialog(app,v,profile,parent,done,*,ready=installed,runner=scan):
             except Empty:break
             if e['event']=='end':return finish(e['result'])
             if e['tool'] in lines:lines[e['tool']].set(e['tool']+{'tool':': searching…','failed':': did not finish','finished':f": done, {e['found']} possible accounts"}[e['event']])
+        if app.core.is_paused() and not stop.is_set():cancel()
         d.after(200,poll)
     d.bind('<Destroy>',lambda e:stop.set() if e.widget is d else None,add='+')
     Thread(target=work,daemon=True).start();d.grab_set();poll()

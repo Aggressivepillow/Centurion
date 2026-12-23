@@ -297,6 +297,7 @@ def dialog(app,transport=None):
         def listen():
             state['listen']=None
             if state['steps'] is None:return
+            if app.core.is_paused():return finish('External actions were paused, so the search stopped.')
             number=browser.clipboard_number()
             if number!=state['number']:
                 try:found=browser.page(browser.clipboard_html());state['number']=number;take(found)

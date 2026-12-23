@@ -20,6 +20,10 @@ def picker(app):
                     "Automation dashboard":app.automation_dashboard,
                     "Profile dashboard":app.selected_profile_report,
                     "Exposure timeline":app.exposure_timeline})
+    def run(key,button):app.navigate(key);button.invoke()
+    # Tools tucked under More tools stay easy to find by name.
+    for key,more in app.more_tools:
+        for button in more.tools:choices.setdefault(button.cget("text"),lambda k=key,b=button:run(k,b))
     dialog=tk.Toplevel(app.w)
     dialog.title("Find a page or task")
     dialog.transient(app.w)

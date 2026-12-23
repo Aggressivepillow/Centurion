@@ -10,7 +10,7 @@ if ($names -notcontains $distro) {
     if ($LASTEXITCODE -ne 0) { throw 'WSL could not create the environment. Run "wsl --install" once as administrator, restart, then try again.' }
 }
 wsl.exe -d $distro -u root --exec mkdir -p /opt/centurion/src
-foreach ($file in 'setup.sh', 'prepare.py', 'scan.py', 'requirements.txt', 'requirements-spiderfoot.txt') {
+foreach ($file in 'setup.sh', 'prepare.py', 'scan.py', 'run.sh', 'requirements.txt', 'requirements-spiderfoot.txt') {
     # base64 keeps the bytes exact through the pipe; Windows drives are not visible inside the environment.
     $text = [IO.File]::ReadAllText((Join-Path $PSScriptRoot $file)).Replace("`r`n", "`n")
     [Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($text)) | wsl.exe -d $distro -u root --exec sh -c "base64 -di > /opt/centurion/src/$file"

@@ -80,6 +80,7 @@ address all of them are included, last.
   Centurion shows exactly what will be sent and asks once per search and engine. Searches are blocked while paused.
 - Copied pages are read only while a search you started is running. Centurion checks whether something new was copied, then uses
   it only if it is the results page it opened. Anything else is ignored and not kept. Text, files and pictures are never read.
+  Pausing external actions also ends the search. The copied pages show your name, and Windows clipboard history (Win+V) may keep them: clear it there when you finish.
 - Results stay in memory and are gone when the window closes. Only pages you save are kept.
 
 ## Paid option (hidden, off by default)
