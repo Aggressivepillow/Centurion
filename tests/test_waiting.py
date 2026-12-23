@@ -31,6 +31,11 @@ class WaitingTest(unittest.TestCase):
         def fail():time.sleep(0.4);raise ValueError('kept')
         with self.assertRaisesRegex(ValueError,'kept'):waiting.run(self.w,'Working.',fail)
         self.assertEqual(self.boxes(),[])
+    def test_automatic_cleanup_stays_out_of_the_worker(self):
+        self.assertTrue(gc.isenabled());self.assertFalse(waiting.run(self.w,'x',gc.isenabled));self.assertTrue(gc.isenabled())
+        def fail():raise ValueError('kept')
+        with self.assertRaises(ValueError):waiting.run(self.w,'x',fail)
+        self.assertTrue(gc.isenabled())
     def test_quick_step_opens_no_window(self):
         with mock.patch.object(waiting,'_wait') as wait:self.assertEqual(waiting.run(self.w,'x',lambda:3),3)
         wait.assert_not_called()

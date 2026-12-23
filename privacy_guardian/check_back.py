@@ -10,6 +10,7 @@ from tkinter import messagebox,ttk
 from . import laws,recheck,reply_sort,search_flow
 from .desktop_layout import when
 from .exposure import active_self
+from .expanded_routes import NO_EMAIL
 from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES as EMAILS
 from .planning import PLANNING_ROUTES
@@ -44,7 +45,7 @@ def looks(ledger):
 
 def _requests(core,v,profile,now):
     """This profile's requests in one shape, by (kind, key)."""
-    out={};replies=reply_sort.notes(core.delivery)
+    out={};replaced={};replies=reply_sort.notes(core.delivery)
     law=core.delivery.jurisdiction(profile);limit=timedelta(days=laws.JURISDICTIONS[law]['deadline_days'] if law else 45)
     def add(kind,key,pid,state,status,asked,updated,due):
         # A company that has written back gets the usual legal time to finish. One that has not is late at its check-back date.
@@ -57,6 +58,8 @@ def _requests(core,v,profile,now):
         meaning=replies.get(r['id'])
         if meaning and meaning['current'] and r['state']=='completion_claimed':
             out[('email',r['id'])]['status']=reply_sort.STATUS.get(meaning['kind'],DONE)
+        if r['procedure_id'] in NO_EMAIL or meaning and meaning['current'] and meaning['kind']=='use_form':
+            replaced[('email',r['id'])]=PLANNING_ROUTES.get(reply_sort.domain_of(r['procedure_id']))
     sent={}
     for h in core.operations.history():
         if h['action']=='record_submitted':sent[h['procedure_id']]=h['at']
@@ -69,6 +72,9 @@ def _requests(core,v,profile,now):
             if r['service_id']!='broker-form' or r['state'] not in CASE:continue
             c=service.get(r['id']);asked=next((h['at'] for h in reversed(c['history']) if h['state']=='submitted'),c['updated'])
             add('case',c['target'],None,c['state'],CASE[c['state']],asked,c['updated'],c['next_review']);out[('case',c['target'])]['case']=r['id']
+    # The company takes this request only by form and the owner sent that form, so the form is the one to follow.
+    for email,form in replaced.items():
+        if form in out:del out[email]
     return out
 
 def _find(requests,by_pid,broker,data):
