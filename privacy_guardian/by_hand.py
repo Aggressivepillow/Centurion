@@ -11,6 +11,7 @@ from .address_variants import SUFFIXES,parse
 from .desktop_layout import Choice
 from .discovery import values
 from .exposure import active_self
+from .expanded_routes import PRIVACY_REQUEST_SITES
 from .form_worksheet import FIELDS
 from .operations import PROCEDURES as FORMS
 
@@ -32,6 +33,14 @@ ASKS={k:tuple(v.split()) for k,v in {
     'usrecords-request':_FULL,'uswarrants-request':_FULL}.items()}
 ASKS|={p:tuple(_FULL.split()) for p in FORMS if p.endswith('arrests-request')}
 ASKS|={p+'-optout':('name','street','city','state','phone') for p in ('courtrec','publicrecordsinfo','publicrecordsus','propertyrec','propertyrecord','propertyrecs')}
+# Registry companies (docs/registry-companies.md), read December 22 and 23, 2026. The three not listed here could not be read for certain.
+ASKS|={d.split('.')[0]+'-privacy':('name','city','state','zip','email') for d in PRIVACY_REQUEST_SITES}  # "Remove My Information"
+ASKS|={k:tuple(v.split()) for k,v in {
+    'searchpublicrecords-privacy':'name city state zip email','kidslivesafe-privacy':'name city state zip email','enformion-privacy':'name email',
+    'dealmachine-removal':'name email','tracerfy-privacy':'name street city state','focus-usa-optout':_FULL,'agrmarketing-optout':_FULL+' phone',
+    'speedeon-optout':_FULL,'audienceacuity-optout':_FULL,'idm-optout':_FULL,'dataline-optout':_FULL,'achcoop-optout':'name street city state zip',
+    'milestonemarketing-optout':'name street city state zip','postie-optout':'name street city state zip','alliant-optout':'name email',
+    'rrd-optout':'name street city','faraday-optout':'name email','5x5data-optout':'name email','trueblueanalytics-optout':'name email state'}.items()}
 # These ask for an email address first and send a link to the real form, whose boxes were not seen.
 FIRST=('usapeoplesearch-optout','searchpeoplefree-optout','peoplesearchnow-optout','advancedbackgroundchecks-optout','fastpeoplesearch-optout','usphonebook-optout',
        'spydialer-optout','checkpeople-suppression','information-assisted')

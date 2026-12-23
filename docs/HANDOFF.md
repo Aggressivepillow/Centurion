@@ -7,7 +7,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 - Reviewed December 22, 2026 against main at d5a185e33856, published as Release build-d5a185e33856 and tested with
   fictional data only. Phases 26–37 merged in PRs #55–66 and the later work in PRs #68–82. See ROADMAP.md and
   authorization-audit.md.
-- 138 form procedures, 63 email procedures (22 of them can be approved for automatic sending) and letter wording for
+- 174 form procedures, 63 email procedures (22 of them can be approved for automatic sending) and letter wording for
   20 places are in the catalog. Count them from the code before quoting them, because they change often.
 - Light mode was removed on December 22, 2026. The app is dark only.
 - The adult consent screens were removed and Add profile is for the owner only. See [own profile only](own-profile-only.md).
@@ -17,6 +17,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 - [Next steps](next-steps.md) turns saved pages into emails to approve and one list of forms to send by hand.
 - **Do these one by one** in Next steps goes through that list one site at a time, with only the details each form requires ready to copy.
   Required boxes are in `by_hand.ASKS`; add new forms there after reading them. Fictional data only.
+- [Check back](check-back.md) shows each request and saved page, when to look again, and prepares one follow-up to approve. Fictional data only.
 - [Sort a reply](reply-sort.md) moves a company to the right place in Next steps from a pasted email. Made-up replies only.
 - [Search for me](self-search.md) searches all sites through pages the owner copies, opens a results file made
   outside Centurion, offers single searches and saves ticked pages together. The owner declined a paid search account, so the Brave pass is hidden. Tested with fictional data only.

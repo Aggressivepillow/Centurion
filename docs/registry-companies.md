@@ -1,0 +1,58 @@
+# Companies added from California's data broker registry
+
+Added December 22, 2026. Companies that sell personal data must register with California each year. The
+[2026 registry](https://cppa.ca.gov/data_broker_registry/) lists 625, and 473 of them had no opt-out route in Centurion.
+This adds 36 opt-out forms that cover 37 more sites.
+
+They are **by hand only**. None was added to automatic sending, Send all now or the email list, so no approval already
+given covers them. The owner opens each form, enters the details and submits it. Public pages were read and nothing was
+filled in, submitted or sent, so field behaviour and outcomes are untested.
+
+## How they were chosen
+
+A company was added only if all of these were true:
+
+- It is on the 2026 registry, itself or through its owner.
+- It holds details on people by name, not only devices, cookies or business accounts.
+- Its registry entry reports that it honoured most of the deletion requests it received. Tracerfy reported receiving none.
+- Its opt-out form, or its own page that links to the form, opened on its own site.
+
+Being on the registry does not show that a company holds anything about you, and an opt-out form gives it the details
+you type. Do the lookup sites that list you first. The marketing companies cannot be searched, so using those forms is a
+choice: they learn or confirm your name and address in exchange for a do-not-sell record.
+
+## Lookup sites
+
+| Site | Form |
+|---|---|
+| PeopleSearcher, SecretInfo, PrivateRecords, PeopleSearch123, BackgroundCheckers, PersonSearchers, CheckSecrets, PeopleSearchUSA, SealedRecords, WeInform, TruthRecord, PrivateReports, MugshotLook, PublicSearcher | Five publishers, same two-part form on each site |
+| SearchPublicRecords, KidsLiveSafe | Suppress My Public Records Profile |
+| Enformion | One request also covers Tracers.com and Endato.com |
+| DealMachine, Tracerfy | Contact details for property owners |
+
+On the first group, "Remove My Information" also requires a date of birth. Use it only on a site that lists you.
+"Your Privacy Choices" needs only an email address or phone number, but it does not remove a listing.
+
+## Marketing data companies
+
+Focus USA, AGR Marketing Solutions, Speedeon, Audience Acuity, Address Clearing House, IDM, US Data Corporation, Postie,
+Dataline, Milestone Marketing Solutions, Alliant, RRD (Valassis), Faraday, Real Intent, 5x5 Data, FourLeaf and True Blue
+Analytics. The app says what each form asks for before you open it.
+
+"Do these one by one" shows the boxes each form marks as required, ready to copy. US Data Corporation, Real Intent and
+FourLeaf have no list, because their required boxes could not be read for certain. A required birth date or age is never
+offered for copying. The form's note mentions it instead.
+
+## Looked at and left out
+
+- **Could not be confirmed**, because the site asked for a human check or refused the page: NumLookup, SpyFly, USPeopleSearch,
+  Aristotle and SmartMove.
+- **Asks for more than it is worth:** Anchor Computer requires a date of birth. Clearview AI works from face photos.
+- **Limited:** LocateSmarter accepts California residents only. IDI reported honouring few requests.
+- **Nothing to remove, or handled by a company already here:** PacificEast says it stores no consumer data. Inbound Insight and
+  The Data Group point to other companies. Exact Data and DonorBase use Data Axle's form. Alesco now sends people to Stirista.
+
+## California residents
+
+California runs a free [Delete Request and Opt-out Platform](https://privacy.ca.gov/drop/). One request there goes to every
+registered data broker. It is for California residents only and checks residency.
