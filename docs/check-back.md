@@ -36,6 +36,9 @@ yourself, then click **I asked again** to start a new wait.
 automatic list stay one at a time on Email requests. Home counts due requests from the trackers, so it can still count one whose page
 you recorded as gone.
 
+If you sent a company's form because it does not take the request by email, or because its reply asked for the form, only the form is
+listed here. The earlier email stays on Email requests.
+
 **What is stored.** A confirmed match goes in the encrypted listing record. For a page that is not a confirmed match,
 `listing_looks` in `delivery.db` holds the listing id, time and result. No address, name or page text.
 

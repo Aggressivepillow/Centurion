@@ -134,9 +134,12 @@ Merged and published, awaiting owner test. Tested with fictional data only.
 |#85|Polish and fixes for the four free tools|self-search.md|
 |#86|Home warning before the daily runs' key ends|privacy-home.md|
 |#90|One search for all sites, then emails to approve and a by-hand list|next-steps.md|
-|Next|Find my accounts and account deletion links|account-tools.md|
-|Next|Sort a pasted reply into Next steps|reply-sort.md|
-|Next|37 sites from California's 2026 data broker registry, by hand only|registry-companies.md|
-|Next|Check back on each page, and approve one follow-up|check-back.md|
+|#92, #94|Find my accounts and account deletion links|account-tools.md|
+|#95|Sort a pasted reply into Next steps|reply-sort.md|
+|#99|37 sites from California's 2026 data broker registry, by hand only|registry-companies.md|
+|#98|Check back on each page, and approve one follow-up|check-back.md|
+|#97|By-hand forms one site at a time|next-steps.md|
+|#100|Same look and plainer wording in every window|desktop-layout.md|
+|#101|Faster large lists and no freezing during internet steps|speed-and-stability.md|
 
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.

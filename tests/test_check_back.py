@@ -3,7 +3,7 @@ import unittest
 from datetime import datetime,timedelta,timezone
 from tkinter import ttk
 from unittest import mock
-from privacy_guardian import auto_send,check_back,followup,recheck
+from privacy_guardian import auto_send,check_back,followup,recheck,reply_sort
 from privacy_guardian.check_back import BACK,DONE,GONE,LATE,NEEDS,NO_PAGE,NOT_LOOKED,STILL,UNCLEAR,UNSURE,WAITING,WORKING
 from privacy_guardian.migration_inventory import validate_ledger
 from privacy_guardian.oauth_store import OAuthStore
@@ -49,6 +49,12 @@ class Rows(Setup):
                 if sure:self.email()
                 r=self.rows()[i];self.assertEqual((r['listing'],r['followup'],r['now']),(NOT_LOOKED,False,True))
                 self.look(i,'still');r=self.rows()[i];self.assertEqual((r['listing'],r['followup']),(STILL,True))
+    def test_a_form_sent_instead_of_an_email_is_one_row(self):
+        i=self.email('zoominfo-profile');self.assertEqual([r['request']['kind'] for r in self.rows().values()],['email'])
+        self.core.operations.start('zoominfo-assisted');self.core.operations.record('zoominfo-assisted','record_submitted',attested=True)
+        self.assertEqual([r['request']['kind'] for r in self.rows().values()],['form'])
+        reply_sort.record(self.core.delivery,self.v,self.request(i),'use_form',attested=True)
+        self.assertEqual([r['request']['kind'] for r in self.rows().values()],['form'])
     def test_gone_then_back(self):
         for sure in (True,False):
             with self.subTest(sure=sure):

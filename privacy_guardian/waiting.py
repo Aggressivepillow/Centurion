@@ -3,6 +3,7 @@
 The step runs in a worker thread and must not touch the window; on_screen() lets it ask a question there. The result or
 error comes back to the caller, so ledgers finish as if the call had been direct.
 """
+import gc
 import threading
 import time
 import tkinter as tk
@@ -45,8 +46,13 @@ def run(window,text,work,*,quiet=False,stopped=None):
         _worker.job=job
         try:job['value']=work()
         except BaseException as e:job['error']=e
-    thread=threading.Thread(target=body,daemon=True);thread.start();thread.join(SHORT)
-    if thread.is_alive() or job['asks']:_wait(window,text,thread,job,quiet,stopped)
+    # Automatic cleanup could otherwise run in the worker and touch variables of windows that were closed earlier.
+    cleanup=gc.isenabled();gc.disable()
+    try:
+        thread=threading.Thread(target=body,daemon=True);thread.start();thread.join(SHORT)
+        if thread.is_alive() or job['asks']:_wait(window,text,thread,job,quiet,stopped)
+    finally:
+        if cleanup:gc.enable()
     if thread.is_alive():raise Cancelled()
     if 'error' in job:raise job['error']
     return job['value']
