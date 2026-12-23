@@ -295,6 +295,9 @@ def fit(window):
         # Nothing here can use spare room, so the window follows its content.
         window.minsize(width,1);window.geometry('');wrap_labels(window);window.update_idletasks()
         height=min(max(window.winfo_reqheight(),1),screen[1])
+        # A window that adds controls later stays at least at its designed height and never outgrows the display.
+        if getattr(window,'keep_height',False):
+            height=min(max(height,size[1]),screen[1]);window.minsize(width,height);window.maxsize(max(width,screen[0]),screen[1])
     center(window,width,height);window._settled=True;window.update_idletasks()
     for table in tables:
         if isinstance(table,ttk.Treeview):_fit_columns(table)

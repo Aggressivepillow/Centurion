@@ -41,6 +41,7 @@ On a very small display (for example 1366x768 at 125%) a few long cells are stil
 ## Adding a screen
 Create a `tk.Toplevel` as usual. Sizing, wrapping and scaling are applied when it first appears. Put the buttons in one
 row under the table with `side='left'` and `side='right'`, use `self.tree(...)` for tables and `Choice` for stored codes,
-and always include a Close or Cancel button.
+and always include a Close or Cancel button. A window without a table follows its content; set `window.keep_height=True`
+if it adds controls while open, so it does not jump in size or outgrow the display.
 
 Tests: `tests/test_desktop_layout.py` and `tests/test_desktop_layout_accessibility.py`, with fictional data only.

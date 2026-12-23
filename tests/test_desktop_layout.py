@@ -109,6 +109,12 @@ class WindowTests(unittest.TestCase):
                 self.assertLessEqual(sum(table.column(c,'width') for c in 'ABC'),table.winfo_width())
                 d.destroy()
 
+    def test_window_that_grows_later_keeps_its_designed_height(self):
+        heights=[]
+        for keep in (False,True):
+            d=tk.Toplevel(self.w);d.keep_height=keep;d.geometry('500x400');ttk.Label(d,text='One line').pack();self.w.update()
+            d._fitted=False;layout.fit(d);self.w.update();heights.append(d.winfo_height());d.destroy()
+        self.assertLess(heights[0],200);self.assertGreaterEqual(heights[1],400)
     def test_main_window_never_exceeds_the_display(self):
         with mock.patch.object(layout,'usable',return_value=(800,500)):layout.main_window(self.w)
         self.settle();self.assertEqual((self.w.winfo_width(),self.w.winfo_height()),(800,500))
