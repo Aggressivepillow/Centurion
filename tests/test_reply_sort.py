@@ -1,4 +1,6 @@
 """Sorting pasted broker replies. Made-up replies and fictional people only; no mailbox, network or browser."""
+import textwrap
+import time
 import unittest
 from datetime import date
 from unittest import mock
@@ -23,12 +25,63 @@ REPLIES={
  'received':('We received your request and will respond within 45 days.','Thank you for contacting us. Once your data has been removed we will let you know.','Your request is being processed.\n> Your information has been removed'),
 }
 
+# Whole emails as companies and privacy request systems really phrase them, rewritten with made-up details. '' means it must not guess.
+WHOLE=(
+ ('done','Hi, thank you for contacting our privacy team. We have completed your deletion request and your information has been removed from our site. If you have any questions, please visit our Privacy Center.'),
+ ('done','Hello, your opt-out request #000 has been processed. Your details have been added to our suppression list so they do not come back.'),
+ ('done','We have deleted the personal data we held about you. We keep a short record that you made this request so that your data stays deleted.'),
+ ('done','After a review of our files, your listing has now been removed. Search engines may show an old copy for a while.'),
+ ('no_record','Thank you for your email. We searched our records for the details you gave and did not find any personal information about you. If you believe this is wrong, please provide further details.'),
+ ('no_record','After a thorough search we have determined that we do not currently hold any personal information associated with you.'),
+ ('no_record','Your email address was not found in our database, so there is nothing for us to delete.'),
+ ('more_info','We were unable to locate a record with what you sent. Please reply with your current address and date of birth.'),
+ ('more_info','Thanks for contacting us about your privacy rights. To protect your privacy, we need to verify your identity. Please send a copy of your driver\u2019s license.'),
+ ('more_info','We received your request. To continue processing it, we need some more information from you.'),
+ ('use_form','Thank you for writing. This mailbox does not accept privacy requests by email. Please submit your request through our privacy portal.'),
+ ('use_form','To have your record removed, please visit https://example.invalid/opt-out and follow the steps there.'),
+ ('use_form','We could not find you with the details in your email. Please fill out our opt-out request form instead.'),
+ ('confirm','To help you with your data rights request, you must click on the secure link below to verify your email address. If you do not verify your email, we may close this request.'),
+ ('confirm','Your privacy request verification code is 000000. It expires in 10 minutes.'),
+ ('confirm','To finish your removal, please confirm it using the button below.'),
+ ('denied','We reviewed your request and must decline it, because the law you name does not apply to our company.'),
+ ('denied','We are unable to complete your request because we could not verify your identity.'),
+ ('denied','Your privacy request has been denied. You may appeal this decision by replying to this email.'),
+ ('received','We have received your privacy request and begun processing it. We will contact you if we need any additional information or once your data has been deleted.'),
+ ('received','We are still working on your request and need more time. We will complete it within 45 days.'),
+ ('received','Your request has been processed. Your data will be removed in our next update.'),
+ ('received','Automatic reply: I am out of the office until Monday.'),
+ ('received','Your request has not been completed yet. You do not need to fill in the opt-out form. Our team will email you when it is done.'),
+ ('','Thank you for contacting us.'),
+ ('','We have processed your request. To locate your records, we need additional information.'),
+ ('','We cannot confirm that your data has been deleted.'),
+ ('','Nothing has been deleted from our site.'),
+ ('','We did not find any records under this email. We cannot confirm whether we hold any under another one.'),
+ ('','We do not hold any information about you on our business list. If you would like us to check our consumer list, please send your postal address.'),
+ ('','We have deleted your marketing profile. We are required to keep your purchase history for seven years.'),
+ ('','Your data has been deleted. To opt out of other brands, please use our online request form.'),
+ ('denied','We found no records matching your details and your request has been denied.'),
+ ('','If you were in our database, you have been removed.'),
+ ('','Hemos eliminado sus datos personales.'),
+)
+
 class Wording(unittest.TestCase):
     def test_made_up_replies(self):
         for kind,texts in REPLIES.items():
             for text in texts:self.assertEqual((suggest(text) or [None])[0],kind,text)
     def test_nothing_is_guessed_from_other_text(self):
         for text in ('','Happy holidays from the team.','For more information visit our blog.','On Monday someone wrote:\nYour information has been removed',None,'x'*200000):self.assertEqual(suggest(text),[],str(text)[:50])
+    def test_whole_emails(self):
+        for kind,text in WHOLE:
+            with self.subTest(text=text):self.assertEqual(reply_sort.guess(text),kind)
+    def test_line_breaks_do_not_change_the_answer(self):
+        for kind,text in WHOLE:
+            with self.subTest(text=text):self.assertEqual(reply_sort.guess(textwrap.fill(text,60)),kind)
+    def test_our_quoted_letter_below_is_ignored(self):
+        self.assertEqual(reply_sort.guess('We could not find any records about you.\n\nOn Tuesday, Fictional wrote:\n> Please confirm your request'),'no_record')
+    def test_long_text_is_quick(self):
+        start=time.perf_counter()
+        for part in ('please provide we have not ','use our privacy ','no information '):suggest(part*2000)
+        self.assertLess(time.perf_counter()-start,10)
     def test_an_ask_wins_and_the_rest_is_kept(self):
         self.assertEqual(suggest('We could not locate your record. Please use our opt-out form.'),['use_form','no_record'])
     def test_company_needs_one_exact_domain(self):
@@ -112,6 +165,11 @@ class Sorting(base.Window):
         self.assertTrue(self.button(d,'Not listed there').winfo_manager())
         with mock.patch.object(search_flow.messagebox,'askyesno',return_value=True):self.button(d,'Not listed there').invoke()
         self.assertEqual(hand.get_children(),())
+    def test_unclear_reply_is_left_blank(self):
+        self.sent(LOOKER);w=reply_sort.dialog(self.app,self.v,self.pid,text='Your data has been deleted. To opt out of other brands, please use our online request form.');self.window.update()
+        self.assertEqual([c.get() for c in self.walk(w) if isinstance(c,ttk.Combobox)],['PeopleLooker','']);self.assertEqual(str(self.button(w,'Save').cget('state')),'disabled')
+        shown=' '.join(self.window.globalgetvar(str(c.cget('textvariable'))) for c in self.walk(w) if isinstance(c,ttk.Label) and str(c.cget('textvariable')))
+        self.assertIn('Not sure what this one means',shown);self.assertIn('Use our form or website, Done',shown)
     def test_inspected_mailbox_reply_opens_the_same_window(self):
         i=self.sent(LOOKER);result={'request_id':i,'procedure_id':LOOKER,'subject':'Re','plain_text':REPLIES['confirm'][0],'category_hint':'confirmation_requested',
             'suggested_review':'x','sender_authenticated':False,'state_changed':False,'review_required':True}
