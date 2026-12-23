@@ -15,6 +15,14 @@ def copied(url,*links,text=''):
     body=''.join(f'<a href="{u}"><h3>{t}</h3></a><div>{x}</div>' for u,t,x in links)
     return (f'Version:0.9\r\nStartHTML:0000000100\r\nSourceURL:{url}\r\n<html><body><!--StartFragment-->{body}{text}<!--EndFragment--></body></html>').encode()
 
+def duck(query,*results,none=False):
+    """The layout DuckDuckGo showed on December 22, 2026, with made-up results: (address, site name, title, preview)."""
+    rows=''.join(f'<li><article><div>{site}<a href="{u}"><div>{u} › x</div></a></div><h2><a href="{u}">{t}</a></h2><div>{x}</div></article></li>' for u,site,t,x in results)
+    related=f'<li><div><h2>Related Searches</h2><li><a href="https://duckduckgo.com/?q=r&amp;origin=related"><div>{NAME} (555) 555-0100</div></a></li></div></li><button>More Results</button>'
+    foot='<li>Downloads</li><li><a href="https://apps.apple.com/app/x/id1?mt=8">iOS Browser</a></li><li><a href="https://www.reddit.com/r/duckduckgo/">Community</a></li><h3>Introducing something</h3>'
+    body=f'<button>More</button><h2>No results found for {query}</h2>' if none else rows+related
+    return copied(browser.link(query,'DuckDuckGo')+'&ia=web',text=body+foot)
+
 class Pages(base.Base):
     def brokers(self,*ids):return [self.core.broker(i) for i in ids]
     def test_groups_cover_every_site_once(self):
@@ -38,12 +46,31 @@ class Pages(base.Base):
         p=self.v.get(self.pid);two=self.brokers('spokeo','radaris')
         page=lambda *l,text='':browser.page(copied('https://www.google.com/search?q=x',*l,text=text))
         hit=('https://www.spokeo.com/fictional',NAME+', Sampletown, PA','(555) 555-0100')
-        rows=browser.collect(p,two,page(hit));self.assertEqual({k:r['result'] for k,r in rows.items()},{'spokeo':'likely','radaris':'none'})
+        rows=browser.collect(p,two,page(hit));self.assertEqual({k:r['result'] for k,r in rows.items()},{'spokeo':'likely'})
         self.assertEqual(rows['spokeo']['leads'][0]['shown'],{'legal_name':NAME,'phones':['5555550100']})
-        crowded=[(f'https://www.spokeo.com/fictional-{n}','Someone Else','') for n in range(browser.FULL_PAGE)]
-        rows=browser.collect(p,two,page(*crowded));self.assertEqual(set(rows),{'spokeo'});self.assertEqual(rows['spokeo']['leads'][0]['shown'],{})
+        rows=browser.collect(p,two,page(('https://www.spokeo.com/fictional','Someone Else','')));self.assertEqual(set(rows),{'spokeo'});self.assertEqual(rows['spokeo']['leads'][0]['shown'],{})
         self.assertEqual(browser.collect(p,two,page(text='Unusual traffic. Are you a robot?')),{})
         self.assertEqual({r['result'] for r in browser.collect(p,two,page(text='Your search did not match any documents')).values()},{'none'})
+    def test_duckduckgo_layout(self):
+        p=self.v.get(self.pid);two=self.brokers('spokeo','radaris');q=browser.query(p,'Name: '+NAME,two)
+        found=browser.page(duck(q,('https://www.spokeo.com/fictional','Spokeo',NAME+', Sampletown, PA','See age. '),('https://www.spokeo.com/other','Spokeo','Someone Else','Other preview')))
+        self.assertEqual(found['query'],q)
+        # Footer links are not results, and no preview picks up the next site name or the related searches.
+        self.assertEqual(found['items'],[{'url':'https://www.spokeo.com/fictional','title':NAME+', Sampletown, PA','description':'See age.'},{'url':'https://www.spokeo.com/other','title':'Someone Else','description':'Other preview'}])
+        rows=browser.collect(p,two,found);self.assertEqual(set(rows),{'spokeo'});self.assertEqual([x['result'] for x in rows['spokeo']['leads']],['likely','possible'])
+        none=browser.page(duck(q,none=True));self.assertEqual({k:r['result'] for k,r in browser.collect(p,two,none).items()},{'spokeo':'none','radaris':'none'})
+        blocked=browser.page(duck(q));self.assertEqual((blocked['items'],browser.collect(p,two,blocked)),([],{}))
+    def test_pages_from_other_sites_settle_nothing(self):
+        p=self.v.get(self.pid);two=self.brokers('spokeo','radaris');bing=lambda u:'https://www.bing.com/ck/a?u=a1'+base64.urlsafe_b64encode(u.encode()).decode().rstrip('=')
+        found=browser.page(copied('https://www.bing.com/search?q=x',*((bing(f'https://encyclopedia.example/{n}'),NAME,'Preview') for n in range(3))))
+        self.assertEqual(len(found['items']),3);self.assertTrue(browser.elsewhere(two,found));self.assertEqual(browser.collect(p,two,found),{})
+        hidden=browser.page(copied('https://www.google.com/search?q=x',('/goto?url=CAESawHEfictional',NAME,'Preview')));self.assertEqual(hidden['items'],[])
+        self.assertFalse(browser.elsewhere(two,hidden))
+    def test_a_list_of_many_people_is_not_likely_you(self):
+        p=self.v.get(self.pid);name='Fictional Searcher in Sampletown, PA'
+        for text in ('495 people found','(70,572 matches)','70,572 records for Fictional Searcher',"We found 80,365 Fictional Searcher's profiles"):
+            result,why=self_search.judge(p,name,text);self.assertEqual(result,'possible',text);self.assertIn('list of people',why)
+        for text in ('Age 69. 10 Example Street public records','1 people found','495 people found (555) 555-0100'):self.assertEqual(self_search.judge(p,name,text)[0],'likely',text)
     @unittest.skipIf(sys.platform=='win32','Reads the real clipboard counter on Windows')
     def test_no_clipboard_elsewhere(self):self.assertIsNone(browser.clipboard_number());self.assertIsNone(browser.clipboard_html())
 
@@ -66,12 +93,12 @@ class Flow(base.Window):
             def copy(raw):
                 clip.update(n=clip['n']+1,raw=raw);count=reads.call_count
                 self.pump(lambda:reads.call_count>count);self.window.update()
-            copy(copied('https://www.google.com/search?q=something+else'));self.assertEqual(len(opened),1)
+            self.assertTrue(opened[0].startswith('https://duckduckgo.com/?'));copy(copied('https://duckduckgo.com/?q=something+else'));self.assertEqual(len(opened),1)
             copy(copied(opened[0],text='Are you a robot?'));self.assertEqual(len(opened),1)
             first=[b.id for b,_ in rows][:2];home=next(b for b,_ in rows if b.id==first[0]).domain
             copy(copied(opened[0],(f'https://www.{home}/fictional',NAME,'(555) 555-0100 search@example.invalid')))
             self.assertEqual(len(opened),2);self.button(d,'Skip this page').invoke()
-            self.assertEqual(start.cget('text'),'Search 1 more sites');after=reads.call_count;clip['n']+=1
+            self.assertEqual(start.cget('text'),'Search 2 more sites');after=reads.call_count;clip['n']+=1
             for _ in range(60):self.window.update();base.time.sleep(.01)
             self.assertEqual(reads.call_count,after)  # the clipboard is left alone once the search ends
             row=next(x for x in tree.get_children() if '/' in x);tree.selection_set(row);self.window.update()
@@ -79,6 +106,15 @@ class Flow(base.Window):
             self.assertEqual([r['confidence'] for r in self.core.exposure_ledger(self.v).list(self.v)],['high_confidence'])
             self.button(d,'Next steps').invoke()
         self.assertIsNone(self.top(self_search.TITLE));self.assertIsNotNone(self.top(search_flow.TITLE))
+    def test_search_stops_when_the_engine_ignores_the_sites(self):
+        clip={'n':1,'raw':b''};opened=[]
+        with mock.patch.object(browser,'clipboard_number',side_effect=lambda:clip['n']),mock.patch.object(browser,'clipboard_html',side_effect=lambda:clip['raw']) as reads,\
+             mock.patch('webbrowser.open',side_effect=opened.append),mock.patch.object(self_search.messagebox,'askyesno',return_value=True):
+            self_search.dialog(self.app);d=self.top(self_search.TITLE);start=self.button(d,'Search all sites');start.invoke()
+            clip.update(n=2,raw=copied(opened[0],('https://encyclopedia.example/x',NAME,'Preview')))
+            self.pump(lambda:reads.call_count>0);self.window.update()
+            self.assertEqual(len(opened),1);self.assertEqual(str(start.cget('state')),'normal')
+            self.assertFalse([i for i in self.tree(d,0).get_children() if '/' in i])
     def test_paused_search_opens_nothing(self):
         self.core.set_paused(True,confirmed=True);self_search.dialog(self.app);d=self.top(self_search.TITLE)
         with mock.patch('webbrowser.open',side_effect=AssertionError),mock.patch.object(browser,'clipboard_number',return_value=1):self.button(d,'Search all sites').invoke()

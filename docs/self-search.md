@@ -6,12 +6,14 @@ Home, Exposure review and Jump to (Ctrl+K). The normal ways to use it are free a
 1. Click **Search all sites**. It opens one results page at a time in your own browser, each covering up to eight sites. On each
    page press Ctrl+A, then Ctrl+C. Centurion reads what you copied and opens the next page. About 60 sites take eight pages.
    If the search engine asks you to prove you are human, do that yourself first, or click **Skip this page**.
+   This always uses DuckDuckGo, whatever engine is chosen for single searches. See [Which search engine](#which-search-engine).
 2. Select a result, click **Open page** and look at it.
 3. **Tick as mine** each page that is about you, then **Save ticked**. You confirm once that you looked at all of them.
    **Add a listing** opens [the usual window](first-listing.md) for pages where the preview does not show your name.
 4. Click **Next steps** to ask those sites to remove you. See [Next steps](next-steps.md).
 
-Sites without an answer stay **Not checked**. Click **Search … more sites** to try those again, or select one and click
+A results page shows only the first few pages it found, so sites missing from it stay **Not checked**. Click
+**Search … more sites** to try those again without the sites already found, which settles more of them each time, or select one and click
 **Open site** to look by hand. **Search selected site** and **Search whole web** open a single search without reading it back.
 **Open results file** loads findings made outside Centurion, for example by an assistant you asked to search.
 
@@ -31,8 +33,8 @@ held**. Select it to see what it still needs.
 | Result | Meaning |
 |---|---|
 | Likely you | The search or the file says the page matches you |
-| Possible | A page turned up, but there is not enough to tell |
-| Nothing found | The search showed no page. The site may still list you. Never used when a results page was too full to tell |
+| Possible | A page turned up, but there is not enough to tell, or it is a list of many people with your name |
+| Nothing found | The search showed no page. The site may still list you. Used only when the results page itself says nothing was found |
 | Couldn't check | The site or the search blocked the check |
 | Not checked | No result yet |
 
@@ -64,6 +66,19 @@ hints, and nothing is saved without your tick and confirmation. Opening it conta
 are paused. The file holds personal details: keep it on your PC, name it `centurion-results*` so Git ignores it, and delete it
 when you are done.
 
+## Which search engine
+
+Checked by hand on December 22, 2026, signed out, with "John Smith", a made-up name and a fictional phone number:
+
+| Engine | Several sites in one search | One site | Page addresses |
+|---|---|---|---|
+| DuckDuckGo | Kept to the list | Worked | Readable |
+| Google | Ignored the list and showed encyclopedia pages | Worked | Hidden, so a copied page cannot be read |
+| Bing | Ignored the list | Ignored the site | Readable, behind its own link |
+
+So **Search all sites** uses DuckDuckGo. If an engine ignores the list, the search stops and nothing on that page is used. Google
+asked for a human check after a few searches, so it was not tested further.
+
 ## Which sites
 
 People-search and professional directories with a removal route or current research, likeliest first. Marketing and risk
@@ -92,5 +107,5 @@ and stops when Brave refuses the key or fails three times in a row. That limit i
 Brave's [pricing](https://api-dashboard.search.brave.com/documentation/pricing), [terms](https://api-dashboard.search.brave.com/terms-of-service)
 and [request reference](https://api-dashboard.search.brave.com/api-reference/web/search/post) were reviewed December 21, 2026.
 
-Tests use fictional people, made-up files and fake answers. No live search has been made from this window, so the first real one may show a
-page layout it cannot read.
+Tests use fictional people, made-up files and fake answers. The DuckDuckGo test page follows the layout seen on December 22, 2026.
+A full run with a real Ctrl+A and Ctrl+C on the owner's PC has not been done yet.
