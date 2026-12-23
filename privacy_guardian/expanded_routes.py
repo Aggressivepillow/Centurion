@@ -3,26 +3,26 @@
 REVIEWED='2026-12-20'
 # Address, first-party source, applicable request scope.
 CHANNELS=(
-    ('privacy@clay.com', 'https://www.clay.com/privacy', 'opt out of sale of personal information by Clay'),
+    ('privacy@clay.com', 'https://privacy.clay.com/policies', 'opt out of sale of personal information by Clay'),
     ('privacy@cognism.com', 'https://www.cognism.com/en/privacy-policy', 'opt out of inclusion on the Cognism platform'),
     ('help@snov.io', 'https://snov.io/privacy-policy', 'opt out of inclusion in the Snov.io service'),
     ('dataprivacy@pulsepoint.com', 'https://www.pulsepoint.com/legal/platform-privacy-policy', 'personal information deletion where applicable'),
-    ('dataprivacy@siteimpact.com', 'https://www.siteimpact.com/privacypolicy.php', 'personal information deletion where applicable'),
+    ('dataprivacy@siteimpact.com', 'https://siteimpact.com/privacy-policy', 'personal information deletion where applicable'),
     ('privacy@adprime.com', 'https://www.adprime.com/privacy-policy', 'NPI database removal'),
-    ('privacy@affinity.co', 'https://www.affinity.co/legal/privacy-policy', 'correction or deletion of inaccurate transferred data'),
+    ('support@affinity.co', 'https://www.affinity.co/legal/privacy-policy', 'deletion of my personal information and opt out of its sale'),
     ('privacy@aidentified.com', 'https://www.aidentified.com/privacy--policy', 'privacy rights request'),
     ('privacy@allantgroup.com', 'https://allantgroup.com/privacy-policy', 'personal information deletion where applicable'),
     ('privacy@aviato.co', 'https://www.aviato.co/legal/privacy', 'sale and sharing opt-out'),
-    ('privacy@azira.com', 'https://azira.com/privacy-policy', 'personal information deletion where applicable'),
+    ('privacy@azira.com', 'https://www.azira.com/privacy-policy', 'personal information deletion where applicable'),
     ('privacy@biscience.com', 'https://biscience.com/privacy-policy', 'personal information deletion where applicable'),
     ('privacy@brooksim.com', 'https://www.brooksim.com/privacy-policy', 'personal information deletion where applicable'),
     ('privacy@carneydirect.com', 'https://www.carneydirect.com/privacy-policy/', 'marketing database suppression'),
     ('privacy@circana.com', 'https://www.circana.com/the-circana-group-global-privacy-policy-and-notice', 'personal information deletion where applicable'),
     ('privacy@clearcompany.com', 'https://www.clearcompany.com/privacy-policy/', 'California privacy rights request'),
     ('privacy@clickagy.com', 'https://www.clickagy.com/privacy-center/', 'personal information deletion where applicable'),
-    ('privacy@convergemarketing.com', 'https://www.convergemarketing.com/privacy/', 'personal information deletion where applicable'),
+    ('privacy@convergemarketing.com', 'https://www.convergemarketing.com/lead-generation-privacy/', 'personal information deletion where applicable'),
     ('privacy@datasys.com', 'https://datasys.com/privacy-policy', 'personal information deletion where applicable'),
-    ('privacy@enigma.com', 'https://enigma.com/company/privacy-policy', 'personal information deletion where applicable'),
+    ('privacy@enigma.com', 'https://www.enigma.com/legal/privacy-policy', 'personal information deletion where applicable'),
     ('privacy@evertrue.com', 'https://www.evertrue.com/privacy-policy/', 'mailing list removal'),
     ('privacy@evorra.com', 'https://evorra.com/privacy-data-policies/product-privacy-policy/', 'personal information deletion where applicable'),
     ('privacy@experience.com', 'https://www.experience.com/privacy-notice', 'personal information deletion where applicable'),
@@ -30,7 +30,7 @@ CHANNELS=(
     ('privacy@grayhairsoftware.com', 'https://grayhairsoftware.com/privacy-policy/', 'personal information deletion where applicable'),
     ('privacy@intentiq.com', 'https://www.intentiq.com/opt-out/', 'advertising data deletion'),
     ('privacy@irys.us', 'https://irys.us/do-not-sell-ccpa', 'personal information deletion where applicable'),
-    ('privacy@ispot.tv', 'https://www.ispot.tv/privacy', 'personal information deletion where applicable'),
+    ('privacy@ispot.tv', 'https://www.ispot.tv/hub/agreements/privacy/', 'personal information deletion where applicable'),
     ('privacy@matchbookdata.com', 'https://www.matchbookdata.com/privacy-policy/', 'marketing opt-out'),
     ('privacy@media.net', 'https://www.media.net/privacy-policy/', 'personal information deletion where applicable'),
     ('privacy@medprosystems.com', 'https://www.medprosystems.com/privacy-policy/', 'deletion of information supplied directly'),
@@ -40,7 +40,7 @@ CHANNELS=(
     ('privacy@persistent.id', 'https://persistent.id/privacy-policy', 'personal information deletion where applicable'),
     ('privacy@placeexchange.com', 'https://www.placeexchange.com/privacy', 'personal information deletion where applicable'),
     ('privacy@podscribe.com', 'https://podscribe.com/privacy', 'sale opt-out'),
-    ('privacy@quadrant.io', 'https://www.quadrant.io/manage-my-data', 'personal information deletion where applicable'),
+    ('privacy@quadrant.io', 'https://www.quadrant.io/privacy-policy', 'personal information deletion where applicable'),
     ('privacy@realsourcedata.com', 'https://www.realsourcedata.com/privacy-policy', 'marketing database suppression'),
     ('privacy@redidata.com', 'https://www.redidata.com/privacy-policy/', 'personal information deletion where applicable'),
     ('privacy@revcontent.com', 'https://www.revcontent.com/policy/privacy-policy#your-privacy-rights-and-choices', 'personal information deletion where applicable'),
@@ -99,6 +99,34 @@ for recipient,source,scope in (
 ):
     domain=recipient.split('@')[1]
     EMAILS['privacy-'+domain.replace('.','-')]=dict(recipient=recipient,source=source,reviewed='2026-12-21',scope=scope,target=domain,sender_domain=domain)
+
+# Every route here was tried again on this date, public pages only: nothing was submitted or sent.
+CHECKED='2026-12-22'
+EMAILS['privacy-affinity-co']['reviewed']=CHECKED  # address corrected
+# These companies' own pages, read on CHECKED, do not take this request by email. The entries stay so that earlier
+# requests still show a name, but no new letter can be written or sent to them.
+NO_EMAIL={
+    'zoominfo-profile': 'Its policy shows no email address for removal. Use its web form.',
+    'privacy-simiocloud-com': 'Its policy says requests sent by email will not be processed. Use its web form.',
+    'privacy-clickagy-com': 'Email is for corrections only. Use the delete and opt-out buttons on its privacy page.',
+    'privacy-datasys-com': 'It takes requests by web form, phone or letter. Use its web form.',
+    'privacy-statsocial-com': 'Adults opt out on its web form. Email is for account questions.',
+}
+# Routes that could not be confirmed on CHECKED. Their earlier review date is kept, never moved forward.
+_HUMAN='the site asked for a human check, which Centurion does not get past'
+UNCONFIRMED={
+    'privacy-theorg-com': _HUMAN,
+    **dict.fromkeys(('freepeoplesearch-assisted','zoominfo-assisted','usapeoplesearch-optout','searchpeoplefree-optout',
+        'peoplesearchnow-optout','advancedbackgroundchecks-optout','spydialer-optout','fastpeoplesearch-optout',
+        'usphonebook-optout','allpeople-removal','fastbackgroundcheck-optout'),_HUMAN),
+    'whitepages-suppression': 'the site refused the request',
+    'mylife-deletion': 'the page opened but showed no form',
+}
+
+def check_note(pid):
+    """One plain sentence on whether the latest check reached this route."""
+    if pid in UNCONFIRMED:return 'Not confirmed on '+CHECKED+': '+UNCONFIRMED[pid]+'. Check the page yourself before using it.'
+    return 'The page opened on '+CHECKED+'.'
 
 # Fixed, first-party forms. The owner must review and submit each one.
 ASSISTED={
@@ -179,7 +207,18 @@ MANUAL_FORMS = {
     'deepsync-optout': ('Deep Sync', 'https://privacy.deepsync.com/', 'marketing sale opt-out or deletion'),
     'porchgroupmedia-optout': ('PGM Solutions (Porch Group Media)', 'https://optout.porchgroupmedia.com/', 'marketing database removal'),
     'l2data-optout': ('L2 Data', 'https://l2-data.com/optout1-667457/', 'contact information removal, outside California'),
+    'simiocloud-optout': ('SimioCloud', 'https://simiocloud.com/optout/', 'sale opt-out or personal information deletion'),
+    'clickagy-privacy': ('Clickagy', 'https://www.clickagy.com/privacy-center/', 'browsing data deletion or opt-out for this browser only'),
+    'datasys-privacy': ('Datasys', 'https://datasys.com/your-privacy-choices', 'personal information deletion or sale opt-out'),
+    'statsocial-optout': ('StatSocial', 'https://www.statsocial.com/optout/', 'marketing database opt-out'),
     'movingleads-optout': ('MovingLeads', 'https://www.movingleads.com/opt-out-new', 'sale opt-out or personal information deletion'),
+}
+
+# Forms first read on a later day than the rest, and what to know before opening one.
+FORM_REVIEWED=dict.fromkeys(('simiocloud-optout','clickagy-privacy','datasys-privacy','statsocial-optout'),CHECKED)
+FORM_NOTES={
+    'simiocloud-optout': 'It asks for your name, email and full postal address, and does not process requests sent by email.',
+    'clickagy-privacy': 'Open it in every browser and device you use: each request covers only the browser it is made from.',
 }
 
 # State arrest-record sites of one publisher. Each page was read December 21, 2026 and offers "Delete my personal information".
@@ -206,6 +245,7 @@ def supervised_routes():
     from urllib.parse import urlsplit
     routes={}
     for pid,p in EMAILS.items():
+        if pid in NO_EMAIL:continue
         domain=p['target']
         host=urlsplit(p['source']).hostname or ''
         if host==domain or host.endswith('.'+domain):

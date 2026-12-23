@@ -1,6 +1,16 @@
 # Supervised planning
 
-Batch review covers 216 additional sites: 113 through 65 supervised email routes and 103 through official forms from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://www.clay.com/privacy), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The automated probe list and one-click forms remain unchanged.
+Batch review covers 216 additional sites: 109 through 61 supervised email routes and 107 through official forms from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://privacy.clay.com/policies), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The automated probe list and one-click forms remain unchanged.
+
+## Checked again December 22, 2026
+
+Public pages only. Nothing was submitted and no email was sent. The app shows the result with each form and email choice.
+
+- No longer emailed, because their own pages do not take this request by email: ZoomInfo, SimioCloud, Clickagy, Datasys and StatSocial. Each opens its form instead. Clickagy's buttons cover only the browser you use.
+- Affinity's address for these requests is support@affinity.co.
+- Inmar and Lusha forms had stopped working. Both now use the link on the company's own current page.
+- BeenVerified, PeopleLooker and Ownerly still accept email in their policies. PeopleLooker answered a real email by pointing to its [form](https://www.peoplelooker.com/svc/optout/search/optouts), so use that form too.
+- Not confirmed, because the site showed a human check: FreePeopleSearch, ZoomInfo's form, USA People Search, Search People FREE, People Search Now, Advanced Background Checks, Spy Dialer, FastPeopleSearch, USPhoneBook, AllPeople, FastBackgroundCheck and The Org. Whitepages refused the request. MyLife opened but showed no form. These keep their earlier review date.
 
 ## Manual forms reviewed December 21, 2026
 

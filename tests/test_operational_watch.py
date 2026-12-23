@@ -40,9 +40,9 @@ class ProcedureQueueTests(unittest.TestCase):
     def test_catalog_and_email(self):
         self.assertEqual(PROCEDURES['pdl-sale-optout']['scope'],'sale_sharing_opt_out')
         self.assertNotEqual(PROCEDURES['pdl-privacy']['scope'],PROCEDURES['pdl-sale-optout']['scope'])
-        msg=build_request(self.v,self.i,'zoominfo-profile','me@example.invalid',today=date(2026,12,13))
-        self.assertEqual(str(msg['To']),'privacy@zoominfo.com')
-        self.assertIn('individual Professional Profile',msg.get_content())
+        msg=build_request(self.v,self.i,'apollo-privacy','me@example.invalid',today=date(2026,12,13))
+        self.assertEqual(str(msg['To']),'privacy@apollo.io')
+        self.assertIn('business contact database',msg.get_content())
         self.assertNotIn('5555550100',msg.get_content())
     def test_queue_and_revocation(self):
         now=datetime(2026,12,13,tzinfo=timezone.utc)

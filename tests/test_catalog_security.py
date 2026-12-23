@@ -5,7 +5,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 from privacy_guardian import browser_assist as browser
 from privacy_guardian.operations import PROCEDURES as FORMS
-from privacy_guardian.outbound import PROCEDURES as EMAILS,address,procedure
+from privacy_guardian.outbound import PROCEDURES as EMAILS,NO_EMAIL,address,procedure
 from privacy_guardian.planning import ROUTES
 from privacy_guardian.playwright_assist import SUPPORTED
 from privacy_guardian.research_handoff import LEADS
@@ -29,6 +29,9 @@ class CatalogSecurityTests(unittest.TestCase):
         for pid,p in EMAILS.items():
             self.assertEqual(address(p['recipient']).split('@')[1],p['sender_domain'])
             day=date.fromisoformat(p['reviewed'])
+            if pid in NO_EMAIL:
+                with self.assertRaisesRegex(ValueError,'does not take this request by email'):procedure(pid,day)
+                continue
             self.assertEqual(procedure(pid,day),p)
             self.assertEqual(procedure(pid,day+timedelta(days=90)),p)
             with self.assertRaises(ValueError):procedure(pid,day-timedelta(days=1))

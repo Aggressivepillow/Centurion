@@ -926,8 +926,9 @@ class App:
         if not token:return None
         return provider,sender,token
     def choose_email_route(self):
-        from .outbound import procedure
-        ids=sorted(PROCEDURES,key=lambda k:PROCEDURES[k]['sender_domain'])
+        from .outbound import procedure,NO_EMAIL
+        from .expanded_routes import check_note
+        ids=sorted(set(PROCEDURES)-set(NO_EMAIL),key=lambda k:PROCEDURES[k]['sender_domain'])
         d=tk.Toplevel(self.w);d.title('Choose one email destination');d.transient(self.w)
         ttk.Label(d,text='Review the recipient, scope and source. Only continue if this request applies to you.').pack(padx=12,pady=8)
         choice=ttk.Combobox(d,state='readonly',width=75,values=[PROCEDURES[k]['recipient'] for k in ids])
@@ -936,7 +937,7 @@ class App:
         ttk.Label(d,textvariable=info,wraplength=590,justify='left').pack(anchor='w',padx=12,pady=10)
         def show(event):
             p=PROCEDURES[ids[choice.current()]]
-            info.set(p['scope']+'\nReviewed '+p['reviewed']+'\n'+p['source'])
+            info.set(p['scope']+'\nReviewed '+p['reviewed']+'. '+check_note(ids[choice.current()])+'\n'+p['source'])
         def select():
             if choice.current()<0:return
             pid=ids[choice.current()]
