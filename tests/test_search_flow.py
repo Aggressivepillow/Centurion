@@ -68,9 +68,9 @@ class Pages(base.Base):
         self.assertFalse(browser.elsewhere(two,hidden))
     def test_a_list_of_many_people_is_not_likely_you(self):
         p=self.v.get(self.pid);name='Fictional Searcher in Sampletown, PA'
-        for text in ('495 people found','(70,572 matches)','70,572 records for Fictional Searcher',"We found 80,365 Fictional Searcher's profiles"):
+        for text in ('495 people found','Public Records for Fictional Searcher (26201 Found)','(70,572 matches)','70,572 records for Fictional Searcher',"We found 80,365 Fictional Searcher's profiles"):
             result,why=self_search.judge(p,name,text);self.assertEqual(result,'possible',text);self.assertIn('list of people',why)
-        for text in ('Age 69. 10 Example Street public records','1 people found','495 people found (555) 555-0100'):self.assertEqual(self_search.judge(p,name,text)[0],'likely',text)
+        for text in ('Age 69. 10 Example Street public records','1 people found','Fictional Searcher (1 Found)','495 people found (555) 555-0100'):self.assertEqual(self_search.judge(p,name,text)[0],'likely',text)
     @unittest.skipIf(sys.platform=='win32','Reads the real clipboard counter on Windows')
     def test_no_clipboard_elsewhere(self):self.assertIsNone(browser.clipboard_number());self.assertIsNone(browser.clipboard_html())
 
