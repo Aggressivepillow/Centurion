@@ -9,7 +9,7 @@ Public pages only. Nothing was submitted and no email was sent. The app shows th
 - No longer emailed, because their own pages do not take this request by email: ZoomInfo, SimioCloud, Clickagy, Datasys and StatSocial. Each opens its form instead. Clickagy's buttons cover only the browser you use.
 - Affinity's address for these requests is support@affinity.co.
 - Inmar and Lusha forms had stopped working. Both now use the link on the company's own current page.
-- BeenVerified, PeopleLooker and Ownerly still accept email in their policies. PeopleLooker answered a real email by pointing to its [form](https://www.peoplelooker.com/svc/optout/search/optouts), so use that form too.
+- BeenVerified, PeopleLooker and Ownerly still accept email in their policies. PeopleLooker also has a [form](https://www.peoplelooker.com/svc/optout/search/optouts), which it may ask you to use.
 - Not confirmed, because the site showed a human check: FreePeopleSearch, ZoomInfo's form, USA People Search, Search People FREE, People Search Now, Advanced Background Checks, Spy Dialer, FastPeopleSearch, USPhoneBook, AllPeople, FastBackgroundCheck and The Org. Whitepages refused the request. MyLife opened but showed no form. These keep their earlier review date.
 
 ## Manual forms reviewed December 21, 2026
