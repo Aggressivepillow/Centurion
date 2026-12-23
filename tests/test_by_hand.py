@@ -106,6 +106,10 @@ class Steps(flow.Flow):
     def test_pause_opens_nothing(self):
         self.save('spokeo',SPOKEO);_,d=self.start();self.core.set_paused(True,confirmed=True);self.button(d,'Open the form').invoke()
         self.assertEqual(self.opened,[]);self.assertIn('paused',self.shown(d));self.assertEqual(str(self.button(d,'I sent it').cget('state')),'disabled')
+    def test_next_steps_opens_while_paused(self):
+        self.save('spokeo',SPOKEO);self.save('infotracer','https://infotracer.com/fictional');self.core.set_paused(True,confirmed=True)
+        d,child=self.start();self.assertIn('External actions are paused',self.shown(d));self.assertIsNotNone(child)
+        self.assertEqual(str(self.button(d,'Read and include').cget('state')),'disabled')
     def test_recorded_elsewhere_is_not_recorded_twice(self):
         self.save('spokeo',SPOKEO);_,d=self.start();self.button(d,'Open the form').invoke()
         search_flow.mark_sent(self.app,self.v,self.pid,SPOKEO,search_flow.steps(self.app,self.v,self.pid)[1][SPOKEO])

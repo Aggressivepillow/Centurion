@@ -116,7 +116,9 @@ def open_row(app,v,profile,key,row):
 def dialog(app,v,profile):
     from . import auto_send,by_hand
     from .oauth_store import OAuthStore
-    store=OAuthStore(app.core.root,v);included={};messages={};emails={};manual={}
+    # Opened only when needed: the saved mailbox refuses to open while external actions are paused.
+    store=lambda:OAuthStore(app.core.root,v)
+    included={};messages={};emails={};manual={}
     d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('1000x680');d.minsize(960,600);d.transient(app.w)
     frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
     bar=ttk.Frame(frame);bar.pack(side='bottom',fill='x',pady=(8,0))
@@ -145,7 +147,7 @@ def dialog(app,v,profile):
         emails.clear();manual.clear();messages.clear()
         a,b=steps(app,v,profile);emails.update(a);manual.update(b);problem=''
         if any(r['status']==TODO for r in emails.values()):
-            try:messages.update({r['procedure_id']:r for r in auto_send.initial_candidates(app.core.root,v,app.core.delivery,store,profile) if r['procedure_id'] in emails})
+            try:messages.update({r['procedure_id']:r for r in auto_send.initial_candidates(app.core.root,v,app.core.delivery,store(),profile) if r['procedure_id'] in emails})
             except Exception:problem='External actions are paused. Resume them on Removal plan first.' if app.core.is_paused() else 'Add your email address to your profile first.' if not v.get(profile)['attributes'].get('emails') else 'Finish Automatic email setup first, then come back here.'
         for pid in list(included):
             if pid not in messages or messages[pid]['digest']!=included[pid] or emails[pid]['status']!=TODO:included.pop(pid)
@@ -176,7 +178,7 @@ def dialog(app,v,profile):
     def approve_included():
         if not included or not messagebox.askyesno(TITLE,f'Approve {len(included)} email(s)?\n\n'+'\n'.join(', '.join(emails[p]['sites'])+': '+emails[p]['address'] for p in included)
             +'\n\nEach is sent once, exactly as you read it, from your saved Gmail within 30 days. Changing your profile or mailbox cancels it.',parent=d):return
-        try:result=auto_send.grant_initial(app.core.root,v,app.core.delivery,store,profile,dict(included),confirmed=True)
+        try:result=auto_send.grant_initial(app.core.root,v,app.core.delivery,store(),profile,dict(included),confirmed=True)
         except Exception:
             included.clear();refresh();return note.set('Not approved. Something changed, so read the emails again.')
         included.clear();app.refresh_mode();refresh();note.set(f"{result['approved']} approved. Automatic email setup sends them.")
