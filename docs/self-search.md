@@ -3,8 +3,10 @@
 **Search for me** collects pages that seem to be about you, so requests go only where there is something to remove. It is on
 Home, Exposure review and Jump to (Ctrl+K). The normal ways to use it are free and need no account.
 
-1. Click **Search all sites**. It opens one results page at a time in your own browser, each covering up to eight sites. On each
-   page press Ctrl+A, then Ctrl+C. Centurion reads what you copied and opens the next page. About 60 sites take eight pages.
+1. Click **Search all sites**. It opens one results page at a time in your own browser, each covering up to 16 sites. On each
+   page press Ctrl+A, then Ctrl+C. Centurion reads what you copied and opens the next page. A page shows only the first few
+   results, so Centurion asks again for the sites it left out, and comes back to the front when it is finished. An uncommon name
+   takes the fewest pages.
    If the search engine asks you to prove you are human, do that yourself first, or click **Skip this page**.
    This always uses DuckDuckGo, whatever engine is chosen for single searches. See [Which search engine](#which-search-engine).
 2. Select a result, click **Open page** and look at it.
@@ -12,8 +14,8 @@ Home, Exposure review and Jump to (Ctrl+K). The normal ways to use it are free a
    **Add a listing** opens [the usual window](first-listing.md) for pages where the preview does not show your name.
 4. Click **Next steps** to ask those sites to remove you. See [Next steps](next-steps.md).
 
-A results page shows only the first few pages it found, so sites missing from it stay **Not checked**. Click
-**Search … more sites** to try those again without the sites already found, which settles more of them each time, or select one and click
+Sites on a page you skipped, or that a repeat search still could not settle, stay **Not checked**. Click
+**Search … more sites** to try those again, or select one and click
 **Open site** to look by hand. **Search selected site** and **Search whole web** open a single search without reading it back.
 **Open results file** loads findings made outside Centurion, for example by an assistant you asked to search.
 
@@ -77,7 +79,8 @@ Checked by hand on December 22, 2026, signed out, with "John Smith", a made-up n
 | Bing | Ignored the list | Ignored the site | Readable, behind its own link |
 
 So **Search all sites** uses DuckDuckGo. If an engine ignores the list, the search stops and nothing on that page is used. Google
-asked for a human check after a few searches, so it was not tested further.
+asked for a human check after a few searches, so it was not tested further. DuckDuckGo refuses very long searches, so each one stays
+within 400 characters.
 
 ## Which sites
 
@@ -111,4 +114,5 @@ and [request reference](https://api-dashboard.search.brave.com/api-reference/web
 
 Tests use fictional people, made-up files and fake answers. The DuckDuckGo test page follows the layout seen on December 22, 2026.
 On that day one real results page for a common name, copied from Edge, was also read correctly by hand.
-A full run with a real Ctrl+A and Ctrl+C on the owner's PC has not been done yet.
+On December 23, 2026 Chrome's own Select all and Copy were run on two DuckDuckGo pages saved as simplified text and links, and Centurion
+read both copies correctly. A full run on live pages has not been done yet.

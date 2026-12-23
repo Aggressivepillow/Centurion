@@ -11,7 +11,8 @@ from html.parser import HTMLParser
 from urllib.parse import parse_qs,urlencode,urlsplit
 from .search_import import ENGINES,terms
 
-GROUP=8            # more sites per search would push most of them off the first results page
+GROUP=16           # sites per search; ones pushed off a full results page are asked for again
+MAX_QUERY=400      # DuckDuckGo refused a search of about 570 characters on December 23, 2026 and accepted 400
 # Checked December 22, 2026 with public and made-up names: Google and Bing ignored a list of sites and showed pages from
 # anywhere, and Google also hid the page addresses. DuckDuckGo kept to the list.
 GROUP_ENGINE='DuckDuckGo'
@@ -20,10 +21,13 @@ MAX_HTML=8*1024*1024
 HOSTS={'google':'Google','bing':'Bing','duckduckgo':'DuckDuckGo'}
 NOTHING=re.compile(r'did not match any documents|no results (?:found|for)|there are no results|no more results',re.I)
 
-def groups(brokers):
-    """Sites split into searches, each a list of brokers."""
-    brokers=list(brokers)
-    return [brokers[i:i+GROUP] for i in range(0,len(brokers),GROUP)]
+def groups(profile,term,brokers):
+    """Sites split into as few searches as the engine accepts, each a list of brokers."""
+    result=[]
+    for b in brokers:
+        if result and len(result[-1])<GROUP and len(query(profile,term,result[-1]+[b]))<=MAX_QUERY:result[-1].append(b)
+        else:result.append([b])
+    return result
 
 def query(profile,term,brokers):
     text=terms(profile)[term];where=' OR '.join('site:'+b.domain for b in brokers)

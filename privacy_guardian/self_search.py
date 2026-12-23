@@ -280,11 +280,12 @@ def dialog(app,transport=None):
         def search_all():
             todo=[known[i] for i in pending()]
             if not todo:return message.set('Every site has a result. Tick the pages that are yours, or close and reopen this window to start over.')
-            batches=browser.groups(todo);text,name=term.get(),browser.GROUP_ENGINE
+            text,name=term.get(),browser.GROUP_ENGINE
             if state['number'] is None:state['number']=browser.clipboard_number()
             if state['number'] is None:return message.set('This works on Windows only. Use a results file or search one site at a time.')
-            if not agree(text,name,f'Search {len(todo)} sites with {len(batches)} {name} pages, one after another in your browser? Centurion reads a page only after you copy it, and only while this search is running.'):return
-            state['steps']={'batches':batches,'at':0,'term':text,'engine':name};every.configure(state='disabled')
+            batches=browser.groups(person,text,todo) if text else []
+            if not agree(text,name,f'Search {len(todo)} sites with {len(batches)} or more {name} pages, one after another in your browser? Centurion reads a page only after you copy it, and only while this search is running.'):return
+            state['steps']={'batches':batches,'at':0,'term':text,'engine':name,'page':1,'left':len(todo),'skipped':set()};every.configure(state='disabled')
             guide.pack(fill='x',before=notice,pady=4);open_step();listen()
         def open_step():
             s=state['steps']
@@ -293,13 +294,19 @@ def dialog(app,transport=None):
                 if active_self(v,profile)!=person:raise ValueError('Profile changed')
             except Exception:return finish('External actions were paused or your profile changed, so the search stopped.')
             state['number']=browser.clipboard_number();s['query']=browser.query(person,s['term'],s['batches'][s['at']])
-            step.set(f"Page {s['at']+1} of {len(s['batches'])}: in your browser press Ctrl+A, then Ctrl+C. The next page opens by itself.")
+            step.set(f"Page {s['page']}, {len(pending())} sites left: in your browser press Ctrl+A, then Ctrl+C. The next page opens by itself.")
             import webbrowser
             webbrowser.open(browser.link(s['query'],s['engine']))
         def advance():
-            s=state['steps'];s['at']+=1
+            s=state['steps'];s['at']+=1;s['page']+=1
             if s['at']<len(s['batches']):return open_step()
-            finish('Search finished.')
+            # Sites a full results page left out are asked for again, as long as each round settles some.
+            left=len(pending());todo=[known[i] for i in pending() if i not in s['skipped']]
+            if todo and left<s['left']:
+                s.update(batches=browser.groups(person,s['term'],todo),at=0,left=left);return open_step()
+            finish('Search finished.');d.lift();d.focus_force()
+        def skip_step():
+            s=state['steps'];s['skipped'].update(b.id for b in s['batches'][s['at']]);advance()
         def finish(text):
             state['steps']=None;guide.pack_forget();every.configure(state='normal')
             if state['listen'] is not None:d.after_cancel(state['listen']);state['listen']=None
@@ -433,7 +440,7 @@ def dialog(app,transport=None):
             if state['listen'] is not None:d.after_cancel(state['listen'])
             state['stop'].set()
             if state['poll'] is not None:d.after_cancel(state['poll'])
-        every.configure(command=search_all);skip.configure(command=advance);again.configure(command=open_step);onward.configure(command=go_on)
+        every.configure(command=search_all);skip.configure(command=skip_step);again.configure(command=open_step);onward.configure(command=go_on)
         end.configure(command=lambda:finish('Search ended.'))
         opener.configure(command=open_file);seek.configure(command=lambda:search_link(True));whole.configure(command=lambda:search_link(False))
         start.configure(command=begin);more.configure(command=paid);view.configure(command=open_page);mark.configure(command=toggle)
