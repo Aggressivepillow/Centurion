@@ -22,9 +22,27 @@ class RouteCheckTests(unittest.TestCase):
         seen=[]
         def fake(url):seen.append(url);return 200,url,None
         results=check(fetcher=fake,delay=0,today=date(2026,12,16))
-        self.assertEqual(seen,[r['url'] for r in routes(date(2026,12,16))])
+        expected=[r['url'] for r in routes(date(2026,12,16))]
+        self.assertEqual(sorted(seen),sorted(expected))  # each page once
+        self.assertEqual([r['url'] for r in results],expected)
         self.assertTrue(all('?' not in u or 'example' not in u for u in seen))
         self.assertIn('| Procedure |',summary(results))
+
+    def test_one_site_is_never_read_twice_at_once(self):
+        import threading,time
+        busy=set();most=[0];clash=[];lock=threading.Lock()
+        def fake(url):
+            host=site(url.split('/')[2])
+            with lock:
+                if host in busy:clash.append(host)
+                busy.add(host);most[0]=max(most[0],len(busy))
+            time.sleep(.002)
+            with lock:busy.discard(host)
+            return 200,url,None
+        check(fetcher=fake,delay=0,today=date(2026,12,16))
+        self.assertEqual(clash,[]);self.assertLessEqual(most[0],4)
+        def broken(url):raise RuntimeError('fake')
+        with self.assertRaises(RuntimeError):check(fetcher=broken,delay=0,today=date(2026,12,16))
 
     def test_site(self):
         self.assertEqual(site('www.optout.example.com'),'example.com')

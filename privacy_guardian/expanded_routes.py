@@ -221,6 +221,50 @@ FORM_NOTES={
     'clickagy-privacy': 'Open it in every browser and device you use: each request covers only the browser it is made from.',
 }
 
+# Data brokers on California's 2026 registry (https://cppa.ca.gov/data_broker_registry/) that had no route here. Each form
+# was opened on the company's own site on CHECKED and nothing was submitted. By hand only: none is emailed or approved.
+# Five publishers run these lookup sites with the same two-part form.
+PRIVACY_REQUEST_SITES={
+    'peoplesearcher.com':'PeopleSearcher','secretinfo.org':'SecretInfo','privaterecords.net':'PrivateRecords',
+    'peoplesearch123.com':'PeopleSearch123','backgroundcheckers.net':'BackgroundCheckers','personsearchers.com':'PersonSearchers',
+    'checksecrets.com':'CheckSecrets','peoplesearchusa.org':'PeopleSearchUSA','sealedrecords.net':'SealedRecords',
+    'weinform.org':'WeInform','truthrecord.org':'TruthRecord','privatereports.com':'PrivateReports',
+    'mugshotlook.com':'MugshotLook','publicsearcher.com':'PublicSearcher',
+}
+REGISTRY_FORMS={pid:(name,'https://www.'+domain+'/api/helper/optOutLight/search','sale and sharing opt-out, or listing removal')
+    for domain,name in PRIVACY_REQUEST_SITES.items() for pid in (domain.split('.')[0]+'-privacy',)}
+_LISTED='"Remove My Information" also requires your date of birth, so use it only if the site lists you. "Your Privacy Choices" needs just an email address or a phone number, but does not remove a listing.'
+REGISTRY_NOTES=dict.fromkeys(REGISTRY_FORMS,_LISTED)
+for pid,name,url,scope,note in (
+    ('searchpublicrecords-privacy','SearchPublicRecords','https://www.searchpublicrecords.com/help-center/privacy-requests','public records profile suppression','Choose "Suppress My Public Records Profile". It also requires your age.'),
+    ('kidslivesafe-privacy','KidsLiveSafe','https://www.kidslivesafe.com/help-center/privacy-requests','public records profile suppression','Choose "Suppress My Public Records Profile". It also requires your age.'),
+    ('enformion-privacy','Enformion','https://www.enformion.com/opt-out/','sale opt-out or personal information deletion','One request also covers Tracers.com and Endato.com. It asks for your name and email.'),
+    ('dealmachine-removal','DealMachine','https://privacyrequest.dealmachine.com/remove','property owner profile removal','It lists property owners. It asks for your name and email. The phone number is optional and brings a one-time code.'),
+    ('tracerfy-privacy','Tracerfy','https://www.tracerfy.com/privacy-choices','sale opt-out or personal information deletion','It finds contact details for property owners. It asks for your name, street address, and a phone number or email.'),
+    ('focus-usa-optout','Focus USA','https://www.focus-usa.com/your-privacy-choices/','marketing database opt-out','It requires your name, email and postal address.'),
+    ('agrmarketing-optout','AGR Marketing Solutions','https://agrmarketingsolutions.com/','marketing database opt-out','The opt-out form is on the home page. It requires your name, email, phone number and postal address.'),
+    ('speedeon-optout','Speedeon','https://optout.speedeondata.com/','marketing sale opt-out or deletion','It requires your name, email and postal address, and adds them to a suppression list.'),
+    ('audienceacuity-optout','Audience Acuity','https://optout.audienceacuity.com/','marketing sale opt-out','It accepts residents of any US state and requires your name, email and postal address.'),
+    ('achcoop-optout','Address Clearing House','https://www.achcoop.com/do-not-sell-my-personal-info','marketing sale opt-out','It requires your name and postal address.'),
+    ('idm-optout','IDM','https://www.idm.us.com/do-not-sell-my-personal-information/','marketing sale opt-out','It requires your name, email and postal address.'),
+    ('usdatacorporation-optout','US Data Corporation','https://www.usdatacorporation.com/opt-out','marketing database opt-out or deletion','It says details entered are used only to find your record. Leave the date of birth empty.'),
+    ('postie-optout','Postie','https://optout.postie.com/','direct mail opt-out','It requires your name and postal address.'),
+    ('dataline-optout','Dataline','https://datalinedata.com/do-not-sell-my-information/','marketing sale opt-out','It requires your name, email and postal address, and treats a deletion request as a do-not-sell request.'),
+    ('milestonemarketing-optout','Milestone Marketing Solutions','https://www.milestonemarketingsolutions.com/do-not-sell-my-information','marketing sale opt-out','It requires your name and postal address.'),
+    ('alliant-optout','Alliant','https://alliantinsight.com/alliant-privacy-policy/','marketing sale and sharing opt-out','Use the "Do Not Sell Or Share My Personal Information" link at the bottom of the page. The form requires your name and email. The postal address is optional.'),
+    ('rrd-optout','RRD (Valassis)','https://www.rrd.com/do-not-sell','marketing sale opt-out','Use the "web form" link on the page. The form requires your name and postal address. Email and phone are optional.'),
+    ('faraday-optout','Faraday','https://faraday.ai/privacy-options','marketing sale opt-out or deletion','It requires your name and email. Leave the date of birth empty.'),
+    ('realintent-optout','Real Intent','https://www.realintent.co/do-not-sell','sale opt-out where state law applies','Its form describes this as a right of California residents.'),
+    ('5x5data-optout','5x5 Data','https://privacy.5x5data.com/5x5/opt-out','marketing data opt-out','It requires your name, email and country.'),
+    ('fourleaf-privacy','FourLeaf','https://fourleafdata.com/privacy-policy','marketing data opt-out or deletion','Use the "Manage privacy" link on the page.'),
+    ('trueblueanalytics-optout','True Blue Analytics','https://trueblueanalytics.org/dont-sell/','marketing sale opt-out','It requires your name, email, country and state.'),
+):
+    REGISTRY_FORMS[pid]=(name,url,scope)
+    REGISTRY_NOTES[pid]=note
+MANUAL_FORMS.update(REGISTRY_FORMS)
+FORM_REVIEWED.update(dict.fromkeys(REGISTRY_FORMS,CHECKED))
+FORM_NOTES.update(REGISTRY_NOTES)
+
 # State arrest-record sites of one publisher. Each page was read December 21, 2026 and offers "Delete my personal information".
 ARREST_PORTALS=(
     ('request-portal', '''
@@ -256,9 +300,13 @@ def supervised_routes():
                 'dashboard.mypublicrecords.us':'publicrecords.us','dashboard.propertyrec.com':'propertyrec.com',
                 'dashboard.propertyrecord.com':'propertyrecord.com','dashboard.mypropertyrecs.com':'propertyrecs.com',
                 'optout.bookyourdata.com':'bookyourdata.com','privacy.deepsync.com':'deepsync.com',
-                'optout.porchgroupmedia.com':'porchgroupmedia.com','privacy.leadiq.com':'leadiq.com','optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com','apps.melissa.com':'melissa.com'}.get(domain,domain)
+                'optout.porchgroupmedia.com':'porchgroupmedia.com','privacy.leadiq.com':'leadiq.com','optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com','apps.melissa.com':'melissa.com',
+                'optout.speedeondata.com':'speedeondata.com','optout.audienceacuity.com':'audienceacuity.com',
+                'optout.postie.com':'postie.com','privacy.5x5data.com':'5x5data.com',
+                'privacyrequest.dealmachine.com':'dealmachine.com'}.get(domain,domain)
         # An email route the owner can pre-approve comes before the same site's manual form.
         if pid not in ('syncme-remove-info','zoominfo-assisted') and routes.get(domain,('',''))[1] not in PEOPLE_SEARCH:
             routes[domain]=('form',pid)
+    routes['tracers.com']=('form','enformion-privacy')  # its opt-out page sends people to this form
     for state in COURT_RECORD_STATES:routes[state+'courtrecords.us']=('email','privacy-courtrecords-us')
     return routes

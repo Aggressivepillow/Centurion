@@ -12,6 +12,7 @@ import sys
 import time
 import urllib.error
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
 from datetime import date
 from urllib.parse import urlsplit
 
@@ -71,12 +72,16 @@ def classify(route,status,final_url,error):
     return dict(route,status=status,final_host=urlsplit(final_url).hostname,result=result,
                 revalidation_due=route['review_age_days']>MAX_AGE_DAYS,error=error)
 
-def check(fetcher=fetch,delay=2.0,today=None):
-    results=[]
-    for i,route in enumerate(routes(today)):
-        if i and delay:time.sleep(delay)
-        status,final,error=fetcher(route['url'])
-        results.append(classify(route,status,final,error))
+def check(fetcher=fetch,delay=2.0,today=None,workers=4):
+    """Check a few sites at once. Pages of one site are still read one at a time, `delay` seconds apart."""
+    listed=routes(today);sites={}
+    for i,route in enumerate(listed):sites.setdefault(site(urlsplit(route['url']).hostname),[]).append(i)
+    results=[None]*len(listed)
+    def visit(pages):
+        for i in pages:
+            results[i]=classify(listed[i],*fetcher(listed[i]['url']))
+            if delay:time.sleep(delay)
+    with ThreadPoolExecutor(workers) as pool:list(pool.map(visit,sites.values()))
     return results
 
 def summary(results):

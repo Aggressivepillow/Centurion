@@ -7,7 +7,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 - Reviewed December 22, 2026 against main at d5a185e33856, published as Release build-d5a185e33856 and tested with
   fictional data only. Phases 26–37 merged in PRs #55–66 and the later work in PRs #68–82. See ROADMAP.md and
   authorization-audit.md.
-- 138 form procedures, 63 email procedures (22 of them can be approved for automatic sending) and letter wording for
+- 174 form procedures, 63 email procedures (22 of them can be approved for automatic sending) and letter wording for
   20 places are in the catalog. Count them from the code before quoting them, because they change often.
 - Light mode was removed on December 22, 2026. The app is dark only.
 - The adult consent screens were removed and Add profile is for the owner only. See [own profile only](own-profile-only.md).
