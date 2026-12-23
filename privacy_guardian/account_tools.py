@@ -48,6 +48,8 @@ def search_name(profile):
     words=[w for w in words if w and w.casefold() not in ('jr','sr','ii','iii','iv')]
     return f'{words[0]} {words[-1]}' if len(words)>1 and all(len(w)<=40 for w in (words[0],words[-1])) else None
 
+def _list(value):return value if isinstance(value,list) else [value] if isinstance(value,str) else []
+
 def _start():
     return subprocess.Popen([_wsl(),'-d',DISTRO,'-u','root','--exec',RUNNER],stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,creationflags=_flags())
 
@@ -90,7 +92,8 @@ def scan(names,name=None,*,stop,emit=lambda event:None,start=_start):
         except subprocess.TimeoutExpired:p.kill();p.wait()
     if stop.is_set():return None
     if not isinstance(result,list):raise ValueError('The account search stopped unexpectedly')
-    rows=[{'url':r['url'],'tools':[t for t in TOOLS if t in r['tools']]} for r in result
+    rows=[{'url':r['url'],'tools':[t for t in TOOLS if t in r['tools']],'for':r.get('for') if type(r.get('for')) is int else None,
+           'shown':[re.sub(r'\s+',' ',''.join(c for c in s if c.isprintable()))[:80] for s in (r.get('shown') if isinstance(r.get('shown'),list) else [])[:3] if isinstance(s,str) and s.strip()]} for r in result
           if isinstance(r,dict) and isinstance(r.get('url'),str) and isinstance(r.get('tools'),list)]
     return {'accounts':rows,'failed':failed}
 
@@ -143,7 +146,7 @@ def dialog(app,v,profile,parent,done,*,ready=installed,runner=scan):
         if parent.winfo_exists():parent.grab_set()
         if result is None:return messagebox.showinfo(title,'Stopped. Nothing was saved except your usernames.',parent=parent)
         if result is False or len(result['failed'])==len(active):return messagebox.showerror(title,'The search did not finish. Check your internet connection and try again.',parent=parent)
-        found=sites(result['accounts'],names+([person.replace(' ',''),person.replace(' ','.')] if person else []))
+        found=sites(result['accounts'],names+([person.replace(' ',''),person.replace(' ','.')] if person else []),[str(x) for x in [current['attributes'].get('legal_name')]+_list(current['attributes'].get('aliases')) if x])
         problem=' and '.join(result['failed'])
         if not found['sites']:return messagebox.showinfo(title,'No accounts were found.'+(f' {problem} did not finish.' if problem else ''),parent=parent)
         review(app,v,profile,parent,done,found,note=f'{problem} did not finish, so some accounts may be missing.' if problem else '')

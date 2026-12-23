@@ -26,7 +26,7 @@ class Files(unittest.TestCase):
         self.assertEqual([r['host'] for r in self.load(SHERLOCK)['sites']],['forum.example.net','github.com'])
         self.assertEqual([r['host'] for r in self.load(SHERLOCK.replace('response_time_s','error_reason'))['sites']],['forum.example.net','github.com'])
         r=self.load('Updated,Type,Module,Source,F/P,Data\n1,ACCOUNT_EXTERNAL_OWNED,sfp_accounts,x,0,"GitHub (Category: coding)\nhttps://github.com/fictional"\n1,EMAILADDR,m,x,0,https://no.example.net/x\n')
-        self.assertEqual(r,{'sites':[{'host':'github.com','url':'https://github.com/fictional'}],'skipped':0})
+        self.assertEqual(([(x['host'],x['url']) for x in r['sites']],r['skipped']),([('github.com','https://github.com/fictional')],0))
         self.assertEqual(self.load('SITE,USERNAME,CATEGORY,LINK\nGitHub,fictional,coding,https://github.com/fictional\n')['sites'][0]['host'],'github.com')
     def test_untrusted_content(self):
         bad=['javascript:alert(1)','file:///c:/x','https://a@github.com/x','https://[bad','https://','https://127.0.0.1/x','https://localhost/x','']

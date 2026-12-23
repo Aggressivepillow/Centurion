@@ -8,6 +8,18 @@ accounts they find. It fills in the usernames saved in your profile and also sea
 3. Open each account page, tick only your own accounts and click **Add ticked**.
 4. Select an account and click **Open deletion page**. Sign in there and delete the account yourself.
 
+## How the list is ordered
+
+The likeliest accounts come first. Nothing is hidden.
+
+1. **Your name**: the page shows your first and last name, or one of your saved other names.
+2. **3 tools agree**, **2 tools agree**, then **One tool only**.
+3. **Guess from your name**: found only by the name search.
+4. **Shows another name**: the page shows a full name with nothing in common with yours. It can still be yours if you used a nickname there.
+
+**Name on the page** is what the site itself shows. Maigret reads it from the page it already opened, and Centurion compares it with your
+profile on this PC. Your other names are never sent. Many sites show no name, so most rows have none.
+
 ## What it cannot do
 
 - **It does not delete accounts.** Every site asks you to sign in first, and Centurion never handles your passwords.
@@ -44,12 +56,14 @@ are pinned to one commit and checked. Nothing is bundled with the Centurion app.
 
 `prepare.py` removes site checks that use a sign-up, sign-in, name-availability or password-reset address, need a borrowed session or cover adult
 sites. That is the same reason Holehe is not used. Every SpiderFoot module except Account Finder is deleted, so it cannot scan hosts or domains.
+Search-result pages, archives, breach lookups and tracker sites are removed too, because they are not accounts.
 Before trusting results, each tool is also run with a random name. Sites that claim to know that name are ignored, which currently
 includes Reddit, Spotify and Wikipedia in Maigret or Sherlock.
 
 ## Deletion links
 
 `privacy_guardian/data/account_deletion_links.json` holds about 3,000 links from JustDeleteMe (MIT). Only HTTPS links on the same website are kept.
-They were not checked one by one, so the full address is shown before it opens. Rebuild the file with `scripts/build_deletion_links.py`.
+They were not checked one by one, so the full address is shown before it opens. `CHECKED` in `privacy_guardian/account_links.py` adds about 40 more
+sites, such as YouTube, Telegram, Steam, Untappd and Calendly, whose links were confirmed on the company's own website on December 23, 2026. Rebuild the file with `scripts/build_deletion_links.py`.
 
-Tested on December 22, 2026 with GitHub's public mascot username and made-up names. No real profile was used and no account was deleted.
+Tested on December 22 and 23, 2026 with GitHub's public mascot username and made-up names. No real profile was used and no account was deleted.

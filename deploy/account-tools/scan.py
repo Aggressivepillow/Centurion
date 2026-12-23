@@ -28,7 +28,9 @@ CONTROL_HOURS=72
 SPIDERFOOT_LIST='sfaccountsv2'
 running=set()
 
-def say(**event):print(json.dumps(event),flush=True)
+speak=threading.Lock()
+def say(**event):
+    with speak:print(json.dumps(event),flush=True)
 
 def stop(*_):
     for p in list(running):
@@ -58,12 +60,22 @@ def table(folder):
 
 def sherlock(name,folder):
     run([OPT/'names/bin/sherlock','--json',OPT/'lists/sherlock.json','--csv','--timeout',20,'--no-color','--print-found','--folderoutput',folder,name],folder)
-    return [(r['name'],r['url_user']) for r in table(folder) if r['exists']=='Claimed']
+    return [(r['name'],r['url_user'],()) for r in table(folder) if r['exists']=='Claimed']
 
 def maigret(name,folder):
-    run([OPT/'names/bin/maigret','--db',OPT/'lists/maigret.json','--no-autoupdate','--no-recursion','--no-extracting','--no-color','--no-progressbar',
-         '--timeout',20,'--csv','--folderoutput',folder,name],folder)
-    return [(r['name'],r['url_user']) for r in table(folder) if r['exists']=='Claimed']
+    run([OPT/'names/bin/maigret','--db',OPT/'lists/maigret.json','--no-autoupdate','--no-recursion','--no-color','--no-progressbar',
+         '--timeout',20,'-J','ndjson','--folderoutput',folder,name],folder)
+    files=[f for f in folder.rglob('*ndjson*') if f.is_file()]
+    if len(files)!=1:raise RuntimeError('wrote no results')
+    rows=[json.loads(line) for line in files[0].read_text(encoding='utf-8').splitlines() if line]
+    return [(r['sitename'],r['url_user'],shown((r.get('status') or {}).get('ids') or {},name)) for r in rows]
+
+def shown(ids,name):
+    """The person's name printed on the page Maigret already read, unless it only repeats the username."""
+    plain=lambda s:re.sub(r'[\W_]','',s.casefold())
+    both=' '.join(str(ids.get(k) or '') for k in ('first_name','last_name')).strip()
+    names=[str(ids[k]).strip()[:80] for k in ('fullname','name') if ids.get(k)]+([both[:80]] if both else [])
+    return tuple(dict.fromkeys(n for n in names if plain(n) and plain(n)!=plain(name)))[:3]
 
 def spiderfoot(name,folder):
     cache=KEEP/'spiderfoot';cache.mkdir(exist_ok=True)
@@ -77,7 +89,7 @@ def spiderfoot(name,folder):
         if row.get('type')!='Account on External Site':continue
         site,_,url=str(row['data']).partition(' (Category:')
         url=re.search(r'https?://[^\s<]+',url)
-        if url:found.append((site,url[0]))
+        if url:found.append((site,url[0],()))
     return found
 
 TOOLS=(('Sherlock',sherlock),('Maigret',maigret),('SpiderFoot',spiderfoot),('Name search',spiderfoot))
@@ -92,8 +104,14 @@ def unreliable(label,tool):
     try:
         if time.time()-path.stat().st_mtime<CONTROL_HOURS*3600:return set(json.loads(path.read_text(encoding='utf-8')))
     except (OSError,ValueError):pass
-    sites=sorted({site for site,_ in once(tool,'q'+secrets.token_hex(7))})
+    sites=sorted({site for site,*_ in once(tool,'q'+secrets.token_hex(7))})
     path.write_text(json.dumps(sites),encoding='utf-8');return set(sites)
+
+def watching():
+    def watch():
+        while sys.stdin.read(1):pass
+        stop();clear();os._exit(3)
+    threading.Thread(target=watch,daemon=True).start()
 
 def main():
     os.umask(0o077)
@@ -103,24 +121,28 @@ def main():
     if (not isinstance(names,list) or len(names)>8 or not all(isinstance(n,str) and USERNAME.fullmatch(n) for n in names)
             or not (person is None or isinstance(person,str) and NAME.fullmatch(person)) or not (names or person)):
         say(event='refused');return 2
-    def watch():
-        while sys.stdin.read(1):pass
-        stop();clear();os._exit(3)
-    threading.Thread(target=watch,daemon=True).start()
-    clear();found={}
-    for label,tool in TOOLS:
-        targets=names if label!='Name search' else [person] if person else []
-        if not targets:continue
-        say(event='tool',tool=label);count=0
-        try:
-            skip=unreliable(label,tool)
-            for name in targets:
-                for site,url in once(tool,name):
-                    if site in skip:continue
-                    count+=1;found.setdefault(url,set()).add(label)
-            say(event='finished',tool=label,found=count)
-        except (OSError,ValueError,KeyError,RuntimeError,subprocess.SubprocessError) as e:say(event='failed',tool=label,reason=type(e).__name__)
-    say(event='result',accounts=[{'url':u,'tools':sorted(t)} for u,t in sorted(found.items())])
+    watching()
+    clear();found={};lock=threading.Lock()
+    def lane(tools):
+        for label,tool in tools:
+            targets=names if label!='Name search' else [person] if person else []
+            if not targets:continue
+            say(event='tool',tool=label);count=0
+            try:
+                skip=unreliable(label,tool)
+                for n,name in enumerate(targets):
+                    for site,url,people in once(tool,name):
+                        if site in skip:continue
+                        with lock:
+                            row=found.setdefault((url,n if label!='Name search' else -1),(set(),[]));row[0].add(label);row[1].extend(x for x in people if x not in row[1])
+                        count+=1
+                say(event='finished',tool=label,found=count)
+            except (OSError,ValueError,KeyError,TypeError,AttributeError,RuntimeError,subprocess.SubprocessError) as e:say(event='failed',tool=label,reason=type(e).__name__)
+    # One lane per tool; both SpiderFoot searches share a lane because they share a cache.
+    lanes=[threading.Thread(target=lane,args=(t,)) for t in (TOOLS[:1],TOOLS[1:2],TOOLS[2:])]
+    for t in lanes:t.start()
+    for t in lanes:t.join()
+    say(event='result',accounts=[{'url':u,'for':n,'tools':sorted(t),'shown':p[:3]} for (u,n),(t,p) in sorted(found.items())])
     sys.stdout.flush();os._exit(0)
 
 if __name__=='__main__':sys.exit(main())
