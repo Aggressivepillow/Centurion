@@ -112,7 +112,8 @@ NO_EMAIL={
     'privacy-datasys-com': 'It takes requests by web form, phone or letter. Use its web form.',
     'privacy-statsocial-com': 'Adults opt out on its web form. Email is for account questions.',
 }
-# Routes that could not be confirmed on CHECKED. Their earlier review date is kept, never moved forward.
+RECHECKED='2026-12-23'
+# Routes that could not be confirmed. Their earlier review date is kept, never moved forward.
 _HUMAN='the site asked for a human check, which Centurion does not get past'
 UNCONFIRMED={
     'privacy-theorg-com': _HUMAN,
@@ -120,13 +121,14 @@ UNCONFIRMED={
         'peoplesearchnow-optout','advancedbackgroundchecks-optout','spydialer-optout','fastpeoplesearch-optout',
         'usphonebook-optout','allpeople-removal','fastbackgroundcheck-optout'),_HUMAN),
     'whitepages-suppression': 'the site refused the request',
-    'mylife-deletion': 'the page opened but showed no form',
 }
+# Not opened again on RECHECKED, when the others above were tried a second time with the same result.
+NOT_RETRIED=('whitepages-suppression','fastpeoplesearch-optout','usphonebook-optout')
 
 def check_note(pid):
     """One plain sentence on whether the latest check reached this route."""
-    if pid in UNCONFIRMED:return 'Not confirmed on '+CHECKED+': '+UNCONFIRMED[pid]+'. Check the page yourself before using it.'
-    return 'The page opened on '+CHECKED+'.'
+    if pid in UNCONFIRMED:return 'Not confirmed on '+(CHECKED if pid in NOT_RETRIED else RECHECKED)+': '+UNCONFIRMED[pid]+'. Check the page yourself before using it.'
+    return 'The page opened on '+FORM_REVIEWED.get(pid,CHECKED)+'.'
 
 # Fixed, first-party forms. The owner must review and submit each one.
 ASSISTED={
@@ -215,14 +217,15 @@ MANUAL_FORMS = {
 }
 
 # Forms first read on a later day than the rest, and what to know before opening one.
-FORM_REVIEWED=dict.fromkeys(('simiocloud-optout','clickagy-privacy','datasys-privacy','statsocial-optout'),CHECKED)
+FORM_REVIEWED=dict.fromkeys(('simiocloud-optout','clickagy-privacy','datasys-privacy','statsocial-optout'),CHECKED)|{'mylife-deletion':RECHECKED}
 FORM_NOTES={
     'simiocloud-optout': 'It asks for your name, email and full postal address, and does not process requests sent by email.',
     'clickagy-privacy': 'Open it in every browser and device you use: each request covers only the browser it is made from.',
+    'mylife-deletion': 'It requires your name, state, city, ZIP code and birth year. Your email is optional and brings a confirmation.',
 }
 
 # Data brokers on California's 2026 registry (https://cppa.ca.gov/data_broker_registry/) that had no route here. Each form
-# was opened on the company's own site on CHECKED and nothing was submitted. By hand only: none is emailed or approved.
+# was opened on the company's own site on CHECKED or RECHECKED and nothing was submitted. By hand only: none is emailed or approved.
 # Five publishers run these lookup sites with the same two-part form.
 PRIVACY_REQUEST_SITES={
     'peoplesearcher.com':'PeopleSearcher','secretinfo.org':'SecretInfo','privaterecords.net':'PrivateRecords',
@@ -247,22 +250,53 @@ for pid,name,url,scope,note in (
     ('audienceacuity-optout','Audience Acuity','https://optout.audienceacuity.com/','marketing sale opt-out','It accepts residents of any US state and requires your name, email and postal address.'),
     ('achcoop-optout','Address Clearing House','https://www.achcoop.com/do-not-sell-my-personal-info','marketing sale opt-out','It requires your name and postal address.'),
     ('idm-optout','IDM','https://www.idm.us.com/do-not-sell-my-personal-information/','marketing sale opt-out','It requires your name, email and postal address.'),
-    ('usdatacorporation-optout','US Data Corporation','https://www.usdatacorporation.com/opt-out','marketing database opt-out or deletion','It says details entered are used only to find your record. Leave the date of birth empty.'),
+    ('usdatacorporation-optout','US Data Corporation','https://www.usdatacorporation.com/opt-out','marketing database opt-out or deletion','It requires only your email, a state law and a request type. Your name and postal address help it find you. Leave the date of birth empty.'),
     ('postie-optout','Postie','https://optout.postie.com/','direct mail opt-out','It requires your name and postal address.'),
     ('dataline-optout','Dataline','https://datalinedata.com/do-not-sell-my-information/','marketing sale opt-out','It requires your name, email and postal address, and treats a deletion request as a do-not-sell request.'),
     ('milestonemarketing-optout','Milestone Marketing Solutions','https://www.milestonemarketingsolutions.com/do-not-sell-my-information','marketing sale opt-out','It requires your name and postal address.'),
     ('alliant-optout','Alliant','https://alliantinsight.com/alliant-privacy-policy/','marketing sale and sharing opt-out','Use the "Do Not Sell Or Share My Personal Information" link at the bottom of the page. The form requires your name and email. The postal address is optional.'),
     ('rrd-optout','RRD (Valassis)','https://www.rrd.com/do-not-sell','marketing sale opt-out','Use the "web form" link on the page. The form requires your name and postal address. Email and phone are optional.'),
     ('faraday-optout','Faraday','https://faraday.ai/privacy-options','marketing sale opt-out or deletion','It requires your name and email. Leave the date of birth empty.'),
-    ('realintent-optout','Real Intent','https://www.realintent.co/do-not-sell','sale opt-out where state law applies','Its form describes this as a right of California residents.'),
+    ('realintent-optout','Real Intent','https://www.realintent.co/do-not-sell','sale opt-out where state law applies','Its form asks only for your email and describes this as a right of California residents.'),
     ('5x5data-optout','5x5 Data','https://privacy.5x5data.com/5x5/opt-out','marketing data opt-out','It requires your name, email and country.'),
-    ('fourleaf-privacy','FourLeaf','https://fourleafdata.com/privacy-policy','marketing data opt-out or deletion','Use the "Manage privacy" link on the page.'),
+    ('fourleaf-privacy','FourLeaf','https://fourleafdata.com/privacy-policy','marketing data opt-out or deletion','Use the "Manage privacy" link on the page. It requires your email and a request type.'),
     ('trueblueanalytics-optout','True Blue Analytics','https://trueblueanalytics.org/dont-sell/','marketing sale opt-out','It requires your name, email, country and state.'),
 ):
     REGISTRY_FORMS[pid]=(name,url,scope)
     REGISTRY_NOTES[pid]=note
-MANUAL_FORMS.update(REGISTRY_FORMS)
 FORM_REVIEWED.update(dict.fromkeys(REGISTRY_FORMS,CHECKED))
+FORM_REVIEWED.update(dict.fromkeys(('usdatacorporation-optout','realintent-optout','fourleaf-privacy'),RECHECKED))
+# Read on RECHECKED.
+for pid,name,url,scope,note in (
+    ('realeflow-removal','Realeflow','https://data-removal.realeflow.com/submit','sale opt-out or personal information deletion','It lists property owners and accepts residents of any state. It requires your name, phone number and postal address.'),
+    ('haines-optout','Haines & Company','https://optout.haines.com/','deletion or sale opt-out','It lists property owners, not renters. It requires your email, a state law and a request type. Your name and postal address help it find you. Leave the date of birth empty.'),
+    ('tunnl-removal','Tunnl','https://privacy.tunnldata.com/','personal information deletion or sale opt-out','It builds audiences for political and issue campaigns. Choose "Delete your data". It requires your name and postal address.'),
+    ('deeproot-removal','Deep Root Analytics','https://privacy.deeprootanalytics.com/','personal information deletion','It builds audiences for political campaigns. Choose "Delete your data". It requires your name and postal address.'),
+    ('i360-optout','i360','https://www.i-360.com/ccpa/','sale opt-out or personal information deletion where state law applies','It holds voter data. Use the "Do Not Sell or Share My Personal Information" link on the page. The form requires your name, email and state.'),
+    ('targetsmart-optout','TargetSmart','https://privacy.targetsmart.com/','consumer privacy request','It holds voter data. Use the "Consumer Privacy Webform" link. It checks your email first, then asks for your name and postal address. It may finish the request by postal mail.'),
+    ('statara-deletion','Statara Solutions','https://statara.com/consumerdeletion/','personal information deletion where state law applies','It holds voter data. It requires your name, email, phone number and postal address.'),
+    ('giantpartners-optout','Giant Partners','https://giantpartners.com/do-not-sell-my-personal-info-all-other-states/','marketing sale opt-out or deletion, outside California','It requires your name, email and postal address.'),
+    ('claritas-optout','Claritas','https://claritas.com/privacy-legal/','marketing sale opt-out or deletion','Use a "form here" link in the policy. It accepts residents of any US state and requires your name, email, phone number and postal address.'),
+    ('merkle-optout','Merkle','https://www.merkle.com/en/privacy-policy/data-product-privacy-notice/control-your-personal-information.html','marketing privacy request where state law applies','It requires your name, email and postal address. Confirm the email it sends within 3 days or the request lapses.'),
+    ('infutor-optout','Infutor','https://infutor.com/privacy-center/','marketing data opt-out','Use the "Individual Privacy Rights Form" link. It offers the opt-out to people in every state and asks for your country and state first.'),
+    ('fullcontact-deletion','FullContact','https://app.fullcontact.com/your-privacy-choices','sale opt-out or personal information deletion','It accepts requests from anyone. Choose "Delete My Data". It asks for your country first.'),
+    ('resonate-optout','Resonate','https://www.resonate.com/submit-consumer-privacy-request/','sale opt-out or personal information deletion','It requires your name, email and state.'),
+    ('webbula-optout','Webbula','https://webbula.com/opt-out-request/','marketing sale opt-out','It requires your name, email and postal address, and covers only the address you enter.'),
+    ('wealthfeed-optout','WealthFeed','https://portal.wealthfeed.com/opt-out','personal information removal','It holds wealth and life-event data. It asks for your name, email and postal address.'),
+    ('retention-optout','Retention.com','https://app.retention.com/optout/','sale opt-out','It matches website visitors to email addresses and accepts any US resident. It asks for your email and ZIP code.'),
+    ('m1data-optout','M1 Data & Analytics','https://m1-data.com/unsubscribe/','marketing sale opt-out','It requires your name and a request type. Your postal address is optional and helps it find you.'),
+    ('xcelerated-optout','Xcelerated Data','https://xcelerated.com/unsubscribe/','marketing sale opt-out','It requires your name, email, phone number and postal address.'),
+    ('telephonelists-optout','TelephoneLists.biz (EVS7)','https://www.evs7.com/personal-information-request','personal information request','It sells residential phone lists. It accepts any state and requires your name, email, phone number and postal address. It may ask for proof of identity.'),
+    ('decisionlinks-optout','DecisionLinks','https://www.decisionlinks.com/legal-pages/opt-out','marketing data deletion','It accepts residents of any US state. It requires your name and postal address.'),
+    ('datapartners-deletion','Data Partners','https://www.datapartners.com/delete-my-information-request/','marketing data deletion','It requires your name, email and state.'),
+    ('idatabasesolutions-optout','Innovative Database Solutions','https://idatabasesolutions.com/personal-information-request-all-other-states/','marketing sale opt-out and deletion, outside California','It keeps a list of people to leave out of its mailings. It requires your name, email and postal address.'),
+    ('nfocus-optout','NFocus Consulting','https://www.n-focus.com/do-not-sell-or-share-my-personal-information/','marketing sale opt-out where state law applies','It requires your name, email, phone number and postal address.'),
+    ('everleads-removal','Everleads','https://everleads.com/do-not-sell','marketing data deletion and sale opt-out','It requires only your name. Your postal address or email is optional and helps it find you.'),
+):
+    REGISTRY_FORMS[pid]=(name,url,scope)
+    REGISTRY_NOTES[pid]=note
+    FORM_REVIEWED[pid]=RECHECKED
+MANUAL_FORMS.update(REGISTRY_FORMS)
 FORM_NOTES.update(REGISTRY_NOTES)
 
 # State arrest-record sites of one publisher. Each page was read December 21, 2026 and offers "Delete my personal information".
@@ -303,7 +337,9 @@ def supervised_routes():
                 'optout.porchgroupmedia.com':'porchgroupmedia.com','privacy.leadiq.com':'leadiq.com','optout.bigdbm.com':'bigdbm.com','clients.accurateappend.com':'accurateappend.com','apps.melissa.com':'melissa.com',
                 'optout.speedeondata.com':'speedeondata.com','optout.audienceacuity.com':'audienceacuity.com',
                 'optout.postie.com':'postie.com','privacy.5x5data.com':'5x5data.com',
-                'privacyrequest.dealmachine.com':'dealmachine.com'}.get(domain,domain)
+                'privacyrequest.dealmachine.com':'dealmachine.com','data-removal.realeflow.com':'realeflow.com','optout.haines.com':'haines.com',
+                'privacy.tunnldata.com':'tunnldata.com','privacy.deeprootanalytics.com':'deeprootanalytics.com','privacy.targetsmart.com':'targetsmart.com',
+                'app.fullcontact.com':'fullcontact.com','portal.wealthfeed.com':'wealthfeed.com','app.retention.com':'retention.com'}.get(domain,domain)
         # An email route the owner can pre-approve comes before the same site's manual form.
         if pid not in ('syncme-remove-info','zoominfo-assisted') and routes.get(domain,('',''))[1] not in PEOPLE_SEARCH:
             routes[domain]=('form',pid)

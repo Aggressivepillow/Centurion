@@ -25,7 +25,7 @@ ASKS={k:tuple(v.split()) for k,v in {
     'absolutepeoplesearch-optout':'name phone email street city state','agedsolarleads-assisted':_FULL+' phone','arounddeal-assisted':'name email page',
     'bookyourdata-optout':'email','contactout-removal':'email','coresignal-privacy':'name email','data-axle-privacy':_FULL+' phone','datonics-privacy':'email state',
     'fastbackgroundcheck-optout':'name email','findem-privacy':'name email','gladiknow-optout':'name city state','hunter-claim':'email','l2data-optout':'name street city state zip',
-    'leadpost-privacy':_FULL,'locatefamily-removal':'email page','movingleads-optout':'name street city state zip','mylife-deletion':'name city state zip email',
+    'leadpost-privacy':_FULL,'locatefamily-removal':'email page','movingleads-optout':'name street city state zip','mylife-deletion':'name city state zip',
     'onpointdatastrategy-assisted':_FULL,'peoplewin-optout':'page email','phonevalidator-assisted':'email phone','publicdatacheck-assisted':'name city state zip email',
     'publicinfoservices-deletion':'name city state zip email','quickpublicrecords-assisted':'name city state zip email','rocketreach-removal':'email','signalhire-assisted':'email page',
     'simiocloud-optout':_FULL,'socialcatfish-optout':'name email page','statsocial-optout':'email state','swordfish-removal':'name email','syncme-remove-info':'name email phone',
@@ -33,14 +33,21 @@ ASKS={k:tuple(v.split()) for k,v in {
     'usrecords-request':_FULL,'uswarrants-request':_FULL}.items()}
 ASKS|={p:tuple(_FULL.split()) for p in FORMS if p.endswith('arrests-request')}
 ASKS|={p+'-optout':('name','street','city','state','phone') for p in ('courtrec','publicrecordsinfo','publicrecordsus','propertyrec','propertyrecord','propertyrecs')}
-# Registry companies (docs/registry-companies.md), read December 22 and 23, 2026. The three not listed here could not be read for certain.
+# Registry companies (docs/registry-companies.md), read December 22 and 23, 2026. Three are not listed here: two show their boxes one page
+# at a time and Retention.com does not mark which it requires.
 ASKS|={d.split('.')[0]+'-privacy':('name','city','state','zip','email') for d in PRIVACY_REQUEST_SITES}  # "Remove My Information"
 ASKS|={k:tuple(v.split()) for k,v in {
     'searchpublicrecords-privacy':'name city state zip email','kidslivesafe-privacy':'name city state zip email','enformion-privacy':'name email',
     'dealmachine-removal':'name email','tracerfy-privacy':'name street city state','focus-usa-optout':_FULL,'agrmarketing-optout':_FULL+' phone',
     'speedeon-optout':_FULL,'audienceacuity-optout':_FULL,'idm-optout':_FULL,'dataline-optout':_FULL,'achcoop-optout':'name street city state zip',
     'milestonemarketing-optout':'name street city state zip','postie-optout':'name street city state zip','alliant-optout':'name email',
-    'rrd-optout':'name street city','faraday-optout':'name email','5x5data-optout':'name email','trueblueanalytics-optout':'name email state'}.items()}
+    'rrd-optout':'name street city','faraday-optout':'name email','5x5data-optout':'name email','trueblueanalytics-optout':'name email state',
+    'usdatacorporation-optout':'email','realintent-optout':'email','fourleaf-privacy':'email','haines-optout':'email',
+    'realeflow-removal':'name street city state zip phone','tunnl-removal':'name street city state zip','deeproot-removal':'name street city state zip',
+    'i360-optout':'name email state','targetsmart-optout':_FULL,'statara-deletion':_FULL+' phone','giantpartners-optout':_FULL,'claritas-optout':_FULL+' phone',
+    'merkle-optout':_FULL,'resonate-optout':'name email state','webbula-optout':_FULL,'wealthfeed-optout':_FULL,'m1data-optout':'name','xcelerated-optout':_FULL+' phone',
+    'telephonelists-optout':_FULL+' phone','decisionlinks-optout':'name street city state zip','datapartners-deletion':'name email state',
+    'idatabasesolutions-optout':_FULL,'nfocus-optout':_FULL+' phone','everleads-removal':'name'}.items()}
 # These ask for an email address first and send a link to the real form, whose boxes were not seen.
 FIRST=('usapeoplesearch-optout','searchpeoplefree-optout','peoplesearchnow-optout','advancedbackgroundchecks-optout','fastpeoplesearch-optout','usphonebook-optout',
        'spydialer-optout','checkpeople-suppression','information-assisted')

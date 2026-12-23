@@ -14,7 +14,7 @@ delivery, list membership or an outcome. Review the displayed scope and exact le
 An opt-out, a correction request and an account deletion have different consequences.
 The remaining 41 are supervised only.
 
-36 more forms came from California's 2026 data broker registry. See [registry-companies.md](registry-companies.md).
+60 more forms came from California's 2026 data broker registry. See [registry-companies.md](registry-companies.md).
 
 ## Form assistance
 

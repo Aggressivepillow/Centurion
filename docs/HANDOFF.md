@@ -8,12 +8,12 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
   the newest Release is the current build. Phases 26–37 merged in PRs #55–66 and the later work in PRs #68–101. See ROADMAP.md
   and authorization-audit.md.
 - On December 23 the whole path was run in the app with fictional data made by build 835db4f47116: search, tick, approve, Send all
-  now, one-by-one forms including all 36 registry forms, sorting replies, Check back with an approved follow-up and later dates,
+  now, one-by-one forms including the 36 registry forms it had then, sorting replies, Check back with an approved follow-up and later dates,
   then a backup. Mail went to a simulated server and no browser page was opened. It found the two problems fixed in the same PR
   as this note. Not covered: the packaged update from that build on a real PC, a real Gmail sign-in, and any real request.
 - **Rules learned that night.** Never let a test use the owner's clipboard: a browser started from a private window station still
   writes to the real one. In tests replace `by_hand.copy`, `by_hand.clear` and `search_browser.clipboard_html`.
-- 174 form procedures, 63 email procedures (22 of them can be approved for automatic sending) and letter wording for
+- 198 form procedures, 63 email procedures (22 of them can be approved for automatic sending) and letter wording for
   20 places are in the catalog. Count them from the code before quoting them, because they change often.
 - Light mode was removed on December 22, 2026. The app is dark only.
 - The adult consent screens were removed and Add profile is for the owner only. See [own profile only](own-profile-only.md).
