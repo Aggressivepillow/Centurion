@@ -8,6 +8,7 @@ import tkinter as tk
 from datetime import datetime,timedelta,timezone
 from tkinter import messagebox,ttk
 from . import laws,recheck,reply_sort,search_flow
+from .desktop_layout import when
 from .exposure import active_self
 from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES as EMAILS
@@ -29,6 +30,10 @@ CASE={'submitted':WAITING,'provider_claimed':DONE,'request_scope_reviewed':DONE,
 AGAIN=timedelta(days=30);RETRY=timedelta(days=7)
 
 def _after(at,delta):return stamp(datetime.fromisoformat(at)+delta)
+
+def day(at):
+    """The date on this PC for a stored time."""
+    return (when(at) or '')[:10]
 
 def looks(ledger):
     """The owner's latest look at each page that is not a confirmed match, by listing."""
@@ -195,7 +200,7 @@ def dialog(app,v,profile):
     ttk.Label(frame,text='What happened after you asked',font=('Segoe UI',15,'bold')).pack(anchor='w')
     ttk.Label(frame,textvariable=head,wraplength=960).pack(anchor='w',pady=(4,2))
     ttk.Label(frame,textvariable=note,style='Warning.TLabel',wraplength=960).pack(anchor='w',pady=(0,4))
-    tree=app.tree(frame,[('Site',190),('Your page',120),('The company',180),('When',100),('What to do',400)]);tree.configure(height=12)
+    tree=app.tree(frame,[('Site',190),('Your page',120),('The company',180),('When',100),('What to do',400)]);tree.configure(height=12);tree.say('No requests yet. Send one from Next steps first.')
     ttk.Label(bar,textvariable=detail,wraplength=960).pack(anchor='w',pady=(0,6))
     first=ttk.Frame(bar);first.pack(fill='x');second=ttk.Frame(bar);second.pack(fill='x',pady=(6,0))
     def button(parent,text,command,side='left'):
@@ -203,7 +208,7 @@ def dialog(app,v,profile):
     def refresh(text=''):
         chosen=app.selected(tree);found.clear();found.update(rows(core,v,profile));tree.delete(*tree.get_children())
         for key,r in found.items():
-            tree.insert('','end',iid=key,values=(r['site'],r['listing'],'Follow-up approved' if r['approved'] else r['request']['status'],'Now' if r['now'] else (r['due'] or '')[:10],r['next']))
+            tree.insert('','end',iid=key,values=(r['site'],r['listing'],'Follow-up approved' if r['approved'] else r['request']['status'],'Now' if r['now'] else day(r['due']),r['next']))
         if chosen in found:tree.selection_set(chosen)
         elif found:tree.selection_set(next(iter(found)))
         head.set(summary(found));note.set(text);select()
@@ -215,8 +220,8 @@ def dialog(app,v,profile):
         on(follow,r and (r['followup'] or r['approved']));follow.configure(text='Cancel follow-up' if r and r['approved'] else 'Read follow-up')
         on(again,r and r['ask']);on(asked,r and r['ask'])
         if not r:return detail.set('')
-        x=r['request'];parts=['Asked '+(x['asked'] or '')[:10]+(' by email.' if x['kind']=='email' else ' with their form.')]
-        if r['seen'] and r['listing'] not in (NO_PAGE,NOT_LOOKED):parts.append('You last looked '+r['seen'][:10]+'.')
+        x=r['request'];parts=['Asked '+day(x['asked'])+(' by email.' if x['kind']=='email' else ' with their form.')]
+        if r['seen'] and r['listing'] not in (NO_PAGE,NOT_LOOKED):parts.append('You last looked '+day(r['seen'])+'.')
         if r['followed_up']:parts.append('You already sent the one follow-up.')
         detail.set(' '.join(parts))
     def running():

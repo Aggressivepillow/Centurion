@@ -49,10 +49,10 @@ def configure(app):
     boxes={k:tk.BooleanVar(w,value=v) for k,v in prefs.items()}
     for k,label in LABELS.items():
         ttk.Checkbutton(w,text=label,variable=boxes[k]).pack(anchor='w',padx=12,pady=5)
-    ttk.Label(w,text='Latest runs in the last 24 hours. Refreshes every minute while open. Mail delivery and inbox warnings stay enabled.',wraplength=390).pack(padx=12,pady=6)
+    ttk.Label(w,text='Latest runs in the last 24 hours. Refreshes every minute while open. Mail delivery and inbox warnings stay enabled.',wraplength=390,style='Muted.TLabel').pack(anchor='w',padx=12,pady=6)
     def apply():
         try:save(app.core.root,{k:b.get() for k,b in boxes.items()})
         except OSError:return messagebox.showerror('Notifications','Could not save settings.',parent=w)
         w.destroy();app.refresh_due()
-    ttk.Button(w,text='Save',command=apply).pack(pady=8)
+    ttk.Button(w,text='Save',command=apply,style='Primary.TButton').pack(anchor='e',padx=12,pady=8)
     w.grab_set()
