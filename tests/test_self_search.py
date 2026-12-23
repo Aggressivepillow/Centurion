@@ -111,6 +111,16 @@ class Running(Base):
             ended,out=self.go(lambda p,k:answer(),self.ids[:3])
         self.assertEqual((ended,[r['result'] for r in out]),('limit',['none','unchecked','unchecked']))
 
+    def test_stop_just_before_a_search_sends_nothing(self):
+        import threading
+        stop=threading.Event();calls=[];out=[];real=SearchBudget.reserve
+        def reserve(budget,now):
+            used=real(budget,now);stop.set();return used
+        with mock.patch.object(SearchBudget,'reserve',reserve):
+            ended=self_search.run(self.core.root,self.v,self.core.registry,self.pid,'fake-key',self.ids[:1],confirmed=True,billing_confirmed=True,
+                                  transport=lambda p,k:calls.append(1) or answer(),clock=lambda:self.now,sleep=lambda _:None,stop=stop,emit=out.append)
+        self.assertEqual((ended,calls,[r['result'] for r in out]),('stopped',[],['unchecked']))
+
     def test_single_searches_keep_the_one_minute_gap(self):
         b=SearchBudget(self.core.root);b.reserve(self.now)
         with self.assertRaises(ValueError):b.reserve(self.now+timedelta(seconds=30))
@@ -118,6 +128,7 @@ class Running(Base):
 
 class Window(Base):
     def setUp(self):
+        gc.collect()  # Free earlier tests' closed windows here, not on a search thread.
         try:self.window=tk.Tk()
         except tk.TclError as e:raise unittest.SkipTest('No Tk display: '+str(e))
         self.addCleanup(gc.collect);self.addCleanup(self.window.destroy)
@@ -136,9 +147,18 @@ class Window(Base):
     def button(self,parent,label):
         return next(w for w in self.walk(parent) if isinstance(w,(ttk.Button,ttk.Checkbutton)) and label in w.cget('text'))
     def pump(self,until):
-        end=time.time()+30
-        while not until():
-            self.assertLess(time.time(),end,'timed out');self.window.update();time.sleep(.01)
+        # Wait in the real event loop, as the app does. Tk answers the search thread only there: outside it, every
+        # leftover variable that Python frees on that thread holds the thread up for a second.
+        end=time.time()+30;problem=[]
+        def check():
+            try:
+                if until():return self.window.quit()
+                self.assertLess(time.time(),end,'timed out')
+            except BaseException as e:problem.append(e);return self.window.quit()
+            self.window.after(10,check)
+        if until():return
+        self.window.after(0,check);self.window.mainloop()
+        if problem:raise problem[0]
 
     def test_search_then_add_a_result(self):
         def fake(payload,key):
@@ -165,14 +185,15 @@ class Window(Base):
         self.assertIn('Saved as a confirmed match',self.info[-1]);self.assertEqual(tree.item(first,'values')[1],'Already saved')
 
     def test_closing_the_window_stops_the_search(self):
-        calls=[]
-        def slow(p,k):calls.append(1);time.sleep(.1);return answer()
-        self_search.dialog(self.app,transport=slow);d=self.top(self_search.TITLE)
+        # The first search is held until the window is closed, so the count does not depend on how busy the PC is.
+        import threading
+        calls=[];closed=threading.Event();self.addCleanup(closed.set)
+        def held(p,k):calls.append(1);closed.wait(30);return answer()
+        self_search.dialog(self.app,transport=held);d=self.top(self_search.TITLE)
         next(w for w in self.walk(d) if type(w) is ttk.Entry).insert(0,'fake-key')
         self.button(d,'Send my name').invoke();self.button(d,'Start search').invoke()
-        self.pump(lambda:calls);d.destroy()
-        import threading
-        self.pump(lambda:not any(t.daemon and t.name.endswith('(work)') for t in threading.enumerate()));self.assertLess(len(calls),10)
+        self.pump(lambda:calls);d.destroy();closed.set()
+        self.pump(lambda:not any(t.daemon and t.name.endswith('(work)') for t in threading.enumerate()));self.assertEqual(len(calls),1)
 
     def test_paused_and_no_profile(self):
         self.core.set_paused(True,confirmed=True);self.app.search_for_me()

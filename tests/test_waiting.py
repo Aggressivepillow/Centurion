@@ -14,6 +14,7 @@ from privacy_guardian.oauth_sessions import enroll
 
 class WaitingTest(unittest.TestCase):
     def setUp(self):
+        gc.collect()  # Free earlier tests' closed windows here, not on a waiting step's thread.
         try:self.w=tk.Tk()
         except tk.TclError as e:self.skipTest(str(e))
         self.w.withdraw();self.addCleanup(self.close)
@@ -83,6 +84,7 @@ class WaitingTest(unittest.TestCase):
 class AppTest(unittest.TestCase):
     def setUp(self):
         self.t=tempfile.TemporaryDirectory();self.addCleanup(self.t.cleanup);self.root=Path(self.t.name)
+        gc.collect()  # Free earlier tests' closed windows here, not on a waiting step's thread.
         try:self.w=tk.Tk()
         except tk.TclError as e:self.skipTest(str(e))
         self.w.withdraw();self.addCleanup(self.w.destroy);self.app=App(self.w,DesktopCore(self.root))

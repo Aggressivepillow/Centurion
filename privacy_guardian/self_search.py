@@ -16,6 +16,7 @@ from .address_variants import parse
 from .discovery import normalize,values
 from .exposure import ExposureLedger,active_self,listing_url
 from .local_storage import reading
+from . import search_api
 from .search_api import MAX_MONTHLY,RUN_GAP,SearchBudget,SearchRefused,search
 
 TITLE='Search for me'
@@ -117,6 +118,10 @@ def run(root,vault,registry,profile_id,key,broker_ids,*,confirmed=False,billing_
     if not broker_ids or len(set(broker_ids))!=len(broker_ids) or any(i not in allowed for i in broker_ids):raise ValueError('Choose sites from the search list')
     vault.require_external_actions();profile=active_self(vault,profile_id)
     stop=stop or Event();emit=emit or (lambda row:None);ended='';failures=0;asked=0
+    def send(payload,secret):
+        # Preparing a search takes a moment. If the owner stops or closes the window meanwhile, the name is not sent.
+        if stop.is_set():raise ValueError('Stopped')
+        return (transport or search_api.request_api)(payload,secret)
     for i in broker_ids:
         if not ended:
             if stop.is_set():ended='stopped'
@@ -132,13 +137,14 @@ def run(root,vault,registry,profile_id,key,broker_ids,*,confirmed=False,billing_
             emit({'broker_id':i,'result':'unchecked','leads':[]});continue
         asked+=1
         try:
-            leads=search(root,vault,profile_id,allowed[i],key,confirmed=True,billing_confirmed=True,transport=transport,
+            leads=search(root,vault,profile_id,allowed[i],key,confirmed=True,billing_confirmed=True,transport=send,
                          now=clock(),gap=RUN_GAP,place=place,inspect=read)['leads']
             failures=0
             emit({'broker_id':i,'result':leads[0]['result'] if leads else 'none','leads':leads})
         except Exception as error:
             failures+=1
             if isinstance(error,SearchRefused):ended='refused'
+            elif stop.is_set():ended='stopped'
             elif failures>=MAX_FAILURES:ended='unavailable'
             emit({'broker_id':i,'result':'unchecked','leads':[]})
     return ended or 'complete'
