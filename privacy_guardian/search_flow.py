@@ -12,6 +12,7 @@ from .outbound import PROCEDURES as EMAILS
 from .planning import PLANNING_ROUTES
 from .research_handoff import lead
 from .service_cases import ServiceCases
+from . import reply_sort
 
 TITLE='Next steps'
 TODO,SENT,DONE,CHECK='To do','Sent, waiting','Site says done','Check the reply'
@@ -52,7 +53,7 @@ def steps(app,v,profile,*,today=None):
                 'status':FORM_STATES.get(state.get('state'),TODO),'due':(state.get('due') or '')[:10],'ready':_fresh(p['reviewed'],today)})
         else:
             target=data['url'].split('?')[0];case=cases.get(target,{});found=lead(broker.domain)
-            row={'sites':[],'kind':'page','target':target,'ready':True,'status':CASE_STATES.get(case.get('state'),TODO),
+            row={'sites':[],'kind':'page','procedure':pid,'target':target,'ready':True,'status':CASE_STATES.get(case.get('state'),TODO),
                  'due':(case.get('next_review') or '')[:10] if case.get('state') in CASE_STATES else ''}
             if kind=='email':
                 row.update(what='Email '+EMAILS[pid]['recipient']+' yourself',link=EMAILS[pid]['source'],note='The link is the company’s own privacy page. Check there that the address is still right.')
@@ -61,7 +62,31 @@ def steps(app,v,profile,*,today=None):
             else:row.update(what='Find the opt-out link on the page',link=data['url'],note='Centurion knows no opt-out page for this site. Look for "Do not sell" or "Privacy" at the bottom of the page.')
             manual[data['url']]=row
         if broker.name not in row['sites']:row['sites'].append(broker.name)
+    _replies(app,profile,emails,manual,today)
     return emails,manual
+
+def _replies(app,profile,emails,manual,today):
+    """Place each company whose reply was sorted, also when no page was saved for it."""
+    meanings=reply_sort.notes(app.core.delivery)
+    for pid,(name,r) in reply_sort.requests(app,profile).items():
+        meaning=meanings.get(r['id'])
+        if not meaning:continue
+        row=emails.pop(pid,None);sites=row['sites'] if row else []
+        for key in [k for k,m in manual.items() if m.get('procedure')==pid]:sites+=[s for s in manual.pop(key)['sites'] if s not in sites]
+        sites=sites or [name];kind=meaning['kind'] if meaning['current'] else None
+        if kind in reply_sort.HAND and r['state'] in ('manual_review','acknowledged'):
+            what,button,note=reply_sort.HAND[kind];link=''
+            if kind=='use_form':link,extra=form_link(pid,today);note+=extra
+            manual['reply:'+pid]={'sites':sites,'kind':'reply','request':r['id'],'form':kind=='use_form','what':what,'link':link,'note':note,'button':button,
+                'ready':True,'status':TODO if r['state']=='manual_review' else SENT,'due':(r['next_review'] or '')[:10]}
+        else:emails[pid]={'sites':sites,'address':EMAILS[pid]['recipient'],'status':reply_sort.STATUS.get(kind) or EMAIL_STATES.get(r['state'],CHECK)}
+
+def form_link(pid,today):
+    """The opt-out page Centurion already knows for an emailed company. Never a link from its reply."""
+    domain=reply_sort.domain_of(pid);kind,form=PLANNING_ROUTES.get(domain,(None,None));found=lead(domain)
+    if kind=='form' and _fresh(FORMS[form]['reviewed'],today):return FORMS[form]['form'],''
+    if found and _fresh(found['research_date'],today):return found['form'],' Centurion could not confirm this form itself, so check that you are on the right site.'
+    return EMAILS[pid]['source'],' Centurion knows only their privacy page. Look for the opt-out form there.'
 
 def progress(emails,manual):
     rows=[*emails.values(),*manual.values()];left=sum(r['status']==TODO for r in rows)
@@ -71,6 +96,7 @@ def progress(emails,manual):
 def mark_sent(app,v,profile,key,row):
     """Record the owner's own statement that they sent a request. Contacts nobody."""
     if row['status']!=TODO:raise ValueError('Already recorded')
+    if row['kind']=='reply':return reply_sort.finished(app.core.delivery,v,row['request'],attested=True)
     if row['kind']=='form':
         app.core.operations.start(key);app.core.operations.record(key,'record_submitted',attested=True)
     else:
@@ -99,6 +125,8 @@ def dialog(app,v,profile):
     ttk.Label(bar,textvariable=detail,wraplength=940).pack(anchor='w',pady=(0,6))
     visit=ttk.Button(bar,text='Open link',state='disabled');visit.pack(side='left',padx=(0,4))
     mark=ttk.Button(bar,text='I sent it',state='disabled');mark.pack(side='left',padx=4)
+    absent=ttk.Button(bar,text='Not listed there')
+    pasted=ttk.Button(bar,text='Sort a reply');pasted.pack(side='left',padx=4)
     others=ttk.Button(bar,text='Companies without a search page');others.pack(side='left',padx=4)
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
     def refresh():
@@ -122,8 +150,10 @@ def dialog(app,v,profile):
     def select(_event=None):
         pid=app.selected(mails);read.configure(state='normal' if pid in messages and emails[pid]['status']==TODO else 'disabled',text='Leave out' if pid in included else 'Read and include')
         r=manual.get(app.selected(hand))
-        visit.configure(state='normal' if r else 'disabled');mark.configure(state='normal' if r and r['status']==TODO else 'disabled')
-        detail.set(r['note']+'\n'+r['link'] if r else 'Select a site to see its link.')
+        visit.configure(state='normal' if r and r['link'] else 'disabled');mark.configure(state='normal' if r and r['status']==TODO else 'disabled',text=r.get('button','I sent it') if r else 'I sent it')
+        if r and r.get('form') and r['status']==TODO:absent.pack(side='left',padx=4,after=mark)
+        else:absent.pack_forget()
+        detail.set((r['note']+'\n'+r['link']).strip() if r else 'Select a site to see its link.')
     def read_email():
         pid=app.selected(mails)
         if pid not in messages:return
@@ -140,7 +170,7 @@ def dialog(app,v,profile):
         included.clear();app.refresh_mode();refresh();note.set(f"{result['approved']} approved. Automatic email setup sends them.")
     def open_link():
         key=app.selected(hand);r=manual.get(key)
-        if not r:return
+        if not r or not r['link']:return
         if app.core.is_paused():return message.set('External actions are paused. Resume them on Removal plan first.')
         if not messagebox.askyesno(TITLE,'Open this in your normal browser? Fill it in yourself, then come back and click I sent it.\n\n'+r['link'],parent=d):return
         try:
@@ -152,15 +182,26 @@ def dialog(app,v,profile):
         except Exception:message.set('This link is due for a fresh check, so Centurion did not open it.' if not r['ready'] else 'The link was not opened. Try again.')
     def record():
         key=app.selected(hand);r=manual.get(key)
-        if not r or r['status']!=TODO or not messagebox.askyesno(TITLE,'Did you send the request to '+', '.join(r['sites'])+'? Only say yes if the site accepted it.',parent=d):return
+        if not r or r['status']!=TODO or not messagebox.askyesno(TITLE,r['what']+' ('+', '.join(r['sites'])+'). Did you do this?' if r['kind']=='reply' and not r['form'] else 'Did you send the request to '+', '.join(r['sites'])+'? Only say yes if the site accepted it.',parent=d):return
         try:mark_sent(app,v,profile,key,r)
         except Exception:return message.set('Not recorded. Open Removal tracker and check this site there.')
         refresh()
+    def not_there():
+        r=manual.get(app.selected(hand))
+        if not r or not r.get('form') or not messagebox.askyesno(TITLE,'Did you search for yourself on the site of '+', '.join(r['sites'])+' and find no listing? Centurion will show it as due to check again in two weeks.',parent=d):return
+        try:reply_sort.finished(app.core.delivery,v,r['request'],not_listed=True,attested=True)
+        except Exception:return message.set('Not recorded. This request changed, so check it again.')
+        refresh()
+    def sort_reply():
+        def saved(text):refresh();note.set(text)
+        child=reply_sort.dialog(app,v,profile,saved=saved)
+        # Take the focus back only when that window closes, not when one of its own widgets does.
+        if child:child.bind('<Destroy>',lambda e:d.after_idle(d.grab_set) if e.widget is child and d.winfo_exists() else None,add='+')
     def leave(action):d.destroy();action()
     def no_search():
         if messagebox.askyesno(TITLE,NO_SEARCH+'\n\nReview those emails one by one now?',parent=d):leave(app.automatic_email_requests)
     read.configure(command=read_email);approve.configure(command=approve_included);setup.configure(command=lambda:leave(app.automatic_email_setup))
-    visit.configure(command=open_link);mark.configure(command=record);others.configure(command=no_search)
+    visit.configure(command=open_link);mark.configure(command=record);absent.configure(command=not_there);pasted.configure(command=sort_reply);others.configure(command=no_search)
     for tree in (mails,hand):tree.bind('<<TreeviewSelect>>',select)
     d.bind('<Escape>',lambda _:d.destroy());refresh();d.grab_set();d.focus_set()
     return d

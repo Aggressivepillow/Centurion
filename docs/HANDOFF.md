@@ -15,6 +15,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
   December 21 and could not find Batch review queue or a way to fill it, so [Add a listing](first-listing.md) and
   clearer empty screens followed.
 - [Next steps](next-steps.md) turns saved pages into emails to approve and one list of forms to send by hand.
+- [Sort a reply](reply-sort.md) moves a company to the right place in Next steps from a pasted email. Made-up replies only.
 - [Search for me](self-search.md) searches all sites through pages the owner copies, opens a results file made
   outside Centurion, offers single searches and saves ticked pages together. The owner declined a paid search account, so the Brave pass is hidden. Tested with fictional data only.
 - [Records and breaches](records-check.md) guides eleven official and free lookups the owner runs in their browser and reminds

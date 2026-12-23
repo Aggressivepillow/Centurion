@@ -182,6 +182,10 @@ def _handle(root,vault,ledger,raw,request_id,links_left,opener,now,guard):
     guard()
     try:ledger.inbox_update(request_id,event,now=now,expected=row,vault=vault)
     except ValueError:return category,True,'owner_state',0
+    meaning={'information_requested':'more_info','possible_denial':'denied'}.get(category)
+    if meaning:
+        from .reply_sort import note
+        note(ledger,request_id,meaning)  # Next steps then shows what to do; still nothing is sent
     return category,True,'recorded_'+event,0
 
 def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=open_link,now=None,scheduled=False):

@@ -36,6 +36,8 @@ toward the limit of 10 new replies per run. Replies outside the 30-message windo
    route**, so every confirmation request is left for the owner until a route is reviewed from the broker's own
    documentation and added to `outbound.PROCEDURES`.
 
+For a request for information or a refusal it also saves a fixed code, so [Next steps](reply-sort.md) shows what to do.
+
 ## Turning it on and off
 Removal plan > **Automatic inbox handling** shows what it has done (procedure, outcome, time). **Turn on** needs the
 typed phrase `HANDLE INBOX`, then offers to register the daily task (`overwatch.ps1 -Action Schedule -Job Inbox`,
