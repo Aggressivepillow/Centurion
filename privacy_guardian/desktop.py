@@ -1594,6 +1594,9 @@ class App:
     def next_steps(self):
         from .search_flow import show
         show(self)
+    def check_back(self):
+        from .check_back import show
+        show(self)
     def photo_check(self):
         from .photo_details import dialog
         dialog(self)
@@ -1790,7 +1793,7 @@ class App:
         self.with_vault(run)
     def build_planning(self):
         ttk.Label(self.planning,text='Next steps splits your saved listings into emails Centurion can send for you and a list to do by hand. You approve every email first, and forms are never submitted for you.',wraplength=900).pack(anchor='w')
-        bar=button_row(self.planning,(('Next steps',self.next_steps),('Refresh plan',self.refresh_plan),('Add a listing',self.add_listing)),main=True)
+        bar=button_row(self.planning,(('Next steps',self.next_steps),('Check back',self.check_back),('Refresh plan',self.refresh_plan),('Add a listing',self.add_listing)),main=True)
         self.pause_button=ttk.Button(bar,command=lambda:self.change_pause(not self.core.is_paused()));self.pause_button.pack(side='right',padx=4)
         self.pause_status=tk.StringVar()
         ttk.Label(self.planning,textvariable=self.pause_status).pack(anchor='w',pady=4)
