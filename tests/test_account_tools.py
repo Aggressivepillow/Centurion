@@ -41,7 +41,7 @@ class Scan(unittest.TestCase):
         self.assertEqual(r['accounts'],[{'url':'https://github.com/fictional','tools':['Sherlock','Maigret']},{'url':'https://www.github.com/fictional','tools':['SpiderFoot']}])
         self.assertEqual([e['event'] for e in seen],['tool','finished','failed'])
         with mock.patch.object(account_tools.subprocess,'Popen') as popen:account_tools._start()
-        self.assertEqual(popen.call_args[0][0][1:],['-d','Centurion-Tools','--exec','/opt/centurion/scan.py'])
+        self.assertEqual(popen.call_args[0][0][1:],['-d','Centurion-Tools','-u','root','--exec','/opt/centurion/run.sh'])
     def test_bad_output_and_stop(self):
         go=lambda *lines,stop=None:account_tools.scan(['fictional'],stop=stop or threading.Event(),start=lambda:Fake(*lines))
         for lines in ((b'not json',),([1],),(),({'event':'result','accounts':'x'},)):
@@ -56,12 +56,31 @@ class Scan(unittest.TestCase):
         name=lambda x:account_tools.search_name({'attributes':{'legal_name':x}})
         self.assertEqual([name(x) for x in ('Fictional Q. Person Jr.','Zoë O’Example','Single','',None)],['Fictional Person','Zoe OExample',None,None,None])
         with self.assertRaises(ValueError):account_tools.scan([],stop=threading.Event(),start=lambda:Fake(RESULT))
-        self.assertTrue(account_tools.installed(platform='win32',names=lambda:['Ubuntu','Centurion-Tools']))
+        self.assertTrue(account_tools.installed(platform='win32',names=lambda:['Ubuntu','Centurion-Tools'],current=lambda:True))
+        self.assertFalse(account_tools.installed(platform='win32',names=lambda:['Centurion-Tools'],current=lambda:False))
         self.assertFalse(account_tools.installed(platform='win32',names=lambda:['Ubuntu']));self.assertFalse(account_tools.installed(platform='linux'))
         def broken():raise OSError
         self.assertFalse(account_tools.installed(platform='win32',names=broken))
 
+    def test_one_endless_line_is_not_read_whole(self):
+        p=Fake(b'x'*500);asked=[]
+        class Out(io.BytesIO):
+            def readline(self,size=-1):asked.append(size);return super().readline(size)
+        p.stdout=Out(p.stdout.getvalue())
+        with mock.patch.object(account_tools,'MAX_OUTPUT',50),self.assertRaises(ValueError):account_tools.scan(['fictional'],stop=threading.Event(),start=lambda:p)
+        self.assertEqual(asked,[51])
+
 class LinuxSide(unittest.TestCase):
+    def test_desktop_sharing_is_hidden_before_root_is_dropped(self):
+        folder=ROOT/'deploy'/'account-tools';text=(folder/'run.sh').read_text(encoding='utf-8')
+        for shared in ('/mnt/wslg','/mnt/wsl','/run/WSL','/tmp/.X11-unix'):self.assertIn(shared,text)
+        order=[text.index(x) for x in ('unshare --mount','mount -t tmpfs','setpriv --reuid=centurion','/opt/centurion/scan.py')];self.assertEqual(order,sorted(order))
+        self.assertIn('--no-new-privs --bounding-set=-all',text);self.assertLess(text.index('cat /etc/resolv.conf'),text.index('mount -t tmpfs'));self.assertIn("'run.sh'",(folder/'setup.ps1').read_text(encoding='utf-8'))
+        setup=(folder/'setup.sh').read_text(encoding='utf-8');self.assertLess(setup.index('/etc/wsl.conf'),setup.index('install -m 755 "$SRC/run.sh"'))
+    def test_runner_refuses_root(self):
+        m=script('scan')
+        with mock.patch.object(m.os,'geteuid',return_value=0,create=True),mock.patch.object(m.os,'umask'),mock.patch('sys.stdin',io.StringIO('{"usernames":["fictional"]}\n')),mock.patch('sys.stdout',io.StringIO()) as out:
+            self.assertEqual(m.main(),2);self.assertEqual(json.loads(out.getvalue()),{'event':'refused'})
     def test_account_form_checks_and_adult_sites_are_removed(self):
         m=script('prepare');bad=['https://a.example/signup/check?u={}','https://a.example/api/auth/username','https://a.example/api/check_username/{}','https://a.example/username-available/{}',
             'https://a.example/?do=usernameExists&input={}','https://a.example/v3/register/validate?username={}','https://auth.a.example/v1/{}','https://archive.org/search.php?query={}']
@@ -146,6 +165,7 @@ class Window(unittest.TestCase):
         self.open('fictional.one',ok=False);self.open(None);self.open('me@example.invalid')
         self.assertIn('not set up',self.open('fictional.one',ready=False)[2].call_args[0][1])
         self.core.set_paused(True,confirmed=True);self.assertIn('paused',self.open('fictional.one')[2].call_args[0][1])
+        self.core.set_paused(False,confirmed=True);(self.core.root/'RECOVERY_REVIEW_REQUIRED').touch();self.assertIn('recovery',self.open('fictional.one')[2].call_args[0][1])
         self.assertEqual(self.calls,[]);self.assertEqual(self.v.get(self.pid)['attributes']['usernames'],['fictional.one'])
 
 if __name__=='__main__':unittest.main()
