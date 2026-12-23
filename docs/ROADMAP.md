@@ -142,5 +142,6 @@ Merged and published, awaiting owner test. Tested with fictional data only.
 |#97|By-hand forms one site at a time|next-steps.md|
 |#100|Same look and plainer wording in every window|desktop-layout.md|
 |#101|Faster large lists and no freezing during internet steps|speed-and-stability.md|
+|#106|Likeliest accounts first and more deletion links in Find my accounts|account-tools.md|
 
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.

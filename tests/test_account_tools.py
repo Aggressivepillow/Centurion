@@ -38,7 +38,7 @@ class Scan(unittest.TestCase):
         p=Fake({'event':'tool','tool':'Sherlock'},{'event':'finished','tool':'Sherlock','found':2},{'event':'failed','tool':'Maigret'},{'event':'tool','tool':'x'},RESULT);seen=[]
         r=account_tools.scan(['fictional'],stop=threading.Event(),emit=seen.append,start=lambda:p)
         self.assertEqual(json.loads(p.stdin.sent),{'usernames':['fictional'],'name':None});self.assertEqual(r['failed'],['Maigret'])
-        self.assertEqual(r['accounts'],[{'url':'https://github.com/fictional','tools':['Sherlock','Maigret']},{'url':'https://www.github.com/fictional','tools':['SpiderFoot']}])
+        self.assertEqual(r['accounts'],[{'url':'https://github.com/fictional','tools':['Sherlock','Maigret'],'for':None,'shown':[]},{'url':'https://www.github.com/fictional','tools':['SpiderFoot'],'for':None,'shown':[]}])
         self.assertEqual([e['event'] for e in seen],['tool','finished','failed'])
         with mock.patch.object(account_tools.subprocess,'Popen') as popen:account_tools._start()
         self.assertEqual(popen.call_args[0][0][1:],['-d','Centurion-Tools','-u','root','--exec','/opt/centurion/run.sh'])
@@ -83,9 +83,9 @@ class LinuxSide(unittest.TestCase):
             self.assertEqual(m.main(),2);self.assertEqual(json.loads(out.getvalue()),{'event':'refused'})
     def test_account_form_checks_and_adult_sites_are_removed(self):
         m=script('prepare');bad=['https://a.example/signup/check?u={}','https://a.example/api/auth/username','https://a.example/api/check_username/{}','https://a.example/username-available/{}',
-            'https://a.example/?do=usernameExists&input={}','https://a.example/v3/register/validate?username={}','https://auth.a.example/v1/{}','https://archive.org/search.php?query={}']
+            'https://a.example/?do=usernameExists&input={}','https://a.example/v3/register/validate?username={}','https://auth.a.example/v1/{}','https://archive.org/search.php?query={}','https://twitchtracker.com/{}','https://a.example/users/filter?search={}']
         good=['https://a.example/author/{}','https://a.example/u/{}','https://a.example/api/v1/accounts/lookup?acct={}']
-        self.assertEqual([m.allowed(x) for x in bad],[False]*len(bad));self.assertEqual([m.allowed(x) for x in good],[True]*3)
+        self.assertEqual([m.allowed(x) for x in bad],[False]*len(bad));self.assertEqual([m.allowed(x) for x in good],[True]*3);self.assertTrue(m.allowed(good[1],'https://api.a.example/search?q={}'))
         self.assertEqual(list(m.sherlock({'$schema':'s','A':{'url':good[0]},'B':{'url':good[0],'urlProbe':bad[0]},'C':{'url':good[0],'isNSFW':True}})),['$schema','A'])
         self.assertEqual(list(m.maigret({'engines':{},'sites':{'A':{'urlMain':'https://a.example'},'B':{'url':good[0],'activation':{'marks':[]}},'C':{'url':good[0],'tags':['porn']}}})['sites']),['A'])
         w=lambda **x:{'name':'n','uri_check':good[0],'cat':'social',**x}
@@ -98,6 +98,24 @@ class LinuxSide(unittest.TestCase):
             m.spiderfoot(t);self.assertEqual(sorted(p.name for p in modules.iterdir()),['sfp__stor_db.py','sfp_accounts.py'])
             self.assertNotIn(': True',(modules/'sfp_accounts.py').read_text())
             with self.assertRaises(SystemExit):m.spiderfoot(t)
+    def test_tools_run_side_by_side_and_one_failure_does_not_stop_the_rest(self):
+        m=script('scan');keep=tempfile.TemporaryDirectory();self.addCleanup(keep.cleanup);out=io.StringIO();calls=[]
+        def sherlock(name,folder):calls.append(name);return [('Git','https://git.example/'+name,()),('Bad','https://bad.example/'+name,())] if name=='fictional' else [('Bad','https://bad.example/x',())]
+        def maigret(name,folder):return [('Git','https://git.example/fictional',('Jane Doe','Jane Doe'))] if name=='fictional' else []
+        def spiderfoot(name,folder):
+            if name=='fictional':raise RuntimeError
+            return [('Git','https://git.example/janedoe',())]
+        done=mock.Mock(side_effect=SystemExit)
+        with mock.patch.multiple(m,KEEP=Path(keep.name),clear=lambda:None,TOOLS=(('Sherlock',sherlock),('Maigret',maigret),('SpiderFoot',spiderfoot),('Name search',spiderfoot)),
+                once=lambda tool,name:tool(name,None),spiderfoot=spiderfoot),mock.patch('sys.stdin',io.StringIO('{"usernames":["fictional"],"name":"Jane Doe"}\n')),mock.patch('sys.stdout',out),\
+                mock.patch.object(m.os,'umask'),mock.patch.object(m.os,'_exit',done),mock.patch.object(m.os,'geteuid',lambda:1000,create=True):
+            with mock.patch.object(m,'watching',lambda:None),self.assertRaises(SystemExit):m.main()
+        events=[json.loads(x) for x in out.getvalue().splitlines()]
+        self.assertEqual({e['tool'] for e in events if e['event']=='failed'},{'SpiderFoot'});self.assertEqual(len(calls),2)
+        self.assertEqual(events[-1]['accounts'],[{'url':'https://git.example/fictional','for':0,'tools':['Maigret','Sherlock'],'shown':['Jane Doe']},{'url':'https://git.example/janedoe','for':-1,'tools':['Name search'],'shown':[]}])
+    def test_name_on_the_page(self):
+        m=script('scan');self.assertEqual(m.shown({'fullname':'Jane Doe','name':'jane_doe1'},'jane.doe1'),('Jane Doe',))
+        self.assertEqual(m.shown({'first_name':'Jane','last_name':'Doe'},'x1'),('Jane Doe',));self.assertEqual(m.shown({'uid':'5'},'x1'),())
     def test_runner_refuses_bad_names(self):
         m=script('scan')
         for line in ('','{}','{"usernames":[]}','{"usernames":["-x"]}','{"usernames":["a b"]}','[]','{"usernames":[],"name":"x\\" -m"}','{"usernames":[],"name":null}'):
@@ -114,11 +132,20 @@ class Sites(unittest.TestCase):
         rows=[{'url':'https://fictional.weebly.com/'},{'url':'https://Fictional.Person.blog.example/'},{'url':'https://fictional.com/x'},{'url':'https://notfictional.example.net/'}]
         self.assertEqual([r['host'] for r in account_import.sites(rows,['Fictional','fictional.person'])['sites']],['blog.example','fictional.com','notfictional.example.net','weebly.com'])
 
+    def test_likeliest_first_and_strangers_last(self):
+        row=lambda host,tools,shown=(),n=0:{'url':'https://'+host+'/fictional','tools':tools,'shown':list(shown),'for':n}
+        rows=account_import.sites([row('a.example',['Sherlock'],['Someone Else']),row('b.example',['Sherlock']),row('c.example',['Sherlock']),row('c.example',['Maigret']),
+            row('d.example',['Maigret'],['JANÉ Q. Doe']),row('e.example',['Name search'],n=-1),row('gist.github.com',['Sherlock']),row('github.com',['Maigret'],n=1)],(),['Jane Doe'])['sites']
+        self.assertEqual([(r['host'],account_import.confidence(r)) for r in rows],[('d.example','Your name'),('c.example','2 tools agree'),('b.example','One tool only'),
+            ('github.com','One tool only'),('e.example','Guess from your name'),('a.example','Shows another name')]);self.assertEqual(rows[3]['more'],1)
+        c=lambda s:account_import.compare(s,['Jane Marie Doe','J. Roe']);self.assertEqual([c(x) for x in ('Doe, Jane','Jane','Jane Smith','Bob Smith','cool gamer 99','Bob','Иван Петров','')],[0,1,1,2,1,1,1,1])
+
 class Links(unittest.TestCase):
     def test_every_link_is_https_on_its_own_site(self):
         rows=account_links._links();self.assertGreater(len(rows),2500)
         for host,(effort,url) in rows.items():
             p=urlsplit(url);self.assertEqual(p.scheme,'https');self.assertTrue(p.hostname==host or p.hostname.endswith('.'+host),host);self.assertIn(effort,account_links.EFFORT)
+        for host,(effort,url) in account_links.CHECKED.items():self.assertTrue(url.startswith('https://'));self.assertIn(effort,account_links.EFFORT);self.assertTrue(account_links.find(host)['checked'])
         self.assertEqual(account_links.find('gist.github.com'),account_links.find('github.com'));self.assertIsNone(account_links.find('nothing.example.net'));self.assertIsNone(account_links.find('com'))
     def test_open_asks_first_and_respects_pause(self):
         app=mock.Mock();app.core.is_paused.return_value=True;opened=[]
@@ -158,7 +185,7 @@ class Window(unittest.TestCase):
                 yield c
                 yield from walk(c)
         tree=next(x for x in walk(d) if isinstance(x,ttk.Treeview))
-        self.assertEqual(tree.item('github.com')['values'],['','github.com','Maigret, Sherlock, SpiderFoot','Easy','https://github.com/fictional'])
+        self.assertEqual(tree.item('github.com')['values'],['','github.com','3 tools agree','','Easy','https://github.com/fictional'])
         self.assertTrue(any('Maigret did not finish' in d.getvar(str(x.cget('textvariable'))) for x in walk(d) if isinstance(x,ttk.Label) and str(x.cget('textvariable'))))
         self.assertEqual(snapshot(self.core.root,self.v,self.pid)['rows'],[])
     def test_nothing_runs_without_approval_setup_or_when_paused(self):
