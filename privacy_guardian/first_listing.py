@@ -117,7 +117,7 @@ def own_profile(app,v,title):
     if profile is None:
         app.navigate('profiles')
         app.show_info(title,'Add your own profile on Home / Identity vault first, then come back to '+title+'.' if not profiles
-              else 'Choose your own profile on Home / Identity vault first (Identify profiles shows the names), then come back to '+title+'.')
+              else 'Choose your own profile on Home / Identity vault first (Show names shows the names), then come back to '+title+'.')
     return profile
 
 def dialog(app,url='',vault=None,profile=None,shown=None):
@@ -168,11 +168,11 @@ def dialog(app,url='',vault=None,profile=None,shown=None):
             for value in values.values():value.set('')
             d.destroy();app.render_exposures(v);app.render_plan(v);app.navigate('planning')
             if app.plan_tree.exists(saved):app.plan_tree.selection_set(saved);app.plan_tree.see(saved)
-            if confidence=='high_confidence':text='Saved as a confirmed match. The Recommended review column shows what comes next. Nothing has been sent.'
+            if confidence=='high_confidence':text='Saved as a confirmed match. The What to do next column shows what comes next. Nothing has been sent.'
             else:text='Saved, but not yet a confirmed match, so no request is prepared. '+reason+' To update it, add the same address again.'
             app.show_info('Add a listing',text)
         bar=ttk.Frame(frame);bar.grid(row=12,column=0,columnspan=2,sticky='e',pady=8)
-        ttk.Button(bar,text='Save listing',command=save).pack(side='left',padx=4)
+        ttk.Button(bar,text='Save listing',command=save,style='Primary.TButton').pack(side='left',padx=4)
         ttk.Button(bar,text='Cancel',command=d.destroy).pack(side='left',padx=4)
         d.bind('<Escape>',lambda _:d.destroy());d.grab_set();entries[1 if url else 0].focus_set()
         return d

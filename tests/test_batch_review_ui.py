@@ -68,8 +68,8 @@ class BatchReviewUiTests(unittest.TestCase):
     def test_individual_approval_cancel_send_and_form(self):
         d=self.dialog()
         tree,rows=self.rows(d)
-        self.assertEqual([r[1] for r in rows],['Official form','Email'])
-        self.assertIn('Public listing',rows[0][0])
+        self.assertEqual([r[2] for r in rows],['Web form','Email'])
+        self.assertIn('Public listing',rows[0][1])
         tree.selection_set(tree.get_children()[1])
         # Declining the exact message sends nothing and reserves nothing.
         self.answers.append(False);self.press(d,'Review and approve selected')
@@ -80,7 +80,7 @@ class BatchReviewUiTests(unittest.TestCase):
         self.assertEqual(len(self.sent),1)
         self.assertEqual([r['state'] for r in self.core.delivery.list()],['smtp_accepted'])
         tree,rows=self.rows(d)
-        self.assertEqual([r[1] for r in rows],['Official form'])
+        self.assertEqual([r[2] for r in rows],['Web form'])
         # Form: opens only the reviewed official URL after confirmation; nothing submitted.
         self.answers.append(True);self.press(d,'Review and approve selected')
         self.assertEqual(len(self.opened),1);self.assertTrue(self.opened[0].startswith('https://'))
@@ -101,7 +101,7 @@ class BatchReviewUiTests(unittest.TestCase):
         v=self.core.unlock_vault(self.secret)
         OAuthStore(self.core.root,v).write('gmail',{'mailbox':'mail@example.invalid','credentials':{'scopes':SCOPES,'token_uri':TOKEN,'token':'t'}})
         self.app.render_plan(v)
-        email=[i for i in self.app.plan_tree.get_children() if self.app.plan_tree.item(i,'values')[2]=='Review email request'][0]
+        email=[i for i in self.app.plan_tree.get_children() if self.app.plan_tree.item(i,'values')[2]=='Review and send the email'][0]
         self.app.plan_tree.selection_set(email)
         for typed,expected in (('send it',0),('SEND AUTOMATICALLY',1)):
             self.answers.append(True)

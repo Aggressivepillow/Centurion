@@ -40,7 +40,8 @@ class DeskTests(unittest.TestCase):
     def test_email_uncertainty_and_legacy(self):
         i=self.c.delivery.reserve(self.profile,'apollo-privacy',now=self.now)
         r=self.d.snapshot('email_review',i,now=self.now)
-        self.assertEqual(r['actions'],())
+        self.assertEqual(r['actions'],());self.assertEqual(r['label'],'Apollo')
+        self.assertEqual([self.d.name(item,self.now) for item in self.d.items(self.now)],['Apollo'])
         self.c.delivery.finish(i,'smtp_accepted',now=self.now)
         self.c.operations.start('peopleconnect-suppression',now=self.now)
         self.c.operations.record('peopleconnect-suppression','record_submitted',attested=True,now=self.now)

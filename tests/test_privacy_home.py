@@ -92,7 +92,7 @@ class Overview(unittest.TestCase):
             dialog = next(w for w in window.winfo_children()
                           if isinstance(w, tk.Toplevel) and w.title() == 'Needs attention')
             buttons = [w for frame in dialog.winfo_children() for w in frame.winfo_children()
-                       if isinstance(w, ttk.Button) and w.cget('text') == 'View ledger']
+                       if isinstance(w, ttk.Button) and w.cget('text') == 'Show these']
             self.assertEqual(len(buttons), 1)
             buttons[0].invoke()
             self.assertEqual(app.active_page, 'delivery')

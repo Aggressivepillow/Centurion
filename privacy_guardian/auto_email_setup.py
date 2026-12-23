@@ -274,7 +274,7 @@ def show(app,vault,note=''):
             side=ttk.Frame(body);side.grid(row=i,column=2,sticky='ne',padx=(12,0),pady=7)
             if r['button']:
                 b=ttk.Button(side,text=r['button'],command=lambda row=r:go(row),state='disabled' if r['state']=='blocked' else 'normal')
-                if r['key']==first:b.configure(style='ActiveNav.TButton')
+                if r['key']==first:b.configure(style='Primary.TButton')
                 b.pack(fill='x')
             if r.get('send_all'):
                 ttk.Button(side,text='Send all now',command=lambda row=r:go(dict(row,button='Send all now'))).pack(fill='x',pady=(4 if r['button'] else 0,0))
