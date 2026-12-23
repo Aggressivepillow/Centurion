@@ -2,6 +2,7 @@
 from datetime import datetime,timezone,timedelta
 from collections import defaultdict
 from pathlib import Path
+from .local_storage import reading
 from .exposure import ExposureLedger,active_self,listing_url
 from .request_reconciliation import listing_cases
 from .removal import stamp
@@ -148,6 +149,7 @@ def followup_rows(root,vault,registry,delivery,profile_id,*,now=None):
     active_self(vault,profile_id)
     return all_followup_rows(root,vault,registry,delivery,profile_id=profile_id,now=now)
 
+@reading()
 def all_followup_rows(root,vault,registry,delivery,*,profile_id=None,now=None):
     root=Path(root).resolve()
     if any(p.resolve()!=root for p in (vault.path.parent,registry.path.parent,delivery.path.parent)):

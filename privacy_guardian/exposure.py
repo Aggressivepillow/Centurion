@@ -10,7 +10,7 @@ import uuid
 from contextlib import contextmanager
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
-from .local_storage import connect_local
+from .local_storage import session
 from urllib.parse import urlsplit,urlunsplit,urlencode
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
@@ -117,11 +117,9 @@ class ExposureLedger:
             db.execute('CREATE INDEX IF NOT EXISTS observations_exposure ON observations(exposure_id)')
     @contextmanager
     def db(self):
-        db=connect_local(self.path);db.row_factory=sqlite3.Row
-        db.execute('PRAGMA foreign_keys=ON')
-        try:
-            with db:yield db
-        finally:db.close()
+        def prepare(db):
+            db.row_factory=sqlite3.Row;db.execute('PRAGMA foreign_keys=ON')
+        with session(self.path,prepare) as db:yield db
     def seal(self,i,data):
         return _seal(self.key,json.dumps(data,ensure_ascii=False).encode(),aad(i))
     def decode(self,i,data):

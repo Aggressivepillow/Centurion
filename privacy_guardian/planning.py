@@ -1,11 +1,12 @@
 """Read-only, profile-scoped recommendations; never submits or marks removal."""
 from datetime import date
 from pathlib import Path
+from .local_storage import reading
 from .controls import paused
 from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES as EMAILS
 from .exposure import ExposureLedger
-from .request_reconciliation import listing_cases,related_cases
+from .request_reconciliation import cases_by_host,listing_cases,related_by_host
 
 # Exact explicitly mapped domains only; no fuzzy brand matching or imported URLs.
 ROUTES={
@@ -44,6 +45,7 @@ ROUTES={
 from .expanded_routes import supervised_routes
 PLANNING_ROUTES={**supervised_routes(),**ROUTES}
 
+@reading()
 def plan(root,vault,registry,delivery,operations,*,today=None):
     root=Path(root);today=today or date.today()
     if any(p.resolve()!=root.resolve() for p in (vault.path.parent,registry.path.parent,delivery.path.parent,operations.path.parent)):raise ValueError('Data directory mismatch')
@@ -54,7 +56,12 @@ def plan(root,vault,registry,delivery,operations,*,today=None):
     sent={(r['profile_id'],r['procedure_id']):r['state'] for r in delivery.list()}
     manual={r['procedure_id']:r['state'] for r in operations.status()['cases']}
     ledger=ExposureLedger(root/'exposures.vault',vault.key)
-    cases=listing_cases(ledger)
+    # Whether earlier requests overlap depends only on the profile and the site, so it is worked out once for each pair.
+    grouped=cases_by_host(listing_cases(ledger));overlaps={}
+    def overlap(data,broker):
+        key=(data['profile_id'],broker and broker.domain)
+        if key not in overlaps:overlaps[key]=any(r['needs_reconciliation'] for r in related_by_host(grouped,data,broker,PLANNING_ROUTES))
+        return overlaps[key]
     rows=[]
     for item in ledger.list(vault):
         data=ledger.get(item['id'])
@@ -66,7 +73,7 @@ def plan(root,vault,registry,delivery,operations,*,today=None):
         elif item['state']=='authorization_unavailable':action='authorization_review'
         elif item['confidence']!='high_confidence' or item['state'] in ('review_required','identity_review_required'):action='identity_or_listing_review'
         elif item['state']=='operator_observed_absent':action='scheduled_listing_recheck'
-        elif any(r['needs_reconciliation'] for r in related_cases(cases,data,broker,PLANNING_ROUTES)):action='reconcile_listing_requests'
+        elif overlap(data,broker):action='reconcile_listing_requests'
         elif not proc:action='research_procedure'
         elif not 0<=(today-date.fromisoformat(proc['reviewed'])).days<=90:action='revalidate_procedure'
         elif method=='email' and (data['profile_id'],pid) in sent:action='review_existing_email'

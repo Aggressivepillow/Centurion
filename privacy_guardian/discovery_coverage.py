@@ -1,6 +1,7 @@
 """Profile-scoped coverage inventory. Directory entries are not live coverage."""
 from datetime import datetime,timezone
 from pathlib import Path
+from .local_storage import reading
 from collections import Counter
 from .exposure import active_self
 from .discovery_watch import DiscoveryWatch
@@ -10,6 +11,7 @@ from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES as EMAILS
 from datetime import date
 
+@reading()
 def report(root,vault,registry,profile_id,*,now=None):
     root=Path(root).resolve()
     if any(p.resolve()!=root for p in (vault.path.parent,registry.path.parent)):raise ValueError('Directory mismatch')

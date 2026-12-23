@@ -1,6 +1,7 @@
 """Local, operator-attested remediation checklist for reported breach cases."""
 from datetime import datetime,timezone
 from pathlib import Path
+from .local_storage import reading
 from urllib.parse import urlsplit
 from .account_cleanup import host_target
 from .exposure import active_self
@@ -60,6 +61,7 @@ def _cases(root,vault,profile_id,now):
         result.append((row,d))
     return result
 
+@reading()
 def snapshot(root,vault,profile_id,*,now=None):
     root,profile=_context(root,vault,profile_id)
     now=now or datetime.now(timezone.utc);current=stamp(now)

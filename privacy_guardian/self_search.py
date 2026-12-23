@@ -15,6 +15,7 @@ from urllib.parse import urlsplit
 from .address_variants import parse
 from .discovery import normalize,values
 from .exposure import ExposureLedger,active_self,listing_url
+from .local_storage import reading
 from .search_api import MAX_MONTHLY,RUN_GAP,SearchBudget,SearchRefused,search
 
 TITLE='Search for me'
@@ -151,6 +152,7 @@ ENDINGS={'complete':'Finished.',
 HELP=('Click Search all sites and copy each results page it opens. Tick the pages that are yours, save them, then click Next steps. '
       '"Nothing found" only means the search showed no page. The site may still list you.')
 
+@reading()
 def saved_urls(app,v,profile):
     """Saved page addresses of this profile: {address: is it a confirmed match}."""
     if not (app.core.root/'exposures.vault').is_file():return {}

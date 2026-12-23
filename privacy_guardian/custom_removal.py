@@ -3,6 +3,7 @@ import ipaddress
 import re
 from datetime import datetime,timezone
 from pathlib import Path
+from .local_storage import reading
 from urllib.parse import urlsplit
 from .exposure import ExposureLedger,active_self
 from .service_cases import ServiceCases,target
@@ -51,8 +52,9 @@ def _records(root,vault,profile_id,now):
         rows.append((d['target'],'service_case',row['id'],row['state'],row['next_review'],row['due']))
     return rows
 
-def _route(host,brokers,today):
-    domains={b.domain for b in brokers if host==b.domain or host.endswith('.'+b.domain)}
+def _route(host,known,today):
+    parts=host.split('.')
+    domains=known&{'.'.join(parts[n:]) for n in range(len(parts))}
     if not domains:return None,'unknown_site_manual_research'
     if len(domains)!=1:return None,'ambiguous_domain_manual_research'
     domain=next(iter(domains))
@@ -64,18 +66,20 @@ def _route(host,brokers,today):
         return domain,'procedure_revalidation_required'
     return domain,'documented_route_review_required'
 
+@reading()
 def snapshot(root,vault,registry,profile_id,*,now=None):
     root,profile=_context(root,vault,registry,profile_id)
     now=now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:raise ValueError('Timezone required')
-    brokers=registry.list()
+    known={b.domain for b in registry.list()};routes={}
     records=_records(root,vault,profile_id,now)
     counts={}
     for url,*_ in records:counts[url]=counts.get(url,0)+1
     rows=[]
     for url,kind,i,state,due_at,due in records:
         host=urlsplit(url).hostname
-        domain,route=_route(host or '',brokers,now.date())
+        if host not in routes:routes[host]=_route(host or '',known,now.date())
+        domain,route=routes[host]
         rows.append({'kind':kind,'id':i,'host':host,'broker_domain':domain,'route':route,
                      'state':state,'next_review':due_at,'due':due,'overlap':counts[url]>1})
     if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed')
@@ -89,7 +93,7 @@ def intake(root,vault,registry,profile_id,url,*,confirmed=False,now=None):
     now=now or datetime.now(timezone.utc)
     if now.tzinfo is None or now.utcoffset() is None:raise ValueError('Timezone required')
     url=canonical(url)
-    domain,route=_route(urlsplit(url).hostname,registry.list(),now.date())
+    domain,route=_route(urlsplit(url).hostname,{b.domain for b in registry.list()},now.date())
     existing=[(kind,i) for u,kind,i,*_ in _records(root,vault,profile_id,now) if u==url]
     if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed')
     if existing:

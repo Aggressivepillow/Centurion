@@ -21,6 +21,7 @@ import tempfile
 import time
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
+from .local_storage import reading
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
@@ -92,6 +93,7 @@ def _request(i,broker,profile_id,emails,forms):
     case=forms.get(pid)
     return (kind,pid,None,case['state'],case['updated']) if case else None
 
+@reading()
 def listings(root,vault,registry,delivery,operations,*,now=None):
     """Every listing that qualifies for re-checks, with its last hint and whether it is due."""
     from .exposure import ExposureLedger

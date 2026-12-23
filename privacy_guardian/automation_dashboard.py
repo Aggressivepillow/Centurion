@@ -7,6 +7,7 @@ are labelled as claims. Works whether or not a given phase is installed or turne
 import json
 from datetime import datetime,timezone,timedelta
 from pathlib import Path
+from .local_storage import reading
 
 # (job, settings file that means "turned on", status file, short description)
 JOBS=(('Automatic email requests','auto-send-approvals.json','auto-send-status.json','sends approved removal emails'),
@@ -136,6 +137,7 @@ def due(root,vault,core,*,now=None,days=14):
     t=stamp(now)
     return [{'when':w,'overdue':w<=t,'who':b,'what':a,'where':c} for w,b,a,c in rows]
 
+@reading()
 def summary(root,vault,core,*,now=None,backend=None):
     jobs=ran(root,now=now,vault=vault)
     return {'ran':jobs,'waiting':waiting(root,vault,core,now=now,backend=backend,jobs=jobs),'due':due(root,vault,core,now=now),

@@ -5,6 +5,8 @@ Not a sandbox or an atomic defense against a hostile same-account process.
 import os
 import sqlite3
 import stat
+import threading
+from contextlib import contextmanager
 from pathlib import Path
 
 def reparse(info):
@@ -52,3 +54,38 @@ def connect_local(path,*,readonly=False):
     except Exception:
         db.close()
         raise
+
+_shared=threading.local()
+
+@contextmanager
+def reading():
+    """Reuse one connection per file for the calls inside this block, on this thread only.
+
+    For local summaries that look at every saved row: opening and re-checking a file for each row made them take
+    seconds. No transaction is kept open, so every statement still sees changes made elsewhere. Use it around a
+    calculation, never around a dialog or a network call. Also works as a decorator.
+    """
+    if getattr(_shared,'open',None) is not None:
+        yield;return
+    held=_shared.open={}
+    try:yield
+    finally:
+        _shared.open=None
+        for db in held.values():db.close()
+
+@contextmanager
+def session(path,prepare=None):
+    """One committed or rolled back unit of work on a checked local database."""
+    held=getattr(_shared,'open',None);key=str(Path(path).absolute())
+    db=held.get(key) if held is not None else None
+    if db is None:
+        db=connect_local(path)
+        try:
+            if prepare is not None:prepare(db)
+        except Exception:
+            db.close();raise
+        if held is not None:held[key]=db
+    try:
+        with db:yield db
+    finally:
+        if held is None:db.close()

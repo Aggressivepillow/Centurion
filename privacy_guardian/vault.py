@@ -5,7 +5,7 @@ import sqlite3
 import uuid
 from contextlib import contextmanager
 from pathlib import Path
-from .local_storage import connect_local
+from .local_storage import session
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
 FIELDS = {'legal_name','aliases','addresses','emails','phones','birth_date','employers','education','usernames','websites','records_email'}
@@ -63,12 +63,7 @@ class Vault:
 
     @contextmanager
     def _db(self):
-        db=connect_local(self.path)
-        try:
-            with db:
-                yield db
-        finally:
-            db.close()
+        with session(self.path) as db:yield db
 
     def _check(self,db):
         row=db.execute("SELECT value FROM metadata WHERE name='key_check'").fetchone()

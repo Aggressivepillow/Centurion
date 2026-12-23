@@ -7,6 +7,7 @@ import tkinter as tk
 from datetime import date
 from tkinter import messagebox,ttk
 from .exposure import active_self
+from .local_storage import reading
 from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES as EMAILS
 from .planning import PLANNING_ROUTES
@@ -22,6 +23,7 @@ EMAIL_STATES={'smtp_accepted':SENT,'delivery_uncertain':'Unclear, do not resend'
 NO_SEARCH=('Companies without a public search page are separate. They may hold nothing about you, and an email gives them your name and '
            'email address either way.')
 
+@reading()
 def saved(app,v,profile):
     """This profile's saved pages: [(broker, listing record)]. Pages last seen as gone are left out."""
     if not (app.core.root/'exposures.vault').is_file():return []
@@ -31,6 +33,7 @@ def saved(app,v,profile):
 
 def _fresh(value,today):return 0<=(today-date.fromisoformat(value)).days<=90
 
+@reading()
 def steps(app,v,profile,*,today=None):
     """Split saved pages into (emails, by hand). One row per company request, however many pages it covers."""
     from . import auto_send

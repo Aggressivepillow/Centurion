@@ -1,6 +1,7 @@
 """Local profile progress with explicit evidence sources. No unassigned form history."""
 from datetime import datetime,timezone,timedelta,date
 from urllib.parse import urlsplit
+from .local_storage import reading
 from . import consent_overview,representative_cases
 from .provider_history import consent_state,history
 from .outbound import PROCEDURES
@@ -44,6 +45,7 @@ def privacy_trend(events, today, omitted=0):
     return f"Privacy score by absent checks   Last 30 days {label(samples[0])}   Prior 30 days {label(samples[1])}"
 
 
+@reading()
 def progress(core,vault,profile_id,*,now=None):
     now=now or datetime.now(timezone.utc)
     if now.tzinfo is None or core.root.resolve()!=vault.path.parent.resolve():raise ValueError('Invalid scope')

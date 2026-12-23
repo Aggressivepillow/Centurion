@@ -1,6 +1,7 @@
 """Bounded free self-review session; no automated search or removal."""
 from datetime import datetime,timezone
 from pathlib import Path
+from .local_storage import reading
 from . import discovery_workbench as work
 from . import direct_discovery as direct
 from .exposure import active_self
@@ -8,6 +9,7 @@ from .discovery_watch import DiscoveryWatch
 from .removal import stamp
 
 class Session:
+    @reading()
     def __init__(self,root,vault,registry,profile_id,*,confirmed=False,now=None):
         if confirmed is not True:raise ValueError('Explicit session approval required')
         self.root=Path(root).resolve();self.vault=vault;self.registry=registry;self.profile_id=profile_id

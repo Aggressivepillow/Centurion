@@ -8,7 +8,7 @@ import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 from .desktop_core import DesktopCore,filter_brokers
 from .desktop_layout import Choice,More,Table,button_row,readable,when,words
-from .operations_web import LABELS
+from .operations import LABELS
 from .outbound import PROCEDURES
 from .monitor import write_status,read_status
 from .review_queue import queue as review_queue
