@@ -110,7 +110,7 @@ def review(app,v,profile,parent,done,result,*,from_file=False,note=''):
         if host:message.set(open_page(app,host,d) or message.get())
     ttk.Button(bar,text='Open deletion page',command=delete).pack(side='left',padx=4)
     ttk.Button(bar,text='Tick or untick',command=toggle).pack(side='left',padx=4)
-    save=ttk.Button(bar,text='Add ticked',state='disabled',command=add);save.pack(side='left',padx=4)
+    save=ttk.Button(bar,text='Add ticked',state='disabled',command=add,style='Primary.TButton');save.pack(side='left',padx=4)
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4);bar.lift()
     def back(event):
         if event.widget is d and parent.winfo_exists():parent.grab_set()

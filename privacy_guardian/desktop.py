@@ -7,7 +7,7 @@ from tempfile import TemporaryDirectory
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 from .desktop_core import DesktopCore,filter_brokers
-from .desktop_layout import Choice,More,Table,button_row,readable,when,words
+from .desktop_layout import Choice,More,Table,hide_when_full,button_row,readable,when,words
 from .operations_web import LABELS
 from .outbound import PROCEDURES
 from .monitor import write_status,read_status
@@ -23,18 +23,18 @@ class App:
         window.bind('<Destroy>',self._cancel_callbacks,add='+')
         self.monitor_thread=None;self.monitor_stop=None;self.monitor_events=None
         window.title(f'Centurion {__version__} — local development pilot')
-        from .desktop_theme import apply
+        from .desktop_theme import apply,window_icon
         from .desktop_layout import enlarge,factor,install,main_window,scrollbars_first,wrap_labels
-        main_window(window);apply(window);install(window)
+        main_window(window);apply(window);window_icon(window);install(window)
         outer=ttk.Frame(window,padding=12);outer.pack(fill='both',expand=True)
         header=ttk.Frame(outer);header.pack(fill='x')
         ttk.Label(header,text='Centurion',font=('Segoe UI',22,'bold')).pack(side='left')
         from .monitoring import configure
         ttk.Button(header,text='Notifications',command=lambda:configure(self)).pack(side='right')
         self.mode=tk.StringVar();self.refresh_mode()
-        ttk.Label(outer,textvariable=self.mode).pack(anchor='w',pady=(0,12))
+        ttk.Label(outer,textvariable=self.mode,style='Muted.TLabel').pack(anchor='w',pady=(2,2))
         self.notice=tk.StringVar(value='Loading...')
-        ttk.Label(outer,textvariable=self.notice).pack(anchor='w',pady=(0,8))
+        ttk.Label(outer,textvariable=self.notice,style='Muted.TLabel').pack(anchor='w',pady=(0,10))
         nav=ttk.Frame(outer);nav.pack(fill='x',pady=(0,8))
         self.nav_buttons={};self.pages={};self.active_page=None
         self.nav_history=[]
@@ -175,7 +175,7 @@ class App:
         Choice(bar,self.service_choice,[s.id for s in CATALOG],{s.id:s.name for s in CATALOG},width=44).pack(side='left',padx=4)
         for text,fn in (('Add case',self.add_service_case),('Open official guide',self.open_service_guide),('List cases',lambda:self.with_vault(self.render_service_cases)),
                         ('Review selected',self.review_service_case)):ttk.Button(bar,text=text,command=fn).pack(side='left',padx=4)
-        self.st=self.tree(self.privacy_services,[('Service',340),('State',260),('Next review UTC',160),('Due',80)])
+        self.st=self.tree(self.privacy_services,[('Service',340),('State',260),('Check again',160),('Due',80)],'Click List cases to unlock and see your saved cases.')
     def prevention_checklist(self):
         profile=self.selected(self.pt)
         if not profile:return messagebox.showinfo('Prevention checklist','Select your active self profile first.')
@@ -183,9 +183,9 @@ class App:
             from . import prevention_checklist as prevention
             from .services import service
             dialog=tk.Toplevel(self.w);dialog.title('Privacy prevention checklist');dialog.geometry('1100x660')
-            ttk.Label(dialog,text='Choose applicable items for yourself. Not tracked does not mean unprotected; recorded review does not establish safety. These are local reminders, not automatic settings changes. Phone privacy, account cleanup and eligibility-limited services have separate workbenches.',wraplength=1040).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Pick the steps that apply to you, do them yourself, then record them here. These are reminders only: Centurion changes no settings, and a recorded step is not proof that you are protected.',wraplength=1040).pack(anchor='w',padx=10,pady=8)
             summary=tk.StringVar();ttk.Label(dialog,textvariable=summary).pack(anchor='w',padx=10)
-            tree=self.tree(dialog,[('Category',170),('Review item',320),('Status',170),('Next review UTC',160),('Guide',110)])
+            tree=self.tree(dialog,[('Category',170),('Review item',320),('Status',170),('Check again',160),('Guide',110)])
             indexed={};detail=tk.StringVar(value='Select a review item.')
             ttk.Label(dialog,textvariable=detail,wraplength=1040).pack(anchor='w',padx=10,pady=8)
             def refresh():
@@ -232,10 +232,10 @@ class App:
         def show(v):
             from . import breach_remediation as remediation
             dialog=tk.Toplevel(self.w);dialog.title('Breach remediation — selected profile');dialog.geometry('1100x660')
-            ttk.Label(dialog,text='Track reported exposure and remediation on your own accounts. Enter only a provider hostname; never paste a password, message, breach dataset, account ID or recovery link. Verify notices through independently trusted channels, not links in an unsolicited message. No provider contact or breach verification is performed here.',wraplength=1040).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Work through the steps for each account that was in a breach. Enter only the site name, such as example.com, never a password or recovery link. Check a breach notice on the company’s own site, not through links in the message. Centurion contacts nobody here.',wraplength=1040).pack(anchor='w',padx=10,pady=8)
             summary=tk.StringVar()
             ttk.Label(dialog,textvariable=summary).pack(anchor='w',padx=10)
-            tree=self.tree(dialog,[('Provider host',240),('Case state',200),('Pending steps',120),('Review UTC',230),('Due',70)])
+            tree=self.tree(dialog,[('Website',240),('Case state',200),('Steps left',120),('Check again',230),('Due',70)],'No breaches are tracked. Click Add provider if a company told you about one.')
             indexed={}
             checklist=tk.StringVar(value='Select a case to review steps.')
             ttk.Label(dialog,textvariable=checklist,wraplength=1040).pack(anchor='w',padx=10,pady=8)
@@ -285,12 +285,12 @@ class App:
             profile=own_profile(self,v,'Account cleanup')
             if profile is None:return
             dialog=tk.Toplevel(self.w);dialog.title('Account cleanup — selected profile');dialog.geometry('1040x680')
-            ttk.Label(dialog,text='Track accounts you no longer need. Review your saved logins, account settings or your own registration emails manually. Enter only a provider hostname, not usernames, passwords, account IDs, recovery links or message contents. Find my accounts searches for your usernames after you approve it. Nothing is closed for you.',wraplength=980).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Keep a list of accounts you no longer need, then close them yourself. Enter only the site name, such as example.com, never a username or password. Find my accounts searches for your usernames after you approve it.',wraplength=980).pack(anchor='w',padx=10,pady=8)
             checklist='\n'.join('• '+x for x in cleanup.CHECKLIST)
             ttk.Label(dialog,text=checklist,wraplength=980).pack(anchor='w',padx=10,pady=5)
             status=tk.StringVar()
             ttk.Label(dialog,textvariable=status).pack(anchor='w',padx=10,pady=5)
-            tree=self.tree(dialog,[('Provider host',330),('State',245),('Review UTC',160),('Due',60),('Same-host cases',130)])
+            tree=self.tree(dialog,[('Website',330),('State',245),('Check again',160),('Due',60),('Same website',130)],'No accounts are tracked. Click Find my accounts or Add provider.')
             indexed={}
             def refresh():
                 indexed.clear();tree.delete(*tree.get_children());status.set('Unavailable')
@@ -371,8 +371,8 @@ class App:
             for buttons in ((('Federal register / verify / report','federal'),('PA register','pennsylvania'),('PA verify','pa_verify'),('PA complaint','pa_complaint')),(('FCC unwanted calls / texts','fcc'),('FTC fraud report','fraud'),('FTC blocking guide','filter')),(('Spam texts / 7726','texts'),('iPhone call screening','iphone'),('Verizon Call Filter','verizon'))):
                 bar=ttk.Frame(dialog);bar.pack(fill='x',pady=3)
                 for label,kind in buttons:ttk.Button(bar,text=label,command=lambda k=kind:visit(k)).pack(side='left',padx=4)
-            ttk.Label(dialog,text='Optional encrypted checklist for the selected self profile. Only the last four digits are displayed. Recheck dates are local reminders, not official expiration dates. No registration, report, call or text is sent by this app.',wraplength=990).pack(anchor='w',padx=10,pady=8)
-            tree=self.tree(dialog,[('Phone ending',130),('Registry',160),('Reported status',240),('Next check UTC',250),('Due',70)])
+            ttk.Label(dialog,text='Record what you did for each number. Only the last four digits are shown. The dates are reminders. Centurion registers, reports and calls nothing for you.',wraplength=990).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('Phone ending',130),('Registry',160),('Reported status',240),('Next check',250),('Due',70)])
             displayed={}
             def refresh():
                 tree.delete(*tree.get_children());displayed.clear()
@@ -423,6 +423,7 @@ class App:
         self.st.delete(*self.st.get_children())
         for r in ServiceCases(self.core.root,v).list():
             self.st.insert('','end',iid=r['id'],values=(self.service_name(r['service_id']),r['state'],r['next_review'] or '—','Yes' if r['due'] else 'No'))
+        self.st.say('No saved cases yet. Choose a service above and click Add case.')
     def add_service_case(self):
         from .services import service
         profile=self.selected(self.pt)
@@ -473,12 +474,12 @@ class App:
     def build_reports(self):
         ttk.Label(self.reports,text='Counts from your own records. A broker saying "done" is not proof of deletion. Load the report to see the numbers.',wraplength=930).pack(anchor='w',pady=8)
         from .action_inbox import panel
-        row=button_row(self.reports,(('Load report',self.refresh_report),('Profile dashboard',self.selected_profile_report),('Export monthly progress',self.monthly_report)))
+        row=button_row(self.reports,(('Load report',self.refresh_report),('Profile dashboard',self.selected_profile_report),('Export monthly progress',self.monthly_report)),main=True)
         More(row,(('Other reports',(('Action inbox',lambda:self.with_vault(lambda v:panel(self,v))),('Exposure timeline',self.exposure_timeline),
                                     ('Export aggregate JSON',self.export_report))),))
-        self.report_summary=tk.StringVar(value='Locked — report not loaded.')
+        self.report_summary=tk.StringVar(value='Not loaded yet.')
         ttk.Label(self.reports,textvariable=self.report_summary,wraplength=930).pack(anchor='w',pady=8)
-        self.report_tree=self.tree(self.reports,[('Category',220),('Metric',510),('Count',100)])
+        self.report_tree=self.tree(self.reports,[('Category',220),('Metric',510),('Count',100)],'Click Load report to see your numbers.')
     def automatic_email_setup(self):
         from .auto_email_setup import open_setup
         open_setup(self)
@@ -490,9 +491,9 @@ class App:
             note=tk.StringVar(value='Loading...')
             ttk.Label(d,textvariable=note,wraplength=950).pack(anchor='w',padx=10,pady=6)
             frames=[]
-            for title,cols in (('What ran',[('Job',190),('On',50),('Last run (UTC)',150),('Result',540)]),
+            for title,cols in (('What ran',[('Job',190),('On',50),('Last run',150),('Result',540)]),
                                ('Waiting on you',[('What',330),('Why',380),('Where',220)]),
-                               ('Due in the next 14 days',[('When (UTC)',200),('Who',200),('What',330),('Where',200)])):
+                               ('Due in the next 14 days',[('When',200),('Who',200),('What',330),('Where',200)])):
                 f=ttk.LabelFrame(d,text=title,padding=6);f.pack(fill='both',expand=True,padx=10,pady=4)
                 frames.append(self.tree(f,cols))
             ran,wait,due=frames
@@ -503,10 +504,10 @@ class App:
                     note.set('Dashboard unavailable: local records changed or are locked.');return
                 note.set(data['note'])
                 for r in data['ran']:
-                    ran.insert('','end',values=(r['job'],'Yes' if r['on'] else 'No',(r['last_run'] or '—')[:16].replace('T',' '),r['result']+(' (late)' if r['late'] else '')))
+                    ran.insert('','end',values=(r['job'],'Yes' if r['on'] else 'No',when(r['last_run'] or '—'),r['result']+(' (late)' if r['late'] else '')))
                 for r in data['waiting']:wait.insert('','end',values=(r['what'],r['why'],r['where']))
                 if not data['waiting']:wait.insert('','end',values=('Nothing right now','',''))
-                for r in data['due']:due.insert('','end',values=(r['when'][:16].replace('T',' ')+(' overdue' if r['overdue'] else ''),r['who'],r['what'],r['where']))
+                for r in data['due']:due.insert('','end',values=(str(when(r['when']))+(' overdue' if r['overdue'] else ''),r['who'],r['what'],r['where']))
                 if not data['due']:due.insert('','end',values=('Nothing due','','',''))
             bar=ttk.Frame(d);bar.pack(fill='x',padx=10,pady=6)
             ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
@@ -515,7 +516,7 @@ class App:
                 action()
             for title,action in [('Automatic email setup',self.automatic_email_setup),('Inbox queue',self.automatic_inbox_handling),('Returning listings',self.monthly_rechecks),('Due follow-ups',self.show_review_queue)]:
                 ttk.Button(bar,text=title,command=lambda fn=action:go(fn)).pack(side='left',padx=4)
-            ttk.Button(bar,text='Close',command=d.destroy).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
             refresh();d.grab_set();self.w.wait_window(d)
         self.with_vault(show)
     def exposure_timeline(self):
@@ -524,14 +525,14 @@ class App:
         def show(v):
             from .exposure_timeline import snapshot
             dialog=tk.Toplevel(self.w);dialog.title('Personal exposure timeline');dialog.geometry('1080x620')
-            ttk.Label(dialog,text='Retained local evidence only. No results is not absence, and a provider completion claim is not verified deletion. Email history is local metadata, not independently authenticated evidence. No URLs, contact details or record IDs are displayed.',wraplength=1020).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='What Centurion has recorded on this PC, newest first. A search with no results, or a company saying it is done, is not proof of removal.',wraplength=1020).pack(anchor='w',padx=10,pady=8)
             bar=ttk.Frame(dialog);bar.pack(fill='x',pady=5)
             days=tk.StringVar(value='90')
             ttk.Combobox(bar,textvariable=days,values=('30','90','365'),state='readonly',width=8).pack(side='left',padx=5)
             ttk.Label(bar,text='Days of retained history').pack(side='left')
             summary=tk.StringVar()
             ttk.Label(dialog,textvariable=summary,wraplength=1020).pack(anchor='w',padx=10,pady=6)
-            tree=self.tree(dialog,[('UTC',255),('Event type',160),('Provider',225),('Outcome',240),('Source',180)])
+            tree=self.tree(dialog,[('When',255),('Event type',160),('Provider',225),('Outcome',240),('Source',180)])
             def refresh():
                 tree.delete(*tree.get_children());summary.set('Unavailable')
                 try:
@@ -552,7 +553,7 @@ class App:
             dialog=tk.Toplevel(self.w);dialog.title('Privacy dashboard — selected profile');dialog.geometry('1100x690')
             header=tk.StringVar(value='Loading local dashboard...')
             ttk.Label(dialog,textvariable=header,font=('Segoe UI',13,'bold'),wraplength=1040).pack(anchor='w',padx=10,pady=8)
-            ttk.Label(dialog,text='Tracked records only. Counts may overlap. No independent backend deletion proof, overall privacy score or guarantee of coverage. Legacy unattributed requests are excluded.',wraplength=1040).pack(anchor='w',padx=10,pady=4)
+            ttk.Label(dialog,text='Counts come from your own records and can overlap. They are not proof of deletion.',wraplength=1040).pack(anchor='w',padx=10,pady=4)
             cards=ttk.Frame(dialog);cards.pack(fill='x',padx=10,pady=6)
             metrics=[]
             for n in range(4):
@@ -570,7 +571,7 @@ class App:
             def jump(index):notebook.select(index)
             for label,index in [('Review actions',1),('90-day trend',3),('Upcoming checks',4)]:
                 ttk.Button(links,text=label,command=lambda i=index:jump(i)).pack(side='left',padx=3)
-            ttk.Label(overview,text='Each count has its own local denominator. Rows overlap across trackers; do not sum them or interpret them as a removal percentage.',wraplength=1010).pack(anchor='w',padx=6,pady=5)
+            ttk.Label(overview,text='Each row is counted on its own, and rows can overlap, so do not add them up.',wraplength=1010).pack(anchor='w',padx=6,pady=5)
             progress=self.tree(overview,[('Area',155),('Tracked metric',260),('Count',70),('Local total',90),('Interpretation',460)])
             tree=self.tree(actions,[('Priority',100),('Issue',330),('Count',70),('Suggested next action',530)])
             detail=self.tree(counts,[('Category',280),('Metric',580),('Count',100)])
@@ -589,7 +590,7 @@ class App:
             outcomes_tab=ttk.Frame(notebook);notebook.add(outcomes_tab,text='Outcomes')
             ttk.Label(outcomes_tab,text='Linked claims for this self profile. Ranked by repeated observed absence, adjusted for small samples. Rate = repeated / claimed listings. Pending includes overdue checks. No proof of backend deletion.',wraplength=940).pack(anchor='w',padx=8,pady=6)
             ranked=self.tree(outcomes_tab,[('Broker',245),('Claimed listings',120),('Repeated',100),('Single',90),('Present',95),('Pending',95),('Rate',75)])
-            events=self.tree(timeline,[('UTC',160),('Broker',250),('Source',175),('Activity',360)])
+            events=self.tree(timeline,[('When',160),('Broker',250),('Source',175),('Activity',360)])
             def clear():
                 chart_data[0]=None;draw(chart,None);scope.set('');score.set('')
                 broker_rows.delete(*broker_rows.get_children());events.delete(*events.get_children())
@@ -618,7 +619,7 @@ class App:
                         events.insert('','end',values=(at[:16].replace('T',' '),domain,kind.replace('_',' '),state.replace('_',' ')))
                     if not report['events']:events.insert('','end',values=('','','','No activity recorded in this period'))
                     if not report['brokers']:broker_rows.insert('','end',values=('','','','No current cases available'))
-                    header.set(data['headline']+' • '+when(data['as_of'])+' UTC')
+                    header.set(data['headline']+' • '+when(data['as_of']))
                     for (panel,value),item in zip(metrics,data['metrics']):
                         panel.configure(text=item['label']);value.set(str(item['value']))
                     for row in data['overview']:
@@ -653,7 +654,7 @@ class App:
         def show(v):
             r=self.core.operational_report(v)
             self.report_tree.delete(*self.report_tree.get_children())
-            self.report_summary.set('As of '+when(r['generated_at'])+' UTC • '+str(r['exposures']['observed_present_or_recurring'])+' observed present/recurring • '+str(r['exposures']['operator_observed_absent_not_backend_deletion'])+' operator-observed absent • '+str(sum(r['due_reviews'].values()))+' due reviews')
+            self.report_summary.set('As of '+when(r['generated_at'])+' • '+str(r['exposures']['observed_present_or_recurring'])+' observed present/recurring • '+str(r['exposures']['operator_observed_absent_not_backend_deletion'])+' operator-observed absent • '+str(sum(r['due_reviews'].values()))+' due reviews')
             def add(section,data,prefix=''):
                 for key,value in data.items():
                     label=prefix+key.replace('_',' ')
@@ -668,14 +669,23 @@ class App:
         path=filedialog.asksaveasfilename(parent=self.w,defaultextension='.json',filetypes=[('JSON report','*.json')])
         if path:
             self.with_vault(lambda v:(self.core.export_operational_report(v,path,confirmed=True),messagebox.showinfo('Report','Aggregate report saved.')))
-    def tree(self,parent,columns):
+    def broker_name(self,broker_id):
+        item=self.core.registry.find(broker_id)
+        return item.name if item else broker_id
+    def company_name(self,procedure_id):
+        """The company behind an email request, as people know it."""
+        from .reply_sort import domain_of
+        try:domain=domain_of(procedure_id)
+        except KeyError:return procedure_id
+        return next((b.name for b in self.core.registry.list() if b.domain==domain),PROCEDURES[procedure_id]['target'])
+    def tree(self,parent,columns,empty='Nothing here yet.'):
         frame=ttk.Frame(parent);frame.pack(fill='both',expand=True)
         # A modest requested height lets controls below the table keep their space on smaller screens; the table still expands.
-        tree=Table(frame,columns=[x[0] for x in columns],show='headings',selectmode='browse',height=6)
+        tree=Table(frame,empty,columns=[x[0] for x in columns],show='headings',selectmode='browse',height=6)
         for name,width in columns:
             tree.heading(name,text=name);tree.column(name,width=width,minwidth=80)
         bar=ttk.Scrollbar(frame,orient='vertical',command=tree.yview)
-        tree.configure(yscrollcommand=bar.set);tree.pack(side='left',fill='both',expand=True);bar.pack(side='right',fill='y')
+        tree.pack(side='left',fill='both',expand=True);hide_when_full(tree,bar)
         return tree
     def build_brokers(self):
         row=ttk.Frame(self.brokers);row.pack(fill='x',pady=(0,8))
@@ -689,7 +699,7 @@ class App:
         More(row,(('Research a removal route',(('Validate procedure',self.validate_broker_procedure),('Research queue',self.show_procedure_research_queue))),))
         search.bind('<Return>',lambda _:self.refresh_brokers())
         self.broker_count=tk.StringVar();ttk.Label(self.brokers,textvariable=self.broker_count).pack(anchor='w')
-        self.bt=self.tree(self.brokers,[('Broker',230),('Domain',210),('Category',300),('Priority',90),('Readiness',130)])
+        self.bt=self.tree(self.brokers,[('Broker',230),('Domain',210),('Category',300),('Priority',90),('Readiness',130)],'No broker matches this search.')
         self.refresh_brokers()
     def show_procedure_research_queue(self):
         try:
@@ -710,11 +720,11 @@ class App:
         for b in rows:self.bt.insert('','end',iid=b.id,values=(b.name,b.domain,b.category,b.priority,b.readiness()))
         self.broker_count.set(f'{len(rows)} of {len(self.records)} research candidates • No live integrations')
     def build_requests(self):
-        ttk.Label(self.requests,text='Select a reviewed procedure. Submit on the official site; record only actual outcomes.').pack(anchor='w')
-        self.rt=self.tree(self.requests,[('Organization',200),('Scope',230),('State',170),('Due (UTC)',210),('Review',130)])
+        ttk.Label(self.requests,text='Select a company, open its official form and send it yourself. Then record what happened.').pack(anchor='w',pady=(0,8))
+        self.rt=self.tree(self.requests,[('Organization',200),('Scope',230),('State',170),('Due on',210),('Review',130)])
         self.rt.bind('<<TreeviewSelect>>',lambda _:self.update_actions())
         bar=ttk.Frame(self.requests);bar.pack(fill='x',pady=8)
-        ttk.Button(bar,text='Open official form',command=self.launch).pack(side='left',padx=4)
+        ttk.Button(bar,text='Open official form',command=self.launch,style='Primary.TButton').pack(side='left',padx=4)
         ttk.Button(bar,text='One-click opt-out',command=self.one_click_selected_form).pack(side='left',padx=4)
         self.action=tk.StringVar()
         self.action_box=ttk.Combobox(bar,textvariable=self.action,state='readonly',width=36);self.action_box.pack(side='left',padx=4)
@@ -787,8 +797,8 @@ class App:
             for field in row['fields']:
                 ttk.Label(dialog,text=field['label']).pack(anchor='w',padx=10)
                 entry=ttk.Entry(dialog,width=80);entry.insert(0,field['value']);entry.configure(state='readonly');entry.pack(fill='x',padx=10,pady=4)
-            ttk.Label(dialog,text='Local display only. No submission recorded. Manual copying may leave data in clipboard history; clear it when finished.',wraplength=740).pack(anchor='w',padx=10,pady=8)
-            ttk.Button(dialog,text='Close',command=dialog.destroy).pack(pady=8)
+            ttk.Label(dialog,text='Nothing is sent or recorded here. If you copy from this window, clear your clipboard history afterwards.',wraplength=740).pack(anchor='w',padx=10,pady=8)
+            ttk.Button(dialog,text='Close',command=dialog.destroy).pack(anchor='e',padx=12,pady=8)
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(run)
     def prefill_selected_form(self):
@@ -866,15 +876,15 @@ class App:
             try:self.core.record(i,action,confirmed=True);self.refresh_requests();self.refresh_due()
             except Exception:messagebox.showerror('Not recorded','This action does not follow from the current state, is already recorded, or is too early. Refresh and check the state and due date.')
     def build_delivery(self):
-        ttk.Label(self.delivery,text='Outbound ledger: SMTP acceptance is not delivery or deletion. Record only reviewed actual events.').pack(anchor='w',pady=(0,8))
-        self.dt=self.tree(self.delivery,[('Procedure',190),('State',170),('Updated UTC',220),('Review due UTC',220)])
+        ttk.Label(self.delivery,text='Every email request you have sent. Accepted by the mail server does not mean delivered or removed.').pack(anchor='w',pady=(0,8))
+        self.dt=self.tree(self.delivery,[('Company',220),('State',190),('Last change',190),('Check back',190)],'No email requests yet. Approved emails show here once they are sent.')
         bar=ttk.Frame(self.delivery);bar.pack(fill='x',pady=8)
         self.delivery_event=tk.StringVar(value='acknowledged')
         Choice(bar,self.delivery_event,('smtp_accepted','acknowledged','completion_claimed','manual_review','recurrence'),width=26).pack(side='left',padx=4)
         ttk.Button(bar,text='Record reviewed event',command=self.record_delivery).pack(side='left',padx=4)
         ttk.Button(bar,text='Refresh',command=self.refresh_delivery).pack(side='left',padx=4)
         ttk.Button(bar,text='View event history',command=self.delivery_history).pack(side='left',padx=4)
-        send=button_row(self.delivery,(('Send new request with saved Gmail',lambda:self.saved_gmail_action('initial')),('Saved Gmail follow-up',lambda:self.saved_gmail_action('followup'))))
+        send=button_row(self.delivery,(('Send new request with saved Gmail',lambda:self.saved_gmail_action('initial')),('Saved Gmail follow-up',lambda:self.saved_gmail_action('followup'))),main=True)
         More(send,(('Returned listings',(('Saved Gmail renewal',lambda:self.saved_gmail_action('renewal')),('Renewal readiness',self.show_renewal_readiness))),
                    ('Without a saved Gmail sign-in',(('Send reviewed email',self.send_email),('Review due follow-up',self.send_followup_email),
                                                      ('Review recurrence request',self.send_renewal_email),('Review inbox',self.review_replies)))))
@@ -903,7 +913,7 @@ class App:
     def refresh_delivery(self):
         self.dt.delete(*self.dt.get_children())
         for r in self.core.outbound_rows():
-            self.dt.insert('','end',iid=r['id'],values=(r['procedure_id'],r['state'],r['updated'],r['next_review'] or '—'))
+            self.dt.insert('','end',iid=r['id'],values=(self.company_name(r['procedure_id']),r['state'],r['updated'],r['next_review'] or '—'))
     def record_delivery(self):
         i=self.chosen(self.dt,'a request')
         if i and messagebox.askyesno('Review attestation','Confirm this event actually occurred: '+words(self.delivery_event.get())+'. This is not independent removal verification.'):
@@ -915,7 +925,7 @@ class App:
         i=self.chosen(self.dt,'a request')
         if i:
             events=self.core.delivery.history(i)
-            messagebox.showinfo('Event history','\n'.join(when(x['occurred'])+' UTC — '+words(x['state']) for x in events[-20:]) or 'No history for older records.')
+            messagebox.showinfo('Event history','\n'.join(when(x['occurred'])+' — '+words(x['state']) for x in events[-20:]) or 'No history for older records.')
     def mailbox_inputs(self):
         if not messagebox.askyesno('Dedicated mailbox','Confirm that this is a dedicated mailbox you are authorized to access. OAuth permissions may be broader than this operation.'):return None
         provider=simpledialog.askstring('Provider','Type gmail or outlook',parent=self.w)
@@ -930,7 +940,7 @@ class App:
         from .expanded_routes import check_note
         ids=sorted(set(PROCEDURES)-set(NO_EMAIL),key=lambda k:PROCEDURES[k]['sender_domain'])
         d=tk.Toplevel(self.w);d.title('Choose one email destination');d.transient(self.w)
-        ttk.Label(d,text='Review the recipient, scope and source. Only continue if this request applies to you.').pack(padx=12,pady=8)
+        ttk.Label(d,text='Check who gets the email and what it asks for. Continue only if it applies to you.').pack(anchor='w',padx=12,pady=8)
         choice=ttk.Combobox(d,state='readonly',width=75,values=[PROCEDURES[k]['recipient'] for k in ids])
         choice.pack(fill='x',padx=12)
         info=tk.StringVar();result=[]
@@ -984,7 +994,7 @@ class App:
         result=readiness(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations,i)
         if result['status']=='ready_for_review':
             if show_success:
-                messagebox.showinfo('Renewal readiness','Eligible for supervised review now. Evidence freshness ends '+str(when(result['evidence_expires']))+' UTC (procedure or authorization may expire sooner). No send authorized; exact message and mailbox review still required.')
+                messagebox.showinfo('Renewal readiness','Eligible for supervised review now. Evidence freshness ends '+str(when(result['evidence_expires']))+' (procedure or authorization may expire sooner). No send authorized; exact message and mailbox review still required.')
             return True
         messagebox.showinfo('Renewal readiness','Not ready. Check the directly linked completed request, unused renewal allowance, active authorization, current procedure, unresolved follow-ups, 30-day minimum age and fresh high-confidence recurrence after a post-claim absence. Nothing sent.')
         return False
@@ -1015,8 +1025,8 @@ class App:
         except Exception:messagebox.showerror('Mailbox','Review failed. Check token, scope and provider settings. No case changes made.')
     def build_exposures(self):
         ttk.Label(self.exposures,text='Search for me gathers pages that may be about you and saves the ones you tick. Already found one? Click Add a listing and paste its address.',wraplength=900).pack(anchor='w')
-        button_row(self.exposures,(('Search for me',self.search_for_me),('Add a listing',self.add_listing),('Show saved listings',self.list_exposures),('Open listing',self.open_exposure),('History',self.exposure_history)))
-        self.xt=self.tree(self.exposures,[('Broker ID',230),('State',220),('Confidence',160),('Next review UTC',230),('Due',80)])
+        button_row(self.exposures,(('Search for me',self.search_for_me),('Add a listing',self.add_listing),('Show saved listings',self.list_exposures),('Open listing',self.open_exposure),('History',self.exposure_history)),main=True)
+        self.xt=self.tree(self.exposures,[('Broker',230),('State',220),('Confidence',160),('Check again',230),('Due',80)],'Click Show saved listings to unlock and see them.')
         row=ttk.Frame(self.exposures);row.pack(fill='x',pady=8)
         self.observation=tk.StringVar(value='uncertain')
         Choice(row,self.observation,('present','explicit_absence','blocked','uncertain')).pack(side='left',padx=4)
@@ -1033,10 +1043,10 @@ class App:
         def show(v):
             from .custom_removal import snapshot,intake
             dialog=tk.Toplevel(self.w);dialog.title('Custom URL removal — selected profile');dialog.geometry('1120x600')
-            ttk.Label(dialog,text='Record a specific public page concerning your own information. New URLs create planned website cases, not confirmed exposures. Nothing is fetched, visited or submitted here. Only hosts are shown; review official scope and reconcile existing requests before acting.',wraplength=1060).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Add the exact address of a public page that shows your information. Centurion does not open it or send anything. Only site names are shown here. Check for an earlier request before you send another.',wraplength=1060).pack(anchor='w',padx=10,pady=8)
             summary=tk.StringVar()
             ttk.Label(dialog,textvariable=summary).pack(anchor='w',padx=10,pady=5)
-            tree=self.tree(dialog,[('Host',250),('Tracker',125),('State',180),('Route review',260),('Review UTC',160),('Overlap',85)])
+            tree=self.tree(dialog,[('Host',250),('Tracker',125),('State',180),('Route review',260),('Check again',160),('Overlap',85)])
             indexed={}
             def refresh():
                 indexed.clear();tree.delete(*tree.get_children());summary.set('Unavailable')
@@ -1065,7 +1075,7 @@ class App:
                         self.navigate('exposures')
                         self.xt.delete(*self.xt.get_children())
                         for item in self.core.exposure_ledger(v).list(v,profile_id=profile):
-                            self.xt.insert('','end',iid=item['id'],values=(item['broker_id'],item['state'],item['confidence'],item['next_review'] or '—','Yes' if item['due'] else 'No'))
+                            self.xt.insert('','end',iid=item['id'],values=(self.broker_name(item['broker_id']),item['state'],item['confidence'],item['next_review'] or '—','Yes' if item['due'] else 'No'))
                         target=self.xt
                     else:
                         from .service_cases import ServiceCases
@@ -1097,8 +1107,8 @@ class App:
             maturity=data['maturity'];fresh=data['freshness']
             ttk.Label(dialog,text=f"Directory routes: {maturity['current_documented_route']} currently documented | {maturity['stale_documented_route']} stale | {maturity['missing_mapped_procedure']} missing procedure | {maturity['current_research_only']} research only | {maturity['directory_only']} directory only",wraplength=1040).pack(anchor='w',padx=10,pady=4)
             ttk.Label(dialog,text=f"Eligible reviews: {fresh['current_recorded_review']} within reminder interval | {fresh['due_recorded_review']} due after review | {fresh['inconclusive_or_deferred']} inconclusive/deferred | {fresh['invalid_or_future_review']} invalid/future | {fresh['enrolled_no_outcome']} no outcome | {fresh['not_enrolled']} not enrolled | {fresh['alias_conflict']} conflicts",wraplength=1040).pack(anchor='w',padx=10,pady=4)
-            ttk.Label(dialog,text='Directory presence is not search eligibility. Recorded outcomes include deferred and inconclusive reviews. No results does not establish absence. Old or duplicate watches require review; this screen does not enroll or launch anything.',wraplength=1040).pack(anchor='w',padx=10,pady=6)
-            tree=self.tree(dialog,[('Domain',200),('Route',185),('Watch state',125),('Last outcome',130),('Pattern',225),('Events',75),('Next review UTC',150)])
+            ttk.Label(dialog,text='This screen only shows how much of the broker list you have checked. It searches nothing, and a search with no results is not proof that you are not listed.',wraplength=1040).pack(anchor='w',padx=10,pady=6)
+            tree=self.tree(dialog,[('Domain',200),('Route',185),('Watch state',125),('Last outcome',130),('Pattern',225),('Events',75),('Check again',150)])
             indexed={}
             for n,row in enumerate(data['rows']):
                 k=str(n);indexed[k]=row
@@ -1111,9 +1121,9 @@ class App:
                     result=DiscoveryWatch(self.core.root,v).history(row['watch_id'],profile)
                     detail=tk.Toplevel(dialog);detail.title('Discovery history — '+row['domain']);detail.geometry('850x460')
                     ttk.Label(detail,text='Retained outcomes: '+str(len(result['events']))+'; older events dropped by retention limit: '+str(result['dropped'])+'. Legacy entries may represent only the last outcome. None proves presence, absence or removal.',wraplength=790).pack(anchor='w',padx=10,pady=8)
-                    historytree=self.tree(detail,[('Review UTC',270),('Outcome',240),('Source',240)])
+                    historytree=self.tree(detail,[('Check again',270),('Outcome',240),('Source',240)])
                     for event in reversed(result['events']):historytree.insert('','end',values=(event['at'],event['outcome'],event['source']))
-                    ttk.Button(detail,text='Close',command=detail.destroy).pack(pady=6)
+                    ttk.Button(detail,text='Close',command=detail.destroy).pack(anchor='e',padx=12,pady=8)
                     detail.transient(dialog);detail.grab_set();dialog.wait_window(detail);dialog.grab_set()
                 except Exception:messagebox.showerror('Discovery history','History unavailable or authorization changed.',parent=dialog)
             bar=ttk.Frame(dialog);bar.pack(fill='x',pady=6)
@@ -1130,8 +1140,8 @@ class App:
             from .direct_discovery import OUTCOMES
             session=Session(self.core.root,v,self.core.registry,profile,confirmed=True)
             dialog=tk.Toplevel(self.w);dialog.title('Guided broker review');dialog.geometry('1050x550')
-            ttk.Label(dialog,text='Review one broker at a time. Open an approved search or homepage, inspect your own results, then record the actual outcome. No results is not proof of absence. Potential matches require separate evidence review.',wraplength=990).pack(anchor='w',padx=10,pady=8)
-            tree=self.tree(dialog,[('Broker',160),('Domain',170),('Due / new',140),('Priority reason',290),('Visit opened',105),('Outcome',130)])
+            ttk.Label(dialog,text='Check one broker at a time. Open a search or the homepage, look for yourself, then record what you saw. No results is not proof that you are not listed.',wraplength=990).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('Broker',160),('Domain',195),('Due / new',140),('Priority reason',265),('Visit opened',105),('Outcome',130)])
             summary=tk.StringVar()
             ttk.Label(dialog,textvariable=summary).pack(anchor='w',padx=10)
             def refresh():
@@ -1178,8 +1188,8 @@ class App:
                         session.launch_contact(bid,kind,choice.get(),engine.get(),confirmed=True,contact_confirmed=True)
                         pick.destroy();refresh()
                     except Exception:messagebox.showerror('Contact search','Search rejected or watch changed.',parent=pick)
-                ttk.Button(pick,text='Open approved search',command=approve).pack(pady=5)
-                ttk.Button(pick,text='Cancel',command=pick.destroy).pack()
+                ttk.Button(pick,text='Open approved search',command=approve).pack(anchor='w',padx=12,pady=5)
+                ttk.Button(pick,text='Cancel',command=pick.destroy).pack(anchor='e',padx=12,pady=8)
                 pick.transient(dialog);pick.grab_set();dialog.wait_window(pick);dialog.grab_set()
             outcome=tk.StringVar(value='deferred')
             def record():
@@ -1209,9 +1219,9 @@ class App:
             from .exposure import active_self
             active_self(v,profile)
             dialog=tk.Toplevel(self.w);dialog.title('Direct broker discovery');dialog.geometry('1050x570')
-            ttk.Label(dialog,text='Open known broker homepages and manually search only for yourself. Homepage availability and search forms are not verified. No automatic field entry, charges, CAPTCHA bypass or record submission. Search outcomes never establish removal.',wraplength=990).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Open a broker’s homepage and search it for yourself. Centurion fills in nothing and sends nothing. Then record what you saw.',wraplength=990).pack(anchor='w',padx=10,pady=8)
             brokers=[b for b in work.routes(self.core.registry,include_research=True) if b.domain in direct.HOMES]
-            tree=self.tree(dialog,[('Broker',240),('Domain',240),('Last search outcome',230),('Next review UTC',250)])
+            tree=self.tree(dialog,[('Broker',240),('Domain',240),('Last search outcome',230),('Check again',250)])
             def refresh():
                 watch=self.core.discovery_watch(v)
                 states={}
@@ -1253,7 +1263,7 @@ class App:
                             pick.destroy()
                         except Exception:messagebox.showerror('Contact search','Search rejected or unavailable.',parent=pick)
                     ttk.Button(pick,text='Open approved contact search',command=approve).pack(pady=6)
-                    ttk.Button(pick,text='Cancel',command=pick.destroy).pack()
+                    ttk.Button(pick,text='Cancel',command=pick.destroy).pack(anchor='e',padx=12,pady=8)
                     pick.transient(dialog);pick.grab_set();dialog.wait_window(pick);dialog.grab_set()
                 except Exception:messagebox.showerror('Contact search','Search unavailable.',parent=dialog)
             def record():
@@ -1284,7 +1294,7 @@ class App:
             from .exposure import active_self
             active_self(v,profile)
             dialog=tk.Toplevel(self.w);dialog.title('Free discovery workbench');dialog.geometry('950x620')
-            ttk.Label(dialog,text='Select up to five mapped or research-only broker domains. Research-only entries cannot submit removal requests. Search opens your normal browser and discloses your name. Paste only specific HTTPS listing URLs, one per line. No search result is saved or considered a verified exposure.',wraplength=900).pack(anchor='w',padx=8,pady=6)
+            ttk.Label(dialog,text='Select up to five sites and search them in your normal browser, which tells the search engine your name. Then paste the listing addresses you found, one per line. Nothing is saved until you corroborate it.',wraplength=900).pack(anchor='w',padx=8,pady=6)
             from .planning import ROUTES
             brokers=work.routes(self.core.registry,include_research=True)
             choices=tk.Listbox(dialog,selectmode='extended',exportselection=False,height=7)
@@ -1373,12 +1383,12 @@ class App:
             active_self(v,profile)
             watch=self.core.discovery_watch(v)
             dialog=tk.Toplevel(self.w);dialog.title('Recurring discovery — selected profile');dialog.geometry('1180x600')
-            ttk.Label(dialog,text='Local review reminders for the selected self profile. Search outcomes are operator observations, not verified exposure, absence or deletion.',wraplength=1040).pack(anchor='w',padx=8,pady=8)
+            ttk.Label(dialog,text='Reminders to search these sites for yourself again. Record what you saw. It is not proof of removal.',wraplength=1040).pack(anchor='w',padx=8,pady=8)
             filters=ttk.Frame(dialog);filters.pack(fill='x',padx=8)
             due_only=tk.BooleanVar(value=False)
             summary=tk.StringVar()
             ttk.Label(filters,textvariable=summary).pack(side='right')
-            tree=self.tree(dialog,[('Broker',200),('Next review UTC',230),('Outcome',160),('Review pattern',300),('Due',75)])
+            tree=self.tree(dialog,[('Broker',200),('Check again',230),('Outcome',160),('Review pattern',300),('Due',75)])
             snapshots={}
             def refresh():
                 active_self(v,profile)
@@ -1390,7 +1400,7 @@ class App:
                     data=watch.get(r['id'])
                     if data['profile_id']!=profile:raise ValueError('Watch changed')
                     snapshots[r['id']]=data
-                    tree.insert('','end',iid=r['id'],values=(r['broker_id'],r['next_review'] or '—',r['last_outcome'] or 'Not reviewed',(r['pattern'] or 'unavailable').replace('_',' '),'Yes' if r['due'] else 'No'))
+                    tree.insert('','end',iid=r['id'],values=(self.broker_name(r['broker_id']),r['next_review'] or '—',r['last_outcome'] or 'Not reviewed',(r['pattern'] or 'unavailable').replace('_',' '),'Yes' if r['due'] else 'No'))
                 summary.set(f'{due} due / {len(rows)} total')
             def action(kind):
                 i=self.chosen(tree,'a broker')
@@ -1407,11 +1417,11 @@ class App:
                             watch.launch(i,self.core.registry,kind,confirmed=True,approved_names=names,approved_addresses=addresses,address_confirmed=addresses is not None)
                     elif kind=='history':
                         history=watch.history(i,profile)
-                        text='\n'.join(when(row['at'])+' UTC — '+words(row['outcome'])+' ('+words(row['source'])+')' for row in history['events'])
+                        text='\n'.join(when(row['at'])+' — '+words(row['outcome'])+' ('+words(row['source'])+')' for row in history['events'])
                         detail=tk.Toplevel(dialog);detail.title('Local review history');detail.geometry('820x400')
                         ttk.Label(detail,text=f"{len(history['events'])} retained events; {history['dropped']} older events omitted. No verified removal.",wraplength=760).pack(anchor='w',padx=8,pady=8)
                         body=tk.Text(detail,wrap='word');body.pack(fill='both',expand=True,padx=8,pady=4);body.insert('1.0',text or 'No reviews recorded.');body.configure(state='disabled')
-                        ttk.Button(detail,text='Close',command=detail.destroy).pack(pady=6)
+                        ttk.Button(detail,text='Close',command=detail.destroy).pack(anchor='e',padx=12,pady=8)
                         detail.transient(dialog);dialog.wait_window(detail)
                     elif kind=='remove':
                         if messagebox.askyesno('Remove watch','Remove only this recurring review schedule and its local history?',parent=dialog):
@@ -1439,7 +1449,7 @@ class App:
             active_self(v,profile)
             watch=self.core.discovery_watch(v)
             dialog=tk.Toplevel(self.w);dialog.title('Bulk local discovery reminders');dialog.geometry('1050x620')
-            ttk.Label(dialog,text='Select up to 25 current curated search domains. Each selection creates a local reminder due now, not an automatic search or removal. Existing reminders and review history are preserved.',wraplength=980).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Select up to 25 sites to be reminded about. This creates reminders only. It searches nothing, and your existing reminders stay.',wraplength=980).pack(anchor='w',padx=10,pady=8)
             tree=self.tree(dialog,[('Broker',230),('Domain',260),('Category',170),('Interval days',100),('Enrollment',180)])
             tree.configure(selectmode='extended')
             indexed={}
@@ -1496,8 +1506,8 @@ class App:
             from .review_desk import Desk
             desk=Desk(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations)
             dialog=tk.Toplevel(self.w);dialog.title('Due review workbench');dialog.geometry('960x560')
-            ttk.Label(dialog,text='Review due items from all local trackers. Opening a page does not complete a task. No automatic sends, submissions or removal claims.',wraplength=900).pack(anchor='w',padx=10,pady=8)
-            tree=self.tree(dialog,[('Review type',200),('State',220),('Due UTC',150),('Record ID',290)])
+            ttk.Label(dialog,text='Everything that is due for a check. Select one, open it, then record what happened. Opening a page does not finish the task.',wraplength=900).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('What',330),('Review type',200),('State',180),('Due on',150)],'Nothing is due for a check.')
             rows={};selected=[None]
             info=tk.StringVar(value='Select a due task.')
             ttk.Label(dialog,textvariable=info,wraplength=900).pack(anchor='w',padx=10,pady=6)
@@ -1523,8 +1533,8 @@ class App:
                 clear()
                 try:
                     for n,item in enumerate(desk.items()):
-                        k=str(n);rows[k]=item;tree.insert('','end',iid=k,values=(item['kind'],item['state'],item['due'] or 'Needs review',item['id']))
-                    info.set(str(len(rows))+' due reviews; select a task.');choose()
+                        k=str(n);rows[k]=item;tree.insert('','end',iid=k,values=(desk.name(item),item['kind'],item['state'],item['due'] or 'Needs review'))
+                    info.set(str(len(rows))+(' check is' if len(rows)==1 else ' checks are')+' due. Select one to record what happened.' if rows else 'You are up to date.');choose()
                     return True
                 except Exception:
                     clear();info.set('Due reviews unavailable. Refresh before taking action.')
@@ -1558,7 +1568,7 @@ class App:
             ttk.Button(bar,text='Open selected',command=launch).pack(side='left',padx=4)
             ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=4)
             ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
-            ttk.Label(dialog,text='For presence/absence evidence, uncertain deliveries, and other specialized outcomes, use the original tracker. Legacy manual requests are not attributed to a profile.',wraplength=900).pack(anchor='w',padx=10,pady=6)
+            ttk.Label(dialog,text='If the outcome you need is not listed, record it on the page where the item is kept.',wraplength=900).pack(anchor='w',padx=10,pady=6)
             tree.bind('<<TreeviewSelect>>',choose);refresh()
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
@@ -1596,7 +1606,8 @@ class App:
     def render_exposures(self,v):
         self.xt.delete(*self.xt.get_children())
         for r in self.core.exposure_ledger(v).list(v):
-            self.xt.insert('','end',iid=r['id'],values=(r['broker_id'],r['state'],r['confidence'],r['next_review'] or '—','Yes' if r['due'] else 'No'))
+            self.xt.insert('','end',iid=r['id'],values=(self.broker_name(r['broker_id']),r['state'],r['confidence'],r['next_review'] or '—','Yes' if r['due'] else 'No'))
+        self.xt.say('No saved listings yet. Click Search for me or Add a listing.')
     def list_exposures(self):self.with_vault(self.render_exposures)
     def open_exposure(self):
         i=self.chosen(self.xt,'a listing')
@@ -1619,7 +1630,7 @@ class App:
         url=self.ask_secret('Exact HTTPS listing URL (no query or fragment)')
         if not url:return
         dialog=tk.Toplevel(self.w);dialog.title('Local listing evidence');dialog.geometry('780x440')
-        ttk.Label(dialog,text='Paste the relevant plain text from your own single listing. Name, email and phone must corroborate. Missing details are inconclusive, never evidence of deletion.',wraplength=740).pack(anchor='w',padx=10,pady=8)
+        ttk.Label(dialog,text='Paste the text of one listing about you. The name, email and phone must match your profile. Missing details prove nothing either way.',wraplength=740).pack(anchor='w',padx=10,pady=8)
         entry=tk.Text(dialog,wrap='word',height=12);entry.pack(fill='both',expand=True,padx=10,pady=8)
         def submit():
             text=entry.get('1.0','end-1c')
@@ -1640,7 +1651,7 @@ class App:
         if i:
             def show(v):
                 rows=self.core.exposure_ledger(v).history(v,i)
-                messagebox.showinfo('Observation history','\n'.join(when(r['at'])+' UTC — '+words(r['outcome']) for r in rows[-20:]))
+                messagebox.showinfo('Observation history','\n'.join(when(r['at'])+' — '+words(r['outcome']) for r in rows[-20:]))
             self.with_vault(show)
     def build_mailauth(self):
         ttk.Label(self.mailauth,text='Connect the mailbox Centurion may use. Automatic email setup on Home does this for Gmail step by step. Emails are sent only for exact messages you approved.',wraplength=900).pack(anchor='w',pady=(0,8))
@@ -1743,7 +1754,7 @@ class App:
             if result is None:
                 return messagebox.showinfo('Reply review','No correlated message selected or available.')
             dialog=tk.Toplevel(self.w);dialog.title('Unverified broker reply');dialog.geometry('850x560')
-            ttk.Label(dialog,text='Untrusted email. Sender is not authenticated; no state change. Verify in the provider mailbox before recording any outcome.',wraplength=810).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Anyone could have written this email. Check it in your own mailbox before you record anything.',wraplength=810).pack(anchor='w',padx=10,pady=8)
             ttk.Label(dialog,text='Request: '+result['request_id']+' • Hint: '+words(result['category_hint']),wraplength=810).pack(anchor='w',padx=10)
             ttk.Label(dialog,text=result['suggested_review'],wraplength=810).pack(anchor='w',padx=10,pady=6)
             content=tk.Text(dialog,wrap='word',height=20)
@@ -1752,7 +1763,7 @@ class App:
             content.configure(state='disabled')
             from .reply_review import prepare,record
             prepared=prepare(v,self.core.delivery,result)
-            bar=ttk.Frame(dialog);bar.pack(pady=8)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
             event=tk.StringVar(value='')
             Choice(bar,event,prepared['actions'],width=26).pack(side='left',padx=4)
             def save():
@@ -1779,13 +1790,13 @@ class App:
         self.with_vault(run)
     def build_planning(self):
         ttk.Label(self.planning,text='Next steps splits your saved listings into emails Centurion can send for you and a list to do by hand. You approve every email first, and forms are never submitted for you.',wraplength=900).pack(anchor='w')
-        bar=button_row(self.planning,(('Next steps',self.next_steps),('Refresh plan',self.refresh_plan),('Add a listing',self.add_listing)))
+        bar=button_row(self.planning,(('Next steps',self.next_steps),('Refresh plan',self.refresh_plan),('Add a listing',self.add_listing)),main=True)
         self.pause_button=ttk.Button(bar,command=lambda:self.change_pause(not self.core.is_paused()));self.pause_button.pack(side='right',padx=4)
         self.pause_status=tk.StringVar()
         ttk.Label(self.planning,textvariable=self.pause_status).pack(anchor='w',pady=4)
         self.plan_hint=tk.StringVar(value='Click Refresh plan to show your saved listings, or Add a listing to save your first one.')
         ttk.Label(self.planning,textvariable=self.plan_hint,wraplength=900).pack(anchor='w',pady=4)
-        self.plan_tree=self.tree(self.planning,[('Broker ID',230),('Procedure',220),('Recommended review',260),('Exposure state',210)])
+        self.plan_tree=self.tree(self.planning,[('Broker',230),('How to ask',160),('What to do next',290),('Exposure state',210)],'No saved listings yet. Click Add a listing, or Search for me on Home.')
         actions=button_row(self.planning,(('Use saved Gmail',lambda:self.saved_gmail_action('exposure')),('Open selected form',self.open_selected_plan),('Verify original listing',self.verify_original_listing)))
         More(actions,(('Automatic emails',(('Automatic email setup',self.automatic_email_setup),('Automatic email requests',self.automatic_email_requests),('Automatic inbox handling',self.automatic_inbox_handling),
                         ('Standing approval (auto-send)',self.grant_standing_approval),('Revoke standing approvals',self.revoke_standing_approvals))),
@@ -1805,12 +1816,12 @@ class App:
             profile_id=data['profile_id']
             dialog=tk.Toplevel(self.w);dialog.title('Scheduled verification enrollment');dialog.geometry('690x345')
             ttk.Label(dialog,text='Broker: '+broker.name,wraplength=640).pack(anchor='w',padx=12,pady=8)
-            ttk.Label(dialog,text='Local enrollment only. No automatic external requests are enabled in this version. The enrollment covers only this saved listing, expires after 30 days and can be withdrawn at any time.',wraplength=640).pack(anchor='w',padx=12,pady=8)
+            ttk.Label(dialog,text='This saves your permission to check this one listing. It ends after 30 days, and you can withdraw it at any time. This version sends no automatic checks.',wraplength=640).pack(anchor='w',padx=12,pady=8)
             status=tk.StringVar()
             ttk.Label(dialog,textvariable=status,wraplength=640).pack(anchor='w',padx=12,pady=8)
             def refresh():
                 r=enrollment.status(*args)
-                status.set(('Current enrollment until '+str(when(r['expires']))+' UTC' if r['current'] else 'No current enrollment')+' | '+('External actions paused' if r['paused'] else 'Scheduled network checks disabled'))
+                status.set(('Current enrollment until '+str(when(r['expires'])) if r['current'] else 'No current enrollment')+' | '+('External actions paused' if r['paused'] else 'Scheduled network checks disabled'))
             def grant():
                 if not messagebox.askyesno('Record local enrollment','Confirm this is your own corroborated listing and that the broker permits scheduled HTTPS HEAD status checks. Record or renew a 30-day local enrollment? This does not enable any network requests.',parent=dialog):return
                 try:
@@ -1837,12 +1848,12 @@ class App:
         def show(v):
             from .removal_workbench import snapshot
             dialog=tk.Toplevel(self.w);dialog.title('Profile removal follow-ups');dialog.geometry('1160x610')
-            ttk.Label(dialog,text='Email requests, tracked broker forms and exact-listing checks for the selected self profile. Related rows can overlap. Local review dates are not legal deadlines or proof of removal. No sending or external visits from this screen.',wraplength=1100).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Your email requests, web forms and listing checks in one list. The dates are reminders, not legal deadlines. Nothing is sent from here.',wraplength=1100).pack(anchor='w',padx=10,pady=8)
             bar=ttk.Frame(dialog);bar.pack(fill='x',padx=10,pady=4)
             due=tk.BooleanVar(value=True)
             info=tk.StringVar()
             ttk.Label(bar,textvariable=info).pack(side='right')
-            tree=self.tree(dialog,[('Type',160),('Target / procedure',220),('State',215),('Review UTC',220),('Suggested next action',330)])
+            tree=self.tree(dialog,[('Type',160),('Target / procedure',220),('State',215),('Check again',220),('Suggested next action',330)])
             indexed={}
             def refresh():
                 indexed.clear();tree.delete(*tree.get_children());info.set('Unavailable')
@@ -1891,8 +1902,8 @@ class App:
             from .listing_verification import followup_rows
             rows=followup_rows(self.core.root,v,self.core.registry,self.core.delivery,profile)
             dialog=tk.Toplevel(self.w);dialog.title('Post-claim listing follow-ups');dialog.geometry('1060x520')
-            ttk.Label(dialog,text='Derived local schedule for current directly linked claims. No external checks are automatic. Open an exact listing review to record actual observations.',wraplength=1000).pack(anchor='w',padx=10,pady=8)
-            tree=self.tree(dialog,[('Broker',190),('Status',270),('Follow-up',260),('Due UTC',230),('Due?',75)])
+            ttk.Label(dialog,text='Listings that a site says it removed. Open each one yourself and record whether it is really gone.',wraplength=1000).pack(anchor='w',padx=10,pady=8)
+            tree=self.tree(dialog,[('Broker',190),('Status',270),('Follow-up',260),('Due on',230),('Due now',85)],'No site has said it removed your listing yet, so there is nothing to check.')
             indexed={row['id']:row for row in rows}
             for row in rows:tree.insert('','end',iid=row['id'],values=(row['broker'],row['status'].replace('_',' '),row['reason'].replace('_',' '),row['due'],'Yes' if row['is_due'] else 'No'))
             def select():
@@ -1920,7 +1931,7 @@ class App:
             args=(self.core.root,v,self.core.registry,self.core.delivery,i)
             _,expected,_=verify.context(*args)
             dialog=tk.Toplevel(self.w);dialog.title('Original listing verification');dialog.geometry('760x540')
-            ttk.Label(dialog,text='Review the original URL, not the search results or provider email. Explicit absence means only that the listing was not found at the inspected URL. Login walls, CAPTCHA, redirects and network errors are inconclusive.',wraplength=710).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Open the original listing and record what you see. If a sign-in page, CAPTCHA, redirect or error blocks it, choose Inconclusive.',wraplength=710).pack(anchor='w',padx=10,pady=8)
             info=tk.StringVar()
             def refresh():
                 r=verify.review(*args)
@@ -1966,7 +1977,7 @@ class App:
             ttk.Button(dialog,text='Capture selected browser text',command=capture_selection).pack(anchor='w',padx=10,pady=4)
             choice=tk.StringVar(value='inconclusive')
             Choice(dialog,choice,verify.MARKERS,{'explicit_listing_not_found':'Page says the listing was not found','http_404_or_410':'Page not found (HTTP 404 or 410)'},width=35).pack(anchor='w',padx=10,pady=5)
-            ttk.Label(dialog,text='Exact inspected HTTPS URL (no query or fragment; use the saved URL for a blocked or inconclusive attempt):',wraplength=710).pack(anchor='w',padx=10)
+            ttk.Label(dialog,text='Address of the page you looked at (without anything after ? or #). If it was blocked, use the saved address:',wraplength=710).pack(anchor='w',padx=10)
             url=ttk.Entry(dialog,width=85,show='*');url.pack(fill='x',padx=10,pady=5)
             def save():
                 if not messagebox.askyesno('Attest observation','Confirm this was an actual fresh inspection of the saved listing. An HTTP error or explicit not-found notice is not proof of backend deletion.',parent=dialog):return
@@ -2040,10 +2051,10 @@ class App:
         self.refresh_mode()
         self.pause_button.configure(text='Resume external actions' if self.core.is_paused() else 'Pause new external actions')
         from .controls import migration_blocked,present,RECOVERY
-        if migration_blocked(self.core.root) or present(self.core.root,RECOVERY):self.pause_status.set('Inspection-only or retired/pending migration — resume blocked')
-        else:self.pause_status.set('Paused' if self.core.is_paused() else 'New external actions allowed; individual consent still required')
+        if migration_blocked(self.core.root) or present(self.core.root,RECOVERY):self.pause_status.set('This is a recovery or moved copy, so external actions cannot be resumed here.')
+        else:self.pause_status.set('External actions are paused. Nothing is sent or opened.' if self.core.is_paused() else 'External actions are allowed. You still approve each one.')
     def change_pause(self,value):
-        if not messagebox.askyesno('External actions','Pause new managed operations?' if value else 'Resume new managed operations? Individual approval remains required.'):return
+        if not messagebox.askyesno('External actions','Pause everything Centurion sends or opens?' if value else 'Allow Centurion to send and open things again? You still approve each one.'):return
         try:
             self.core.set_paused(value,confirmed=True)
             self.refresh_pause_status()
@@ -2053,7 +2064,7 @@ class App:
         rows=self.core.removal_plan(v)
         self.plan_tree.delete(*self.plan_tree.get_children())
         for r in rows:
-            self.plan_tree.insert('','end',iid=r['exposure_id'],values=(r['broker_id'],r['procedure_id'] or '—',r['recommended_action'],r['state']))
+            self.plan_tree.insert('','end',iid=r['exposure_id'],values=(self.broker_name(r['broker_id']),{'email':'Email','form':'Web form'}.get(r['method'],'Not known yet'),r['recommended_action'],r['state']))
         self.plan_hint.set(str(len(rows))+' saved listing'+('' if len(rows)==1 else 's')+'. Next steps shows what to do for each one.' if rows else 'No listings are saved yet. Click Add a listing to save a page you found about yourself.')
         self.refresh_pause_status()
     def batch_review_queue(self):
@@ -2062,15 +2073,15 @@ class App:
             from .batch_review import prepare,still_current
             args=(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations)
             dialog=tk.Toplevel(self.w);dialog.title('Batch review queue — local only');dialog.geometry('1080x620');dialog.transient(self.w)
-            ttk.Label(dialog,text='Prepared locally from the Removal plan. Nothing is sent or opened until you approve each item. Email items show the exact message before sending; forms open the official page for you to fill in manually.',wraplength=1020).pack(anchor='w',padx=12,pady=8)
+            ttk.Label(dialog,text='Requests that are ready to go. Nothing is sent or opened until you approve each one. You see every email before it is sent, and you fill in web forms yourself.',wraplength=1020).pack(anchor='w',padx=12,pady=8)
             summary=tk.StringVar();ttk.Label(dialog,textvariable=summary,wraplength=1020).pack(anchor='w',padx=12)
             from .first_listing import next_step
             guide=ttk.Frame(dialog);guide.pack(fill='x',padx=12);guide.fixed_row=True
             advice=tk.StringVar();ttk.Label(guide,textvariable=advice,wraplength=800,font=('Segoe UI',11,'bold')).pack(side='left')
             advance=ttk.Button(guide)
             body=ttk.Frame(dialog);body.pack(fill='both',expand=True,padx=12,pady=6)
-            t=ttk.Treeview(body,columns=('Broker','Route','Procedure'),show='headings',height=12,selectmode='browse')
-            for name,width in (('Broker',300),('Route',140),('Procedure',260)):t.heading(name,text=name);t.column(name,width=width,anchor='w')
+            t=Table(body,'Nothing is ready to send or open right now.',columns=('Broker','Type','How to ask'),show='headings',height=12,selectmode='browse')
+            for name,width in (('Broker',300),('Type',240),('How to ask',160)):t.heading(name,text=name);t.column(name,width=width,anchor='w')
             t.pack(side='left',fill='both',expand=True)
             preview=tk.Text(body,width=46,height=14,wrap='word');preview.pack(side='left',fill='both',padx=(8,0))
             preview.configure(state='disabled')
@@ -2079,7 +2090,7 @@ class App:
                 sel=t.selection();preview.configure(state='normal');preview.delete('1.0','end')
                 if sel and sel[0] in state['items']:
                     p=state['items'][sel[0]]['preview']
-                    lines=[words(k)+': '+(', '.join(v) if isinstance(v,list) else str(when(v))) for k,v in p.items() if v]
+                    lines=[words(k)+': '+(', '.join(v) if isinstance(v,list) else words(v) if k=='route' else str(when(v))) for k,v in p.items() if v]
                     preview.insert('1.0','\n\n'.join(lines))
                 preview.configure(state='disabled')
             def refresh():
@@ -2087,10 +2098,10 @@ class App:
                 state['items']={i['exposure_id']:i for i in result['items'] if i['exposure_id'] not in state['skipped']}
                 t.delete(*t.get_children())
                 for i in state['items'].values():
-                    t.insert('','end',iid=i['exposure_id'],values=(i['priority']+' | '+i['broker'],'Email' if i['method']=='email' else 'Official form',i['procedure_id']))
+                    t.insert('','end',iid=i['exposure_id'],values=(i['broker'],i['priority'],'Email' if i['method']=='email' else 'Web form'))
                 held={}
                 for h in result['held']:held[h['reason']]=held.get(h['reason'],0)+1
-                summary.set('Status: '+words(result['status'])+' | '+str(len(state['items']))+' ready | held: '+(', '.join(k.replace('_',' ')+' '+str(n) for k,n in sorted(held.items())) or 'none')+(' | skipped this session: '+str(len(state['skipped'])) if state['skipped'] else ''))
+                summary.set(('External actions are paused. ' if result['status']=='external_actions_paused' else '')+str(len(state['items']))+' ready'+(' | Not ready: '+', '.join(words(k)+' ('+str(n)+')' for k,n in sorted(held.items())) if held else '')+(' | skipped this session: '+str(len(state['skipped'])) if state['skipped'] else ''))
                 text,label,action=next_step(result['status'],result['held'])
                 advice.set(text);advance.pack_forget()
                 if action:
@@ -2219,7 +2230,7 @@ class App:
             d=tk.Toplevel(self.w);d.title('Automatic email requests — exact messages');d.transient(self.w)
             ttk.Label(d,text='Read each email, then choose Include or Skip. Included emails are sent from your saved Gmail by the scheduled task, at most '+str(auto_send.MAX_PER_RUN)+' per run. Each is sent once, exactly as shown, within 30 days. Each email gives that company your name and email (people-search sites also get your city and state), even if it has no record of you. All of them are on California\'s 2026 data broker registry, meaning they told the state they sell personal data. Any change to your profile or mailbox cancels it. Pause external actions to stop everything.',wraplength=760,justify='left').pack(anchor='w',padx=10,pady=6)
             chosen={};count=tk.StringVar(value='0 of '+str(len(rows))+' included')
-            tree=ttk.Treeview(d,columns=('to','by','choice'),show='headings',height=8,selectmode='browse')
+            tree=Table(d,columns=('to','by','choice'),show='headings',height=8,selectmode='browse')
             for k,t,w in (('to','Email to',330),('by','Finds you by',190),('choice','Your choice',160)):tree.heading(k,text=t);tree.column(k,width=w)
             for r in rows:tree.insert('','end',iid=r['procedure_id'],values=(r['message']['To'],'Email address' if r['procedure_id'] in BY_EMAIL else 'Name, city and state','Not included'))
             tree.pack(fill='x',padx=10)
@@ -2262,7 +2273,7 @@ class App:
                     except Exception:messagebox.showerror('Automatic email requests','Could not open the scheduler window.')
                 elif not script:messagebox.showinfo('Automatic email requests','Approved. Register the daily task with deploy/windows/register-auto-send.ps1.')
             ttk.Button(row,text='Approve included',command=approve).pack(side='left',padx=4)
-            ttk.Button(row,text='Cancel',command=d.destroy).pack(side='left')
+            ttk.Button(row,text='Cancel',command=d.destroy).pack(side='right',padx=4)
             d.grab_set();self.w.wait_window(d)
         self.with_vault(run)
     def automatic_inbox_handling(self):
@@ -2277,7 +2288,7 @@ class App:
                       'or need something. Confirmation links are opened only on a reviewed broker address. Everything unclear is left for you. A broker saying done is not proof of removal. '
                       'Pause external actions to stop it.',wraplength=720,justify='left').pack(anchor='w',padx=10,pady=6)
             ttk.Label(d,text='Waiting for your review',font=('Segoe UI',12,'bold')).pack(anchor='w',padx=10)
-            queue=self.tree(d,[('Received UTC',155),('Broker',240),('Review needed',420)])
+            queue=self.tree(d,[('Received',155),('Broker',240),('Review needed',420)],'No replies are waiting for you.')
             pending={}
             def refresh_queue():
                 pending.clear();queue.delete(*queue.get_children())
@@ -2293,7 +2304,7 @@ class App:
                 except ValueError:messagebox.showinfo('Review changed','Refresh and check this reply again.',parent=d)
                 refresh_queue()
             refresh_queue()
-            ttk.Button(d,text='Mark selected reply reviewed',command=reviewed).pack(anchor='w',padx=10)
+            ttk.Button(d,text='Mark selected reply reviewed',command=reviewed).pack(anchor='w',padx=10,pady=8)
             ttk.Label(d,text='Recent inbox activity').pack(anchor='w',padx=10)
             box=tk.Text(d,width=90,height=6,wrap='word');box.pack(fill='both',expand=True,padx=10)
             rows=inbox_auto.findings(self.core.delivery,vault=v)
@@ -2319,7 +2330,7 @@ class App:
                     try:launch_job(script,'Unschedule','Inbox')
                     except Exception:messagebox.showerror('Automatic inbox handling','Could not open the scheduler window.')
             ttk.Button(row,text='Turn off' if on else 'Turn on',command=turn_off if on else turn_on).pack(side='left',padx=4)
-            ttk.Button(row,text='Close',command=d.destroy).pack(side='left')
+            ttk.Button(row,text='Close',command=d.destroy).pack(side='right',padx=4)
             d.grab_set();self.w.wait_window(d)
         self.with_vault(run)
     def monthly_rechecks(self):
@@ -2332,14 +2343,14 @@ class App:
             ttk.Label(d,text=('On. ' if on else 'Off. ')+'When on, a daily task checks each listing you asked a broker to remove, once every 30 days and at most '+
                       str(recheck.MAX_PER_RUN)+' per day, with one status request to the exact page. It only notifies you: a status code is not proof. '
                       'If a listing may be back, open it, and click "It\'s back" only if you really see yourself there; that reopens the request.',wraplength=720,justify='left').pack(anchor='w',padx=10,pady=6)
-            tree=ttk.Treeview(d,columns=('broker','request','checked','result','evidence'),show='headings',height=10)
+            tree=Table(d,columns=('broker','request','checked','result','evidence'),show='headings',height=10)
             for c,t,w in (('broker','Broker',180),('request','Request',150),('checked','Last check',150),('result','Result',205),('evidence','Guided verification',300)):
                 tree.heading(c,text=t);tree.column(c,width=w)
             for r in rows:
-                tree.insert('','end',iid=r['exposure_id'],values=(r['broker'],r['request_state'].replace('_',' '),(r['last_checked'] or 'not yet')[:16].replace('T',' '),
+                tree.insert('','end',iid=r['exposure_id'],values=(r['broker'],r['request_state'].replace('_',' '),when(r['last_checked'] or 'Not yet'),
                             recheck.LABELS.get(r['last_result'],'Due' if r['due'] else 'Not due yet'),('Due - ' if r['verify_due'] else '')+r['verification']))
             tree.pack(fill='both',expand=True,padx=10)
-            if not rows:ttk.Label(d,text='No listings qualify yet: record where you were found (Exposure review) and send or submit the request first.').pack(anchor='w',padx=10)
+            tree.say('Nothing to re-check yet. Listings appear here after you ask a site to remove them.')
             bar=ttk.Frame(d);bar.pack(fill='x',padx=10,pady=8)
             from .one_folder import updater_script,launch_job
             def open_listing():
@@ -2380,7 +2391,7 @@ class App:
             ttk.Button(bar,text='Open listing',command=open_listing).pack(side='left',padx=4)
             ttk.Button(bar,text="It's back",command=back).pack(side='left',padx=4)
             ttk.Button(bar,text='Turn off' if on else 'Turn on',command=turn_off if on else turn_on).pack(side='left',padx=4)
-            ttk.Button(bar,text='Close',command=d.destroy).pack(side='left')
+            ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
             d.grab_set();self.w.wait_window(d)
         self.with_vault(run)
     def revoke_standing_approvals(self):
@@ -2396,7 +2407,7 @@ class App:
         from .update_watch import Watch
         from .windows_tray import install
         self.update_watch=Watch(self.core.root)
-        self.update_note=tk.StringVar(value='Automatic release checks off')
+        self.update_note=tk.StringVar(value='Daily update checks are off.')
         bar=button_row(self.maintenance,(('Health check',lambda:panel(self)),('Check for updates',self.check_for_updates),('Scheduled backups',self.configure_scheduled_backup),('Change vault passphrase',self.change_passphrase)))
         install(self,bar)
         More(bar,(('Scheduled jobs',(('Scheduled run history',self.show_run_history),('Scheduled monitor status',self.show_scheduled_status),('Run locked check now',self.run_locked_check),
@@ -2406,7 +2417,7 @@ class App:
         ttk.Label(self.maintenance,textvariable=self.update_note).pack(anchor='w')
         self.health_text=tk.StringVar(value='Health check shows whether anything needs your attention.')
         ttk.Label(self.maintenance,textvariable=self.health_text,wraplength=930,justify='left').pack(anchor='w',pady=8)
-        ttk.Label(self.maintenance,text='A passphrase change keeps the same data encryption key, and old backups retain their previous passphrase. Close other instances and make a verified backup first.',wraplength=930).pack(anchor='w',pady=12)
+        ttk.Label(self.maintenance,text='Before you change your passphrase, make a backup and close any other Centurion window. Old backups keep the old passphrase.',wraplength=930).pack(anchor='w',pady=12)
     def compare_recovery_copy(self):
         if not self.core.is_paused():return messagebox.showinfo('Recovery comparison','Pause external actions first. Close other instances and stop scheduled reviews.')
         if not messagebox.askyesno('Offline recovery comparison','Confirm all other instances and scheduled reviews are stopped. Compare a staged rotated inspection copy to the paused source? Neither directory will be activated or modified.'):return
@@ -2480,7 +2491,7 @@ class App:
         watch=self.update_watch
         if not watch.enabled and not messagebox.askyesno('Release checks','Check GitHub now and every 24 hours while this app is open? GitHub receives network metadata. No vault information, downloads or installation.'):return
         watch.toggle(confirmed=True)
-        self.update_note.set('Daily checks enabled for this session' if watch.enabled else 'Automatic release checks off')
+        self.update_note.set('Daily checks enabled for this session' if watch.enabled else 'Daily update checks are off.')
         self.poll_updates()
     def poll_updates(self):
         status=self.update_watch.poll()
@@ -2512,7 +2523,7 @@ class App:
         try:
             from .service_credentials import enroll
             r=enroll(self.core.root,secret,confirmed=True)
-            messagebox.showinfo('Local review','Credential enrolled until '+str(when(r['expires']))+' UTC. Register the optional scheduled task separately.')
+            messagebox.showinfo('Local review','Credential enrolled until '+str(when(r['expires']))+'. Register the optional scheduled task separately.')
         except Exception:messagebox.showerror('Local review','Enrollment rejected. Revoke any existing enrollment before retrying.')
     def revoke_service_key(self):
         if not messagebox.askyesno('Revoke local review','Delete the local protected credential and its last status? Stop any running scheduled review first. Copies and previously unlocked processes are unaffected.'):return
@@ -2549,7 +2560,7 @@ class App:
         r=read_status(self.core.root)
         change=r.get('change')
         delta='' if change is None else f" • net change since previous check: {change['total']:+d}"
-        self.health_text.set('Locked monitor: '+words(r['freshness'])+(' • '+words(r['status'])+' • '+str(when(r['checked_at']))+' UTC • due count: '+str(r['total'])+delta if 'status' in r else '')+'\nEncrypted discovery and exposure schedules and current subject authorization are not checked. A recent snapshot does not prove a timer is installed or running.')
+        self.health_text.set('Locked monitor: '+words(r['freshness'])+(' • '+words(r['status'])+' • '+str(when(r['checked_at']))+' • due count: '+str(r['total'])+delta if 'status' in r else '')+'\nEncrypted discovery and exposure schedules and current subject authorization are not checked. A recent snapshot does not prove a timer is installed or running.')
     def run_locked_check(self):
         try:
             write_status(self.core.root)
@@ -2583,16 +2594,16 @@ class App:
             self.unlock_button=ttk.Button(row,command=self.configure_unlock)
             self.unlock_button.pack(side='left',padx=12)
             self.refresh_unlock()
-        bar=button_row(self.profiles,(('View / Edit Profile',self.view_profile),('Add profile',self.add_profile),('List IDs',self.list_profiles),('Identify profiles',self.identify_profiles),('Backup set',self.backup_set)))
+        bar=button_row(self.profiles,(('View / Edit Profile',self.view_profile),('Add profile',self.add_profile),('Show profiles',self.list_profiles),('Show names',self.identify_profiles),('Backup set',self.backup_set)))
         More(bar,(('Selected profile',(('Letter law',self.letter_law),('Previous removal history',self.provider_history),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')))),
                   ('Vault',(('First-run setup',self.show_first_run),('Backup',self.backup)))))
-        self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)])
+        self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)],'Click Show profiles to unlock and see your profiles.')
         ttk.Label(self.profiles,text='Tested with fictional data only. Keep the wrapped key and the encrypted backup in separate places.').pack(anchor='w',pady=8)
     def show_first_run(self):
         from .first_run import status,initialize,add_owner,setup_step
         dialog=tk.Toplevel(self.w);dialog.title('Private setup wizard');dialog.geometry('850x535')
-        ttk.Label(dialog,text='Local setup — synthetic rehearsal first',font=('Segoe UI',16,'bold')).pack(anchor='w',padx=12,pady=10)
-        ttk.Label(dialog,text='Use a disposable Windows account and fictional identity until local acceptance testing is complete. Setup makes no network requests, installs no scheduled task and saves no mailbox credential.',wraplength=790).pack(anchor='w',padx=12,pady=8)
+        ttk.Label(dialog,text='Set up Centurion',font=('Segoe UI',16,'bold')).pack(anchor='w',padx=12,pady=10)
+        ttk.Label(dialog,text='Centurion has been tested with fictional data only, so try it with a made-up person first. Setup works offline and turns on nothing automatic.',wraplength=790).pack(anchor='w',padx=12,pady=8)
         info=tk.StringVar();unlocked=False;backed_up=False
         meter=ttk.Progressbar(dialog,maximum=4)
         meter.pack(fill='x',padx=12,pady=8)
@@ -2603,7 +2614,7 @@ class App:
             info.set((f'Step {step} of 4  •  ' if step else '')+hint)
             meter.configure(value=step)
             for index,button in enumerate((create_button,profile_button,backup_button,watch_button),1):
-                button.configure(state='normal' if index==step else 'disabled')
+                button.configure(state='normal' if index==step else 'disabled',style='Primary.TButton' if index==step else 'TButton')
         def backup():
             nonlocal backed_up
             dialog.grab_release()
@@ -2645,8 +2656,8 @@ class App:
         backup_button=ttk.Button(row,text='3. Create backup set',command=backup);backup_button.pack(side='left',padx=4)
         watch_button=ttk.Button(row,text='4. Choose local watches',command=choose);watch_button.pack(side='left',padx=4)
         ttk.Button(row,text='Maintenance',command=lambda:(dialog.destroy(),self.navigate('maintenance'))).pack(side='right')
-        ttk.Label(dialog,text='Only completed actions advance this session. You can close setup at any time. Your passphrase is never saved by the wizard.',wraplength=770).pack(anchor='w',padx=12,pady=8)
-        ttk.Button(dialog,text='Close',command=dialog.destroy).pack(pady=8)
+        ttk.Label(dialog,text='You can close setup at any time and carry on later. Your passphrase is never saved here.',wraplength=770).pack(anchor='w',padx=12,pady=8)
+        ttk.Button(dialog,text='Close',command=dialog.destroy).pack(anchor='e',padx=12,pady=8)
         dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)
     def provider_history(self):
         i=self.selected(self.pt)
@@ -2654,7 +2665,7 @@ class App:
         def show(v):
             from . import provider_history as history
             dialog=tk.Toplevel(self.w);dialog.title('Previous removal history — selected profile');dialog.geometry('1000x650')
-            ttk.Label(dialog,text='Local provider-reported history only. No account access, automatic import from provider, or verified deletion. Paste a normalized CSV or type a row manually below. Never include names, addresses, passwords or raw reports.',wraplength=940).pack(anchor='w',padx=10,pady=8)
+            ttk.Label(dialog,text='Removals another service reported to you before Centurion. Paste rows in the format below. Leave out names, addresses and passwords. A report is not proof of deletion.',wraplength=940).pack(anchor='w',padx=10,pady=8)
             status=tk.StringVar()
             ttk.Label(dialog,textvariable=status).pack(anchor='w',padx=10)
             tree=self.tree(dialog,[('Provider',160),('Broker domain',300),('Reported date',160),('Reported status',220)])
@@ -2747,12 +2758,13 @@ class App:
     def render_profiles(self,v):
         self.pt.delete(*self.pt.get_children())
         for i in v.list_profiles():self.pt.insert('','end',iid=i,values=(i,v.get(i)['authorization']))
+        self.pt.say('No profiles yet. Click Add profile.')
     def list_profiles(self):self.with_vault(self.render_profiles)
     def identify_profiles(self):
         if not messagebox.askyesno('Local profile names','Temporarily display saved profile names on this screen? Nothing will be sent or logged. Close the dialog before sharing your screen.'):return
         def show(v):
-            dialog=tk.Toplevel(self.w);dialog.title('Identify profiles — local only');dialog.geometry('900x350')
-            ttk.Label(dialog,text='Select the correct name, then click Select profile. The main list retains IDs only.',wraplength=850).pack(anchor='w',padx=10,pady=8)
+            dialog=tk.Toplevel(self.w);dialog.title('Show names — local only');dialog.geometry('900x350')
+            ttk.Label(dialog,text='Select a name, then click Select profile. The main list keeps showing IDs only.',wraplength=850).pack(anchor='w',padx=10,pady=8)
             tree=self.tree(dialog,[('Legal name',300),('Profile ID',360),('Authorization',150)])
             for i,name,authorization in v.identification_rows():
                 tree.insert('','end',iid=i,values=(name, i, authorization))
@@ -2763,9 +2775,9 @@ class App:
                 if self.pt.exists(i):
                     self.pt.selection_set(i);self.pt.focus(i);self.pt.see(i)
                 dialog.destroy()
-            bar=ttk.Frame(dialog);bar.pack(pady=8)
+            bar=ttk.Frame(dialog);bar.pack(fill='x',pady=8)
             ttk.Button(bar,text='Select profile',command=choose).pack(side='left',padx=4)
-            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='left',padx=4)
+            ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(show)
     def fix_profile(self):
@@ -2777,7 +2789,7 @@ class App:
         self.with_vault(run)
     def view_profile(self,profile_id=None,start='legal_name'):
         profile_id=profile_id or self.selected(self.pt)
-        if not profile_id:return messagebox.showinfo('Profile details','Select your profile using Identify profiles first.')
+        if not profile_id:return messagebox.showinfo('Profile details','Select your profile using Show names first.')
         if not messagebox.askyesno('Private local details','Open a masked local view of the selected self profile? Revealed values may be visible to others. Close before sharing your screen; avoid copying private data. Nothing will be sent or logged.'):return
         def show(v):
             from .exposure import active_self
@@ -2785,7 +2797,7 @@ class App:
             profile=active_self(v,profile_id)
             dialog=tk.Toplevel(self.w);dialog.title('View / Edit Profile — local only')
             dialog.geometry('950x650');dialog.minsize(760,560)
-            ttk.Label(dialog,text='Select a row to show, add, edit or remove an individual value. Changes are local and staged until saved.',wraplength=720).pack(anchor='w',padx=12,pady=(10,5))
+            ttk.Label(dialog,text='Select a row to show, add, edit or remove a value. Nothing changes until you click Save changes.',wraplength=720).pack(anchor='w',padx=12,pady=(10,5))
             ttk.Label(dialog,text='Authorization: Own profile   |   Profile ID: '+profile_id,wraplength=720).pack(anchor='w',padx=12,pady=5)
             fields={'legal_name':'Legal name','aliases':'Search aliases','emails':'Email addresses','records_email':'Email companies may know','phones':'Phone numbers','addresses':'Saved addresses','usernames':'Search usernames','birth_date':'Birth date','employers':'Employers','education':'Education','websites':'Websites'}
             hints={'birth_date':'Use YYYY-MM-DD.','legal_name':'One name; ordinary name punctuation.','aliases':'Up to seven aliases, with eight total name suggestions.','emails':'One email address per entry; up to eight.','records_email':'Your usual address, if removal emails go out from a different one. Given only to the marketing and work contact companies that look people up by email. Never used to send.','phones':'One phone number per entry; up to eight. Include country code if needed; automated phone matching is US-only.','addresses':'One full address per entry; up to eight.','usernames':'2–64 letters, numbers, underscores, periods or hyphens; up to eight.','websites':'One website per entry. Do not include credentials or secret tokens.'}
@@ -2928,9 +2940,9 @@ class App:
         def approve():
             selected=[name for name,flag in zip(names,flags) if flag.get()]
             if selected:result.extend(selected);dialog.destroy()
-        bar=ttk.Frame(dialog);bar.pack(pady=12)
+        bar=ttk.Frame(dialog);bar.pack(fill='x',pady=12)
         ttk.Button(bar,text='Open approved search',command=approve).pack(side='left',padx=4)
-        ttk.Button(bar,text='Cancel',command=dialog.destroy).pack(side='left',padx=4)
+        ttk.Button(bar,text='Cancel',command=dialog.destroy).pack(side='right',padx=4)
         dialog.transient(parent);dialog.grab_set();parent.wait_window(dialog)
         if parent is not self.w and parent.winfo_exists():parent.grab_set()
         if not result:return None
@@ -2954,9 +2966,9 @@ class App:
         def approve():
             chosen=[address for address,flag in zip(addresses,flags) if flag.get()]
             if chosen:result.extend(chosen);dialog.destroy()
-        bar=ttk.Frame(dialog);bar.pack(pady=12)
+        bar=ttk.Frame(dialog);bar.pack(fill='x',pady=12)
         ttk.Button(bar,text='Disclose selected addresses and search',command=approve).pack(side='left',padx=4)
-        ttk.Button(bar,text='Cancel search',command=dialog.destroy).pack(side='left',padx=4)
+        ttk.Button(bar,text='Cancel search',command=dialog.destroy).pack(side='right',padx=4)
         dialog.transient(parent);dialog.grab_set();parent.wait_window(dialog)
         if parent is not self.w and parent.winfo_exists():parent.grab_set()
         return tuple(result)
@@ -2991,7 +3003,7 @@ class App:
             messagebox.showinfo('Letter law','Saved locally. New letters for this profile will use this wording. Nothing was sent.',parent=dialog);dialog.destroy()
         box.bind('<<ComboboxSelected>>',show);show()
         bar=ttk.Frame(dialog);bar.pack(fill='x',padx=8,pady=8)
-        ttk.Button(bar,text='Save',command=save).pack(side='left',padx=4)
+        ttk.Button(bar,text='Save',command=save,style='Primary.TButton').pack(side='left',padx=4)
         ttk.Button(bar,text='Close',command=dialog.destroy).pack(side='right',padx=4)
     def change_profile(self,action):
         i=self.chosen(self.pt,'a profile')
@@ -3021,7 +3033,7 @@ class App:
         due=self.core.due()
         outbound=self.core.outbound_due()
         self.overview.update(due,outbound);self.refresh_mode()
-        self.notice.set(('EXTERNAL ACTIONS PAUSED • ' if self.core.is_paused() else '')+f'Form follow-ups due: {len(due)} • Email reviews due: {len(outbound)} • Brokers in the directory: {len(self.records)}')
+        self.notice.set(('External actions are paused • ' if self.core.is_paused() else '')+f'Forms to follow up: {len(due)} • Emails to check: {len(outbound)}')
         signature=tuple((x['procedure_id'],x['due']) for x in due)+tuple((x['id'],x['state'],x['next_review']) for x in outbound)
         from datetime import date
         if signature:signature=(date.today(),*signature)

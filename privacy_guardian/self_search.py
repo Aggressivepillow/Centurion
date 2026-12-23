@@ -184,7 +184,7 @@ def dialog(app,transport=None):
         message=tk.StringVar(d);detail=tk.StringVar(d);key=tk.StringVar(d);agreed=tk.BooleanVar(d);near=tk.BooleanVar(d)
         opener=ttk.Button(head,text='Open results file');opener.pack(side='right',padx=4)
         top=ttk.Frame(frame);top.pack(fill='x',pady=2)
-        every=ttk.Button(top,text='Search all sites');every.pack(side='left',padx=(0,12))
+        every=ttk.Button(top,text='Search all sites',style='Primary.TButton');every.pack(side='left',padx=(0,12))
         term=tk.StringVar(d,value=next(iter(terms),''));engine=tk.StringVar(d,value='Google')
         seek=ttk.Button(top,text='Search selected site');whole=ttk.Button(top,text='Search whole web')
         whole.pack(side='right',padx=4);seek.pack(side='right',padx=4)

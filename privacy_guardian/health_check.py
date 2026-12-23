@@ -54,7 +54,7 @@ def panel(app):
     w=tk.Toplevel(app.w);w.title('Health check');w.geometry('875x480');w.transient(app.w)
     note=tk.StringVar()
     ttk.Label(w,textvariable=note,wraplength=800).pack(anchor='w',padx=10,pady=6)
-    table=app.tree(w,[('Area',240),('Finding',265),('Next action',310)])
+    table=app.tree(w,[('Area',240),('Finding',265),('Next action',310)],'Nothing needs your attention.')
     controls=ttk.Frame(w);controls.pack(fill='x',padx=8,pady=6)
     report=None;timer=None
     def refresh():
@@ -62,8 +62,8 @@ def panel(app):
         try:
             rows=inspect(app.core,report=report)
             for row in rows:table.insert('','end',values=row)
-            source='Weekly link results not loaded.' if report is None else 'Imported snapshot only. Check its date on GitHub.'
-            note.set(str(len(rows))+' findings. Local checks refresh every minute. '+source)
+            source='The weekly link check is not loaded.' if report is None else 'Imported snapshot only. Check its date on GitHub.'
+            note.set((str(len(rows))+(' thing needs' if len(rows)==1 else ' things need')+' your attention. ' if rows else 'Everything checked here looks fine. ')+'Refreshes every minute. '+source)
         except Exception:note.set('Health check unavailable. Check local records.')
     def tick():
         nonlocal timer

@@ -23,6 +23,8 @@ def apply(root):
     style.configure('TFrame',background=p['bg'])
     style.configure('TLabel',background=p['bg'],foreground=p['text'])
     style.configure('Muted.TLabel',foreground=p['muted'])
+    style.configure('Group.TLabel',foreground=p['muted'],font=('Segoe UI',9,'bold'))
+    style.configure('Empty.TLabel',background=p['field'],foreground=p['muted'])
     for role in ('success','warning','danger'):
         style.configure(role.title()+'.TLabel',foreground=p[role])
     style.configure('TLabelframe',background=p['bg'],bordercolor=p['border'])
@@ -31,6 +33,10 @@ def apply(root):
     style.map('TButton',background=[('disabled',p['bg']),('pressed',p['pressed']),('active',p['hover'])],
               foreground=[('disabled',p['disabled']),('pressed',p['selected_text'])],
               bordercolor=[('focus',p['focus'])])
+    # One filled button per screen marks the usual next click.
+    style.configure('Primary.TButton',background=p['selected'],foreground=p['selected_text'],font=('Segoe UI',10,'bold'))
+    style.map('Primary.TButton',background=[('disabled',p['bg']),('pressed',p['pressed']),('active',p['selected_hover'])],
+              foreground=[('disabled',p['disabled']),('pressed',p['selected_text']),('active',p['selected_text'])])
     style.configure('Nav.TButton',padding=px(8,9),font=('Segoe UI',11,'bold'),anchor='center')
     style.configure('ActiveNav.TButton',background=p['selected'],foreground=p['selected_text'],
                     padding=px(8,9),font=('Segoe UI',11,'bold'),anchor='center')
@@ -38,11 +44,11 @@ def apply(root):
               background=[('disabled',p['bg']),('pressed',p['pressed']),('active',p['selected_hover'])],
               foreground=[('disabled',p['disabled']),('pressed',p['selected_text']),('active',p['selected_text'])],
               bordercolor=[('focus',p['focus'])])
-    style.configure('TEntry',fieldbackground=p['field'],foreground=p['text'],insertcolor=p['text'])
+    style.configure('TEntry',fieldbackground=p['field'],foreground=p['text'],insertcolor=p['text'],padding=px(5,4))
     style.map('TEntry',fieldbackground=[('disabled',p['panel']),('readonly',p['panel'])],
               foreground=[('disabled',p['disabled'])],bordercolor=[('focus',p['focus'])])
     style.configure('TCombobox',fieldbackground=p['field'],foreground=p['text'],
-                    background=p['panel'],arrowcolor=p['text'])
+                    background=p['panel'],arrowcolor=p['text'],padding=px(5,4),arrowsize=px(13)[0])
     style.map('TCombobox',fieldbackground=[('disabled',p['panel']),('readonly',p['field'])],
               foreground=[('disabled',p['disabled']),('readonly',p['text'])],
               selectbackground=[('readonly',p['selected'])],selectforeground=[('readonly',p['selected_text'])],
@@ -56,15 +62,17 @@ def apply(root):
         style.configure(name,background=p['bg'],foreground=p['text'],indicatorbackground=p['field'],indicatorforeground=p['text'])
         style.map(name,background=[('active',p['bg'])],foreground=[('disabled',p['disabled'])],
                   indicatorbackground=[('selected',p['selected'])],indicatorforeground=[('selected',p['selected_text'])])
+    _check_marks(root,style,p,px(16)[0])
     style.configure('TNotebook',background=p['bg'],bordercolor=p['border'])
     style.configure('TNotebook.Tab',background=p['panel'],foreground=p['text'],padding=px(12,7))
     style.map('TNotebook.Tab',background=[('disabled',p['bg']),('selected',p['selected']),('active',p['hover'])],
               foreground=[('disabled',p['disabled']),('selected',p['selected_text'])],
               padding=[('selected',px(12,7))])
     style.configure('TScrollbar',background=p['raised'],arrowcolor=p['text'],troughcolor=p['field'])
-    # A bar with nothing to scroll fades into its track instead of looking like a full-length handle.
-    style.map('TScrollbar',background=[('disabled',p['field']),('pressed',p['pressed']),('active',p['hover'])],
-              arrowcolor=[('disabled',p['border']),('pressed',p['selected_text'])])
+    # A bar with nothing to scroll disappears into the window but keeps its space, so nothing jumps.
+    style.map('TScrollbar',background=[('disabled',p['bg']),('pressed',p['pressed']),('active',p['hover'])],
+              arrowcolor=[('disabled',p['bg']),('pressed',p['selected_text'])],troughcolor=[('disabled',p['bg'])],
+              **{edge:[('disabled',p['bg'])] for edge in ('bordercolor','lightcolor','darkcolor')})
     style.configure('TProgressbar',background=p['selected'],troughcolor=p['field'])
     for cls in ('Listbox','Text','Entry','Label','Toplevel','Frame'):
         for option,value in [('background',p['field'] if cls in ('Listbox','Text','Entry') else p['bg']),
@@ -75,6 +83,7 @@ def apply(root):
     for option,value in [('background',p['panel']),('foreground',p['text']),('activeBackground',p['hover']),('activeForeground',p['text']),
                          ('highlightBackground',p['bg']),('highlightColor',p['focus']),('relief','flat'),('borderWidth',1)]:
         root.option_add('*Button.'+option,value)
+    for option,size in (('padX',6),('padY',4)):root.option_add('*Text.'+option,px(size)[0])
     root.option_add('*Text.font',('Segoe UI',10));root.option_add('*Listbox.font',('Segoe UI',10))
     for cls in ('Label','Button','Entry'):root.option_add('*'+cls+'.font',('Segoe UI',10))
     for cls in ('Text','Listbox','Entry'):
@@ -91,6 +100,53 @@ def apply(root):
                 if isinstance(child,(tk.Text,tk.Entry)):child.configure(insertbackground=p['text'])
             recolor(child)
     recolor(root)
+
+def _blend(back,front,amount):
+    a,b=([int(c[i:i+2],16) for i in (1,3,5)] for c in (back,front))
+    return '#%02x%02x%02x'%tuple(round(x+(y-x)*amount) for x,y in zip(a,b))
+
+def _line(x,y,a,b):
+    """Distance from a point to the line between a and b."""
+    dx,dy=b[0]-a[0],b[1]-a[1];t=max(0,min(1,((x-a[0])*dx+(y-a[1])*dy)/(dx*dx+dy*dy)))
+    return ((x-a[0]-t*dx)**2+(y-a[1]-t*dy)**2)**.5
+
+def _picture(root,size,shade):
+    """A square image whose pixel colors come from shade(x, y), with x and y between 0 and 1."""
+    image=tk.PhotoImage(master=root,width=size,height=size)
+    image.put(' '.join('{'+' '.join(shade((x+.5)/size,(y+.5)/size) for x in range(size))+'}' for y in range(size)))
+    return image
+
+def _check_marks(root,style,p,size):
+    """Replace the X in ticked boxes with a check mark."""
+    if 'Centurion.indicator' in style.element_names():return
+    def box(fill,edge,mark=None):
+        def shade(x,y):
+            if min(x,y,1-x,1-y)<1.2/size:return edge
+            if mark is None:return fill
+            far=min(_line(x,y,(.24,.53),(.43,.72)),_line(x,y,(.43,.72),(.77,.31)))
+            return _blend(fill,mark,max(0,min(1,(.085-far)*size+.5)))
+        return _picture(root,size,shade)
+    images=[box(p['field'],p['border']),box(p['selected'],p['selected'],p['selected_text']),box(p['field'],p['focus']),
+            box(p['panel'],p['border'],p['disabled']),box(p['bg'],p['border'])]
+    root._check_images=images  # Tk drops images that Python no longer holds.
+    style.element_create('Centurion.indicator','image',images[0],('disabled','selected',images[3]),('disabled',images[4]),('selected',images[1]),('focus',images[2]),
+                         width=size+max(4,size//3),sticky='w')
+    style.layout('TCheckbutton',[('Checkbutton.padding',{'sticky':'nswe','children':[('Centurion.indicator',{'side':'left','sticky':''}),
+        ('Checkbutton.focus',{'side':'left','sticky':'w','children':[('Checkbutton.label',{'sticky':'nswe'})]})]})])
+
+def window_icon(root):
+    """A purple shield for the title bar and taskbar instead of the Tk feather."""
+    p=PALETTE
+    def picture(size):
+        def shade(x,y):
+            half=.40 if y<.5 else .40*(1-((y-.5)/.45)**2) if y<.95 else 0
+            inside=min(half-abs(x-.5),y-.06,.95-y)
+            tick=max(0,min(1,(.06-min(_line(x,y,(.32,.47),(.45,.61)),_line(x,y,(.45,.61),(.69,.33))))*size+.5))
+            return _blend(_blend(p['bg'],p['selected'],max(0,min(1,inside*size+.5))),p['selected_text'],tick)
+        return _picture(root,size,shade)
+    root._icons=[picture(n) for n in (16,32,48)]
+    try:root.iconphoto(True,*root._icons)
+    except tk.TclError:pass
 
 def _pad(value):
     if isinstance(value,(tuple,list)):

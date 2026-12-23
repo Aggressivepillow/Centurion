@@ -5,16 +5,22 @@ Local presentation only. Nothing here reads the vault, stores data or changes Wi
 import re
 import sys
 import tkinter as tk
+from datetime import datetime,timezone
 from tkinter import ttk
 from tkinter.font import Font
 
 WORDS={'reserved':'Send not confirmed','followup_reserved':'Follow-up not confirmed','delivery_uncertain':'Delivery uncertain',
        'smtp_accepted':'Accepted by mail server','self':'Own profile','explicit_subject_consent':'Adult with consent',
        'mapped':'Documented route','unmapped':'No documented route','google':'Google','bing':'Bing','gmail':'Gmail','outlook':'Outlook',
-       'listing_url':'Listing URL','captcha':'CAPTCHA'}
+       'listing_url':'Listing URL','captcha':'CAPTCHA',
+       # What Removal plan suggests next.
+       'review_email_request':'Review and send the email','review_official_form':'Fill in the web form','review_existing_email':'Check the email you sent',
+       'review_existing_manual_tracker':'Check the form you sent','research_procedure':'Look for a way to opt out','revalidate_procedure':'Opt-out steps need a fresh check',
+       'scheduled_listing_recheck':'Check later that it stays gone','reconcile_listing_requests':'Sort out your earlier requests',
+       'identity_or_listing_review':'Check that the listing is you','authorization_review':'Check the profile'}
 # Columns that hold fixed states. Names, addresses and other typed values are always shown exactly as saved.
 STATE_COLUMNS=frozenset(('State','Status','Confidence','Outcome','Scope','Review','Category','Priority','Readiness','Authorization','Due',
-    'Recommended review','Exposure state','Case state','Reported status','Reported state','Reported listing check','Registry','Event type',
+    'What to do next','Exposure state','Case state','Reported status','Reported state','Reported listing check','Registry','Event type',
     'Source','Route','Watch state','Last outcome','Last search outcome','Pattern','Review pattern','Review type','Type','Tracker','Route review',
     'History permission','Case permission','Follow-up','Current status','Activity','Metric','Priority reason','Enrollment'))
 STAMP=re.compile(r'(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(:\d\d(\.\d+)?)?(Z|\+00:00)?')
@@ -27,9 +33,11 @@ def words(value):
     return text[:1].upper()+text[1:]
 
 def when(value):
-    """A stored UTC timestamp without seconds or offset; anything else unchanged."""
+    """A stored UTC timestamp in this PC's own time, to the minute; anything else unchanged."""
     match=STAMP.fullmatch(value) if isinstance(value,str) else None
-    return match.group(1)+' '+match.group(2) if match else value
+    if not match:return value
+    try:return datetime.fromisoformat(match.group(1)+'T'+match.group(2)).replace(tzinfo=timezone.utc).astimezone().strftime('%Y-%m-%d %H:%M')
+    except (ValueError,OverflowError,OSError):return match.group(1)+' '+match.group(2)
 
 def readable(data,indent=''):
     """Nested local results as 'Label: value' lines instead of raw JSON."""
@@ -53,13 +61,38 @@ def _plain(value):
     return words(value) if isinstance(value,str) and (value in WORDS or '_' in value) else str(value)
 
 class Table(ttk.Treeview):
-    """Treeview that shows fixed states and UTC times in plain form."""
+    """Treeview that shows fixed states and times in plain form, and says so when it has no rows."""
+    def __init__(self,master,empty='Nothing here yet.',**kw):
+        super().__init__(master,**kw)
+        self.note=ttk.Label(self,text=empty,style='Empty.TLabel',justify='center')
+        self.bind('<Configure>',lambda event:self._show_note(),add='+')
+    def heading(self,column,option=None,**kw):
+        # Headings line up with the left-aligned cells below them.
+        if kw.get('text') and 'anchor' not in kw:kw['anchor']='w'
+        return super().heading(column,option,**kw)
+    def say(self,text):
+        """Change what an empty table says."""
+        self.note.configure(text=text);self._show_note()
+    def _show_note(self):
+        if self.get_children() or not self.note.cget('text'):return self.note.place_forget()
+        self.note.configure(wraplength=max(120,self.winfo_width()-40));self.note.place(relx=.5,rely=.5,anchor='center')
+    def delete(self,*items):
+        super().delete(*items);self._show_note()
     def insert(self,parent,index,iid=None,**kw):
         if kw.get('values'):
             names=self['columns']
             kw['values']=tuple(words(when(v)) if isinstance(v,str) and v and i<len(names) and names[i] in STATE_COLUMNS else when(v)
                                for i,v in enumerate(kw['values']))
+        self.note.place_forget()
         return super().insert(parent,index,iid,**kw)
+
+def hide_when_full(table,bar):
+    """Show a table's scroll bar only while there is something to scroll."""
+    def moved(first,last):
+        bar.set(first,last);needed=float(first)>0 or float(last)<1
+        if needed and not bar.winfo_manager():bar.pack(side='right',fill='y',before=table)
+        elif not needed and bar.winfo_manager():bar.pack_forget()
+    table.configure(yscrollcommand=moved)
 
 class Choice(ttk.Combobox):
     """Read-only list that shows readable labels while the given variable keeps the stored code."""
@@ -82,10 +115,11 @@ class Choice(ttk.Combobox):
         text=self.label(self.code.get())
         if text!=self.shown.get():self.shown.set(text)
 
-def button_row(parent,buttons):
-    """One left-aligned row of (text, command) buttons."""
+def button_row(parent,buttons,main=False):
+    """One left-aligned row of (text, command) buttons. With main, the first one stands out as the usual next click."""
     row=ttk.Frame(parent);row.pack(fill='x',pady=6)
-    for text,command in buttons:ttk.Button(row,text=text,command=command).pack(side='left',padx=4)
+    for n,(text,command) in enumerate(buttons):
+        ttk.Button(row,text=text,command=command,style='Primary.TButton' if main and not n else 'TButton').pack(side='left',padx=4)
     return row
 
 class More(ttk.Frame):
@@ -95,7 +129,7 @@ class More(ttk.Frame):
         self.row=row;self.changed=None;self.tools=[]
         self.button=ttk.Button(row,text='More tools',command=self.toggle);self.button.pack(side='right',padx=4)
         for title,buttons in groups:
-            ttk.Label(self,text=title).pack(anchor='w',padx=4,pady=(6,0))
+            ttk.Label(self,text=title,style='Group.TLabel').pack(anchor='w',padx=4,pady=(8,0))
             self.tools+=button_row(self,buttons).winfo_children()
     def toggle(self):
         if self.winfo_manager():self.pack_forget()
@@ -147,6 +181,17 @@ def enlarge(widget,f):
                 limit=int(float(str(child.cget('wraplength') or 0)))
                 if limit:child.configure(wraplength=int(limit*f))
         enlarge(child,f)
+
+def even_margins(window):
+    """Give every row packed straight into a dialog the same distance to the window edge."""
+    for row in window.pack_slaves():
+        info=row.pack_info()
+        if str(info['side']) not in ('top','bottom') or isinstance(row,ttk.Frame) and row.cget('padding'):continue
+        inner=[c.pack_info() for c in row.pack_slaves()] if isinstance(row,ttk.Frame) else []
+        # Buttons in a row bring four pixels of their own.
+        spaced=any(str(i['side'])=='left' and _pads(i['padx'],1)[0]>=2 for i in inner)
+        edge=8 if spaced else 12
+        if max(_pads(info['padx'],1))<=12:row.pack_configure(padx=edge)
 
 # --- wrapping and window size --------------------------------------------------------------------
 
@@ -228,7 +273,7 @@ def fit(window):
     for label in _descendants(window):
         # Prompts from the standard library put any amount of text on one line.
         if type(label) is tk.Label and not int(str(label.cget('wraplength') or 0)) and label.winfo_reqwidth()>560*f:label.configure(wraplength=int(560*f))
-    enlarge(window,f);scrollbars_first(window);window.update_idletasks()
+    even_margins(window);enlarge(window,f);scrollbars_first(window);window.update_idletasks()
     # Measure before rows can wrap: afterwards a row reports only its widest control.
     if natural:size=(window.winfo_reqwidth(),window.winfo_reqheight())
     flow_rows(window);window.update_idletasks()

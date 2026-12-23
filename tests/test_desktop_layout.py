@@ -2,11 +2,15 @@
 import tempfile
 import tkinter as tk
 import unittest
+from datetime import datetime,timezone
 from tkinter import ttk
 from unittest import mock
 from privacy_guardian import desktop,desktop_layout as layout,profile_progress
 from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.desktop_theme import flow_rows
+
+# Times are shown in the PC's own time zone.
+LOCAL=datetime(2026,12,22,11,24,tzinfo=timezone.utc).astimezone().strftime('%Y-%m-%d %H:%M')
 
 class WordTests(unittest.TestCase):
     def test_codes_become_words_and_text_is_kept(self):
@@ -16,8 +20,8 @@ class WordTests(unittest.TestCase):
         self.assertEqual(layout.words('2026-12-22'),'2026-12-22')
         self.assertEqual(layout.words(''),'')
 
-    def test_stored_times_lose_only_seconds_and_offset(self):
-        self.assertEqual(layout.when('2026-12-22T11:24:05.123456+00:00'),'2026-12-22 11:24')
+    def test_stored_times_show_in_local_time_without_seconds(self):
+        self.assertEqual(layout.when('2026-12-22T11:24:05.123456+00:00'),LOCAL)
         self.assertEqual(layout.when('2026-12-22T11:24:05-05:00'),'2026-12-22T11:24:05-05:00')
         self.assertEqual(layout.when(4),4)
 
@@ -45,8 +49,25 @@ class WindowTests(unittest.TestCase):
     def test_table_formats_states_but_not_names(self):
         table=layout.Table(self.w,columns=('Legal name','State','Due UTC'))
         row=table.insert('','end',values=('sample_name','observed_present','2026-12-22T11:24:00+00:00'))
-        self.assertEqual(table.item(row,'values'),('sample_name','Observed present','2026-12-22 11:24'))
+        self.assertEqual(table.item(row,'values'),('sample_name','Observed present',LOCAL))
 
+    def test_empty_table_says_so_until_it_has_rows(self):
+        table=layout.Table(self.w,'No replies yet.',columns=('a',),show='headings');table.heading('a',text='A');table.pack()
+        self.w.update();self.assertEqual((table.note.winfo_manager(),str(table.heading('a','anchor'))),('place','w'))
+        table.insert('','end',values=('x',));self.w.update();self.assertEqual(table.note.winfo_manager(),'')
+        table.delete(*table.get_children());table.say('Up to date.');self.w.update()
+        self.assertEqual((table.note.winfo_manager(),table.note.cget('text')),('place','Up to date.'))
+    def test_scroll_bar_shows_only_when_needed(self):
+        self.w.geometry('300x200');box=ttk.Frame(self.w);box.pack(fill='both',expand=True)
+        table=layout.Table(box,columns=('a',),show='headings');bar=ttk.Scrollbar(box,command=table.yview)
+        table.pack(side='left',fill='both',expand=True);layout.hide_when_full(table,bar)
+        self.w.update();self.assertEqual(bar.winfo_manager(),'')
+        for n in range(80):table.insert('','end',values=(n,))
+        self.w.update();self.assertEqual(bar.winfo_manager(),'pack')
+        table.delete(*table.get_children());self.w.update();self.assertEqual(bar.winfo_manager(),'')
+    def test_first_button_of_a_main_row_is_highlighted(self):
+        row=ttk.Frame(self.w);layout.button_row(row,[('Go',lambda:None),('Other',lambda:None)],main=True)
+        self.assertEqual([str(b.cget('style')) for b in row.winfo_children()[0].winfo_children()],['Primary.TButton','TButton'])
     def test_centered_row_stays_on_one_line_and_narrow_row_wraps(self):
         self.w.geometry('700x300')
         centered=ttk.Frame(self.w);centered.pack()
