@@ -39,7 +39,7 @@ def items(core,vault,now=None):
 def panel(app,vault):
     w=tk.Toplevel(app.w);w.title('Action inbox');w.geometry('970x510');w.transient(app.w)
     group=ttk.Combobox(w,state='readonly',values=GROUPS);group.current(0);group.pack(anchor='w',padx=12,pady=8)
-    table=app.tree(w,[('Type',120),('Review UTC',160),('Broker',230),('Action needed',425)])
+    table=app.tree(w,[('Type',120),('Check on',160),('Broker',230),('Action needed',425)],'Nothing needs you right now.')
     note=tk.StringVar()
     ttk.Label(w,textvariable=note,wraplength=900).pack(anchor='w',padx=10,pady=6)
     bar=ttk.Frame(w);bar.pack(fill='x',padx=8,pady=6)
@@ -50,8 +50,8 @@ def panel(app,vault):
         except Exception:note.set('Records unavailable. Refresh to check access.');return
         for row in rows:
             if group.get() in ('All',row[0]):
-                records[table.insert('','end',values=(row[0],row[1][:16].replace('T',' '),*row[2:4]))]=row
-        note.set(f'{len(records)} of {len(rows)} actions. Reply review opens the local mailbox queue. Forms have no profile assignment.')
+                records[table.insert('','end',values=(row[0],row[1],*row[2:4]))]=row
+        note.set(f'{len(records)} of {len(rows)} actions. Select one and click Open selected.')
     def open_item():
         row=records.get(app.selected(table))
         if not row:return
@@ -81,7 +81,7 @@ def panel(app,vault):
     group.bind('<<ComboboxSelected>>',refresh)
     table.bind('<Return>',lambda e:open_item())
     for title,fn in [('Open selected',open_item),('Refresh',refresh),('Close',w.destroy)]:
-        ttk.Button(bar,text=title,command=fn).pack(side='left',padx=4)
+        ttk.Button(bar,text=title,command=fn).pack(side='right' if title=='Close' else 'left',padx=4)
     w.bind('<Destroy>',cancel,add='+')
     refresh();guard()
     if w.winfo_exists():w.grab_set();app.w.wait_window(w)

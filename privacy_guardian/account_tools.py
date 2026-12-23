@@ -129,6 +129,7 @@ def dialog(app,v,profile,parent,done,*,ready=installed,runner=scan):
     active=[t for t in TOOLS if (person if t=='Name search' else names)]
     lines={t:tk.StringVar(d,value=t+': waiting') for t in active}
     for t in active:ttk.Label(frame,textvariable=lines[t]).pack(anchor='w',pady=2)
+    meter=ttk.Progressbar(frame,maximum=len(active));meter.pack(fill='x',pady=(8,0))
     note=tk.StringVar(d,value='You can keep this window open and do something else on your PC.')
     ttk.Label(frame,textvariable=note,wraplength=560).pack(anchor='w',pady=8)
     def work():
@@ -152,6 +153,7 @@ def dialog(app,v,profile,parent,done,*,ready=installed,runner=scan):
             except Empty:break
             if e['event']=='end':return finish(e['result'])
             if e['tool'] in lines:lines[e['tool']].set(e['tool']+{'tool':': searching…','failed':': did not finish','finished':f": done, {e['found']} possible accounts"}[e['event']])
+            if e['event'] in ('failed','finished'):meter.step(.999)  # A full bar would wrap round to empty.
         if app.core.is_paused() and not stop.is_set():cancel()
         d.after(200,poll)
     d.bind('<Destroy>',lambda e:stop.set() if e.widget is d else None,add='+')

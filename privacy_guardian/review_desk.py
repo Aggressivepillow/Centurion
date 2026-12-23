@@ -30,9 +30,18 @@ class Desk:
         item=next((r for r in self.items(now) if r['kind']==kind and r['id']==i),None)
         if item is None:raise ValueError('Task no longer due; refresh')
         return item
-    def snapshot(self,kind,i,*,now=None):
+    def company(self,procedure_id):
+        from .reply_sort import domain_of
+        try:domain=domain_of(procedure_id)
+        except KeyError:return procedure_id
+        return next((b.name for b in self.registry.list() if b.domain==domain),domain)
+    def name(self,item,now=None):
+        """Readable name for one row of items(); it decides nothing."""
+        try:return self.snapshot(item['kind'],item['id'],now=now,item=item)['label']
+        except Exception:return 'Changed or unavailable. Refresh.'
+    def snapshot(self,kind,i,*,now=None,item=None):
         now=now or datetime.now(timezone.utc)
-        item=self.due(kind,i,now)
+        item=item or self.due(kind,i,now)
         actions=();visit=();label=kind;data=None
         if kind=='manual_request':
             data=next(r for r in self.operations.status(now)['due'] if r['procedure_id']==i)
@@ -42,7 +51,7 @@ class Desk:
         elif kind=='email_review':
             data=next(r for r in self.delivery.due(now) if r['id']==i)
             active_self(self.vault,data['profile_id'])
-            label=data['procedure_id']
+            label=self.company(data['procedure_id'])
             actions=EMAIL_ACTIONS.get(data['state'],())
         elif kind=='orphaned_request_review':
             label='Linked exposure unavailable — reconcile original email request locally; do not resend or reassign'

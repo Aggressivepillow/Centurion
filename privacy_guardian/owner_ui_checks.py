@@ -224,10 +224,10 @@ def run(results_path=None):
                 drv.secrets+=[WRONG]
                 before=len(drv.errors)
                 app.pt.delete(*app.pt.get_children())
-                drv.button(app.profiles,'List IDs').invoke()
+                drv.button(app.profiles,'Show profiles').invoke()
                 require(len(drv.errors)==before+1 and not app.pt.get_children(),'wrong passphrase was not refused')
                 drv.secrets+=[SECRET]
-                drv.button(app.profiles,'List IDs').invoke()
+                drv.button(app.profiles,'Show profiles').invoke()
                 require(set(app.pt.get_children())=={state['test'],state['second']},'correct passphrase did not list both profiles')
                 drv.errors.clear();drv.clean('Q04')
                 return 'Wrong passphrase refused with an error; correct passphrase listed both profiles'
@@ -507,9 +507,9 @@ def run(results_path=None):
                 window=tk.Tk();drv.w=window
                 drv.__init__(desktop,window,App(window,DesktopCore(root)))
                 app=drv.app;settle()
-                drv.secrets+=[WRONG];drv.button(app.profiles,'List IDs').invoke()
+                drv.secrets+=[WRONG];drv.button(app.profiles,'Show profiles').invoke()
                 require(len(drv.errors)==1 and not app.pt.get_children(),'wrong passphrase not refused after reopen')
-                drv.secrets+=[SECRET];drv.button(app.profiles,'List IDs').invoke()
+                drv.secrets+=[SECRET];drv.button(app.profiles,'Show profiles').invoke()
                 require(set(app.pt.get_children())=={state['test'],state['second']},'profiles missing after reopen')
                 drv.errors.clear();drv.clean('reopen')
             def q10():

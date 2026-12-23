@@ -152,10 +152,10 @@ class HandOverTests(Base):
              mock.patch.object(setup,'task_state',return_value='missing'),mock.patch.object(app,'add_profile',side_effect=self.person) as add:
             button(app.profiles,'Automatic email setup').invoke()
             d,=dialogs();add_button=button(d,'Add profile')
-            self.assertEqual(str(add_button.cget('style')),'ActiveNav.TButton')
+            self.assertEqual(str(add_button.cget('style')),'Primary.TButton')
             self.assertEqual(str(button(d,'Review emails').cget('state')),'disabled')
             add_button.invoke();add.assert_called_once_with()
-            d,=dialogs();self.assertEqual(str(button(d,'Connect Gmail').cget('style')),'ActiveNav.TButton')
+            d,=dialogs();self.assertEqual(str(button(d,'Connect Gmail').cget('style')),'Primary.TButton')
 
     def test_review_emails_opens_the_email_field_and_a_fix_unblocks_it(self):
         from privacy_guardian import desktop

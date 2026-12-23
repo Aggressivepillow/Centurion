@@ -15,12 +15,20 @@ nothing and changes no Windows settings.
 On a very small display (for example 1366x768 at 125%) a few long cells are still shortened.
 
 ## Wording
-- `Table` shows fixed states such as `observed_present` as "Observed present" and UTC times without seconds. Names,
+- `Table` shows fixed states such as `observed_present` as "Observed present" and stored UTC times in the PC's
+  own time zone, without seconds. Names,
   addresses and other typed values are shown exactly as saved.
 - `Choice` is a list with readable labels. Its variable keeps the stored code, so saved records do not change.
 - A button that needs a selected row says what to select instead of doing nothing.
 - Vault messages separate three cases: no vault yet, vault not unlocked, and a step that was stopped. They never include
   error details or personal data.
+
+## One look
+- The window's main step is the purple button (`Primary.TButton`, or `button_row(..., main=True)`). Use one per window.
+- Close or Cancel sits at the right end of the bottom row. Dialogs get the same margin on every side.
+- Headings line up with the cells below them. A scroll bar shows only when there is something to scroll (`hide_when_full`).
+- An empty table says why it is empty or what to click. Pass that text to `self.tree(..., empty)`, or call `say` later.
+- Tables show broker and company names, not internal codes.
 
 ## Fewer buttons
 - The five everyday pages follow the normal flow: Home, Exposure review, Removal plan, Email requests, Removal tracker.
@@ -33,6 +41,7 @@ On a very small display (for example 1366x768 at 125%) a few long cells are stil
 ## Adding a screen
 Create a `tk.Toplevel` as usual. Sizing, wrapping and scaling are applied when it first appears. Put the buttons in one
 row under the table with `side='left'` and `side='right'`, use `self.tree(...)` for tables and `Choice` for stored codes,
-and always include a Close or Cancel button.
+and always include a Close or Cancel button. A window without a table follows its content; set `window.keep_height=True`
+if it adds controls while open, so it does not jump in size or outgrow the display.
 
 Tests: `tests/test_desktop_layout.py` and `tests/test_desktop_layout_accessibility.py`, with fictional data only.

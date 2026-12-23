@@ -1,7 +1,7 @@
 """Local broker research progress and prioritized review worklist."""
 import tkinter as tk
 from tkinter import ttk,messagebox
-from .desktop_layout import words
+from .desktop_layout import Table,hide_when_full,words
 from .procedure_queue import catalog
 from .procedure_research_ui import show as show_research
 
@@ -18,10 +18,9 @@ def show(parent,root,registry):
     ttk.Entry(controls,textvariable=query,width=24).pack(side='left',padx=4)
     body=ttk.Frame(dialog);body.pack(fill='both',expand=True,padx=10,pady=8)
     columns=(('domain','Domain',210),('mapped','Mapped procedure',205),('research','Local observation',205),('action','Recommended research',260),('due','Review date',120))
-    tree=ttk.Treeview(body,columns=[c[0] for c in columns],show='headings',selectmode='browse')
+    tree=Table(body,'No broker matches this filter.',columns=[c[0] for c in columns],show='headings',selectmode='browse')
     for key,title,width in columns:tree.heading(key,text=title);tree.column(key,width=width)
-    scrollbar=ttk.Scrollbar(body,orient='vertical',command=tree.yview);tree.configure(yscrollcommand=scrollbar.set)
-    tree.pack(side='left',fill='both',expand=True);scrollbar.pack(side='right',fill='y')
+    scrollbar=ttk.Scrollbar(body,orient='vertical',command=tree.yview);tree.pack(side='left',fill='both',expand=True);hide_when_full(tree,scrollbar)
     def refresh():
         try:result=catalog(root,registry)
         except Exception:messagebox.showerror('Research queue','Local research inventory unavailable.',parent=dialog);return
