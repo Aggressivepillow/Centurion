@@ -57,6 +57,24 @@ class Planning(unittest.TestCase):
         for pid in ('privacy-semcasting-com','privacy-ventiveiq-com','privacy-anteriad-com','privacy-crunchbase-com'):
             self.assertIn(pid,EMAILS);self.assertNotIn(pid,DESTINATIONS)
 
+    def test_registry_companies_are_by_hand_only(self):
+        from urllib.parse import urlsplit
+        from privacy_guardian.expanded_routes import REGISTRY_FORMS,REGISTRY_NOTES
+        from privacy_guardian.operations import PROCEDURES
+        from privacy_guardian.outbound import BY_EMAIL,PROCEDURES as LETTERS
+        from privacy_guardian.playwright_assist import PREFILL
+        self.assertEqual(len(REGISTRY_FORMS),36)
+        # They join no approval the owner already gave: no email address, scheduled recipient or prefill.
+        for group in (DESTINATIONS,BY_EMAIL,EMAILS,LETTERS,PREFILL,UNCONFIRMED):self.assertTrue(set(REGISTRY_FORMS).isdisjoint(group))
+        routed={pid:domain for domain,(kind,pid) in PLANNING_ROUTES.items() if kind=='form' and domain!='tracers.com'}
+        for pid,(_,url,_) in REGISTRY_FORMS.items():
+            host=urlsplit(url).hostname;domain=routed[pid]
+            self.assertTrue(host==domain or host.endswith('.'+domain),pid)
+            self.assertEqual(PROCEDURES[pid]['reviewed'],CHECKED)
+            self.assertIn(REGISTRY_NOTES[pid],PROCEDURES[pid]['note'])
+        self.assertEqual(PLANNING_ROUTES['tracers.com'],('form','enformion-privacy'))
+        self.assertIn('date of birth',PROCEDURES['peoplesearcher-privacy']['note'])
+
     def test_companies_that_refuse_email_get_their_form(self):
         from privacy_guardian.operations import PROCEDURES as FORMS
         from privacy_guardian.outbound import BY_EMAIL,PROCEDURES,build_request
@@ -81,7 +99,7 @@ class Planning(unittest.TestCase):
 
     def test_review_ready_and_separate_from_automation(self):
         extra=set(PLANNING_ROUTES)-set(ROUTES)
-        self.assertEqual(len(extra),216)
+        self.assertEqual(len(extra),253)
         # Only the owner-approved subset may be scheduled, each pinned to its reviewed address.
         self.assertEqual(len(set(EMAILS)&set(DESTINATIONS)),21)
         self.assertEqual(PEOPLE_SEARCH-set(DESTINATIONS),{'privacy-searchquarry-com'})  # not a registered broker
@@ -96,7 +114,7 @@ class Planning(unittest.TestCase):
                 c.exposure_ledger(v).add(v,i,brokers[domain],'https://'+domain+'/example',attrs,attested=True)
             args=c.root,v,c.registry,c.delivery,c.operations
             rows=prepare(*args,today=date(2026,12,22))['items']
-            self.assertEqual(len(rows),216)
+            self.assertEqual(len(rows),253)
             for row in rows:
                 pid=row['procedure_id'];preview=row['preview']
                 if pid in EMAILS:self.assertEqual(preview['recipient'],EMAILS[pid]['recipient'])
