@@ -109,4 +109,5 @@ Brave's [pricing](https://api-dashboard.search.brave.com/documentation/pricing),
 and [request reference](https://api-dashboard.search.brave.com/api-reference/web/search/post) were reviewed December 21, 2026.
 
 Tests use fictional people, made-up files and fake answers. The DuckDuckGo test page follows the layout seen on December 22, 2026.
+On that day one real results page for a common name, copied from Edge, was also read correctly by hand.
 A full run with a real Ctrl+A and Ctrl+C on the owner's PC has not been done yet.

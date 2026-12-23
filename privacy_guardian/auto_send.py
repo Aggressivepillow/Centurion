@@ -199,7 +199,9 @@ def pending(root,vault,*,now=None):
 
 def proven(delivery):
     """True once the mail server has accepted one real request to a company on this list."""
-    return any(r['procedure_id'] in DESTINATIONS and r['state'] in ('smtp_accepted','acknowledged','completion_claimed') for r in delivery.list())
+    # The history counts too: sorting a reply moves a request on, but the email was still accepted.
+    accepted={'smtp_accepted','acknowledged','completion_claimed'}
+    return any(r['procedure_id'] in DESTINATIONS and accepted&{r['state'],*(e['state'] for e in delivery.history(r['id']))} for r in delivery.list())
 
 def send_next(root,vault,*,confirmed=False,**kwargs):
     """Send the next approved message for Send all now; same checks as a scheduled run. The caller pauses between calls."""

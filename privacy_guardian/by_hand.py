@@ -4,6 +4,7 @@ Centurion never fills in or submits a form here. A detail is shown only when the
 owner looked at the form and picked it. Copied details stay out of Windows clipboard history and are cleared afterwards.
 """
 import sys
+import time
 import tkinter as tk
 from tkinter import ttk
 from .address_variants import SUFFIXES,parse
@@ -88,12 +89,19 @@ def _windows():
     kernel.GlobalUnlock.argtypes=[w.HGLOBAL];kernel.GlobalFree.argtypes=[w.HGLOBAL]
     return ctypes,user,kernel
 
+def _open(user,window):
+    """Other programs hold the clipboard for a moment after each copy, so try again briefly."""
+    for _ in range(10):
+        if user.OpenClipboard(window):return True
+        time.sleep(.02)
+    return False
+
 def _copy_windows(window,text):
     ctypes,user,kernel=_windows()
     # The last three tell Windows and clipboard managers not to keep or sync this copy.
     items=[(13,text.encode('utf-16-le')+b'\0\0')]+[(user.RegisterClipboardFormatW(n),bytes(4)) for n in
         ('ExcludeClipboardContentFromMonitorProcessing','CanIncludeInClipboardHistory','CanUploadToCloudClipboard')]
-    if not user.OpenClipboard(window):raise OSError('Clipboard busy')
+    if not _open(user,window):raise OSError('Clipboard busy')
     try:
         if not user.EmptyClipboard():raise OSError('Clipboard unavailable')
         for kind,data in reversed(items):  # the text goes last, so it is never there without the markers
@@ -116,8 +124,9 @@ def clear(widget,marker):
     if marker is None:return
     if sys.platform=='win32':
         _,user,_=_windows()
-        if user.GetClipboardSequenceNumber()==marker and user.OpenClipboard(None):
-            try:user.EmptyClipboard()
+        if user.GetClipboardSequenceNumber()==marker and _open(user,None):
+            try:
+                if user.GetClipboardSequenceNumber()==marker:user.EmptyClipboard()
             finally:user.CloseClipboard()
         return
     try:
@@ -134,7 +143,8 @@ def dialog(app,v,profile,*,start=None,closed=None):
     from . import reply_sort,search_flow as flow
     queue=waiting(flow.steps(app,v,profile)[1])
     if not queue:return None
-    state={'at':queue.index(start) if start in queue else 0,'row':None,'extra':[],'place':0,'copied':None};opened=set();recorded=set()
+    if start in queue:queue=queue[(at:=queue.index(start)):]+queue[:at]  # begin at the selected site, then come round to the rest
+    state={'at':0,'row':None,'extra':[],'place':0,'copied':None};opened=set();recorded=set()
     d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('820x680');d.minsize(780,640);d.transient(app.w)
     frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
     bar=ttk.Frame(frame);bar.pack(side='bottom',fill='x',pady=(10,0))

@@ -72,6 +72,8 @@ def _replies(app,profile,emails,manual,today):
     for pid,(name,r) in reply_sort.requests(app,profile).items():
         meaning=meanings.get(r['id'])
         if not meaning:continue
+        # The form this reply asks for is already a row of its own when a page was saved there.
+        if meaning['current'] and meaning['kind']=='use_form' and PLANNING_ROUTES.get(reply_sort.domain_of(pid)) in [('form',k) for k in manual]:continue
         row=emails.pop(pid,None);sites=row['sites'] if row else [];pages=row['pages'] if row else []
         for key in [k for k,m in manual.items() if m.get('procedure')==pid]:
             old=manual.pop(key);sites+=[s for s in old['sites'] if s not in sites];pages+=[p for p in old['pages'] if p not in pages]

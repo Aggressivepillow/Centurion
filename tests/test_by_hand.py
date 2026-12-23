@@ -24,6 +24,9 @@ if not d or not u.SetThreadDesktop(d):sys.exit(77)
 u.CreateWindowExW.argtypes=[w.DWORD,w.LPCWSTR,w.LPCWSTR,w.DWORD]+[ctypes.c_int]*4+[w.HANDLE]*4
 h=u.CreateWindowExW(0,'STATIC','x',0,0,0,1,1,None,None,None,None)
 if not h:sys.exit(77)
+# That station is shared by every test run of this user, so take turns.
+k=ctypes.WinDLL('kernel32');k.CreateMutexW.restype=w.HANDLE;k.WaitForSingleObject.argtypes=[w.HANDLE,w.DWORD]
+if k.WaitForSingleObject(k.CreateMutexW(None,False,'centurion-test-clipboard'),30000) not in (0,128):sys.exit(77)
 from privacy_guardian import by_hand
 class W:
     def winfo_id(self):return h
@@ -79,8 +82,10 @@ class Steps(flow.Flow):
         self.clear=mock.Mock()
         for p in (mock.patch.object(by_hand,'copy',side_effect=copy),mock.patch.object(by_hand,'clear',self.clear),mock.patch('webbrowser.open',side_effect=self.opened.append)):
             p.start();self.addCleanup(p.stop)
-    def start(self):
-        d=search_flow.dialog(self.app,self.v,self.pid);self.button(d,'Do these one by one').invoke();self.window.update()
+    def start(self,first=None):
+        d=search_flow.dialog(self.app,self.v,self.pid)
+        if first:self.tree(d,1).selection_set(first)
+        self.button(d,'Do these one by one').invoke();self.window.update()
         return d,self.top(by_hand.TITLE)
     def labels(self,d):return [str(w.cget('text')) for w in self.walk(d) if isinstance(w,ttk.Label) and not w.cget('textvariable')]
     def shown(self,d):return ' '.join(str(w.getvar(str(w.cget('textvariable')))) for w in self.walk(d) if isinstance(w,ttk.Label) and w.cget('textvariable'))
@@ -88,7 +93,7 @@ class Steps(flow.Flow):
 
     def test_open_copy_record_and_move_on(self):
         self.save('spokeo',SPOKEO);self.save('intelius','https://www.intelius.com/fictional')
-        parent,d=self.start();keys=list(self.statuses());sent=self.button(d,'I sent it')
+        parent,d=self.start(SPOKEO);keys=list(self.statuses());sent=self.button(d,'I sent it')
         self.assertIn('1 of 2',self.shown(d));self.assertEqual(str(sent.cget('state')),'disabled');self.assertEqual(self.opened,[])
         self.assertNotIn('Phone number',self.labels(d));self.button(d,'Open the form').invoke()
         self.assertEqual(self.opened,['https://www.spokeo.com/optout']);self.assertEqual(self.statuses()[SPOKEO],search_flow.TODO)
@@ -110,6 +115,11 @@ class Steps(flow.Flow):
         self.save('spokeo',SPOKEO);self.save('infotracer','https://infotracer.com/fictional');self.core.set_paused(True,confirmed=True)
         d,child=self.start();self.assertIn('External actions are paused',self.shown(d));self.assertIsNotNone(child)
         self.assertEqual(str(self.button(d,'Read and include').cget('state')),'disabled')
+    def test_starting_lower_down_still_reaches_every_site(self):
+        self.save('spokeo',SPOKEO);self.save('intelius','https://www.intelius.com/fictional');self.save('mylife','https://www.mylife.com/fictional')
+        rows=search_flow.steps(self.app,self.v,self.pid)[1];_,d=self.start(list(rows)[-1]);seen=set()
+        for _ in rows:seen.update(n for n in ('Spokeo','Intelius','MyLife') if n in self.shown(d));self.button(d,'Skip for now').invoke()
+        self.assertEqual(seen,{'Spokeo','Intelius','MyLife'});self.assertIn('You skipped 3',self.shown(d))
     def test_recorded_elsewhere_is_not_recorded_twice(self):
         self.save('spokeo',SPOKEO);_,d=self.start();self.button(d,'Open the form').invoke()
         search_flow.mark_sent(self.app,self.v,self.pid,SPOKEO,search_flow.steps(self.app,self.v,self.pid)[1][SPOKEO])
