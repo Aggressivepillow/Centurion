@@ -39,6 +39,10 @@ Focus USA, AGR Marketing Solutions, Speedeon, Audience Acuity, Address Clearing 
 Dataline, Milestone Marketing Solutions, Alliant, RRD (Valassis), Faraday, Real Intent, 5x5 Data, FourLeaf and True Blue
 Analytics. The app says what each form asks for before you open it.
 
+"Do these one by one" shows the boxes each form marks as required, ready to copy. US Data Corporation, Real Intent and
+FourLeaf have no list, because their required boxes could not be read for certain. A required birth date or age is never
+offered for copying. The form's note mentions it instead.
+
 ## Looked at and left out
 
 - **Could not be confirmed**, because the site asked for a human check or refused the page: NumLookup, SpyFly, USPeopleSearch,

@@ -51,6 +51,9 @@ class Asking(unittest.TestCase):
         for pid,wanted in by_hand.ASKS.items():
             self.assertIn(pid,PROCEDURES);self.assertTrue(set(wanted)<=set(by_hand.LABELS),pid)
         self.assertTrue(set(by_hand.FIRST)<=set(PROCEDURES));self.assertFalse(set(by_hand.FIRST)&set(by_hand.ASKS))
+        from privacy_guardian.expanded_routes import REGISTRY_FORMS
+        self.assertEqual(set(REGISTRY_FORMS)-set(by_hand.ASKS),{'usdatacorporation-optout','realintent-optout','fourleaf-privacy'})  # not read for certain
+        self.assertEqual(by_hand.asks('peoplesearcher-privacy',{'kind':'form'}),(('name','city','state','zip','email'),by_hand.KNOWN))
         self.assertFalse(any('birth' in x.lower() or 'security' in x.lower() for x in by_hand.LABELS.values()))
     def test_only_wanted_details_are_shown(self):
         found=dict(by_hand.details(self.PERSON,{'pages':[SPOKEO]},('page','email')))
