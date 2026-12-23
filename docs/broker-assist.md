@@ -1,6 +1,6 @@
 # Supervised planning
 
-Batch review covers 253 additional sites: 109 through 61 supervised email routes and 144 through official forms from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://privacy.clay.com/policies), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The automated probe list and one-click forms remain unchanged.
+Batch review covers 277 additional sites: 109 through 61 supervised email routes and 168 through official forms from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://privacy.clay.com/policies), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The automated probe list and one-click forms remain unchanged.
 
 ## Checked again December 22, 2026
 
@@ -10,7 +10,9 @@ Public pages only. Nothing was submitted and no email was sent. The app shows th
 - Affinity's address for these requests is support@affinity.co.
 - Inmar and Lusha forms had stopped working. Both now use the link on the company's own current page.
 - BeenVerified, PeopleLooker and Ownerly still accept email in their policies. PeopleLooker also has a [form](https://www.peoplelooker.com/svc/optout/search/optouts), which it may ask you to use.
-- Not confirmed, because the site showed a human check: FreePeopleSearch, ZoomInfo's form, USA People Search, Search People FREE, People Search Now, Advanced Background Checks, Spy Dialer, FastPeopleSearch, USPhoneBook, AllPeople, FastBackgroundCheck and The Org. Whitepages refused the request. MyLife opened but showed no form. These keep their earlier review date.
+- Not confirmed, because the site showed a human check: FreePeopleSearch, ZoomInfo's form, USA People Search, Search People FREE, People Search Now, Advanced Background Checks, Spy Dialer, FastPeopleSearch, USPhoneBook, AllPeople, FastBackgroundCheck and The Org. Whitepages refused the request. These keep their earlier review date.
+- Tried again December 23 with the same result, except FastPeopleSearch, USPhoneBook and Whitepages, which were not opened again. USA People Search, Search People FREE, People Search Now, Advanced Background Checks, Spy Dialer and FastBackgroundCheck now send visitors to an opt-out page on a `privacy.` address, which also shows a human check.
+- MyLife showed no form on December 22. It did on December 23 and is confirmed.
 
 ## Manual forms reviewed December 21, 2026
 
@@ -46,7 +48,7 @@ Each official page was opened in a normal browser and its wording read. Nothing 
 
 These pages were also read on December 21. The InfoTracer group and Advanced Background Checks were read from the page text, the others in a normal browser. Every one has a human check, an email link or both. Complete those yourself.
 
-- [MyLife](https://www.mylife.com/privacyrequest) asks for name, state, city, postal code and a verified email, and optionally the profile URL. It accepts residents outside the listed states at its discretion.
+- [MyLife](https://www.mylife.com/privacyrequest) requires name, state, city, postal code and birth year. Email and the profile URL are optional. It accepts residents outside the listed states at its discretion.
 - [USA People Search](https://www.usa-people-search.com/removal), [Search People FREE](https://www.searchpeoplefree.com/opt-out) and [People Search Now](https://www.peoplesearchnow.com/opt-out) email a link that lasts 24 hours. The link opens the real form, which was not seen. Each states about three days to process.
 - [Advanced Background Checks](https://www.advancedbackgroundchecks.com/opt-out) works the same way and states up to 45 days. It is a sale and sharing opt-out that depends on your state.
 - [CheckPeople](https://checkpeople.com/opt-out) emails a link to its suppression tool. Its separate Delete My User Data request is for account holders only.

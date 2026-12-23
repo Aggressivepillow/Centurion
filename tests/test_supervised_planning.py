@@ -5,7 +5,7 @@ from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.batch_review import prepare
 from privacy_guardian.auto_send import DESTINATIONS
 from privacy_guardian.vault import Vault,generate_key
-from privacy_guardian.expanded_routes import CHECKED,EMAILS,ASSISTED,FORM_REVIEWED,MANUAL_FORMS,NO_EMAIL,PEOPLE_SEARCH,UNCONFIRMED
+from privacy_guardian.expanded_routes import CHECKED,EMAILS,ASSISTED,FORM_REVIEWED,MANUAL_FORMS,NO_EMAIL,NOT_RETRIED,PEOPLE_SEARCH,RECHECKED,UNCONFIRMED
 
 class Planning(unittest.TestCase):
     def test_manual_routes(self):
@@ -32,7 +32,7 @@ class Planning(unittest.TestCase):
         for pid in PEOPLE_SEARCH:self.assertEqual(PLANNING_ROUTES[EMAILS[pid]['target']], ('email',pid))
         self.assertTrue(set(MANUAL_FORMS).isdisjoint(PREFILL))
         for pid, (_, url, _) in MANUAL_FORMS.items():
-            day=date(2026,12,22 if pid in FORM_REVIEWED else 21)
+            day=date.fromisoformat(FORM_REVIEWED.get(pid,'2026-12-21'))
             self.assertEqual(reviewed_url(pid, day), url)
             with self.assertRaises(ValueError):
                 reviewed_url(pid, day-timedelta(days=1))
@@ -63,14 +63,14 @@ class Planning(unittest.TestCase):
         from privacy_guardian.operations import PROCEDURES
         from privacy_guardian.outbound import BY_EMAIL,PROCEDURES as LETTERS
         from privacy_guardian.playwright_assist import PREFILL
-        self.assertEqual(len(REGISTRY_FORMS),36)
+        self.assertEqual(len(REGISTRY_FORMS),60)
         # They join no approval the owner already gave: no email address, scheduled recipient or prefill.
         for group in (DESTINATIONS,BY_EMAIL,EMAILS,LETTERS,PREFILL,UNCONFIRMED):self.assertTrue(set(REGISTRY_FORMS).isdisjoint(group))
         routed={pid:domain for domain,(kind,pid) in PLANNING_ROUTES.items() if kind=='form' and domain!='tracers.com'}
         for pid,(_,url,_) in REGISTRY_FORMS.items():
             host=urlsplit(url).hostname;domain=routed[pid]
             self.assertTrue(host==domain or host.endswith('.'+domain),pid)
-            self.assertEqual(PROCEDURES[pid]['reviewed'],CHECKED)
+            self.assertIn(PROCEDURES[pid]['reviewed'],(CHECKED,RECHECKED))
             self.assertIn(REGISTRY_NOTES[pid],PROCEDURES[pid]['note'])
         self.assertEqual(PLANNING_ROUTES['tracers.com'],('form','enformion-privacy'))
         self.assertIn('date of birth',PROCEDURES['peoplesearcher-privacy']['note'])
@@ -94,12 +94,14 @@ class Planning(unittest.TestCase):
         # Every form says whether the last check reached it, and an unconfirmed one keeps its older review date.
         self.assertTrue(set(UNCONFIRMED)<=set(FORMS)|set(EMAILS))
         for pid,p in FORMS.items():
-            self.assertIn('Not confirmed on '+CHECKED if pid in UNCONFIRMED else 'The page opened on '+CHECKED,p['note'])
+            day=CHECKED if pid in NOT_RETRIED else RECHECKED if pid in UNCONFIRMED else FORM_REVIEWED.get(pid,CHECKED)
+            self.assertIn(('Not confirmed on ' if pid in UNCONFIRMED else 'The page opened on ')+day,p['note'])
+        self.assertNotIn('mylife-deletion',UNCONFIRMED);self.assertIn('birth year',FORMS['mylife-deletion']['note'])
         for pid in UNCONFIRMED:self.assertLess({**FORMS,**EMAILS}[pid]['reviewed'],CHECKED)
 
     def test_review_ready_and_separate_from_automation(self):
         extra=set(PLANNING_ROUTES)-set(ROUTES)
-        self.assertEqual(len(extra),253)
+        self.assertEqual(len(extra),277)
         # Only the owner-approved subset may be scheduled, each pinned to its reviewed address.
         self.assertEqual(len(set(EMAILS)&set(DESTINATIONS)),21)
         self.assertEqual(PEOPLE_SEARCH-set(DESTINATIONS),{'privacy-searchquarry-com'})  # not a registered broker
@@ -113,13 +115,13 @@ class Planning(unittest.TestCase):
             for domain in extra:
                 c.exposure_ledger(v).add(v,i,brokers[domain],'https://'+domain+'/example',attrs,attested=True)
             args=c.root,v,c.registry,c.delivery,c.operations
-            rows=prepare(*args,today=date(2026,12,22))['items']
-            self.assertEqual(len(rows),253)
+            rows=prepare(*args,today=date(2026,12,23))['items']
+            self.assertEqual(len(rows),277)
             for row in rows:
                 pid=row['procedure_id'];preview=row['preview']
                 if pid in EMAILS:self.assertEqual(preview['recipient'],EMAILS[pid]['recipient'])
                 else:self.assertEqual(preview['form'],{**ASSISTED,**MANUAL_FORMS}[pid][1])
             self.assertEqual(prepare(*args,today=date(2027,4,1))['items'],[])
             c.set_paused(True,confirmed=True)
-            self.assertEqual(prepare(*args,today=date(2026,12,22))['items'],[])
+            self.assertEqual(prepare(*args,today=date(2026,12,23))['items'],[])
             self.assertFalse(c.delivery.list())
