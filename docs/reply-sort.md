@@ -15,6 +15,8 @@ access is needed. Centurion suggests the company and what the reply says. You ch
 |Done, removed or opted out|Shown as Site says done|`completion_claimed`|
 |Received, still working on it|Stays on waiting|`acknowledged`|
 
+If you saved a page there and its form is already on the list, that row stays and no second one is added.
+
 Finishing a step by hand sets `acknowledged` with a check-back date in two weeks. If the company wanted its form used and you are not on
 its site, click **Not listed there**. A company with a sorted reply is listed even when no page was saved for it.
 
