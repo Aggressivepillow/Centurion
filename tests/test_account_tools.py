@@ -111,7 +111,7 @@ class LinuxSide(unittest.TestCase):
                 mock.patch.object(m.os,'umask'),mock.patch.object(m.os,'_exit',done),mock.patch.object(m.os,'geteuid',lambda:1000,create=True):
             with mock.patch.object(m,'watching',lambda:None),self.assertRaises(SystemExit):m.main()
         events=[json.loads(x) for x in out.getvalue().splitlines()]
-        self.assertEqual({e['tool'] for e in events if e['event']=='failed'},{'SpiderFoot'})
+        self.assertEqual({e['tool'] for e in events if e['event']=='failed'},{'SpiderFoot'});self.assertEqual(len(calls),2)
         self.assertEqual(events[-1]['accounts'],[{'url':'https://git.example/fictional','for':0,'tools':['Maigret','Sherlock'],'shown':['Jane Doe']},{'url':'https://git.example/janedoe','for':-1,'tools':['Name search'],'shown':[]}])
     def test_name_on_the_page(self):
         m=script('scan');self.assertEqual(m.shown({'fullname':'Jane Doe','name':'jane_doe1'},'jane.doe1'),('Jane Doe',))

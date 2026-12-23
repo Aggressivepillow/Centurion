@@ -97,14 +97,17 @@ TOOLS=(('Sherlock',sherlock),('Maigret',maigret),('SpiderFoot',spiderfoot),('Nam
 def once(tool,name):
     with tempfile.TemporaryDirectory(dir='/dev/shm',prefix='centurion-') as t:return tool(name,Path(t))
 
-def unreliable(label,tool):
-    """Sites that report an account for a random name nobody has. SpiderFoot makes this check itself."""
+def shape(name):return next((c for c in '._-' if c in name),'')
+
+def unreliable(label,tool,mark=''):
+    """Sites that report an account for a random name nobody has, written like the real one: plain, or with the same . _ or - in it.
+    SpiderFoot makes this check itself."""
     if tool is spiderfoot:return set()
-    path=KEEP/(label.lower()+'-unreliable.json')
+    path=KEEP/(label.lower()+'-unreliable-'+{'':'plain','.':'dot','_':'underscore','-':'hyphen'}[mark]+'.json')
     try:
         if time.time()-path.stat().st_mtime<CONTROL_HOURS*3600:return set(json.loads(path.read_text(encoding='utf-8')))
     except (OSError,ValueError):pass
-    sites=sorted({site for site,*_ in once(tool,'q'+secrets.token_hex(7))})
+    sites=sorted({site for site,*_ in once(tool,mark.join(''.join(secrets.choice('bcdfghjklmnpqrstvwxz') for _ in range(7)) for _ in range(2)))})
     path.write_text(json.dumps(sites),encoding='utf-8');return set(sites)
 
 def watching():
@@ -129,8 +132,8 @@ def main():
             if not targets:continue
             say(event='tool',tool=label);count=0
             try:
-                skip=unreliable(label,tool)
                 for n,name in enumerate(targets):
+                    skip=unreliable(label,tool)|unreliable(label,tool,shape(name))
                     for site,url,people in once(tool,name):
                         if site in skip:continue
                         with lock:

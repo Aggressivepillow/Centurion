@@ -57,7 +57,7 @@ are pinned to one commit and checked. Nothing is bundled with the Centurion app.
 `prepare.py` removes site checks that use a sign-up, sign-in, name-availability or password-reset address, need a borrowed session or cover adult
 sites. That is the same reason Holehe is not used. Every SpiderFoot module except Account Finder is deleted, so it cannot scan hosts or domains.
 Search-result pages, archives, breach lookups and tracker sites are removed too, because they are not accounts.
-Before trusting results, each tool is also run with a random name. Sites that claim to know that name are ignored, which currently
+Before trusting results, Sherlock and Maigret also run with random names written like yours, and SpiderFoot does its own version. Sites that claim to know that name are ignored, which currently
 includes Reddit, Spotify and Wikipedia in Maigret or Sherlock.
 
 ## Deletion links
