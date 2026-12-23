@@ -34,6 +34,7 @@ With a few dozen saved pages these were already quick, so the difference shows a
 
 ## Rules for new code
 - Decorate a function that reads many rows with `@reading()`. Never call the internet inside it.
+- `waiting.run` pauses Python's automatic cleanup while a step runs, because that cleanup must not touch closed windows from the worker.
 - Wrap new internet calls that start from a button in `waiting.run`. The step must not touch the window; use
   `waiting.on_screen` when it has to ask something.
 
