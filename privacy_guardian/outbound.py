@@ -43,13 +43,14 @@ PROCEDURES={
   'sender_domain':'zoominfo.com',
  }
 }
-from .expanded_routes import EMAILS as EXPANDED_EMAILS,PEOPLE_SEARCH
+from .expanded_routes import EMAILS as EXPANDED_EMAILS,NO_EMAIL,PEOPLE_SEARCH
 PROCEDURES.update(EXPANDED_EMAILS)
 HOSTS={'gmail':'smtp.gmail.com','outlook':'smtp.office365.com'}
 
 def procedure(key,today=None):
     p=PROCEDURES.get(key)
     if not p: raise ValueError('Unknown approved procedure')
+    if key in NO_EMAIL: raise ValueError('This company does not take this request by email. '+NO_EMAIL[key])
     age=((today or date.today())-date.fromisoformat(p['reviewed'])).days
     if not 0<=age<=90: raise ValueError('Procedure requires revalidation')
     return p
@@ -89,7 +90,7 @@ def subject(attrs,email_index=0):
 # These companies look people up by email. Letters to them, and only them, may name the saved records email.
 BY_EMAIL=frozenset(('apollo-privacy','privacy-aidentified-com','privacy-aviato-co','privacy-circana-com','privacy-clay-com',
                     'privacy-cognism-com','privacy-convergemarketing-com','privacy-persistent-id','privacy-realsourcedata-com',
-                    'privacy-simiocloud-com','privacy-siteimpact-com','privacy-snov-io','privacy-usmarketinggrp-com'))
+                    'privacy-siteimpact-com','privacy-snov-io','privacy-usmarketinggrp-com'))
 
 def records_email(attrs,procedure_id,used):
     """The address a company may already hold, for the companies in BY_EMAIL, or ''. Never used to send or receive."""
@@ -132,7 +133,7 @@ def build_request(vault,profile_id,procedure_id,sender,*,email_index=0,today=Non
     msg['To']=p['recipient']
     msg['Subject']='Personal information privacy request'
     msg['Message-ID']=make_msgid(domain=sender.split('@')[1])
-    request='I am requesting removal of my individual Professional Profile from your Directory, and deletion of associated personal information where applicable.' if procedure_id=='zoominfo-profile' else f'I am requesting deletion of personal information about me that your {p["target"]} maintains, where applicable or voluntarily available.'
+    request=f'I am requesting deletion of personal information about me that your {p["target"]} maintains, where applicable or voluntarily available.'
     if procedure_id in EXPANDED_EMAILS:
         request=f'Please process the following request for my own information at {p["target"]}, where applicable: {p["scope"]}.'
     if law:request+='\n\n'+law['paragraph']+'\n\n'

@@ -45,7 +45,7 @@ MANUAL_PAUSE=20
 # Changing the general contact catalog cannot silently expand scheduled destinations.
 # Listed in sending order. The owner approved the people-search sites and marketing companies on December 21, 2026.
 # Every company here is on California's 2026 data broker registry, read December 22, 2026. ZoomInfo, Allant,
-# SearchQuarry and Traackr were removed that day, see docs/auto-send.md.
+# SearchQuarry, Traackr and SimioCloud were removed that day, see docs/auto-send.md.
 DESTINATIONS={'privacy-beenverified-com':'privacy@beenverified.com',
               'privacy-peoplelooker-com':'privacy@peoplelooker.com',
               'privacy-ownerly-com':'privacy@ownerly.com',
@@ -65,7 +65,6 @@ DESTINATIONS={'privacy-beenverified-com':'privacy@beenverified.com',
               'privacy-convergemarketing-com':'privacy@convergemarketing.com',
               'privacy-persistent-id':'privacy@persistent.id',
               'privacy-realsourcedata-com':'privacy@realsourcedata.com',
-              'privacy-simiocloud-com':'privacy@simiocloud.com',
               'privacy-siteimpact-com':'dataprivacy@siteimpact.com',
               'privacy-snov-io':'help@snov.io',
               'privacy-usmarketinggrp-com':'privacy@usmarketinggrp.com'}

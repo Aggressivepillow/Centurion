@@ -24,13 +24,14 @@ def site(host):
 
 def routes(today=None):
     from .operations import PROCEDURES as FORMS
-    from .outbound import PROCEDURES as EMAILS
+    from .outbound import PROCEDURES as EMAILS,NO_EMAIL
     today=today or date.today()
     out=[]
     for pid,p in sorted(FORMS.items()):
         for kind in ('guide','form'):
             if p.get(kind):out.append({'procedure_id':pid,'kind':kind,'url':p[kind],'reviewed':p['reviewed']})
     for pid,p in sorted(EMAILS.items()):
+        if pid in NO_EMAIL:continue
         for kind in ('source','policy_source'):
             if p.get(kind):out.append({'procedure_id':pid,'kind':kind,'url':p[kind],'reviewed':p['reviewed']})
     for r in out:

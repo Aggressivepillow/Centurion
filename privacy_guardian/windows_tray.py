@@ -30,6 +30,17 @@ if ($env:CENTURION_ACTION -eq 'enable' -and -not $exists) {
 if (Test-Path -LiteralPath $path) { 'enabled' } else { 'disabled' }
 '''
 
+def long_path(path):
+    """The same path without 8.3 short names (AGGRES~1). Windows stores a shortcut's target in the long form."""
+    import ctypes as c
+    from ctypes import wintypes as w
+    expand=c.WinDLL('kernel32',use_last_error=True).GetLongPathNameW
+    expand.argtypes=(w.LPCWSTR,w.LPWSTR,w.DWORD);expand.restype=w.DWORD
+    text=c.create_unicode_buffer(32768)
+    size=expand(str(path),text,len(text))
+    if not 0<size<len(text):raise ValueError('Launcher path unavailable')
+    return Path(text.value)
+
 def shortcut(launcher,action='status',*,confirmed=False,test_folder=None):
     if action not in ('status','enable','disable') or (action!='status' and confirmed is not True):
         raise ValueError('Confirm startup change')
@@ -37,7 +48,7 @@ def shortcut(launcher,action='status',*,confirmed=False,test_folder=None):
         raise ValueError('Installed launcher required')
     if test_folder is not None and (not test_folder.is_absolute() or not test_folder.is_dir()):raise ValueError('Invalid test folder')
     ps=Path(os.environ['SystemRoot'])/'System32/WindowsPowerShell/v1.0/powershell.exe'
-    env=dict(os.environ,CENTURION_ACTION=action,CENTURION_START=str(launcher),CENTURION_TEST_FOLDER=str(test_folder or ''))
+    env=dict(os.environ,CENTURION_ACTION=action,CENTURION_START=str(long_path(launcher)),CENTURION_TEST_FOLDER=str(test_folder or ''))
     result=subprocess.run([str(ps),'-NoProfile','-NonInteractive','-Command',SHORTCUT],env=env,
                           creationflags=subprocess.CREATE_NO_WINDOW,capture_output=True,timeout=15,check=True)
     value=result.stdout.strip()

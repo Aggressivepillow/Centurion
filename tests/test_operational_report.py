@@ -21,17 +21,17 @@ class OperationalReportTests(unittest.TestCase):
         self.assertEqual(r['active_self_profiles'],1)
         self.assertEqual(r['exposures']['observed_present_or_recurring'],0)
         self.assertEqual(r['coverage']['current_documented_form_procedures'],12)
-        self.assertEqual(r['coverage']['current_documented_email_procedures'],3)
+        self.assertEqual(r['coverage']['current_documented_email_procedures'],2)
         self.assertFalse((self.root/'exposures.vault').exists())
-        self.assertEqual(self.report(now=self.now+timedelta(days=1))['coverage']['current_documented_form_procedures'],25)
-        self.assertEqual(self.report(now=self.now+timedelta(days=91))['coverage']['current_documented_form_procedures'],122)
-        self.assertEqual(self.report(now=self.now+timedelta(days=92))['coverage']['current_documented_form_procedures'],109)
-        self.assertEqual(self.report(now=self.now+timedelta(days=93))['coverage']['current_documented_form_procedures'],108)
+        self.assertEqual(self.report(now=self.now+timedelta(days=1))['coverage']['current_documented_form_procedures'],23)
+        self.assertEqual(self.report(now=self.now+timedelta(days=91))['coverage']['current_documented_form_procedures'],126)
+        self.assertEqual(self.report(now=self.now+timedelta(days=92))['coverage']['current_documented_form_procedures'],115)
+        self.assertEqual(self.report(now=self.now+timedelta(days=93))['coverage']['current_documented_form_procedures'],114)
     def test_expanded_coverage_and_expiry(self):
         c=self.report(now=self.now+timedelta(days=7))['coverage']
-        self.assertEqual(c['current_documented_email_procedures'],53)
+        self.assertEqual(c['current_documented_email_procedures'],47)
         self.assertEqual(c['current_browser_prefill_procedures'],25)
-        self.assertEqual(self.report(now=self.now+timedelta(days=98))['coverage']['current_documented_form_procedures'],88)
+        self.assertEqual(self.report(now=self.now+timedelta(days=98))['coverage']['current_documented_form_procedures'],94)
 
     def test_claim_and_absence_separate(self):
         l=self.c.exposure_ledger(self.v)

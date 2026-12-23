@@ -20,7 +20,7 @@ FORM_HOSTS={
     'equifax-consumer-privacy':'www.equifax.com',
     'comscore-data-rights':'www.comscore.com',
     'experian-consumer-privacy':'consumerprivacy.experian.com',
-    'lusha-contact-optout':'www.lushaprivacy.com',
+    'lusha-contact-optout':'www.lusha.com',
     'seamless-privacy':'preferences.seamless.ai',
     'lexisnexis-marketing':'consumer.risk.lexisnexis.com',
     'lexisnexis-state':'consumer.risk.lexisnexis.com',
@@ -40,9 +40,10 @@ from .expanded_routes import ASSISTED, MANUAL_FORMS
 REVIEWED_FORMS = {**ASSISTED, **MANUAL_FORMS}
 FORM_HOSTS.update({pid:urlsplit(url).hostname for pid,(_,url,_) in REVIEWED_FORMS.items()})
 
-# A reviewed public routing selector, never a dynamic or profile-derived query.
+# A reviewed public routing selector, never a dynamic or profile-derived query or fragment.
 FIXED_QUERY_URLS={'absolutepeoplesearch-optout':'https://absolutepeoplesearch.com/public.php?funct=optout',
-    'adstra-privacy':'https://privacy.adstradata.com/?multibrand-group=adstra-llc'}
+    'adstra-privacy':'https://privacy.adstradata.com/?multibrand-group=adstra-llc',
+    'inmar-consumer-privacy':'https://inmar.bigidprivacy.cloud/consumer/#/N13fbJBDTu/1'}
 
 def reviewed_url(procedure_id,today=None):
     p=PROCEDURES.get(procedure_id)
@@ -59,7 +60,7 @@ def reviewed_url(procedure_id,today=None):
     fixed=FIXED_QUERY_URLS.get(procedure_id)
     if fixed is not None and url!=fixed:raise ValueError('Invalid fixed portal destination')
     if (not host or parsed.scheme!='https' or parsed.hostname!=host
-        or parsed.netloc not in (host,host+':443') or (parsed.query and fixed is None) or parsed.fragment):
+        or parsed.netloc not in (host,host+':443') or ((parsed.query or parsed.fragment) and fixed is None)):
         raise ValueError('Invalid reviewed destination')
 
     return url

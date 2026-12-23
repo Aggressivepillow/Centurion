@@ -7,7 +7,7 @@ import os
 from .exposure import ExposureLedger
 from .discovery_watch import DiscoveryWatch
 from .operations import PROCEDURES as FORMS
-from .outbound import PROCEDURES as EMAILS
+from .outbound import PROCEDURES as EMAILS,NO_EMAIL
 from .planning import ROUTES
 from .review_queue import queue
 from .controls import paused
@@ -36,7 +36,7 @@ def report(root,vault,registry,delivery,operations,*,now=None):
     def current(p):
         return 0<=(today-date.fromisoformat(p['reviewed'])).days<=90
     current_forms={i for i,p in FORMS.items() if current(p)}
-    current_emails={i for i,p in EMAILS.items() if current(p)}
+    current_emails={i for i,p in EMAILS.items() if i not in NO_EMAIL and current(p)}
     mapped_domains={d for d,(kind,pid) in ROUTES.items() if d in domains and pid in (current_emails if kind=='email' else current_forms)}
     from .service_cases import ServiceCases,STATES as SERVICE_STATES
     exposures=[];watches=[];services=[]
