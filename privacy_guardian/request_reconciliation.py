@@ -7,18 +7,27 @@ def listing_cases(ledger):
         rows=db.execute('SELECT id,payload FROM service_cases').fetchall()
     return [(r['id'],data) for r in rows if (data:=ledger.decode(r['id'],r['payload']))['service_id']=='broker-form']
 
+def cases_by_host(cases):
+    """The same cases grouped by website, so that many listings can be compared without reading each address again."""
+    grouped={}
+    for i,case in cases:grouped.setdefault(urlsplit(case['target']).hostname or '',[]).append((i,case))
+    return grouped
+
 def related_cases(cases,data,broker,routes):
+    return related_by_host(cases_by_host(cases),data,broker,routes)
+
+def related_by_host(grouped,data,broker,routes):
     if broker is None:return []
     route=routes.get(broker.domain)
     related={broker.domain}|{d for d,r in routes.items() if route is not None and r==route}
     rows=[]
-    for i,case in cases:
-        if case['profile_id']!=data['profile_id']:continue
-        host=urlsplit(case['target']).hostname or ''
+    for host,members in grouped.items():
         if not any(host==domain or host.endswith('.'+domain) for domain in related):continue
-        rows.append({'id':i,'state':case['state'],'next_review':case['next_review'],
-                     'directly_linked':case['target']==data['url'],
-                     'possible_overlap':True,'needs_reconciliation':case['state']!='planned'})
+        for i,case in members:
+            if case['profile_id']!=data['profile_id']:continue
+            rows.append({'id':i,'state':case['state'],'next_review':case['next_review'],
+                         'directly_linked':case['target']==data['url'],
+                         'possible_overlap':True,'needs_reconciliation':case['state']!='planned'})
     return sorted(rows,key=lambda r:(not r['directly_linked'],r['id']))
 
 

@@ -5,6 +5,7 @@ import hmac
 import json
 import uuid
 from pathlib import Path
+from .local_storage import reading
 from datetime import datetime,timezone
 from urllib.parse import urlsplit
 from .custom_removal import canonical
@@ -56,6 +57,7 @@ def _cases(root,vault,profile_id,now):
         results.append((row,data))
     return results
 
+@reading()
 def snapshot(root,vault,profile_id,*,now=None):
     root,profile=_context(root,vault,profile_id)
     now=now or datetime.now(timezone.utc)

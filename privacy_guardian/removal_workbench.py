@@ -1,6 +1,7 @@
 """Profile-scoped local follow-up projection; no sending, visits or state transitions."""
 from datetime import datetime,timezone
 from pathlib import Path
+from .local_storage import reading
 from .exposure import active_self
 from .removal import stamp
 from .listing_verification import followup_rows
@@ -8,6 +9,7 @@ from .service_cases import ServiceCases
 
 UNCERTAIN={'reserved','followup_reserved','delivery_uncertain','manual_review','recurrence'}
 
+@reading()
 def snapshot(root,vault,registry,delivery,profile_id,*,now=None):
     root=Path(root).resolve()
     if any(p.resolve()!=root for p in (vault.path.parent,registry.path.parent,delivery.path.parent)):

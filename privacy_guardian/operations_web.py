@@ -5,10 +5,9 @@ from html import escape
 from urllib.parse import parse_qs
 from fastapi import APIRouter,Request
 from fastapi.responses import HTMLResponse,Response,RedirectResponse
-from .operations import Operations,ACTIONS,PROCEDURES
+from .operations import Operations,ACTIONS,PROCEDURES,LABELS
 from .security import authorized,validate_token
 
-LABELS={'record_submitted':'Record actual submission','record_acknowledged':'Record acknowledgment','record_completion_claim':'Record completion claim','record_denied':'Record denial','record_followup':'Record actual follow-up','record_recheck':'Record actual recheck','record_recurrence':'Record recurrence','record_uncertain':'Record uncertainty','reopen':'Reopen for review'}
 ORIGINS={'http://127.0.0.1:8765','http://localhost:8765'}
 
 def e(x): return escape(str(x),quote=True)

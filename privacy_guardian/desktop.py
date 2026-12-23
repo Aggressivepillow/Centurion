@@ -1,14 +1,14 @@
 """Native local desktop development pilot. All actual requests remain user-assisted."""
 import argparse
 import sys
-from . import __version__, desktop_unlock
+from . import __version__, desktop_unlock, waiting
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import tkinter as tk
 from tkinter import ttk, messagebox, simpledialog, filedialog
 from .desktop_core import DesktopCore,filter_brokers
 from .desktop_layout import Choice,More,Table,hide_when_full,button_row,readable,when,words
-from .operations_web import LABELS
+from .operations import LABELS
 from .outbound import PROCEDURES
 from .monitor import write_status,read_status
 from .review_queue import queue as review_queue
@@ -408,7 +408,7 @@ class App:
         if not secret:return
         try:
             from .breach import assess
-            r=assess(self.core.root,secret,confirmed=True)
+            r=waiting.run(self.w,'Checking the password list.',lambda:assess(self.core.root,secret,confirmed=True))
             if r['status']=='known_exposed_password':
                 messagebox.showwarning('Known exposed password','This password appears in the HIBP corpus. Replace it wherever used with a unique generated password, and enable MFA. This does not identify a breached account.')
             else:messagebox.showinfo('Password check','No match in the returned range. This does not prove the password is safe or an account is uncompromised.')
@@ -905,7 +905,8 @@ class App:
             if action=='renewal' and not self.check_renewal_ready(v,i):return
             def approve(msg):
                 return messagebox.askyesno('Approve exact message','From: '+str(msg['From'])+'\nTo: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact message?')
-            result=self.core.send_saved_gmail(v,action,i,procedure_id=proc,approve=approve,confirmed=True,mailbox_reviewed=action in ('followup','renewal'))
+            result=self.core.send_saved_gmail(v,action,i,procedure_id=proc,approve=approve,confirmed=True,mailbox_reviewed=action in ('followup','renewal'),
+                refresh_google=waiting.google(self.w),transport=waiting.smtp(self.w))
             self.refresh_delivery();self.refresh_due()
             if action=='exposure':self.render_plan(v)
             messagebox.showinfo('Saved Gmail',result['state']+' — not verified removal.')
@@ -972,7 +973,7 @@ class App:
         def execute(v):
             def approve(msg):
                 return messagebox.askyesno('Review exact email','From: '+str(msg['From'])+'\nTo: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact request?')
-            result=self.core.send_email(v,profile,proc,provider,sender,token,approved=approve,dedicated_confirmed=True)
+            result=self.core.send_email(v,profile,proc,provider,sender,token,approved=approve,dedicated_confirmed=True,transport=waiting.smtp(self.w))
             self.refresh_delivery();self.refresh_due()
             messagebox.showinfo('Delivery state',result['state']+' — not verified removal. Inspect the ledger before any further attempt.')
         self.with_vault(execute)
@@ -985,7 +986,7 @@ class App:
         def execute(v):
             def approve(msg):
                 return messagebox.askyesno('Review exact follow-up','To: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this one follow-up?')
-            r=self.core.followup_email(v,i,*inputs,approve=approve,dedicated_confirmed=True)
+            r=self.core.followup_email(v,i,*inputs,approve=approve,dedicated_confirmed=True,transport=waiting.smtp(self.w))
             self.refresh_delivery();self.refresh_due()
             messagebox.showinfo('Follow-up delivery',r['state']+' — not verified removal.')
         self.with_vault(execute)
@@ -1011,7 +1012,7 @@ class App:
             if not inputs:return
             def approve(msg):
                 return messagebox.askyesno('Review exact repeat request','To: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this one renewed request?')
-            r=self.core.renew_email(v,i,*inputs,approve=approve,dedicated_confirmed=True,mailbox_reviewed=True)
+            r=self.core.renew_email(v,i,*inputs,approve=approve,dedicated_confirmed=True,mailbox_reviewed=True,transport=waiting.smtp(self.w))
             self.refresh_delivery();self.refresh_due()
             messagebox.showinfo('Renewal delivery',r['state']+' — not verified removal.')
         self.with_vault(execute)
@@ -1019,7 +1020,7 @@ class App:
         inputs=self.mailbox_inputs()
         if not inputs:return
         try:
-            rows=self.core.review_mail(*inputs,confirmed=True)
+            rows=waiting.run(self.w,'Reading recent email headers.',lambda:self.core.review_mail(*inputs,confirmed=True))
             detail='\n'.join(str(r.get('procedure_id','Ambiguous'))+' • '+str(r.get('request_id','review required'))+' • UID '+r['uid'] for r in rows)
             messagebox.showinfo('Unverified reply candidates',detail or 'No matching recent headers. This does not prove that there are no replies.')
         except Exception:messagebox.showerror('Mailbox','Review failed. Check token, scope and provider settings. No case changes made.')
@@ -1667,7 +1668,7 @@ class App:
                   ('Watch while Centurion is open',(('Start local monitor',lambda:self.start_monitor(False)),('Start with mailbox',lambda:self.start_monitor(True)),('Stop monitor',self.stop_monitor)))))
         self.auth_status=tk.StringVar(value='Locked. Click Show status to unlock and see the connection.')
         ttk.Label(self.mailauth,textvariable=self.auth_status,wraplength=900).pack(anchor='w',pady=16)
-        ttk.Label(self.mailauth,text='Enroll mailbox needs a Google Desktop OAuth client JSON or a Microsoft public-client application ID; docs/oauth-cache.md in the repository explains both. Sign-in opens the provider in your browser, and this window may pause meanwhile. The permission the provider shows can be broader than what Centurion uses.',wraplength=900).pack(anchor='w')
+        ttk.Label(self.mailauth,text='Enroll mailbox needs a Google Desktop OAuth client JSON or a Microsoft public-client application ID; docs/oauth-cache.md in the repository explains both. Sign-in opens the provider in your browser, and Centurion waits until you finish or click Cancel. The permission the provider shows can be broader than what Centurion uses.',wraplength=900).pack(anchor='w')
         ttk.Label(self.mailauth,text='Disconnect removes the sign-in saved on this PC. To end the permission itself, also remove Centurion in your Google or Microsoft account settings.',wraplength=900).pack(anchor='w',pady=12)
         self.monitor_status=tk.StringVar(value='Monitor stopped.')
         ttk.Label(self.mailauth,textvariable=self.monitor_status,wraplength=900).pack(anchor='w',pady=4)
@@ -1677,7 +1678,7 @@ class App:
         def run(v):
             from .oauth_store import OAuthStore
             from .breach_mail import review_saved
-            rows=review_saved(OAuthStore(self.core.root,v),provider,confirmed=True)
+            rows=waiting.run(self.w,'Reading recent email headers.',lambda:review_saved(OAuthStore(self.core.root,v),provider,confirmed=True))
             messagebox.showinfo('Possible breach notices',str(len(rows))+' potential notices in recent headers. Sender not authenticated. Open your normal mailbox and independently verify the notice through the official provider website. No account breach established or records changed.')
         self.with_vault(run)
     def start_monitor(self,with_mail):
@@ -1730,7 +1731,8 @@ class App:
         def run(v):
             from .oauth_sessions import EnrollmentError
             try:
-                self.core.oauth_enroll(v,provider,mailbox,client,confirmed=True)
+                waiting.sign_in(self.w,lambda stopped:self.core.oauth_enroll(v,provider,mailbox,client,confirmed=True,stopped=stopped))
+            except waiting.Cancelled:return messagebox.showinfo('Mailbox enrollment','Sign-in cancelled. No mailbox was saved.')
             except EnrollmentError as exc:
                 return messagebox.showerror('Mailbox enrollment',str(exc))
             self.show_oauth_status(v)
@@ -1740,7 +1742,7 @@ class App:
         provider=self.oauth_provider.get()
         if not messagebox.askyesno('Review inbox','Authorize an on-demand read-only review of the saved dedicated mailbox?'):return
         def run(v):
-            rows=self.core.oauth_review(v,provider,confirmed=True)
+            rows=waiting.run(self.w,'Reading recent email headers.',lambda:self.core.oauth_review(v,provider,confirmed=True))
             detail='\n'.join(str(r.get('procedure_id','Ambiguous'))+' • '+str(r.get('request_id','review required'))+' • UID '+r['uid'] for r in rows)
             messagebox.showinfo('Unverified reply candidates',detail or 'No matching recent headers. This does not prove there are no replies.')
             self.show_oauth_status(v)
@@ -1753,7 +1755,7 @@ class App:
                 summary='\n'.join(str(n+1)+'. '+r['procedure_id']+' / '+r['request_id'] for n,r in enumerate(rows))
                 value=simpledialog.askinteger('Select reply','Unverified candidates:\n'+summary+'\n\nSelect a number to retrieve its plain-text preview.',minvalue=1,maxvalue=len(rows),parent=self.w)
                 return None if value is None else value-1
-            result=self.core.oauth_reply_detail(v,provider,confirmed=True,choose=choose)
+            result=waiting.run(self.w,'Reading recent email headers.',lambda:self.core.oauth_reply_detail(v,provider,confirmed=True,choose=lambda rows:waiting.on_screen(choose,rows)))
             if result is None:
                 return messagebox.showinfo('Reply review','No correlated message selected or available.')
             dialog=tk.Toplevel(self.w);dialog.title('Unverified broker reply');dialog.geometry('850x560')
@@ -1949,7 +1951,7 @@ class App:
                 if not messagebox.askyesno('One status check','Send one HTTPS HEAD request to the exact saved listing on a currently mapped broker? The provider may log the visit. Confirm its terms permit this check. No page body, redirects, retry or automatic state changes.',parent=dialog):return
                 try:
                     from .listing_probe import probe
-                    result=probe(*args,confirmed=True)
+                    result=waiting.run(dialog,'Checking the page status.',lambda:probe(*args,confirmed=True))
                     messagebox.showinfo('HTTP status hint',str(result['http_status'] or 'Unavailable')+' — '+words(result['classification'])+'. Inspect the actual listing manually. No observation recorded.',parent=dialog)
                 except Exception:messagebox.showerror('HTTP status hint','Check rejected or unavailable. Use normal browser inspection.',parent=dialog)
             ttk.Button(dialog,text='Check HTTP status once',command=probe_status).pack(anchor='w',padx=10,pady=4)
@@ -1957,7 +1959,7 @@ class App:
                 if not messagebox.askyesno('One content assessment','Confirm this saved URL is your own single-record public listing and that the provider permits automated GET retrieval. Send one request without credentials, redirects or scripts? Only transient text match flags are shown. No observation is saved.',parent=dialog):return
                 try:
                     from .content_probe import inspect
-                    r=inspect(*args,confirmed=True,terms_permit=True,single_record=True)
+                    r=waiting.run(dialog,'Reading the page once.',lambda:inspect(*args,confirmed=True,terms_permit=True,single_record=True))
                     messagebox.showinfo('Content assessment',words(r['classification'])+' — manual inspection required. No listing state changed; no absence or deletion established.',parent=dialog)
                 except Exception:messagebox.showerror('Content assessment','Check rejected or unavailable. Inspect manually.',parent=dialog)
             ttk.Button(dialog,text='Assess permitted listing content once',command=assess_content).pack(anchor='w',padx=10,pady=4)
@@ -2042,7 +2044,7 @@ class App:
         def run(v):
             def approve(msg):
                 return messagebox.askyesno('Review exact request','To: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact email for the selected exposure?')
-            result=self.core.send_plan_item(v,i,*inputs,approve=approve,dedicated_confirmed=True)
+            result=self.core.send_plan_item(v,i,*inputs,approve=approve,dedicated_confirmed=True,transport=waiting.smtp(self.w))
             self.refresh_delivery();self.refresh_due()
             self.render_plan(v)
             messagebox.showinfo('Delivery state',result['state']+' — not verified removal.')
@@ -2125,7 +2127,7 @@ class App:
                         if state['mailbox'] is None:return
                         def exact(msg):
                             return messagebox.askyesno('Review exact request','To: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact email for the selected exposure?',parent=dialog)
-                        result=self.core.send_plan_item(v,item['exposure_id'],*state['mailbox'],approve=exact,dedicated_confirmed=True)
+                        result=self.core.send_plan_item(v,item['exposure_id'],*state['mailbox'],approve=exact,dedicated_confirmed=True,transport=waiting.smtp(dialog))
                         if result['state']=='cancelled':return
                         messagebox.showinfo('Delivery state',result['state']+' — not verified removal.',parent=dialog)
                     else:
@@ -2510,7 +2512,7 @@ class App:
         if not messagebox.askyesno('Release check','Check the public GitHub release version? GitHub will receive your network metadata, but no vault data. Nothing will be downloaded or installed.'):return
         try:
             from .release_check import check
-            r=check(self.core.root,confirmed=True)
+            r=waiting.run(self.w,'Checking the published release.',lambda:check(self.core.root,confirmed=True))
             self.health_text.set('Installed: '+r['installed']+' • '+words(r['status'])+(' • published: '+r['latest'] if 'latest' in r else '')+'\nNo publisher signature verification or automatic installation.')
             if messagebox.askyesno('Release check','Open the official repository release page in your browser? Verify release provenance before installing.'):
                 from .controls import require_running
@@ -2755,9 +2757,10 @@ class App:
         from .outbound import ProfileIssue
         try:fn(vault)
         except ProfileIssue as e:messagebox.showerror('Check your profile',str(e))
-        except Exception:
+        except Exception as e:
+            from .error_help import explain
             messagebox.showerror('Not completed','This step was stopped. '+('External actions are paused, so anything that contacts a website or mailbox is blocked. Resume them in Removal plan when you are ready.' if self.core.is_paused()
-                else 'The record may have changed, be past its review date or need an earlier step first. Refresh the list and try again.')+' No details were logged.')
+                else explain(e) or 'The record may have changed, be past its review date or need an earlier step first. Refresh the list and try again.')+' No details were logged.')
     def render_profiles(self,v):
         self.pt.delete(*self.pt.get_children())
         for i in v.list_profiles():self.pt.insert('','end',iid=i,values=(i,v.get(i)['authorization']))
@@ -3052,6 +3055,7 @@ class App:
         self.due_signature=signature
     def poll(self):
         try:self.refresh_due();self.poll_updates()
+        except Exception:self.notice.set('Reminders could not be refreshed. Centurion tries again in a minute. If this stays here, close Centurion and start it again.')
         finally:self._poll_id=self.w.after(60000,self.poll)
 
 def main():
@@ -3179,7 +3183,13 @@ def main():
     from .desktop_layout import sharp_text
     sharp_text()
     window=tk.Tk()
-    App(window,DesktopCore(a.root))
+    from .error_help import report_problems,start_message
+    report_problems(window)
+    try:App(window,DesktopCore(a.root))
+    except Exception as e:
+        window.withdraw()
+        messagebox.showerror('Centurion could not start',start_message(a.root or Path.home()/'.privacy-guardian',e))
+        raise SystemExit(1) from None
     window.mainloop()
 
 if __name__=='__main__':main()

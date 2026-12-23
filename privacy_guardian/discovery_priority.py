@@ -1,9 +1,11 @@
 """Profile-scoped discovery ordering hints, not exposure or removal findings."""
 from pathlib import Path
+from .local_storage import reading
 from .exposure import ExposureLedger,active_self,listing_url
 from .removal import stamp
 from .discovery_watch import DiscoveryWatch
 
+@reading()
 def listing_hints(root,vault,profile_id,brokers,*,now):
     root=Path(root).resolve()
     if root!=vault.path.parent.resolve():raise ValueError('Directory mismatch')

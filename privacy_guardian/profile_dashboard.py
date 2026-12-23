@@ -1,10 +1,12 @@
 """Read-only-in-intent local dashboard projection; no network or external actions."""
 from datetime import datetime,timezone
 from pathlib import Path
+from .local_storage import reading
 from .profile_report import report
 from .risk_triage import prioritize
 from .provider_history import consent_state
 
+@reading()
 def snapshot(root,vault,registry,delivery,profile_id,*,now=None):
     root=Path(root).resolve()
     if any(p.resolve()!=root for p in (vault.path.parent,registry.path.parent,delivery.path.parent)):

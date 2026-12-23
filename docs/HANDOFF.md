@@ -23,6 +23,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
   outside Centurion, offers single searches and saves ticked pages together. The owner declined a paid search account, so the Brave pass is hidden. Tested with fictional data only.
 - [Records and breaches](records-check.md) guides eleven official and free lookups the owner runs in their browser and reminds
   them to look again. Centurion does not see the results.
+- [Speed and stability](speed-and-stability.md): windows stay quick with 1,000 saved pages, internet steps no longer freeze the app, and unexpected errors say so. Fictional data only.
 - [Photo check](photo-check.md) finds hidden details in JPEG and PNG photos and saves a clean copy, offline.
 - [Account cleanup](account-cleanup.md) imports username results from Sherlock, Maigret, SpiderFoot and WhatsMyName files.
 - [Find my accounts](account-tools.md) runs those tools in a separate WSL environment on the owner's PC and adds account deletion links.

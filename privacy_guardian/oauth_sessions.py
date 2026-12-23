@@ -47,15 +47,16 @@ def ms_token(app,mailbox):
     if not isinstance(token,str) or not token:raise ValueError('Sign-in required again')
     return token
 
-def reconnect_google(store,*,confirmed=False,google_factory=None,mail_factory=None):
+def reconnect_google(store,*,confirmed=False,google_factory=None,mail_factory=None,stopped=None):
     """Sign in again for the same mailbox with the saved Google client. The old sign-in stays until the new one works."""
     saved=store.read('gmail')
     if saved is None:raise ValueError('No enrolled mailbox')
     old=saved[1]['credentials']
     return enroll(store,'gmail',saved[1]['mailbox'],client_config(old.get('client_id'),old.get('client_secret')),confirmed=confirmed,
-                  google_factory=google_factory,mail_factory=mail_factory,replacing=saved[0])
+                  google_factory=google_factory,mail_factory=mail_factory,replacing=saved[0],stopped=stopped)
 
-def enroll(store,provider,mailbox,client,*,confirmed=False,google_factory=None,cache_factory=None,app_factory=None,mail_factory=None,replacing=None):
+def enroll(store,provider,mailbox,client,*,confirmed=False,google_factory=None,cache_factory=None,app_factory=None,mail_factory=None,replacing=None,stopped=None):
+    """stopped is an Event: once set, a sign-in finished later in the browser is not saved."""
     if confirmed is not True:raise ValueError('Explicit permission to retain renewable mailbox credentials required')
     mailbox=address(mailbox)
     if replacing is None and store.read(provider) is not None:raise ValueError('Disconnect existing cache before enrolling')
@@ -89,6 +90,7 @@ def enroll(store,provider,mailbox,client,*,confirmed=False,google_factory=None,c
         raise EnrollmentError('PG-MAIL-03') from None
     except Exception:
         raise EnrollmentError('PG-MAIL-04') from None
+    if stopped is not None and stopped.is_set():raise ValueError('Sign-in cancelled')
     try:
         store.write(provider,record,expected=replacing)
     except Exception:

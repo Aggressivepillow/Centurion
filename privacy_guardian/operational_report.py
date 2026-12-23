@@ -2,6 +2,7 @@
 from collections import Counter
 from datetime import datetime,timezone,date
 from pathlib import Path
+from .local_storage import reading
 import json
 import os
 from .exposure import ExposureLedger
@@ -22,6 +23,7 @@ def counts(values,allowed):
     c=Counter(v if v in allowed else 'unknown' for v in values)
     return {k:c[k] for k in (*allowed,'unknown')}
 
+@reading()
 def report(root,vault,registry,delivery,operations,*,now=None):
     root=Path(root)
     if any(p.resolve()!=root.resolve() for p in (vault.path.parent,registry.path.parent,delivery.path.parent,operations.path.parent)):

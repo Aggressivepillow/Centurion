@@ -55,6 +55,8 @@ ACTIONS={
  'recurrence':{'record_submitted':'submitted','record_uncertain':'manual_review'},
  'manual_review':{'reopen':'not_started'},
 }
+LABELS={'record_submitted':'Record actual submission','record_acknowledged':'Record acknowledgment','record_completion_claim':'Record completion claim','record_denied':'Record denial','record_followup':'Record actual follow-up','record_recheck':'Record actual recheck','record_recurrence':'Record recurrence','record_uncertain':'Record uncertainty','reopen':'Reopen for review'}
+
 def now_utc(): return datetime.now(timezone.utc)
 
 class Operations:

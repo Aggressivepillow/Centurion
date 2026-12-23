@@ -4,6 +4,7 @@ from contextlib import closing
 from datetime import date,datetime,timezone
 import json
 from pathlib import Path
+from .local_storage import reading
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from .vault import _open
@@ -41,6 +42,7 @@ def _read(root,vault,profile_id):
                 found.setdefault(data['service_id'],[]).append((i,data))
     return found
 
+@reading()
 def snapshot(root,vault,profile_id,*,now=None):
     root,profile=_context(root,vault,profile_id)
     now=now or datetime.now(timezone.utc);t=stamp(now)

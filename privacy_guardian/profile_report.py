@@ -1,6 +1,7 @@
 """Subject-scoped local report. No raw identity, URLs, or claim of deletion."""
 from collections import Counter
 from pathlib import Path
+from .local_storage import reading
 from datetime import datetime,timezone
 from .provider_history import consent_state,history,STATUSES
 from .exposure import ExposureLedger,active_self
@@ -8,6 +9,7 @@ from .discovery_watch import DiscoveryWatch
 from .service_cases import ServiceCases
 from .phone_privacy import rows
 
+@reading()
 def report(root,vault,profile_id,delivery,*,now=None):
     root=Path(root).resolve()
     if root!=vault.path.parent.resolve() or root!=delivery.path.parent.resolve():raise ValueError('Directory mismatch')

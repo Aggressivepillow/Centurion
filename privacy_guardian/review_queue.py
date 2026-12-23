@@ -1,5 +1,6 @@
 """Unified local review queue. No network, no automatic external actions."""
 from datetime import datetime,timezone
+from .local_storage import reading
 from .operations import Operations
 from .outbound import DeliveryLedger
 from .exposure import ExposureLedger
@@ -19,6 +20,7 @@ def priority(row):
 def order_key(row):
     return (priority(row),row.get('review_priority',4),row['due'] is not None,row['due'] or '',row['kind'],row['id'])
 
+@reading()
 def queue(root,vault,now=None):
     from pathlib import Path
     root=Path(root)
