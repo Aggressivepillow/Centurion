@@ -195,9 +195,12 @@ class HandOverTests(Base):
         def button(parent,label):return next(w for w in walk(parent) if isinstance(w,ttk.Button) and w.cget('text')==label)
         def smtp(*a):
             outcome=outcomes[len(calls)] if len(calls)<len(outcomes) else None;calls.append(a)
-            if outcome=='stop':button(app.dialog,'Stop').invoke()
+            # Sending runs beside the window, so the owner's click arrives on the window's own thread.
+            if outcome=='stop':on_screen(lambda:button(app.dialog,'Stop').invoke())
+            elif outcome=='close':on_screen(lambda:window.tk.call(app.dialog.protocol('WM_DELETE_WINDOW')))
             elif outcome=='pause':set_paused(self.root,True,confirmed=True)
             elif outcome:raise outcome
+        from privacy_guardian.waiting import on_screen
         real=window.wait_window
         def wait(d):
             if d.title()!='Send all now':return
@@ -225,7 +228,7 @@ class HandOverTests(Base):
 
     def test_send_all_now_stops_at_the_first_problem(self):
         from privacy_guardian.outbound import NotSent
-        for outcomes,sent,left,words in (([None,OSError('lost')],1,1,'may or may not'),([NotSent('x')],0,3,'could not be reached'),(['stop'],1,2,'Stopped. Unsent'),(['pause'],1,2,'not paused')):
+        for outcomes,sent,left,words in (([None,OSError('lost')],1,1,'may or may not'),([NotSent('x')],0,3,'could not be reached'),(['stop'],1,2,'Stopped. Unsent'),(['close'],1,2,'Stopped. Unsent'),(['pause'],1,2,'not paused')):
             with self.subTest(words=words):
                 self.doCleanups();self.setUp();self.ready_to_send();text,calls=self.sending(outcomes)
                 self.assertEqual(calls,len(outcomes));self.assertIn(str(sent)+' sent.',text);self.assertIn(words,text)

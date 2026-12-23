@@ -146,10 +146,12 @@ def _reconnect(app):
     from tkinter import messagebox
     from .oauth_sessions import EnrollmentError,reconnect_google
     from .oauth_store import OAuthStore
+    from . import waiting
     app.oauth_provider.set('gmail')
     if not messagebox.askyesno('Reconnect Gmail','Your browser will open Google sign-in. Sign in with the same Gmail address within 3 minutes.\n\nYou do not need the Google file again. The saved sign-in is kept unless the new one works. Continue?',parent=app.w):return
     def run(v):
-        try:reconnect_google(OAuthStore(app.core.root,v),confirmed=True)
+        try:waiting.sign_in(app.w,lambda stopped:reconnect_google(OAuthStore(app.core.root,v),confirmed=True,stopped=stopped))
+        except waiting.Cancelled:return messagebox.showinfo('Reconnect Gmail','Sign-in cancelled. The saved sign-in was not changed.',parent=app.w)
         except (EnrollmentError,ValueError) as e:
             return messagebox.showerror('Reconnect Gmail',(str(e) if isinstance(e,EnrollmentError) else 'The saved sign-in could not be reused.')+
                 '\n\nNothing was replaced. To use another Gmail address or Google file, click Disconnect locally on the Mailbox authorization page, then Connect Gmail here.',parent=app.w)
@@ -195,7 +197,7 @@ def send_all(app,vault):
     """Send every approved email now, one at a time with a pause, stopping at the first problem. Started only by its button."""
     import tkinter as tk
     from tkinter import ttk,messagebox
-    from . import auto_send
+    from . import auto_send,waiting
     root=app.core.root;total=len(auto_send.pending(root,vault))
     if not total:return messagebox.showinfo('Send all now','No approved emails are waiting.',parent=app.w)
     minutes=max(1,round(total*(auto_send.MANUAL_PAUSE+3)/60))
@@ -219,7 +221,7 @@ def send_all(app,vault):
         done['sending']=True
         try:
             before=len(auto_send.pending(root,vault))
-            r=auto_send.send_next(root,vault,confirmed=True);left=len(auto_send.pending(root,vault))
+            r=waiting.run(d,'',lambda:auto_send.send_next(root,vault,confirmed=True),quiet=True);left=len(auto_send.pending(root,vault))
         except Exception:return finish('Stopped before the next email. Check that external actions are not paused, then try again. Unsent emails stay approved.')
         finally:done['sending']=False
         done['sent']+=r['sent'];done['skipped']+=r['skipped']
@@ -232,9 +234,10 @@ def send_all(app,vault):
         done['timer']=d.after(auto_send.MANUAL_PAUSE*1000 if r['sent'] else 100,step)
     def stop():
         done['stop']=True
-        if not done['sending']:finish('Stopped. Unsent emails stay approved, and the daily run still sends them if it is on.')
+        if done['sending']:text.set('Stopping after the email that is being sent now.')
+        else:finish('Stopped. Unsent emails stay approved, and the daily run still sends them if it is on.')
     button.configure(command=stop)
-    d.protocol('WM_DELETE_WINDOW',lambda:(stop(),d.destroy()))
+    d.protocol('WM_DELETE_WINDOW',lambda:(stop(),None if done['sending'] else d.destroy()))
     done['timer']=d.after(100,step)
     d.grab_set();app.w.wait_window(d);app.refresh_mode()
 
