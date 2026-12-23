@@ -96,7 +96,7 @@ Record only ID, pass/fail/blocked, date and nonsensitive symptoms. If reporting 
 
 ## 4a. Full profile editor checks (added in 016f9a1, still required)
 
-Use two fictional self profiles, for example "Test Example" and "Second Example", each with example.invalid emails and 555-01xx phone numbers. In Identity vault choose **Identify profiles**, unlock, select "Test Example", then **View / Edit Profile**.
+Use two fictional self profiles, for example "Test Example" and "Second Example", each with example.invalid emails and 555-01xx phone numbers. In Identity vault choose **Show names**, unlock, select "Test Example", then **View / Edit Profile**.
 
 | Check | Steps | Expected result | Result |
 |---|---|---|---|
@@ -119,7 +119,7 @@ Leave external actions paused after E07. Do not resume them for this fictional p
 Fictional profiles only. Nothing here sends anything.
 
 - **L01** Brokers page: the line under the list reads "N of M research candidates • No live integrations" with M at least 1,647 (1,002 directory rows plus 645 registry-derived leads).
-- **L02** Identity vault: choose **List IDs** (or **Identify profiles**), select the "Test Example" row in the list, then choose **Letter law**, pick **Texas**. The dialog names the Texas Data Privacy and Security Act, a 45-day reply and the Texas Attorney General complaint page. Save; expect "Saved locally ... Nothing was sent."
+- **L02** Identity vault: choose **Show profiles** (or **Show names**), select the "Test Example" row in the list, then choose **Letter law**, pick **Texas**. The dialog names the Texas Data Privacy and Security Act, a 45-day reply and the Texas Attorney General complaint page. Save; expect "Saved locally ... Nothing was sent."
 - **L03** Reopen **Letter law** for the same profile: Texas is still selected. Switch to **Generic letter** and save.
 - **L04** (optional, disposable mailbox and example.invalid only) Preview a request in the approval dialog with Texas selected: it cites section 541.051 and contains only the name and selected email, no phone or address.
 

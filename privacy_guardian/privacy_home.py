@@ -56,7 +56,7 @@ class Overview:
         tools=ttk.Frame(app.profiles);tools.pack(fill='x',pady=(0,12))
         for text,command in (('Search for me',app.search_for_me),('Next steps',app.next_steps),('Records and breaches',app.records_check),
                              ('Activity',app.automation_dashboard)):
-            ttk.Button(tools,text=text,command=command).pack(side='left',padx=4)
+            ttk.Button(tools,text=text,command=command,style='Primary.TButton' if text=='Search for me' else 'TButton').pack(side='left',padx=4)
 
     def show_attention(self):
         core = self.app.core
@@ -89,7 +89,7 @@ class Overview:
         for index, (count, title, detail, page) in enumerate(attention(manual, email), 2):
             ttk.Label(frame, text=f"{title} ({count})").grid(row=index, column=0, sticky="w")
             ttk.Label(frame, text=detail).grid(row=index, column=1, padx=12, pady=10, sticky="w")
-            ttk.Button(frame, text="View ledger", command=lambda p=page: visit(p)).grid(row=index, column=2)
+            ttk.Button(frame, text="Show these", command=lambda p=page: visit(p)).grid(row=index, column=2)
         if not manual and not email:
             ttk.Label(frame, text="No reviews due.").grid(row=2, column=0, sticky="w")
         ttk.Button(frame, text="All review tasks", command=lambda: (dialog.destroy(), self.app.show_review_queue())).grid(

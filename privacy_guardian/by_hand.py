@@ -154,7 +154,7 @@ def dialog(app,v,profile,*,start=None,closed=None):
     if not queue:return None
     if start in queue:queue=queue[(at:=queue.index(start)):]+queue[:at]  # begin at the selected site, then come round to the rest
     state={'at':0,'row':None,'extra':[],'place':0,'copied':None};opened=set();recorded=set()
-    d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('820x680');d.minsize(780,640);d.transient(app.w)
+    d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('820x680');d.minsize(780,640);d.keep_height=True;d.transient(app.w)
     frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
     bar=ttk.Frame(frame);bar.pack(side='bottom',fill='x',pady=(10,0))
     message=tk.StringVar(d);ttk.Label(frame,textvariable=message,style='Warning.TLabel',wraplength=770).pack(side='bottom',anchor='w',pady=(6,0))
@@ -217,6 +217,8 @@ def dialog(app,v,profile,*,start=None,closed=None):
         visit.configure(state='normal' if row and row['link'] else 'disabled',text='Open their privacy page' if row and row.get('to') else 'Open the form' if not row or row['link'] else 'No link to open')
         if row and row.get('form'):absent.pack(side='left',padx=4,after=sent);absent.configure(state='normal' if key in opened else 'disabled')
         else:absent.pack_forget()
+        ready=bool(row) and (key in opened or not row['link'])  # purple marks the next click: open the form, then record it
+        sent.configure(style='Primary.TButton' if ready else 'TButton');visit.configure(style='TButton' if ready else 'Primary.TButton')
         skip.configure(state='normal' if row else 'disabled')
         back.configure(state='normal' if any(k not in recorded for k in queue[:state['at']]) else 'disabled')
     def show(step=0):

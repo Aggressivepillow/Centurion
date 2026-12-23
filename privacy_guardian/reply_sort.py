@@ -143,7 +143,7 @@ def dialog(app,v,profile,*,text='',procedure=None,saved=None):
     ttk.Label(low,text='What it says').grid(row=1,column=0,sticky='w',padx=(0,10),pady=3)
     Choice(low,kind,tuple(KINDS),KINDS,width=44).grid(row=1,column=1,sticky='w',pady=3)
     ttk.Label(low,textvariable=message,wraplength=700).grid(row=2,column=0,columnspan=2,sticky='w',pady=(6,0))
-    save=ttk.Button(bar,text='Save',state='disabled');save.pack(side='left',padx=(0,4))
+    save=ttk.Button(bar,text='Save',state='disabled',style='Primary.TButton');save.pack(side='left',padx=(0,4))
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
     def content():return box.get('1.0','end-1c')
     def show(*_):

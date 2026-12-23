@@ -1,6 +1,6 @@
 # Local profile details
 
-In Identity Vault, choose **Identify profiles**, approve the temporary name display, unlock, select your own profile, and click **Select profile**. Choose **View / Edit Profile** and authenticate again.
+In Identity Vault, choose **Show names**, approve the temporary name display, unlock, select your own profile, and click **Select profile**. Choose **View / Edit Profile** and authenticate again.
 
 The editor lists each entry separately for legal name, aliases, email addresses, phone numbers, addresses, usernames, birth date, employers, education, and websites. Select any row and choose **Show selected** to reveal it; the read-only value box below the table permits horizontal scrolling. Hide it again or select another row to remask. **Add entry** adds a value to the selected field (including an empty field), **Edit selected** modifies one value, and **Remove selected** removes that value. Editing explicitly displays the value in the local input dialog. Legal name is required; birth date is optional. Both are single-valued. Birth dates use YYYY-MM-DD. Up to eight emails, phones, addresses and usernames are supported when editing those fields; aliases are limited by the existing eight-name search suggestion budget. Phone matching and contact-search handoffs remain US-only even if an international phone is stored. Websites, employers and education are stored locally; adding them does not enable new external search capabilities.
 
