@@ -4,7 +4,7 @@ from datetime import date
 from unittest import mock
 import tkinter as tk
 from tkinter import ttk
-from privacy_guardian import reply_sort,search_flow
+from privacy_guardian import auto_send,reply_sort,search_flow
 from privacy_guardian.migration_inventory import validate_ledger
 from privacy_guardian.outbound import build_request
 from privacy_guardian.reply_sort import record,suggest
@@ -64,6 +64,14 @@ class Sorting(base.Window):
     def test_one_row_with_a_saved_page(self):
         self.page();i=self.sent(LOOKER);self.assertEqual(list(self.steps()[0]),[LOOKER])
         self.record(i,'confirm');emails,manual=self.steps();self.assertEqual((emails,list(manual)),({},['reply:'+LOOKER]));self.assertEqual(manual['reply:'+LOOKER]['link'],'')
+    def test_a_form_already_on_the_list_is_not_listed_twice(self):
+        self.core.add_listing(self.v,self.pid,'zoominfo','https://www.zoominfo.com/p/fictional',{'legal_name':base.PERSON['legal_name']},confirmed=True)
+        i=self.sent('zoominfo-profile');self.record(i,'use_form');emails,manual=self.steps();self.assertEqual((emails,list(manual)),({},['zoominfo-assisted']))
+        self.record(i,'more_info');self.assertEqual(set(self.steps()[1]),{'zoominfo-assisted','reply:zoominfo-profile'})
+    def test_send_all_stays_after_sorting_the_only_reply(self):
+        i=self.sent(LOOKER,'reserved');self.assertFalse(auto_send.proven(self.core.delivery))
+        self.core.delivery.finish(i,'smtp_accepted');self.assertTrue(auto_send.proven(self.core.delivery))
+        self.record(i,'use_form');self.assertEqual(self.row(i)['state'],'manual_review');self.assertTrue(auto_send.proven(self.core.delivery))
     def test_no_record(self):
         i=self.sent(LOOKER);self.assertEqual(self.record(i,'no_record'),'completion_claimed');self.assertEqual(self.steps()[0][LOOKER]['status'],'No record found')
         self.page();self.assertEqual(self.record(i,'no_record',has_page=True),'manual_review');self.assertIn('page you saved',self.steps()[1]['reply:'+LOOKER]['what'])

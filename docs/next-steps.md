@@ -11,6 +11,26 @@ request covers several sites.
    form. **Open link** opens it in your browser. Fill it in yourself, including any CAPTCHA or identity check, then click **I sent
    it**. The list keeps the status and a date to check back.
 
+## Do these one by one
+
+Code: `privacy_guardian/by_hand.py`; tests: `tests/test_by_hand.py`. This button works through list 2 one site at a time.
+
+1. **Open the form** opens that site's link in your browser. Each click opens one link, with no second question.
+2. Click **Copy** next to a detail and paste it into the form. Fill in and submit the form yourself, including any human check.
+3. Click **I sent it** if the site accepted it. That records the request and shows the next site. The button stays off until you have
+   opened the link. **Skip for now** records nothing, and **Back** returns to a skipped site. **Not listed there** works as in the list.
+
+**Only what the form requires.** Centurion shows the boxes a form marks as required. Those lists come from reading the public form
+pages on December 21 and 22, 2026 without filling anything in. They change over time, so trust the form. Some forms ask for an email
+address first and send a link to the real form, so only the email address is offered. For Spokeo and Nuwber the list comes from other
+guides. When nobody has read the form, Centurion offers only the address of your saved page. Pick anything else from
+**It also requires**, for that site only. Birth dates, Social Security numbers and ID documents are never offered.
+
+**Copied details** are marked so Windows does not keep them in clipboard history or sync them. Centurion empties the clipboard when
+you move on or close the window, if it still holds that detail.
+
+## Good to know
+
 The line at the top counts requests started and still to do. "Site says done" is the site's claim, not proof.
 
 **A company wrote back?** Click **Sort a reply** and paste the email. See [Sort a reply](reply-sort.md).
