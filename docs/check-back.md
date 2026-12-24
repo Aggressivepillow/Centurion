@@ -32,6 +32,9 @@ or you record every page there as gone.
 **Ask again** opens the opt-out page Centurion already knows, for forms, returned pages and companies that ignored the follow-up. Send it
 yourself, then click **I asked again** to start a new wait.
 
+**Clear from Google** lists the pages you saw as gone and opens Google's tool to drop them from its results. See
+[Clear from Google](google-cleanup.md).
+
 **Limits.** Reviewed forms share one status with Removal tracker, which does not separate profiles. Follow-ups to companies outside the
 automatic list stay one at a time on Email requests. Home counts due requests from the trackers, so it can still count one whose page
 you recorded as gone.

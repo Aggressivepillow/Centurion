@@ -30,6 +30,17 @@ held**. Select it to see what it still needs.
   only your name, as some MyLife and IDCrawl pages do. You open and fill in the form yourself. The held page stays held.
 - **A name not in your profile** is offered as a search alias before saving, when it resembles your own name.
 
+## Searching again each month
+
+Home says **Monthly search due** 30 days after your last search. Run **Search all sites** again. A page your earlier searches of that
+site did not show is marked **New** and listed first, for 30 days or until you save it. Tick **Only new** to see just those.
+
+The first search of a site is its starting point, so nothing is marked then. **New** does not prove the page is new on the site,
+because a results page shows only a few pages. Nothing runs by itself: a search happens only when you start it and copy the pages.
+
+`delivery.db` holds `search_sites` (site and search dates) and `search_seen` (a keyed hash of each result address and when it first
+appeared). No address, title or name.
+
 ## Results
 
 | Result | Meaning |
@@ -99,7 +110,8 @@ address all of them are included, last.
 - Copied pages are read only while a search you started is running. Centurion checks whether something new was copied, then uses
   it only if it is the results page it opened. Anything else is ignored and not kept. Text, files and pictures are never read.
   Pausing external actions also ends the search. The copied pages show your name, and Windows clipboard history (Win+V) may keep them: clear it there when you finish.
-- Results stay in memory and are gone when the window closes. Only pages you save are kept.
+- Results stay in memory and are gone when the window closes. Only pages you save are kept, plus the
+  hashes described under [Searching again each month](#searching-again-each-month).
 
 ## Paid option (hidden, off by default)
 
