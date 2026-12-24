@@ -191,6 +191,12 @@ jobs:
           if ($env:GITHUB_EVENT_NAME -ne 'pull_request' -and (Run @('-Action','Task','-Job','Recheck')) -ne 0) { throw 'Unattended Recheck run failed with nothing enabled' }
           if ((Run @('-Action','Unschedule','-Job','Recheck')) -ne 0) { throw 'Recheck unschedule failed' }
           if (Get-ScheduledTask -TaskName 'PrivacyGuardian-Recheck' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'Recheck task still registered' }
+          if ((Run @('-Action','Schedule','-Job','Backup','-Yes')) -ne 0) { throw 'Backup schedule failed' }
+          $task = Get-ScheduledTask -TaskName 'PrivacyGuardian-ScheduledBackup' -TaskPath '\'
+          $arg = $task.Actions[0].Arguments
+          if ($arg -notmatch '-Action Task -Job Backup' -or $task.Triggers[0].StartBoundary -notmatch 'T14:15') { throw "Unexpected backup task: $arg" }
+          if ((Run @('-Action','Task','-Job','Backup')) -ne 0) { throw 'Unattended Backup run failed with nothing enabled' }
+          if ((Run @('-Action','Unschedule','-Job','Backup')) -ne 0) { throw 'Backup unschedule failed' }
           # Install for this user, repoint a scheduled job, then uninstall. Data is moved only by the app, tested
           # in tests/test_data_location.py, so it is kept in place here.
           if ((Run @('-Action','Schedule','-Job','AutoSend','-Yes')) -ne 0) { throw 'Schedule before install failed' }
