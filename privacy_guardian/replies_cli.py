@@ -4,10 +4,11 @@ import json
 from pathlib import Path
 from .outbound import DeliveryLedger
 from .replies import correlate,MAX_HEADERS
+from .data_location import data_root
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('headers',type=Path)
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     a=p.parse_args()
     try:
         with a.headers.open('rb') as f: raw=f.read(MAX_HEADERS+1)

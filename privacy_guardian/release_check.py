@@ -6,6 +6,7 @@ from urllib.request import Request,build_opener,ProxyHandler,HTTPSHandler,HTTPRe
 from urllib.error import HTTPError,URLError
 from . import __version__
 from .controls import require_running
+from .data_location import data_root
 
 REPO='https://github.com/Aggressivepillow/Centurion'
 ENDPOINT='https://api.github.com/repos/Aggressivepillow/Centurion/releases/latest'
@@ -58,7 +59,7 @@ def main():
     import argparse
     from pathlib import Path
     p=argparse.ArgumentParser()
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     a=p.parse_args()
     if input('Check public GitHub releases (no download)? Type CHECK: ')!='CHECK':return
     try:print(json.dumps(check(a.root,confirmed=True),indent=2))

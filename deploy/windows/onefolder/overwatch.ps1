@@ -14,12 +14,13 @@ If it is missing or too old, Start offers to download Microsoft's official insta
 Microsoft signature and runs it (one administrator prompt). Update downloads only the latest public
 GitHub Release of this repository, checks its size and SHA-256, verifies every file, runs the packaged
 self-tests on fictional data and only then switches versions, keeping the previous one for rollback.
-Vault data lives in the separate data directory (default %USERPROFILE%\.privacy-guardian) and is never
-read, moved or changed here. Releases are not publisher-signed: trust rests on GitHub and HTTPS.
+Install copies the active build to %LOCALAPPDATA%\Programs\Centurion (this user only, no administrator), adds
+shortcuts and an Installed apps entry, and asks the app itself to copy the data folder under Documents. Vault
+data lives in a separate data directory and is never read or changed by this script; Uninstall leaves it alone. Releases are not publisher-signed: trust rests on GitHub and HTTPS.
 #>
 [CmdletBinding()]
 param(
-    [ValidateSet('Start', 'Update', 'Rollback', 'Check', 'Schedule', 'Unschedule', 'Task')][string]$Action = 'Start',
+    [ValidateSet('Start', 'Update', 'Rollback', 'Check', 'Schedule', 'Unschedule', 'Task', 'Install', 'Uninstall')][string]$Action = 'Start',
     # Scheduled jobs that run the active build unattended (Schedule/Unschedule/Task).
     [ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery')][string]$Job,
     [ValidatePattern('^([01][0-9]|2[0-3]):[0-5][0-9]$')][string]$At = '10:15',
@@ -29,6 +30,8 @@ param(
     [ValidatePattern('^[0-9a-f]{64}$')][string]$LocalZipSha256,
     [switch]$Reinstall,
     [switch]$SkipRuntimeInstall,
+    # Install without moving the data folder (CI; the app packaged for a pull request may not support it).
+    [switch]$KeepData,
     # Set by the in-app button, whose console window would otherwise close before the result can be read.
     [switch]$PauseAtEnd
 )
@@ -426,6 +429,159 @@ function Invoke-Task {
     if ($p.ExitCode -ne 0) { throw "Scheduled run failed (exit code $($p.ExitCode))." }
 }
 
+$InstallDir = Join-Path $env:LOCALAPPDATA 'Programs\Centurion'
+$UninstallKey = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Centurion'
+
+function Get-CenturionTasks { @(Get-ScheduledTask -TaskPath '\' -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'PrivacyGuardian-*' }) }
+
+function Wait-AppClosed {
+    for ($i = 0; $i -lt 60; $i++) {
+        if (-not (Get-Process -Name 'PrivacyGuardian' -ErrorAction SilentlyContinue)) { return }
+        if ($i -eq 2) { Say 'Waiting for Centurion to close (it may be in the tray) ...' }
+        Start-Sleep -Seconds 2
+    }
+    throw 'Centurion is still running. Close it, then run this again.'
+}
+
+function Copy-Build([string]$Id) {
+    if (Test-Path -LiteralPath $InstallDir) { throw "$InstallDir already exists but is not a working installation. Rename it and try again." }
+    $parent = Split-Path -Parent $InstallDir
+    [void][IO.Directory]::CreateDirectory($parent)
+    $staging = Join-Path $parent ('.centurion-install-' + [Guid]::NewGuid().ToString('N'))
+    try {
+        [void][IO.Directory]::CreateDirectory((Join-Path $staging 'versions'))
+        Copy-Item -LiteralPath $VersionDir -Destination (Join-Path $staging "versions\$Id") -Recurse
+        foreach ($f in $RootFiles) {
+            $src = Join-Path $OwRoot $f
+            if (Test-Path -LiteralPath $src -PathType Leaf) { Copy-Item -LiteralPath $src -Destination (Join-Path $staging $f) }
+        }
+        $copy = Join-Path $staging "versions\$Id"
+        [void](Assert-Payload $copy (Read-Release $copy))
+        [IO.Directory]::Move($staging, $InstallDir)
+    } finally {
+        if (Test-Path -LiteralPath $staging) { Remove-Item -LiteralPath $staging -Recurse -Force -ErrorAction SilentlyContinue }
+    }
+}
+
+# Scheduled jobs that name the folder Centurion ran from now name the installed one. Times are unchanged.
+function Move-Tasks([string]$From, [bool]$DataMoved) {
+    $old = $From.Replace("'", "''") + '\'
+    $new = $InstallDir.Replace("'", "''") + '\'
+    foreach ($task in Get-CenturionTasks) {
+        $a = $task.Actions[0]
+        $arguments = [string]$a.Arguments
+        $directory = [string]$a.WorkingDirectory
+        if ($From -ine $InstallDir -and $arguments.IndexOf($old, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            $arguments = $arguments -ireplace [regex]::Escape($old), $new.Replace('$', '$$')
+            $directory = $InstallDir
+        } else {
+            # An older app started directly by a job does not know about a moved data folder. Say so; change nothing.
+            if ($DataMoved -and (Split-Path -Leaf $a.Execute) -ieq 'PrivacyGuardian.exe') {
+                Say "The scheduled job $($task.TaskName) starts an older copy of the app and still looks at the old data folder. Delete it in Task Scheduler."
+            }
+            continue
+        }
+        $change = @{ Execute = $a.Execute; Argument = $arguments }
+        if ($directory) { $change.WorkingDirectory = $directory }
+        Set-ScheduledTask -TaskName $task.TaskName -TaskPath '\' -Action (New-ScheduledTaskAction @change) | Out-Null
+        Say "Updated the scheduled job $($task.TaskName)."
+    }
+}
+
+function Register-Installed {
+    $launcher = Join-Path $InstallDir 'Start Centurion.cmd'
+    $id = (Get-Content -LiteralPath (Join-Path $InstallDir 'current.txt') -Raw).Trim()
+    $icon = Join-Path $InstallDir "versions\$id\app\PrivacyGuardian.exe"
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($place in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Startup'))) {
+        if (-not $place) { continue }
+        $path = Join-Path $place 'Centurion.lnk'
+        $exists = Test-Path -LiteralPath $path
+        # Sign-in start stays as the user chose it; only an existing Centurion one is pointed at the new place.
+        if (-not $exists -and $place -eq [Environment]::GetFolderPath('Startup')) { continue }
+        $link = $shell.CreateShortcut($path)
+        if ($exists -and (Split-Path -Leaf $link.TargetPath) -ine 'Start Centurion.cmd') { continue }
+        $link.TargetPath = $launcher
+        $link.WorkingDirectory = $InstallDir
+        if (-not $exists) { $link.Description = 'Centurion' }
+        $link.IconLocation = "$icon,0"
+        $link.Save()
+    }
+    $root = $InstallDir.Replace("'", "''")
+    $command = "`$c=(Get-Content -LiteralPath '$root\current.txt' -Raw).Trim(); if (`$c -notmatch '^[0-9a-f]{12}$') { exit 1 }; & ('$root\versions\'+`$c+'\tools\overwatch.ps1') -Action Uninstall -PauseAtEnd"
+    $uninstall = '"' + (Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe') + '" -NoProfile -ExecutionPolicy Bypass -Command "' + $command + '"'
+    [void](New-Item -Path $UninstallKey -Force)
+    foreach ($pair in @{ DisplayName = 'Centurion'; DisplayIcon = $icon; InstallLocation = $InstallDir; UninstallString = $uninstall; Publisher = 'Aggressivepillow' }.GetEnumerator()) {
+        New-ItemProperty -Path $UninstallKey -Name $pair.Key -Value $pair.Value -PropertyType String -Force | Out-Null
+    }
+    foreach ($name in @('NoModify', 'NoRepair')) { New-ItemProperty -Path $UninstallKey -Name $name -Value 1 -PropertyType DWord -Force | Out-Null }
+}
+
+function Invoke-Install {
+    $id = Read-Id 'current.txt'
+    if ($id -cne (Split-Path -Leaf $VersionDir)) { throw 'Install from the active build.' }
+    [void](Assert-Payload $VersionDir (Read-Release $VersionDir))
+    if (-not (Confirm-Step "Install Centurion for your Windows account in ${InstallDir}?")) { Say 'No changes made.'; return }
+    Confirm-Runtime
+    Wait-AppClosed
+    $installed = Join-Path $InstallDir 'current.txt'
+    if (-not (Test-Path -LiteralPath $installed -PathType Leaf)) { Copy-Build $id; Say "Installed build $id." }
+    elseif ($OwRoot -ine $InstallDir) { Say 'Centurion is already installed. Refreshing its shortcuts and jobs.' }
+    Register-Installed
+    $moved = $false
+    if (-not $KeepData) {
+        $active = (Get-Content -LiteralPath $installed -Raw).Trim()
+        if ($active -cnotmatch $IdPattern) { throw 'current.txt is damaged.' }
+        $exe = Join-Path $InstallDir "versions\$active\app\PrivacyGuardian.exe"
+        $out = Join-Path ([IO.Path]::GetTempPath()) ('centurion-move-' + [Guid]::NewGuid().ToString('N') + '.json')
+        try {
+            Say 'Copying your data to Documents and checking the copy ...'
+            $p = Start-Process -FilePath $exe -ArgumentList '--move-data', ('"' + $out + '"') -PassThru -Wait
+            if (-not (Test-Path -LiteralPath $out)) { throw "The data move did not report a result (exit code $($p.ExitCode)). Your data was not moved." }
+            $r = Get-Content -LiteralPath $out -Raw -Encoding UTF8 | ConvertFrom-Json
+        } finally { Remove-Item -LiteralPath $out -Force -ErrorAction SilentlyContinue }
+        switch ($r.status) {
+            'moved' {
+                $moved = $true
+                Say "Your data is now in $($r.data)."
+                Say "The old folder is kept, unused, at $($r.old). Delete it once you have checked that everything is there."
+                if (@($r.dropped).Count) { Say "Turn these on again in Centurion (they could not be carried over): $(@($r.dropped) -join ', ')." }
+            }
+            'already' { Say "Your data is in $($r.data)." }
+            'synced' { Say "Your Documents folder is synced by OneDrive, so your data stays in $($r.data) and is not uploaded." }
+            default { Say "Your data was not moved and is where it was: $($r.error)" }
+        }
+    }
+    Move-Tasks $OwRoot $moved
+    Say ''
+    Say 'Centurion is installed. Open it from the Start menu or the Desktop shortcut.'
+    if ($OwRoot -ine $InstallDir) { Say "You can delete the folder you ran it from: $OwRoot" }
+}
+
+function Invoke-Uninstall {
+    if ($OwRoot -ine $InstallDir) { throw 'This copy is not the installed one.' }
+    if (-not (Confirm-Step 'Uninstall Centurion? Your data folder is kept.')) { Say 'No changes made.'; return }
+    Wait-AppClosed
+    Set-Location -LiteralPath $env:SystemRoot
+    $mine = $InstallDir.Replace("'", "''") + '\'
+    foreach ($task in Get-CenturionTasks) {
+        if (([string]$task.Actions[0].Arguments).IndexOf($mine, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
+            Unregister-ScheduledTask -TaskName $task.TaskName -TaskPath '\' -Confirm:$false
+            Say "Turned off $($task.TaskName)."
+        }
+    }
+    $shell = New-Object -ComObject WScript.Shell
+    foreach ($place in @([Environment]::GetFolderPath('Programs'), [Environment]::GetFolderPath('Desktop'), [Environment]::GetFolderPath('Startup'))) {
+        if (-not $place) { continue }
+        $path = Join-Path $place 'Centurion.lnk'
+        if ((Test-Path -LiteralPath $path) -and $shell.CreateShortcut($path).TargetPath.StartsWith($InstallDir + '\', [StringComparison]::OrdinalIgnoreCase)) { Remove-Item -LiteralPath $path }
+    }
+    Assert-RegularTree $InstallDir
+    Remove-Item -LiteralPath $InstallDir -Recurse -Force
+    if (Test-Path -LiteralPath $UninstallKey) { Remove-Item -LiteralPath $UninstallKey -Force }
+    Say 'Centurion is uninstalled. Your data folder was not touched.'
+}
+
 $script:UpdateLock = $null
 function Exit-Centurion([int]$Code) {
     if ($script:UpdateLock) { $script:UpdateLock.Dispose() }
@@ -462,6 +618,8 @@ try {
         'Schedule' { Invoke-Schedule }
         'Unschedule' { Invoke-Unschedule }
         'Task' { Invoke-Task }
+        'Install' { Invoke-Install }
+        'Uninstall' { Invoke-Uninstall }
     }
     Exit-Centurion 0
 } catch {

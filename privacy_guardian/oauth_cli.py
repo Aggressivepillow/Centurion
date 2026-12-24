@@ -8,10 +8,11 @@ from .vault import Vault
 from .oauth_store import OAuthStore
 from .oauth_sessions import enroll,review_saved
 from .outbound import DeliveryLedger
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     sub=p.add_subparsers(dest='cmd',required=True)
     sub.add_parser('status')
     e=sub.add_parser('enroll');e.add_argument('provider',choices=['gmail','outlook']);e.add_argument('client')

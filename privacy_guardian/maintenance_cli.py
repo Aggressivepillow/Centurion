@@ -4,10 +4,11 @@ import getpass
 import json
 from pathlib import Path
 from .maintenance import health,change_local_passphrase
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     p.add_argument('command',choices=['health','change-passphrase'])
     a=p.parse_args()
     try:

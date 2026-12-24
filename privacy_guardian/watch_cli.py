@@ -4,10 +4,11 @@ import getpass
 import json
 from pathlib import Path
 from .desktop_core import DesktopCore
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     s=p.add_subparsers(dest='cmd',required=True)
     a=s.add_parser('add');a.add_argument('profile');a.add_argument('broker')
     s.add_parser('list')

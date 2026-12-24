@@ -12,6 +12,8 @@ from .operations import LABELS
 from .outbound import PROCEDURES
 from .monitor import write_status,read_status
 from .review_queue import queue as review_queue
+from .data_location import data_root
+import json
 
 # The pages used for the normal flow: search, tick, send, then finish the rest by hand.
 EVERYDAY=('profiles','exposures','planning','delivery','requests')
@@ -2171,6 +2173,17 @@ class App:
             sb.enable(self.core.root,folder,keep=keep,include_operations=ops,confirmed=True)
             messagebox.showinfo('Scheduled backups','Turned on. Register the daily task with deploy/windows/register-scheduled-backup.ps1. Status is written to scheduled-backup-status.json.')
         except Exception:messagebox.showerror('Scheduled backups','Folder rejected. Choose an existing folder outside the data directory.')
+    def install_on_this_pc(self):
+        from .one_folder import updater_script,launch_install
+        script=updater_script()
+        if script is None:
+            return messagebox.showinfo('Install','Installing works from the Windows release folder (Start Centurion.cmd).')
+        if not messagebox.askyesno('Install Centurion','Install Centurion for your Windows account, with Start menu and Desktop shortcuts, and keep your data in Documents\\Centurion Data?\n\nCenturion closes now and a window shows each step. Your current data folder is kept as a spare.'):
+            return
+        try:launch_install(script)
+        except Exception:return messagebox.showerror('Install','Could not open the installer window.')
+        self.w.destroy()
+
     def discovery_task(self,action):
         from .one_folder import updater_script,launch_job
         script=updater_script()
@@ -2428,7 +2441,7 @@ class App:
         from .windows_tray import install
         self.update_watch=Watch(self.core.root)
         self.update_note=tk.StringVar(value='Daily update checks are off.')
-        bar=button_row(self.maintenance,(('Health check',lambda:panel(self)),('Check for updates',self.check_for_updates),('Scheduled backups',self.configure_scheduled_backup),('Change vault passphrase',self.change_passphrase)))
+        bar=button_row(self.maintenance,(('Health check',lambda:panel(self)),('Check for updates',self.check_for_updates),('Install on this PC',self.install_on_this_pc),('Scheduled backups',self.configure_scheduled_backup),('Change vault passphrase',self.change_passphrase)))
         install(self,bar)
         More(bar,(('Scheduled jobs',(('Scheduled run history',self.show_run_history),('Scheduled monitor status',self.show_scheduled_status),('Run locked check now',self.run_locked_check),
                     ('Enroll OS local review key',self.enroll_service_key),('Revoke local review key',self.revoke_service_key),('Run authorized review',self.run_service_review),('Toggle daily update checks',self.toggle_updates))),
@@ -3061,8 +3074,16 @@ def main():
     parser.add_argument('--loaded-native-evidence',type=Path)
     parser.add_argument('--libffi-evidence',type=Path)
     parser.add_argument('--sqlite-candidate-fixture',choices=['create','upgrade','rollback','verify'])
+    parser.add_argument('--move-data',type=Path,metavar='RESULT',help='Copy the data folder under Documents and use it from now on (installer)')
     parser.add_argument('--version',action='version',version=__version__)
     a=parser.parse_args()
+    if a.move_data is not None:
+        from .data_location import move
+        try:result=move(confirmed=True)
+        except Exception as e:result={'status':'failed','error':str(e)}
+        a.move_data.write_text(json.dumps(result),encoding='utf-8')
+        if result['status']=='failed':raise SystemExit(2)
+        return
     if a.libffi_evidence is not None:
         if sum((a.smoke_test,a.dpapi_smoke_test,a.browser_smoke_test))!=1 or any((a.root,a.sqlite_candidate_fixture,a.loaded_native_evidence,a.runtime_evidence,a.review_once,a.service_review_once)):
             parser.error('libffi evidence requires one isolated synthetic smoke mode')
@@ -3104,31 +3125,31 @@ def main():
         smoke();finish_ffi();return
     if a.service_review_once:
         from .service_runs import scheduled as run
-        if run(a.root or Path.home()/'.privacy-guardian')['status']!='ok':raise SystemExit(2)
+        if run(a.root or data_root())['status']!='ok':raise SystemExit(2)
         return
     if a.notify and not a.review_once:parser.error('--notify requires --review-once')
     if a.scheduled_discovery_once:
         from .scheduled_discovery import run_once as scheduled_discovery
-        if scheduled_discovery(a.root or Path.home()/'.privacy-guardian')['status'] not in ('ok','not_enrolled'):raise SystemExit(2)
+        if scheduled_discovery(a.root or data_root())['status'] not in ('ok','not_enrolled'):raise SystemExit(2)
         return
     if a.auto_send_once:
         from .auto_send import run_once as auto_send_once
-        if auto_send_once(a.root or Path.home()/'.privacy-guardian')['status'] not in ('ok','not_enabled'):raise SystemExit(2)
+        if auto_send_once(a.root or data_root())['status'] not in ('ok','not_enabled'):raise SystemExit(2)
         return
     if a.inbox_auto_once:
         from .inbox_auto import run_once as inbox_auto_once
-        if inbox_auto_once(a.root or Path.home()/'.privacy-guardian')['status'] not in ('ok','not_enabled'):raise SystemExit(2)
+        if inbox_auto_once(a.root or data_root())['status'] not in ('ok','not_enabled'):raise SystemExit(2)
         return
     if a.recheck_once:
         from .recheck import run_once as recheck_once
-        if recheck_once(a.root or Path.home()/'.privacy-guardian')['status'] not in ('ok','not_enabled'):raise SystemExit(2)
+        if recheck_once(a.root or data_root())['status'] not in ('ok','not_enabled'):raise SystemExit(2)
         return
     if a.scheduled_backup_once:
         from .scheduled_backup import run_once as scheduled_backup
-        if scheduled_backup(a.root or Path.home()/'.privacy-guardian')['status'] not in ('ok','not_enabled'):raise SystemExit(2)
+        if scheduled_backup(a.root or data_root())['status'] not in ('ok','not_enabled'):raise SystemExit(2)
         return
     if a.review_once:
-        review_root=a.root or Path.home()/'.privacy-guardian'
+        review_root=a.root or data_root()
         result=write_status(review_root)
         if result['status']!='ok':raise SystemExit(2)
         if a.notify:
@@ -3171,7 +3192,10 @@ def main():
     try:App(window,DesktopCore(a.root))
     except Exception as e:
         window.withdraw()
-        messagebox.showerror('Centurion could not start',start_message(a.root or Path.home()/'.privacy-guardian',e))
+        try:where=a.root or data_root()
+        except ValueError as missing:message=str(missing)
+        else:message=start_message(where,e)
+        messagebox.showerror('Centurion could not start',message)
         raise SystemExit(1) from None
     window.mainloop()
 

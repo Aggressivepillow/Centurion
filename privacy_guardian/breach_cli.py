@@ -4,11 +4,12 @@ import getpass
 import json
 from pathlib import Path
 from .breach import assess,open_guide
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('command',choices=['password','email_check','notifications','password_check'])
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     a=p.parse_args()
     try:
         if a.command=='password':

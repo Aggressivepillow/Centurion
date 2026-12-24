@@ -11,6 +11,7 @@ from .removal import stamp
 from .controls import paused
 from .local_storage import connect_local,checked_file
 from .review_lock import exclusive,ReviewBusy
+from .data_location import data_root
 
 MAX_STATUS_BYTES=8192
 STALE_AFTER=timedelta(minutes=90)
@@ -115,7 +116,7 @@ def read_status(root,now=None):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     p.add_argument('--read-status',action='store_true')
     a=p.parse_args()
     try:

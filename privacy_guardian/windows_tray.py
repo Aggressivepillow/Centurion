@@ -6,6 +6,7 @@ import sys
 from tkinter import messagebox,ttk
 from .desktop_theme import ICON
 from .one_folder import updater_script
+from .data_location import data_root
 
 # The launcher follows current.txt through upgrades. Never overwrite unrelated shortcuts.
 SHORTCUT=r'''
@@ -58,7 +59,7 @@ def shortcut(launcher,action='status',*,confirmed=False,test_folder=None):
 
 def startup(app):
     script=updater_script()
-    if not script or app.core.root.resolve()!=(Path.home()/'.privacy-guardian').resolve():
+    if not script or app.core.root.resolve()!=(data_root()).resolve():
         return messagebox.showinfo('Sign-in','Use the installed Windows release with its default data folder.')
     launcher=script.parents[3]/'Start Centurion.cmd'
     try:

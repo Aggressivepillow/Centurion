@@ -15,7 +15,9 @@ hosted service and the app is not distributed: the owner runs it only on their o
 Former names were Privacy Guardian and Overwatch. Only the user-visible name changed: keep the `privacy_guardian`
 package, `PrivacyGuardian.exe`, the `PrivacyGuardian-*` bundle/folder/scheduled-task names, signing domains,
 DPAPI/keyring labels and data paths as they are, so existing vaults, installs, scheduled tasks and owner scripts keep
-working. The repository is Aggressivepillow/Centurion. Keep tools/overwatch.ps1 and OVERWATCH-RELEASE-1 for compatibility.
+working. The one exception, owner-approved 2026-12-23: installing copies the data folder to
+`Documents\Centurion Data` (docs/install.md); find it with `data_location.data_root()`, never a hard-coded path.
+The repository is Aggressivepillow/Centurion. Keep tools/overwatch.ps1 and OVERWATCH-RELEASE-1 for compatibility.
 
 The standalone **Windows Tk desktop** (`python -m privacy_guardian.desktop`, packaged via `desktop_entry.py`, shipped
 as the one-folder `Centurion-Windows-x64.zip` GitHub Release) is the primary target. The Docker dashboard and

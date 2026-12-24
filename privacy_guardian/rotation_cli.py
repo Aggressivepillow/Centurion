@@ -4,11 +4,12 @@ import getpass
 import json
 from pathlib import Path
 from .rotation import stage
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('destination',type=Path)
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     p.add_argument('--include-operations',action='store_true')
     p.add_argument('--verify-migration',action='store_true')
     a=p.parse_args()
