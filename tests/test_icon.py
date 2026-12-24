@@ -55,4 +55,22 @@ Show $desk
         self.assertTrue(got[3].endswith('two.exe,0'),got);self.assertEqual(got[4],'none')
         self.assertTrue(got[5].startswith('False ') and got[5].endswith('mine.ico,0'),got)
 
+    @unittest.skipUnless(os.name=='nt','Windows shortcuts')
+    def test_installed_start_menu_icon_follows_the_active_build(self):
+        run=r'''
+$ErrorActionPreference='Stop'; Set-StrictMode -Version Latest
+$ast=[Management.Automation.Language.Parser]::ParseFile($env:PS_SCRIPT,[ref]$null,[ref]$null)
+foreach($f in $ast.FindAll({$args[0] -is [Management.Automation.Language.FunctionDefinitionAst] -and $args[0].Name -in 'Test-Reparse','Update-InstalledIcon'},$true)){Invoke-Expression $f.Extent.Text}
+$r=$env:FIXTURE; $shell=New-Object -ComObject WScript.Shell
+$l=$shell.CreateShortcut("$r\Centurion.lnk"); $l.TargetPath="$r\Start Centurion.cmd"; $l.IconLocation="$r\old.exe,0"; $l.Save()
+Update-InstalledIcon "$r\new.exe" $r 'HKCU:\Software\Centurion-test-missing'
+$shell.CreateShortcut("$r\Centurion.lnk").IconLocation
+'''
+        with tempfile.TemporaryDirectory(dir=Path.home()) as folder:
+            env=dict(os.environ,PS_SCRIPT=str(SCRIPT),FIXTURE=folder)
+            encoded=base64.b64encode(run.encode('utf-16-le')).decode('ascii')
+            done=subprocess.run(['powershell.exe','-NoProfile','-NonInteractive','-EncodedCommand',encoded],env=env,capture_output=True,text=True,timeout=60)
+            self.assertEqual(done.returncode,0,done.stderr)
+        self.assertTrue(done.stdout.strip().endswith('new.exe,0'),done.stdout)
+
 if __name__=='__main__':unittest.main()
