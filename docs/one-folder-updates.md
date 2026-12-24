@@ -56,7 +56,7 @@ shortcut to `Start Centurion.cmd` with that icon in the folder and, created once
   refused) and, for the browser edition, `--browser-smoke-test` on the new build; only then moves it into `versions\`, refreshes the root `.cmd` files and
   switches `current.txt`, keeping the previous build. Only the previous rollback target is eligible for cleanup.
 - **Roll back**: verifies the previous build the same way and swaps `current.txt`/`previous.txt`.
-- **Schedule / Unschedule -Job AutoSend** (opt-in, typed `REGISTER`): registers or removes the
+- **Schedule / Unschedule -Job AutoSend** (opt-in; typed `REGISTER` by hand, or `-Confirmed` after agreeing in the app for AutoSend): registers or removes the
   daily `PrivacyGuardian-AutoSend` task (limited rights, interactive user only). The task reads
   `current.txt` each time and runs that build's `overwatch.ps1 -Action Task`, which re-checks the
   payload and runtime (never installs) before running `--auto-send-once`. See docs/auto-send.md.

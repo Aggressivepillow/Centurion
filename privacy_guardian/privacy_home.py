@@ -64,9 +64,12 @@ class Overview:
         self.checklist=ttk.Button(row,text='Setup checklist',command=app.automatic_email_setup)
         self.checklist.pack(side='right',padx=4)
         tools=ttk.Frame(app.profiles);tools.pack(fill='x',pady=(0,12))
-        for text,command in (('Search for me',app.search_for_me),('Emails',app.emails),('Next steps',app.next_steps),('Check back',app.check_back),('Records and breaches',app.records_check),
-                             ('Activity',app.automation_dashboard)):
+        # Left to right in the order they are used; the arrows stop at the last step of that path.
+        for text,command in (('Search for me',app.search_for_me),('Next steps',app.next_steps),('Emails',app.emails),('Check back',app.check_back),
+                             ('Records and breaches',app.records_check),('Activity',app.automation_dashboard)):
             ttk.Button(tools,text=text,command=command,style='Primary.TButton' if text=='Search for me' else 'TButton').pack(side='left',padx=4)
+            if text in ('Search for me','Next steps','Emails'):ttk.Label(tools,text='→',style='Muted.TLabel').pack(side='left')
+            elif text=='Check back':ttk.Label(tools,text='Extras:',style='Muted.TLabel').pack(side='left',padx=(20,0))
         self.tools_end=ttk.Label(app.profiles,text='How it works: Search for me finds pages about you. Next steps asks those sites to remove you. '
                   'Emails shows what was sent. Check back says when to look again.',wraplength=930,justify='left',style='Muted.TLabel')
         self.tools_end.pack(anchor='w',padx=4,pady=(0,10))

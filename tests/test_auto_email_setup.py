@@ -125,8 +125,11 @@ class HandOverTests(Base):
         setup.act(app,{'key':'running','button':'Resume'});app.change_pause.assert_called_once_with(False)
         self.assertEqual(setup.act(app,{'key':'running','button':'Open Maintenance'}),'leave')
         with mock.patch('privacy_guardian.one_folder.updater_script',return_value=Path('x')),mock.patch('privacy_guardian.one_folder.launch_job') as job:
-            setup.act(app,{'key':'daily','button':'Turn on'});job.assert_called_with(Path('x'),'Schedule','AutoSend')
-            setup.act(app,{'key':'daily','button':'Turn off'});job.assert_called_with(Path('x'),'Unschedule','AutoSend')
+            with mock.patch('tkinter.messagebox.askyesno',return_value=False):setup.act(app,{'key':'daily','button':'Turn on'})
+            job.assert_not_called()
+            with mock.patch('tkinter.messagebox.askyesno',return_value=True) as asked:setup.act(app,{'key':'daily','button':'Turn on'})
+            self.assertIn('SENDS REAL EMAILS',asked.call_args.args[1]);job.assert_called_with(Path('x'),'Schedule','AutoSend',confirmed=True)
+            setup.act(app,{'key':'daily','button':'Turn off'});job.assert_called_with(Path('x'),'Unschedule','AutoSend',confirmed=False)
 
     def test_declining_reconnect_or_revoke_stops_there(self):
         self.gmail();self.key();app=mock.Mock();app.core.root=self.root;app.with_vault.side_effect=lambda fn:fn(self.v)
@@ -150,13 +153,17 @@ class HandOverTests(Base):
         def button(parent,text):return next(w for w in walk(parent) if isinstance(w,ttk.Button) and w.cget('text')==text)
         def dialogs():return [w for w in window.winfo_children() if isinstance(w,tk.Toplevel) and w.title()=='Setup checklist']
         with mock.patch.object(app,'with_vault',side_effect=lambda fn:fn(self.v)),mock.patch.object(window,'wait_window'),\
-             mock.patch.object(setup,'task_state',return_value='missing'),mock.patch.object(app,'about_you',side_effect=lambda v:self.person()) as add:
+             mock.patch.object(setup,'task_state',return_value='missing'),mock.patch.object(app,'about_you',side_effect=lambda v:self.person()) as add,\
+             mock.patch('privacy_guardian.google_oauth.downloaded_client',side_effect=[None,None,Path('client_secret_x.json')]) as found:
             button(app.profiles,'Setup checklist').invoke()
             d,=dialogs();add_button=button(d,'Add profile')
             self.assertEqual(str(add_button.cget('style')),'Primary.TButton')
             self.assertEqual(str(button(d,'Review emails').cget('state')),'disabled')
             add_button.invoke();add.assert_called_once()
-            d,=dialogs();self.assertEqual(str(button(d,'Connect Gmail').cget('style')),'Primary.TButton')
+            # No Google file yet: fetching it is the highlighted click. With the file there, connecting is.
+            d,=dialogs();self.assertEqual(str(button(d,'Get the Google file').cget('style')),'Primary.TButton')
+            self.assertNotEqual(str(button(d,'Connect Gmail').cget('style')),'Primary.TButton')
+            button(d,'Refresh').invoke();self.assertEqual(str(button(d,'Connect Gmail').cget('style')),'Primary.TButton')
 
     def test_review_emails_opens_the_email_field_and_a_fix_unblocks_it(self):
         from privacy_guardian import desktop

@@ -16,23 +16,29 @@ def updater_script(executable=None,platform=None,frozen=None):
     script=version/'tools'/'overwatch.ps1'
     return script if script.is_file() and (version/'release.json').is_file() else None
 
+DAILY_SEND=('Turn on the daily send?\n\nOnce a day, while you are signed in to Windows, Centurion SENDS REAL EMAILS from your Gmail: '
+            'only the removal requests you approved, at most 3 a day, each one once.\n\nPause external actions stops it at any time.')
+
 def launch_update(script,popen=subprocess.Popen,system_root=None):
+    """The person has already agreed in the app."""
     shell=Path(system_root or os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
-    return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Update','-PauseAtEnd'],
+    return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Update','-Confirmed','-PauseAtEnd'],
                  creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True)
 
 def launch_install(script,popen=subprocess.Popen,system_root=None):
     """Open the one-folder script in its own window to install for this user. It waits for the app to close."""
     shell=Path(system_root or os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
-    return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Install','-PauseAtEnd'],
+    return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Install','-Confirmed','-PauseAtEnd'],
                  creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True,cwd=os.environ.get('SystemRoot'))
 
 JOBS=('AutoSend','Inbox','Recheck','Discovery','Backup')
 
-def launch_job(script,action,job,popen=subprocess.Popen,system_root=None):
-    """Open the one-folder script in its own window to register or remove a scheduled job."""
+def launch_job(script,action,job,popen=subprocess.Popen,system_root=None,confirmed=False):
+    """Open the one-folder script in its own window to register or remove a scheduled job.
+
+    confirmed=True only after the person agreed to the job's warning in the app."""
     if action not in ('Schedule','Unschedule') or job not in JOBS:raise ValueError('Unsupported job')
     shell=Path(system_root or os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
-    return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action',action,'-Job',job,'-PauseAtEnd'],
+    return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action',action,'-Job',job,*(['-Confirmed'] if confirmed else []),'-PauseAtEnd'],
                  creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True)
 
