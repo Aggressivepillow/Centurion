@@ -4,6 +4,7 @@ from pathlib import Path
 import subprocess
 import sys
 from tkinter import messagebox,ttk
+from .desktop_theme import ICON
 from .one_folder import updater_script
 
 # The launcher follows current.txt through upgrades. Never overwrite unrelated shortcuts.
@@ -84,7 +85,10 @@ def create_icon(window):
     def api(fn,result,*args):
         fn.argtypes=args;fn.restype=result;return fn
     parent=api(user.GetAncestor,w.HWND,w.HWND,w.UINT)(window.winfo_id(),2)
-    icon=api(user.LoadIconW,w.HICON,w.HINSTANCE,PTR)(None,32512)
+    # The Centurion icon at the system's small size; the generic Windows one if the file cannot be read.
+    size=api(user.GetSystemMetrics,c.c_int,c.c_int)
+    load=api(user.LoadImageW,w.HANDLE,w.HINSTANCE,w.LPCWSTR,w.UINT,c.c_int,c.c_int,w.UINT)
+    icon=load(None,str(ICON),1,size(49),size(50),0x10) or api(user.LoadIconW,w.HICON,w.HINSTANCE,PTR)(None,32512)
     restart=api(user.RegisterWindowMessageW,w.UINT,w.LPCWSTR)('TaskbarCreated')
     notify=api(shell.Shell_NotifyIconW,w.BOOL,w.DWORD,c.POINTER(Icon))
     install=api(controls.SetWindowSubclass,w.BOOL,w.HWND,callback,PTR,PTR)

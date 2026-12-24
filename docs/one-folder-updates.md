@@ -32,6 +32,12 @@ Vault data stays in the separate data directory (default `%USERPROFILE%\.privacy
 here reads, moves or changes it. The `.cmd` files run the active build's script with Windows
 PowerShell and `-ExecutionPolicy Bypass` for that process only.
 
+## Icon
+
+The exe, window, taskbar and tray use `privacy_guardian/data/centurion.ico`, drawn by `scripts/build_icon.py`
+(run it again after changing the shapes). A `.cmd` file cannot carry an icon, so Start also keeps a `Centurion`
+shortcut to `Start Centurion.cmd` with that icon in the folder and, created once, on the Desktop.
+
 ## What each action checks
 
 - **Start / Check**: release record matches its folder; manifest digest matches the record; every

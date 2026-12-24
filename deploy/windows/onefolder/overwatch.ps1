@@ -344,6 +344,34 @@ function Invoke-Rollback {
     Say "Rolled back to build $prev. Start Centurion again."
 }
 
+# Gives the launch button the Centurion icon: a .cmd file cannot carry one, so shortcuts to Start Centurion.cmd
+# do. The icon is read from the active app, so every Start refreshes it. Only Centurion's own shortcuts change,
+# and the Desktop one is created once, so deleting it sticks.
+function Update-Shortcuts([string]$Launcher, [string]$Icon, [string]$Folder, [string]$Desktop, [string]$Startup) {
+    $shell = New-Object -ComObject WScript.Shell
+    $inFolder = Join-Path $Folder 'Centurion.lnk'
+    $first = -not (Test-Path -LiteralPath $inFolder)
+    foreach ($place in @($Folder, $Desktop, $Startup)) {
+        if (-not $place) { continue }
+        $path = Join-Path $place 'Centurion.lnk'
+        $exists = Test-Path -LiteralPath $path
+        if ($exists -and (Test-Reparse (Get-Item -LiteralPath $path -Force))) { continue }
+        if (-not $exists -and ($place -eq $Startup -or ($place -eq $Desktop -and -not $first))) { continue }
+        $link = $shell.CreateShortcut($path)
+        if ($exists -and $link.TargetPath -ine $Launcher) {
+            # A shortcut left behind by a moved folder is repaired; anything else is someone's own.
+            if ((Split-Path -Leaf $link.TargetPath) -ine 'Start Centurion.cmd' -or ($place -ne $Folder -and (Test-Path -LiteralPath $link.TargetPath))) { continue }
+        }
+        if ($place -ne $Startup) {
+            $link.TargetPath = $Launcher
+            $link.WorkingDirectory = Split-Path -Parent $Launcher
+            $link.Description = 'Centurion'
+        }
+        $link.IconLocation = "$Icon,0"
+        $link.Save()
+    }
+}
+
 # Scheduled jobs. The task runs whichever build current.txt names, so updates need no re-registration.
 $Jobs = @{
     'Discovery' = @{ Task = 'PrivacyGuardian-ScheduledDiscovery'; Flags = @('--scheduled-discovery-once'); Confirm = 'REGISTER'; DefaultAt = '13:15'
@@ -424,7 +452,10 @@ try {
             $r = Read-Release $VersionDir
             [void](Assert-Payload $VersionDir $r)
             Confirm-Runtime
-            Start-Process -FilePath (Join-Path $VersionDir 'app\PrivacyGuardian.exe') -WorkingDirectory (Join-Path $VersionDir 'app')
+            $exe = Join-Path $VersionDir 'app\PrivacyGuardian.exe'
+            Start-Process -FilePath $exe -WorkingDirectory (Join-Path $VersionDir 'app')
+            try { Update-Shortcuts (Join-Path $OwRoot 'Start Centurion.cmd') $exe $OwRoot ([Environment]::GetFolderPath('Desktop')) ([Environment]::GetFolderPath('Startup')) }
+            catch { Say "Shortcut icon not updated: $($_.Exception.Message)" }
         }
         'Update' { Invoke-Update }
         'Rollback' { Invoke-Rollback }

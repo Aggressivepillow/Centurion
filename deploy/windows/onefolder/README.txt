@@ -1,6 +1,8 @@
 Centurion (one-folder Windows build)
 
 Start:      double-click "Start Centurion.cmd"
+            The first start adds a "Centurion" shortcut with the helmet icon here and on your
+            Desktop. Use either one from then on.
 Update:     double-click "Update Centurion.cmd" (or Maintenance > Check for updates in the app)
 Roll back:  double-click "Roll back Centurion.cmd" to return to the previous build
 
