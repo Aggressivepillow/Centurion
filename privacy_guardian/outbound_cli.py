@@ -8,10 +8,11 @@ from . import laws
 from .vault import Vault
 from .local_keys import unlock
 from cryptography.exceptions import InvalidTag
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     sub=p.add_subparsers(dest='command',required=True)
     sub.add_parser('status');sub.add_parser('due')
     r=sub.add_parser('record');r.add_argument('request_id');r.add_argument('event',choices=['smtp_accepted','acknowledged','completion_claimed','manual_review','recurrence'])

@@ -6,6 +6,7 @@ from .controls import paused, present, RECOVERY
 from .local_keys import unlock
 from .local_storage import checked_file, connect_local
 from .vault import Vault
+from .data_location import data_root
 
 
 @contextmanager
@@ -63,7 +64,7 @@ def main():
                                         show="*", parent=window)
         if not secret:
             return 2
-        vault = InspectionVault(Path.home() / ".privacy-guardian", secret)
+        vault = InspectionVault(data_root(), secret)
         del secret
         for pid, name, authorization in vault.identification_rows():
             if authorization != "self":

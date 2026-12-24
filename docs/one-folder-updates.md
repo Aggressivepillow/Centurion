@@ -28,8 +28,8 @@ Centurion\
   versions\<id>\tools\overwatch.ps1   launcher, updater, rollback (deploy/windows/onefolder)
 ```
 
-Vault data stays in the separate data directory (default `%USERPROFILE%\.privacy-guardian`). Nothing
-here reads, moves or changes it. The `.cmd` files run the active build's script with Windows
+Vault data stays in a separate data directory. The script never reads or changes it. Installing, and where
+data lives after it, is in [install.md](install.md). The `.cmd` files run the active build's script with Windows
 PowerShell and `-ExecutionPolicy Bypass` for that process only.
 
 ## Icon

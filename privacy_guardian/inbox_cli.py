@@ -6,11 +6,12 @@ import json
 from pathlib import Path
 from .outbound import DeliveryLedger
 from .inbox_review import review_inbox
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('provider',choices=['gmail','outlook'])
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     p.add_argument('--limit',type=int,default=20)
     a=p.parse_args()
     if input('Type DEDICATED to authorize reading this dedicated mailbox: ')!='DEDICATED':return

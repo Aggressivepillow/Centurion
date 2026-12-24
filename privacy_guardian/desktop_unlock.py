@@ -18,9 +18,10 @@ WARNING = ("Remember this vault on this PC? Anyone using your unlocked Windows "
 
 
 def location(root):
+    from .data_location import data_root
     local = os.environ.get("LOCALAPPDATA")
     if (sys.platform == "win32" and local and Path(local).is_absolute()
-            and root.absolute() == (Path.home() / ".privacy-guardian").absolute()):
+            and root.absolute() == data_root().absolute()):
         return Path(local) / "Centurion" / "desktop-unlock.bin"
 
 
@@ -92,6 +93,14 @@ def remember(root, secret, *, confirmed=False):
     if dpapi.unprotect(blob, context) != key or context != _context(root):
         raise ValueError("Could not verify desktop credential")
     _write(path, blob)
+
+
+def store(root, key):
+    """Save an already unlocked key again, for a data folder that has just moved."""
+    path = location(root)
+    if not path:
+        raise ValueError("Windows desktop required")
+    _write(path, dpapi.protect(key, _context(root)))
 
 
 def forget(root):

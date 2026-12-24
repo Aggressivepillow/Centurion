@@ -7,10 +7,11 @@ from pathlib import Path
 from cryptography.exceptions import InvalidTag
 from .local_keys import create,unlock
 from .vault import Vault
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser(description='Local encrypted profile management (development pilot)')
-    p.add_argument('--root',default=str(Path.home()/'.privacy-guardian'))
+    p.add_argument('--root',default=str(data_root()))
     sub=p.add_subparsers(dest='command',required=True)
     sub.add_parser('init')
     sub.add_parser('list')

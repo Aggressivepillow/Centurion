@@ -3,9 +3,10 @@ import argparse
 import getpass
 from pathlib import Path
 from .desktop_core import DesktopCore
+from .data_location import data_root
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     p.add_argument('profile_id');p.add_argument('broker_id')
     a=p.parse_args()
     if input('Send self-profile name and selected domain to Brave Search API? Confirm terms and provider-side zero-overage limit. Type SEARCH: ')!='SEARCH':return

@@ -5,10 +5,11 @@ from pathlib import Path
 from .vault import Vault
 from .local_keys import unlock
 from .review_queue import queue
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     a=p.parse_args()
     try:
         if not (a.root/'identity.vault').is_file():raise ValueError('Initialize vault')

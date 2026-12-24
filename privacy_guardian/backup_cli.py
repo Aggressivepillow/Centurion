@@ -8,11 +8,12 @@ from cryptography.exceptions import InvalidTag
 from .backup_set import create_backup,verify_backup,recover_inspection
 
 from .recovery_comparison import compare_recovery
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser()
     sub=p.add_subparsers(dest='cmd',required=True)
-    c=sub.add_parser('create');c.add_argument('destination',type=Path);c.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    c=sub.add_parser('create');c.add_argument('destination',type=Path);c.add_argument('--root',type=Path,default=data_root())
     c.add_argument('--include-operations',action='store_true',help='Include sensitive, not separately encrypted operational metadata; use encrypted storage')
     v=sub.add_parser('verify');v.add_argument('backup',type=Path)
     r=sub.add_parser('recover');r.add_argument('backup',type=Path);r.add_argument('destination',type=Path)

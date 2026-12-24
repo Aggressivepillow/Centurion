@@ -8,11 +8,12 @@ from .local_keys import unlock
 from .oauth_store import OAuthStore
 from .outbound import DeliveryLedger
 from .mail_watch import watch
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('provider',choices=['gmail','outlook'])
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     p.add_argument('--polls',type=int,default=4)
     p.add_argument('--interval',type=int,default=900)
     a=p.parse_args()

@@ -6,11 +6,12 @@ from cryptography.exceptions import InvalidTag
 from .vault import Vault
 from .local_keys import unlock
 from .playwright_assist import session,PREFILL as SUPPORTED,PROCEDURE
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser()
     p.add_argument('profile_id')
-    p.add_argument('--root',default=str(Path.home()/'.privacy-guardian'))
+    p.add_argument('--root',default=str(data_root()))
     p.add_argument('--email-index',type=int,default=0)
     p.add_argument('--procedure',choices=sorted(SUPPORTED),default=PROCEDURE)
     p.add_argument('--include-name',action='store_true',help='Optional separate full-name disclosure for PDL only')

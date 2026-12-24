@@ -10,10 +10,11 @@ from .local_keys import unlock
 from .registry import Registry
 from .research import import_research
 from .exposure import ExposureLedger,launch_search
+from .data_location import data_root
 
 def main():
     p=argparse.ArgumentParser(description='Local public listing evidence review')
-    p.add_argument('--root',type=Path,default=Path.home()/'.privacy-guardian')
+    p.add_argument('--root',type=Path,default=data_root())
     sub=p.add_subparsers(dest='cmd',required=True)
     sub.add_parser('list')
     for cmd in ('search','add'):

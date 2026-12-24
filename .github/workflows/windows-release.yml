@@ -191,6 +191,22 @@ jobs:
           if ($env:GITHUB_EVENT_NAME -ne 'pull_request' -and (Run @('-Action','Task','-Job','Recheck')) -ne 0) { throw 'Unattended Recheck run failed with nothing enabled' }
           if ((Run @('-Action','Unschedule','-Job','Recheck')) -ne 0) { throw 'Recheck unschedule failed' }
           if (Get-ScheduledTask -TaskName 'PrivacyGuardian-Recheck' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'Recheck task still registered' }
+          # Install for this user, repoint a scheduled job, then uninstall. Data is moved only by the app, tested
+          # in tests/test_data_location.py, so it is kept in place here.
+          if ((Run @('-Action','Schedule','-Job','AutoSend','-Yes')) -ne 0) { throw 'Schedule before install failed' }
+          if ((Run @('-Action','Install','-KeepData','-Yes','-SkipRuntimeInstall')) -ne 0) { throw 'Install failed' }
+          $inst = Join-Path $env:LOCALAPPDATA 'Programs\Centurion'
+          $key = 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\Centurion'
+          $menu = Join-Path ([Environment]::GetFolderPath('Programs')) 'Centurion.lnk'
+          $arg = (Get-ScheduledTask -TaskName 'PrivacyGuardian-AutoSend' -TaskPath '\').Actions[0].Arguments
+          if (-not $arg.Contains($inst + '\') -or $arg.Contains($ow + '\')) { throw "Job not repointed: $arg" }
+          if (-not (Test-Path $menu) -or (Get-ItemProperty $key).InstallLocation -ine $inst) { throw 'Shortcut or Installed apps entry missing' }
+          $installed = Join-Path $inst "versions/$env:ID/tools/overwatch.ps1"
+          & $ps51 -NoProfile -ExecutionPolicy Bypass -File $installed -Action Check | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'Installed copy failed verification' }
+          & $ps51 -NoProfile -ExecutionPolicy Bypass -File $installed -Action Uninstall -Yes | Out-Host
+          if ($LASTEXITCODE -ne 0) { throw 'Uninstall failed' }
+          if ((Test-Path $inst) -or (Test-Path $menu) -or (Test-Path $key) -or (Get-ScheduledTask -TaskName 'PrivacyGuardian-AutoSend' -TaskPath '\' -ErrorAction SilentlyContinue)) { throw 'Uninstall left something behind' }
           # Tampering with one payload file must stop Start/Check before anything runs.
           $victim = Join-Path $ow "versions/$env:ID/app/_internal/base_library.zip"
           if (-not (Test-Path (Join-Path $ow "versions/$env:ID/app/browser-edition.txt"))) { throw 'Release is not the browser-assist edition' }

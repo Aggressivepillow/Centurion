@@ -20,6 +20,7 @@ from .execution import inspect,send_exposure,open_exposure_form
 from .search_api import search as api_search
 from .discovery_watch import DiscoveryWatch
 from .followup import send as send_followup
+from .data_location import data_root
 
 def filter_brokers(rows,query='',category='All',priority='All'):
     q=query.strip().casefold()
@@ -32,7 +33,7 @@ def filter_brokers(rows,query='',category='All',priority='All'):
 
 class DesktopCore:
     def __init__(self,root=None):
-        self.root=Path(root) if root else Path.home()/'.privacy-guardian'
+        self.root=Path(root) if root else data_root()
         self.root.mkdir(mode=0o700,parents=True,exist_ok=True)
         checked_directory(self.root)
         for name in ('identity.key','identity.vault','exposures.vault','oauth.vault','registry.db','operations.db','delivery.db','search-budget.db','service-credential.vault'):

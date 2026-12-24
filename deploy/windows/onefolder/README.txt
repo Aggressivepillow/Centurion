@@ -6,8 +6,13 @@ Start:      double-click "Start Centurion.cmd"
 Update:     double-click "Update Centurion.cmd" (or Maintenance > Check for updates in the app)
 Roll back:  double-click "Roll back Centurion.cmd" to return to the previous build
 
-Keep this whole folder together. Your encrypted vault is stored separately in
-%USERPROFILE%\.privacy-guardian and is never touched by updates or rollback.
+Install:    in the app, Maintenance > Install on this PC. It copies Centurion to your Windows
+            account, adds Start menu and Desktop shortcuts and an entry in Installed apps, and
+            moves your data to Documents\Centurion Data (not if Documents is synced by OneDrive).
+            After that you can delete this folder.
+
+Until you install, keep this whole folder together. Your encrypted vault is stored separately
+and is never touched by updates, rollback or uninstall.
 
 The first start checks for the free Microsoft Visual C++ Redistributable (x64). If it is
 missing, Centurion offers to download it directly from Microsoft, checks Microsoft's

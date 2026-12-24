@@ -21,6 +21,12 @@ def launch_update(script,popen=subprocess.Popen,system_root=None):
     return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Update','-PauseAtEnd'],
                  creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True)
 
+def launch_install(script,popen=subprocess.Popen,system_root=None):
+    """Open the one-folder script in its own window to install for this user. It waits for the app to close."""
+    shell=Path(system_root or os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
+    return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Install','-PauseAtEnd'],
+                 creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True,cwd=os.environ.get('SystemRoot'))
+
 JOBS=('AutoSend','Inbox','Recheck', 'Discovery')
 
 def launch_job(script,action,job,popen=subprocess.Popen,system_root=None):
