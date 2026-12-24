@@ -7,7 +7,10 @@ current Windows account, with no administrator prompt beyond the Microsoft runti
   work there; rollback returns after the next update);
 - adds Start menu and Desktop shortcuts and an **Installed apps** entry;
 - has the app copy the data folder to `Documents\Centurion Data`;
-- points existing `PrivacyGuardian-*` scheduled jobs at the installed copy, keeping their times.
+- points existing `PrivacyGuardian-*` scheduled jobs at the installed copy, even ones set up from another
+  Centurion folder, keeping their times. A job that cannot be changed is named on screen and the rest continues.
+
+If Centurion is already installed, Install keeps the installed build. Use Check for updates there for a newer one.
 
 Another person installs the same way in their own Windows account and gets their own data.
 
