@@ -11,6 +11,7 @@ first run on. Each shows Done, To do, Waiting or Check, one plain sentence, and 
    your own. If a saved name or email cannot be used in a letter, the step says what to change and Fix profile opens it.
 3. **Allow Centurion to send.** Not paused. The Gmail sign-in and review key cannot be saved or checked while paused.
 4. **Connect your Gmail.** A saved Gmail sign-in exists. **Get the Google file** explains the Google desktop client file and has an **Open Google's page** button. **Connect Gmail** offers the newest usable `client_secret*.json` in Downloads, so it does not have to be browsed for.
+   **Use app password** is the easier alternative without that file. See [gmail-app-password.md](gmail-app-password.md).
    Reconnect signs in again for the same address without the Google file, and keeps the old sign-in unless the new one
    works. To change the address or file, use Disconnect locally on the Mailbox authorization page first.
 5. **Let it send without your passphrase** (the local review key). Works, with its expiry date. Renew asks to revoke the old key first.

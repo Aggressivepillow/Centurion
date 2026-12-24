@@ -1,9 +1,9 @@
-"""Opt-in saved delegated credentials; review-only usage, no automatic send."""
+"""Opt-in saved mailbox sign-ins: delegated OAuth credentials, or a Gmail app password."""
 import json
 import uuid
 from .google_oauth import client_config,interactive_credentials,SCOPES as GOOGLE_SCOPES,TOKEN
 from .ms_oauth import SCOPES as MS_SCOPES
-from .mail_transport import connect,xoauth2
+from .mail_transport import connect,xoauth2,AppPassword,app_password
 from .mail_review import review_mailbox
 from .outbound import address
 
@@ -16,6 +16,7 @@ class EnrollmentError(ValueError):
         'PG-MAIL-02':'Google did not return usable renewable full-mail authorization. Check app consent.',
         'PG-MAIL-03':'Could not reach the mailbox over TLS. Check network, firewall and system clock.',
         'PG-MAIL-04':'Mailbox authentication or read-only inbox access was rejected. Check the dedicated address and provider consent.',
+        'PG-MAIL-05':'Gmail did not accept that app password. Check the address, make a new app password and paste all 16 letters.',
         'PG-MAIL-06':'Encrypted authorization could not be stored. Check pause status, vault and existing enrollment.',
     }
     def __init__(self,code):
@@ -51,6 +52,7 @@ def reconnect_google(store,*,confirmed=False,google_factory=None,mail_factory=No
     """Sign in again for the same mailbox with the saved Google client. The old sign-in stays until the new one works."""
     saved=store.read('gmail')
     if saved is None:raise ValueError('No enrolled mailbox')
+    if 'app_password' in saved[1]:raise ValueError('This mailbox uses an app password')
     old=saved[1]['credentials']
     return enroll(store,'gmail',saved[1]['mailbox'],client_config(old.get('client_id'),old.get('client_secret')),confirmed=confirmed,
                   google_factory=google_factory,mail_factory=mail_factory,replacing=saved[0],stopped=stopped)
@@ -97,6 +99,29 @@ def enroll(store,provider,mailbox,client,*,confirmed=False,google_factory=None,c
         raise EnrollmentError('PG-MAIL-06') from None
     return {'provider':provider,'connected':True,'mode':'read_only_review'}
 
+def enroll_app_password(store,mailbox,password,*,confirmed=False,separate_mailbox=False,mail_factory=None,replacing=None):
+    """Save a Gmail app password, encrypted like the Google sign-in. It opens the whole mailbox."""
+    if confirmed is not True:raise ValueError('Explicit permission to retain renewable mailbox credentials required')
+    if separate_mailbox is not True:raise ValueError('Confirm this is a separate address used only for opt-out email')
+    mailbox=address(mailbox)
+    password=app_password(password)
+    if replacing is None and store.read('gmail') is not None:raise ValueError('Disconnect existing cache before enrolling')
+    try:
+        store.guard()
+    except Exception:
+        raise EnrollmentError('PG-MAIL-06') from None
+    try:
+        with connect('gmail',mailbox,password,mail_factory):pass
+    except OSError:
+        raise EnrollmentError('PG-MAIL-03') from None
+    except Exception:
+        raise EnrollmentError('PG-MAIL-05') from None
+    try:
+        store.write('gmail',{'mailbox':mailbox,'app_password':str(password)},expected=replacing)
+    except Exception:
+        raise EnrollmentError('PG-MAIL-06') from None
+    return {'provider':'gmail','connected':True,'mode':'app_password'}
+
 def google_refresh(data):
     if data.get('token_uri')!=TOKEN or data.get('scopes')!=GOOGLE_SCOPES:raise ValueError('Unexpected cached Google configuration')
     from google.oauth2.credentials import Credentials
@@ -111,7 +136,9 @@ def token_for_review(store,provider,*,confirmed=False,refresh_google=None,cache_
     if saved is None:raise ValueError('No enrolled mailbox')
     revision,record=saved
     mailbox=address(record['mailbox'])
-    if provider=='gmail':
+    if provider=='gmail' and 'app_password' in record:
+        token=app_password(record['app_password'])  # nothing to renew
+    elif provider=='gmail':
         token,updated=(refresh_google or google_refresh)(record['credentials'])
         record['credentials']=updated
     elif provider=='outlook':
