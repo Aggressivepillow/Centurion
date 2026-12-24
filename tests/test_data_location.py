@@ -91,6 +91,14 @@ class MoveTests(unittest.TestCase):
         self.assertFalse(migration_blocked(self.old))
         self.assertEqual(dl.data_root(), self.old)
 
+    def test_failure_to_record_the_new_folder_leaves_no_copy_behind(self):
+        self.vault()
+        with patch.object(Path, 'replace', side_effect=OSError('fictional')), self.assertRaises(OSError):
+            self.move()
+        self.assertFalse(self.new.exists())
+        self.assertFalse(migration_blocked(self.old))
+        self.assertEqual(self.move()['status'], 'moved')
+
     def test_onedrive_keeps_data_where_it_is(self):
         self.vault()
         result = self.move(self.base / 'OneDrive' / 'Documents' / dl.FOLDER)

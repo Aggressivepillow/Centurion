@@ -128,11 +128,16 @@ def move(target=None, *, confirmed=False, backend=None):
     finally:
         if staging.exists():
             shutil.rmtree(staging, ignore_errors=True)
-    dropped = _rebind(old, new, backend)
-    record.parent.mkdir(exist_ok=True)
-    temporary = record.with_suffix('.tmp')
-    temporary.write_text(str(new), encoding='utf-8')
-    temporary.replace(record)
+    try:
+        dropped = _rebind(old, new, backend)
+        record.parent.mkdir(exist_ok=True)
+        temporary = record.with_suffix('.tmp')
+        temporary.write_text(str(new), encoding='utf-8')
+        temporary.replace(record)
+    except BaseException:
+        # Not switched over: remove our own copy, or every later try would stop at "already exists".
+        shutil.rmtree(new, ignore_errors=True)
+        raise
     if key is not None:
         try:
             desktop_unlock.store(new, key)
