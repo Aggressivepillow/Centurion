@@ -521,7 +521,7 @@ function Invoke-Install {
     $id = Read-Id 'current.txt'
     if ($id -cne (Split-Path -Leaf $VersionDir)) { throw 'Install from the active build.' }
     [void](Assert-Payload $VersionDir (Read-Release $VersionDir))
-    if (-not (Confirm-Step "Install Centurion for your Windows account in $InstallDir?")) { Say 'No changes made.'; return }
+    if (-not (Confirm-Step "Install Centurion for your Windows account in ${InstallDir}?")) { Say 'No changes made.'; return }
     Confirm-Runtime
     Wait-AppClosed
     $installed = Join-Path $InstallDir 'current.txt'
