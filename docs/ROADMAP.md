@@ -144,4 +144,13 @@ Merged and published, awaiting owner test. Tested with fictional data only.
 |#101|Faster large lists and no freezing during internet steps|speed-and-stability.md|
 |#106|Likeliest accounts first and more deletion links in Find my accounts|account-tools.md|
 
+## December 24 additions
+
+Awaiting owner test. Tested with fictional data only.
+
+| Scope | Document |
+|---|---|
+| Clear removed pages from Google | google-cleanup.md |
+| Monthly search that marks only new listings | self-search.md |
+
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.

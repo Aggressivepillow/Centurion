@@ -2,6 +2,7 @@
 import os
 from pathlib import Path
 from tkinter import ttk, Toplevel
+from . import search_memory
 from .first_run import status
 from .controls import present,RECOVERY
 from .first_listing import count as saved_listings
@@ -30,6 +31,10 @@ def installable(script,local=None):
     installed=Path(local,'Programs','Centurion').resolve()
     return installed not in Path(script).resolve().parents
 
+def searched_long_ago(root):
+    try:return search_memory.due(root)
+    except Exception:return False  # unreadable storage is reported by the checks above
+
 def snapshot(core,manual,email,alert=None):
     blocked=core.is_paused() or present(core.root,RECOVERY)
     state=status(core)
@@ -41,6 +46,7 @@ def snapshot(core,manual,email,alert=None):
         hint = f"{label} ({count})"
         action = "review"
     elif saved_listings(core.root)==0:hint='Next: look for pages about you';action='search'
+    elif searched_long_ago(core.root):hint='Monthly search due: look for new listings';action='search'
     else:hint='Choose a profile for your exposure history';action='profiles'
     return ('Paused' if blocked else 'Available',str(len(manual)),str(len(email)),hint,action)
 
