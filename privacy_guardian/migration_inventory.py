@@ -22,7 +22,7 @@ TABLES={
     'verification-attempts.db':{'attempts','attempt_clock'},
 }
 # Tables added after a ledger format shipped: accepted when present so older backups still validate.
-OPTIONAL_TABLES={'delivery.db':{'letter_jurisdiction','inbox_findings','listing_rechecks','listing_looks','reply_notes'}}
+OPTIONAL_TABLES={'delivery.db':{'letter_jurisdiction','inbox_findings','listing_rechecks','listing_looks','reply_notes','search_sites','search_seen','google_asks'}}
 
 def validate_ledger(path):
     expected=TABLES[path.name]

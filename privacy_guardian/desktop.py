@@ -1612,6 +1612,9 @@ class App:
     def check_back(self):
         from .check_back import show
         show(self)
+    def google_cleanup(self):
+        from .google_cleanup import show
+        show(self)
     def photo_check(self):
         from .photo_details import dialog
         dialog(self)
@@ -1676,14 +1679,15 @@ class App:
         self.oauth_provider=tk.StringVar(value='gmail')
         bar=ttk.Frame(self.mailauth);bar.pack(fill='x')
         Choice(bar,self.oauth_provider,('gmail','outlook'),width=18).pack(side='left',padx=4)
-        for label,fn in [('Show status',self.refresh_mailauth),('Enroll mailbox',self.enroll_mailbox),('Review saved inbox',self.review_saved_inbox),('Disconnect locally',self.disconnect_mailbox)]:
+        for label,fn in [('Show status',self.refresh_mailauth),('Enroll mailbox',self.enroll_mailbox),('Use Gmail app password',self.enroll_app_password),('Review saved inbox',self.review_saved_inbox),('Disconnect locally',self.disconnect_mailbox)]:
             ttk.Button(bar,text=label,command=fn).pack(side='left',padx=4)
         More(bar,(('Read replies',(('Inspect reply',self.inspect_saved_reply),('Review possible breach notices',self.review_breach_notices))),
                   ('Watch while Centurion is open',(('Start local monitor',lambda:self.start_monitor(False)),('Start with mailbox',lambda:self.start_monitor(True)),('Stop monitor',self.stop_monitor)))))
         self.auth_status=tk.StringVar(value='Locked. Click Show status to unlock and see the connection.')
         ttk.Label(self.mailauth,textvariable=self.auth_status,wraplength=900).pack(anchor='w',pady=16)
         ttk.Label(self.mailauth,text='Enroll mailbox needs a Google Desktop OAuth client JSON or a Microsoft public-client application ID; docs/oauth-cache.md in the repository explains both. Sign-in opens the provider in your browser, and Centurion waits until you finish or click Cancel. The permission the provider shows can be broader than what Centurion uses.',wraplength=900).pack(anchor='w')
-        ttk.Label(self.mailauth,text='Disconnect removes the sign-in saved on this PC. To end the permission itself, also remove Centurion in your Google or Microsoft account settings.',wraplength=900).pack(anchor='w',pady=12)
+        ttk.Label(self.mailauth,text='Easier for Gmail, without the file: Use Gmail app password. It opens the whole mailbox, so use it only with a separate address made for opt-outs.',wraplength=900,style='Warning.TLabel').pack(anchor='w',pady=(8,0))
+        ttk.Label(self.mailauth,text='Disconnect removes the sign-in saved on this PC. To end the permission itself, also remove Centurion in your Google or Microsoft account settings, or delete the app password in your Google account.',wraplength=900).pack(anchor='w',pady=12)
         self.monitor_status=tk.StringVar(value='Monitor stopped.')
         ttk.Label(self.mailauth,textvariable=self.monitor_status,wraplength=900).pack(anchor='w',pady=4)
     def review_breach_notices(self):
@@ -1754,6 +1758,13 @@ class App:
                 return messagebox.showerror('Mailbox enrollment',str(exc))
             self.show_oauth_status(v)
             messagebox.showinfo('Mailbox','Encrypted authorization saved. No message sent.')
+        self.with_vault(run)
+    def enroll_app_password(self):
+        from .app_password_ui import connect_mailbox
+        self.oauth_provider.set('gmail')
+        def run(v):
+            if self.core.oauth_status(v)['gmail']:return messagebox.showinfo('Use a Gmail app password','Gmail is already connected. To change it, first click Disconnect locally on the Mailbox authorization page.',parent=self.w)
+            if connect_mailbox(self,v):self.show_oauth_status(v)
         self.with_vault(run)
     def choose_google_file(self):
         """The file already in Downloads if the owner says so, otherwise the file picker."""

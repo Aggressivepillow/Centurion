@@ -103,6 +103,7 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
     elif not readable:add('gmail','check','The saved sign-in could not be read. Check it in Mailbox authorization.','Open mailbox page')
     elif saved is None:add('gmail','todo','Sign in to the Gmail address the requests will come from. You need a file from Google first.','Connect Gmail')
     elif _sign_in_ended(root):add('gmail','todo','The last daily run could not sign in to Gmail, so nothing was sent. Google may have ended the sign-in, or this PC was offline. Reconnect to be sure. Approved emails are kept.','Reconnect')
+    elif 'app_password' in saved[1]:add('gmail','done','A Gmail app password is saved. It opens the whole mailbox, so keep that address for opt-outs only.','Reconnect')
     else:add('gmail','done','A Gmail sign-in is saved. Centurion cannot tell here whether Google has ended it.','Reconnect')
     try:k=key_status(root,now=now,backend=backend)
     except Exception:k={'enrolled':False,'valid':False,'expires':None}
@@ -136,7 +137,7 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
             skipped=last.get('skipped');sent=last.get('sent')
             note=' Last run '+day+': '+str(sent if type(sent) is int else 0)+' sent.'
             if last.get('problem')=='sign_in':note+=' Gmail sign-in failed: reconnect Gmail above. Unsent emails stay approved.'
-            elif last.get('problem'):note+=' The mail server could not be reached. Unsent emails stay approved for the next run.'
+            elif last.get('problem'):note+=' The mail server could not be reached or refused the sign-in. Unsent emails stay approved for the next run.'
             if type(last.get('uncertain')) is int and last['uncertain']:note+=' '+str(last['uncertain'])+' may or may not have been sent: check Email requests and do not resend.'
             if type(skipped) is int and skipped:note+=' '+str(skipped)+' skipped because the email or request had changed: check your approved emails.'
     ok=all(r['state']=='done' for r in rows)
@@ -153,12 +154,18 @@ def headline(rows):
     done=sum(r['state']=='done' for r in rows)
     return str(done)+' of '+str(len(rows))+' done. Next: step '+str(n)+', '+rows[n-1]['title'][0].lower()+rows[n-1]['title'][1:]+'.'
 
-def _reconnect(app):
+def _reconnect(app,vault=None):
     from tkinter import messagebox
     from .oauth_sessions import EnrollmentError,reconnect_google
     from .oauth_store import OAuthStore
     from . import waiting
     app.oauth_provider.set('gmail')
+    try:saved=OAuthStore(app.core.root,vault).read('gmail') if vault is not None else None
+    except Exception:saved=None
+    if saved and 'app_password' in saved[1]:
+        from .app_password_ui import connect_mailbox
+        if connect_mailbox(app,vault,replacing=saved[0],address=saved[1]['mailbox']):app.show_oauth_status(vault)
+        return
     if not messagebox.askyesno('Reconnect Gmail','Your browser will open Google sign-in. Sign in with the same Gmail address within 3 minutes.\n\nYou do not need the Google file again. The saved sign-in is kept unless the new one works. Continue?',parent=app.w):return
     def run(v):
         try:waiting.sign_in(app.w,lambda stopped:reconnect_google(OAuthStore(app.core.root,v),confirmed=True,stopped=stopped))
@@ -198,7 +205,8 @@ def act(app,row,vault=None):
         app.change_pause(False)
     elif key=='gmail':
         if button=='Open mailbox page':return app.navigate('mailauth') or 'leave'
-        if button=='Reconnect':_reconnect(app)
+        if button=='Reconnect':_reconnect(app,vault)
+        elif button=='App password':app.enroll_app_password()
         else:app.oauth_provider.set('gmail');app.enroll_mailbox()
     elif key=='key':
         if button=='Renew':_renew(app)
@@ -242,7 +250,7 @@ def send_all(app,vault):
         finally:done['sending']=False
         done['sent']+=r['sent'];done['skipped']+=r['skipped']
         if r['uncertain']:return finish('Stopped: one email may or may not have been sent. Check your Gmail Sent folder and Email requests, and do not resend it. The others stay approved.')
-        if r.get('problem'):return finish('Stopped: '+('Gmail sign-in failed. Reconnect Gmail in the checklist.' if r['problem']=='sign_in' else 'the mail server could not be reached.')+' Unsent emails stay approved.')
+        if r.get('problem'):return finish('Stopped: '+('Gmail sign-in failed. Reconnect Gmail in the checklist.' if r['problem']=='sign_in' else 'the mail server could not be reached or refused the sign-in. With an app password, check it still exists, then click Reconnect.')+' Unsent emails stay approved.')
         if not left:return finish('All approved emails have been handled. Accepted by Gmail does not mean removed, so watch for replies.')
         if done['stop']:return stop()
         if left==before:return finish('Stopped at the limit of '+str(auto_send.MANUAL_PER_DAY)+' in 24 hours. The other '+str(left)+' stay approved.')
@@ -327,6 +335,7 @@ def show(app,vault,note=''):
                 extra=ttk.Button(side,text='Get the Google file',command=lambda:(google_help(d),refresh()))
                 if r['key']==first and not have_file and r['button']=='Connect Gmail':extra.configure(style='Primary.TButton')
                 extra.pack(fill='x',pady=(4,0))
+                if r['button']=='Connect Gmail':ttk.Button(side,text='Use app password',command=lambda row=r:go(dict(row,button='App password'))).pack(fill='x',pady=(4,0))
     bar=ttk.Frame(frame);bar.pack(fill='x',pady=(12,0))
     ttk.Button(bar,text='Refresh',command=lambda:(hint.set(''),refresh())).pack(side='left')
     ttk.Button(bar,text='Back up my details',command=lambda:go({'key':'backup','button':''})).pack(side='left',padx=6)
