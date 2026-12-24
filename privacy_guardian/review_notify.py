@@ -64,6 +64,9 @@ def notify_after_review(root,status,*,now=None,show=None):
     if not should_notify(previous,total,now):
         if isinstance(total,int) and total<=0 and previous:_write(root,{'total':0,'notified_at':previous.get('notified_at')})
         return False
-    (show or show_window)(message(status))
+    if show is None:
+        from .popups import show as popup
+        popup(root,message(status))
+    else:show(message(status))
     _write(root,{'total':total,'notified_at':now.isoformat()})
     return True

@@ -144,4 +144,6 @@ Merged and published, awaiting owner test. Tested with fictional data only.
 |#101|Faster large lists and no freezing during internet steps|speed-and-stability.md|
 |#106|Likeliest accounts first and more deletion links in Find my accounts|account-tools.md|
 
+December 24: **Do today's work**, optional Windows pop-ups and an optional monthly report ([todays-work.md](todays-work.md)). Awaiting owner test.
+
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.
