@@ -52,9 +52,9 @@ class Overview:
         row=ttk.Frame(app.profiles);row.pack(fill='x',padx=4,pady=(0,6))
         self.hint=ttk.Label(row,font=('Segoe UI',11,'bold'));self.hint.pack(side='left')
         self.next=ttk.Button(row);self.next.pack(side='right')
-        ttk.Button(row,text='Automatic email setup',command=app.automatic_email_setup).pack(side='right',padx=4)
+        ttk.Button(row,text='Setup checklist',command=app.automatic_email_setup).pack(side='right',padx=4)
         tools=ttk.Frame(app.profiles);tools.pack(fill='x',pady=(0,12))
-        for text,command in (('Search for me',app.search_for_me),('Next steps',app.next_steps),('Check back',app.check_back),('Records and breaches',app.records_check),
+        for text,command in (('Search for me',app.search_for_me),('Emails',app.emails),('Next steps',app.next_steps),('Check back',app.check_back),('Records and breaches',app.records_check),
                              ('Activity',app.automation_dashboard)):
             ttk.Button(tools,text=text,command=command,style='Primary.TButton' if text=='Search for me' else 'TButton').pack(side='left',padx=4)
 

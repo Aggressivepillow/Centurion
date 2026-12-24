@@ -6,7 +6,7 @@ request covers several sites.
 
 1. **Centurion can email these for you.** Sites on the [automatic sending](auto-send.md) list. Select one, click **Read and
    include**, read the exact email and say yes. Then **Approve included** once for all of them. Nothing is sent from this window.
-   The daily run in [Automatic email setup](auto-email-setup.md) sends approved emails under its usual rules.
+   The daily run in [Setup checklist](auto-email-setup.md) sends approved emails under its usual rules.
 2. **Do these yourself.** Everything else: opt-out forms, forms whose address Centurion could not confirm, and sites with no known
    form. **Open link** opens it in your browser. Fill it in yourself, including any CAPTCHA or identity check, then click **I sent
    it**. The list keeps the status and a date to check back.

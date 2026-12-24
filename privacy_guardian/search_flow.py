@@ -135,7 +135,7 @@ def dialog(app,v,profile):
     row=ttk.Frame(frame);row.pack(fill='x',pady=4)
     read=ttk.Button(row,text='Read and include',state='disabled');read.pack(side='left',padx=(0,4))
     approve=ttk.Button(row,text='Approve included',state='disabled');approve.pack(side='left',padx=4)
-    setup=ttk.Button(row,text='Automatic email setup');setup.pack(side='left',padx=4)
+    setup=ttk.Button(row,text='Setup checklist');setup.pack(side='left',padx=4)
     ttk.Label(row,textvariable=note,wraplength=480).pack(side='left',padx=8)
     row=ttk.Frame(frame);row.pack(fill='x',pady=(6,2))
     ttk.Label(row,text='2. Do these yourself',font=('Segoe UI',11,'bold')).pack(side='left')
@@ -153,7 +153,7 @@ def dialog(app,v,profile):
         a,b=steps(app,v,profile);emails.update(a);manual.update(b);problem=''
         if any(r['status']==TODO for r in emails.values()):
             try:messages.update({r['procedure_id']:r for r in auto_send.initial_candidates(app.core.root,v,app.core.delivery,store(),profile) if r['procedure_id'] in emails})
-            except Exception:problem='External actions are paused. Resume them on Removal plan first.' if app.core.is_paused() else 'Add your email address to your profile first.' if not v.get(profile)['attributes'].get('emails') else 'Finish Automatic email setup first, then come back here.'
+            except Exception:problem='External actions are paused. Resume them on Removal plan first.' if app.core.is_paused() else 'Add your email address to your profile first.' if not v.get(profile)['attributes'].get('emails') else 'Finish Setup checklist first, then come back here.'
         for pid in list(included):
             if pid not in messages or messages[pid]['digest']!=included[pid] or emails[pid]['status']!=TODO:included.pop(pid)
         for tree in (mails,hand):tree.chosen=app.selected(tree);tree.delete(*tree.get_children())
@@ -163,7 +163,7 @@ def dialog(app,v,profile):
             if tree.chosen and tree.exists(tree.chosen):tree.selection_set(tree.chosen)
         message.set(progress(emails,manual));each.configure(state='normal' if by_hand.waiting(manual) else 'disabled')
         waiting=sum(r['status']=='Approved, not sent yet' for r in emails.values())
-        note.set(problem or (f'{waiting} approved. Automatic email setup sends them.' if waiting else 'None of your saved sites accept email.' if not emails else ''))
+        note.set(problem or (f'{waiting} approved. Setup checklist sends them.' if waiting else 'None of your saved sites accept email.' if not emails else ''))
         approve.configure(state='normal' if included else 'disabled',text=f'Approve included ({len(included)})' if included else 'Approve included')
         select()
     def select(_event=None):
@@ -186,7 +186,7 @@ def dialog(app,v,profile):
         try:result=auto_send.grant_initial(app.core.root,v,app.core.delivery,store(),profile,dict(included),confirmed=True)
         except Exception:
             included.clear();refresh();return note.set('Not approved. Something changed, so read the emails again.')
-        included.clear();app.refresh_mode();refresh();note.set(f"{result['approved']} approved. Automatic email setup sends them.")
+        included.clear();app.refresh_mode();refresh();note.set(f"{result['approved']} approved. Setup checklist sends them.")
     def open_link():
         key=app.selected(hand);r=manual.get(key)
         if not r or not r['link']:return

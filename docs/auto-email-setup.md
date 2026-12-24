@@ -1,22 +1,26 @@
-# Automatic email setup
+# Setup checklist
 
 Added December 21, 2026. Code: `privacy_guardian/auto_email_setup.py`; tests: `tests/test_auto_email_setup.py`.
 
-Open it from Home, Removal plan, the Automation dashboard or Ctrl+K. One window lists six steps in order. Each shows
-Done, To do, Waiting or Check, one plain sentence, and a button that opens the existing screen for that step:
+Open it from Home, Removal plan, the Automation dashboard or Ctrl+K. One window lists seven steps in order, from the
+first run on. Each shows Done, To do, Waiting or Check, one plain sentence, and a button for that step:
 
-1. **Your profile.** An active profile of your own exists, with a legal name and one plain email address as its first email entry.
-   If either cannot be used in a letter, the step says what to change and Fix profile opens it.
-2. **External actions allowed.** Not paused. First-run setup starts paused, and the Gmail sign-in and review key cannot
-   be saved or checked while paused.
-3. **Gmail connected.** A saved Gmail sign-in exists. **Get the Google file** explains the Google desktop client file.
+1. **Choose a passphrase.** One window, typed twice, at least 12 characters. Creates the encrypted vault and pauses
+   external actions.
+2. **About you.** One window for your name, email, and optionally home address and phone, with a box confirming they are
+   your own. If a saved name or email cannot be used in a letter, the step says what to change and Fix profile opens it.
+3. **Allow Centurion to send.** Not paused. The Gmail sign-in and review key cannot be saved or checked while paused.
+4. **Connect your Gmail.** A saved Gmail sign-in exists. **Get the Google file** explains the Google desktop client file.
    Reconnect signs in again for the same address without the Google file, and keeps the old sign-in unless the new one
    works. To change the address or file, use Disconnect locally on the Mailbox authorization page first.
-4. **Local review key.** Works, with its expiry date. Renew asks to revoke the old key first.
-5. **Emails approved.** Counts verified, unexpired approvals and the emails still ready to review. You include or skip each one.
+5. **Let it send without your passphrase** (the local review key). Works, with its expiry date. Renew asks to revoke the old key first.
+6. **Read and approve your emails.** Counts verified, unexpired approvals and the emails still ready to review. You include or skip each one.
    After a first real email has been sent, **Send all now** sends the rest one after another. See [auto-send.md](auto-send.md).
-6. **Daily run.** Asks Windows Task Scheduler whether `PrivacyGuardian-AutoSend` is registered and enabled, and shows
+7. **Send a few each day.** Asks Windows Task Scheduler whether `PrivacyGuardian-AutoSend` is registered and enabled, and shows
    the last run. Turning it on or off opens the existing scheduler window.
+
+**Emails** on Home opens the list of removal emails with their status: Approved with the date, Sent with the date,
+or Not included. If something above is still missing, it opens this checklist instead.
 
 The window only reads local state. It does not connect, approve, register or send by itself. Every existing prompt
 stays: mailbox consent, vault passphrase, typed `SEND AUTOMATICALLY` and typed `REGISTER`. The rules in

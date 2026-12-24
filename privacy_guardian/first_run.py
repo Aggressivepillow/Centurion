@@ -43,11 +43,3 @@ def add_owner(core,vault,name,*,confirmed=False):
     name=clean(name)
     core.set_paused(True,confirmed=True)
     return vault.put({'legal_name':name},'self')
-
-
-def setup_step(state,unlocked=False,backed_up=False):
-    if state=='fresh':return 1,'Create an encrypted vault. External actions will start paused.'
-    if state!='existing':return 0,'Setup blocked. Check local files and recovery status in Maintenance before proceeding.'
-    if not unlocked:return 2,'Unlock this vault. Existing profiles are preserved.'
-    if not backed_up:return 3,'Create a backup set on separate encrypted storage. Cancelling keeps you here.'
-    return 4,'Backup created. Verify recovery separately. Select a self profile before adding local watches.'

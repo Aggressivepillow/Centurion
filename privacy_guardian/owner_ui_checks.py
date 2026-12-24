@@ -90,6 +90,8 @@ class Driver:
         self.attach(app)
     def attach(self,app):
         self.app=app
+        app.ask_new_passphrase=lambda:self._pop(self.strings,'new passphrase',None,('new passphrase',))
+        app.ask_about_you=lambda:self._pop(self.strings,'about you',None,('about you',))
         app.ask_secret=lambda prompt:self._pop(self.secrets,'passphrase prompt',None,(prompt,))
     def _pop(self,queue,kind,default,args):
         if queue:return queue.pop(0)
@@ -201,11 +203,11 @@ def run(results_path=None):
             def q03():
                 require(not core.is_paused(),'fresh root unexpectedly paused')
                 def wizard(dialog):
-                    drv.yes+=[True];drv.strings+=[SECRET,SECRET]
-                    drv.button(dialog,'1. Initialize encrypted vault').invoke()
-                    drv.strings+=[SECRET,'Test Example'];drv.yes+=[True]
-                    drv.button(dialog,'2. Unlock / initial profile').invoke()
-                drv.modal(app.profiles,'First-run setup','Private setup wizard',wizard)
+                    drv.strings+=[SECRET]
+                    drv.button(dialog,'Create passphrase').invoke()
+                    drv.strings+=[{'legal_name':'Test Example'}]
+                    drv.button(dialog,'Add profile').invoke()
+                drv.modal(app.profiles,'Setup checklist','Setup checklist',wizard)
                 require(not drv.errors,'setup reported an error')
                 v=core.unlock_vault(SECRET);ids=v.list_profiles()
                 require(len(ids)==1 and v.get(ids[0])['authorization']=='self','fictional self profile not stored')
@@ -217,7 +219,7 @@ def run(results_path=None):
                 state['second']=next(i for i in ids if i!=state['test'])
                 state['second_before']=v.get(state['second'])
                 drv.clean('Q03')
-                return 'Vault created through First-run setup; 2 fictional self profiles stored; external actions paused'
+                return 'Vault created through the setup checklist; 2 fictional self profiles stored; external actions paused'
             check('Q03',q03)
 
             def q04():

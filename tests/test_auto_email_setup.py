@@ -38,8 +38,8 @@ class Base(unittest.TestCase):
 
 class StepTests(Base):
     def test_steps_advance_one_at_a_time(self):
-        self.assertEqual(self.states(),{'profile':'todo','running':'done','gmail':'todo','key':'todo','approve':'blocked','daily':'blocked'})
-        self.assertIn('step 1, your profile',setup.headline(self.rows()))
+        self.assertEqual(self.states(),{'passphrase':'done','profile':'todo','running':'done','gmail':'todo','key':'todo','approve':'blocked','daily':'blocked'})
+        self.assertIn('step 2, about you',setup.headline(self.rows()))
         self.person();self.gmail();self.key()
         self.assertEqual(self.states()['approve'],'todo');self.assertEqual(self.states()['daily'],'blocked')
         n=self.approve();rows={r['key']:r for r in self.rows()}
@@ -81,7 +81,7 @@ class StepTests(Base):
         self.assertEqual(sent,[]);self.assertEqual(len(auto_send.pending(self.root,self.v)),n)
         rows={r['key']:r for r in self.rows(task='on')}
         self.assertEqual(rows['approve']['state'],'done');self.assertIn('Gmail sign-in failed: reconnect',rows['daily']['detail'])
-        self.assertEqual((rows['gmail']['state'],rows['gmail']['button']),('todo','Reconnect'));self.assertIn('step 3',setup.headline(self.rows(task='on')))
+        self.assertEqual((rows['gmail']['state'],rows['gmail']['button']),('todo','Reconnect'));self.assertIn('step 4',setup.headline(self.rows(task='on')))
         os.utime(self.root/'oauth.vault',(self.now.timestamp()+60,)*2)  # a newer sign-in was saved
         self.assertEqual(self.states(task='on')['gmail'],'done')
 
@@ -118,9 +118,10 @@ class TaskTests(unittest.TestCase):
 class HandOverTests(Base):
     def test_each_button_uses_the_existing_screen(self):
         app=mock.Mock();app.core.root=self.root;app.navigate.return_value=None
-        for key,button,name in (('profile','Add profile','add_profile'),('profile','Fix profile','fix_profile'),('gmail','Connect Gmail','enroll_mailbox'),('key','Set up key','enroll_service_key'),
+        for key,button,name in (('profile','Fix profile','fix_profile'),('gmail','Connect Gmail','enroll_mailbox'),('key','Set up key','enroll_service_key'),
                                 ('approve','Review emails','automatic_email_requests'),('approve','Clear approvals','revoke_standing_approvals')):
             app.reset_mock();setup.act(app,{'key':key,'button':button});getattr(app,name).assert_called_once_with()
+        app.reset_mock();setup.act(app,{'key':'profile','button':'Add profile'},self.v);app.about_you.assert_called_once_with(self.v)
         setup.act(app,{'key':'running','button':'Resume'});app.change_pause.assert_called_once_with(False)
         self.assertEqual(setup.act(app,{'key':'running','button':'Open Maintenance'}),'leave')
         with mock.patch('privacy_guardian.one_folder.updater_script',return_value=Path('x')),mock.patch('privacy_guardian.one_folder.launch_job') as job:
@@ -147,14 +148,14 @@ class HandOverTests(Base):
             for c in w.winfo_children():
                 yield c;yield from walk(c)
         def button(parent,text):return next(w for w in walk(parent) if isinstance(w,ttk.Button) and w.cget('text')==text)
-        def dialogs():return [w for w in window.winfo_children() if isinstance(w,tk.Toplevel) and w.title()=='Automatic email setup']
+        def dialogs():return [w for w in window.winfo_children() if isinstance(w,tk.Toplevel) and w.title()=='Setup checklist']
         with mock.patch.object(app,'with_vault',side_effect=lambda fn:fn(self.v)),mock.patch.object(window,'wait_window'),\
-             mock.patch.object(setup,'task_state',return_value='missing'),mock.patch.object(app,'add_profile',side_effect=self.person) as add:
-            button(app.profiles,'Automatic email setup').invoke()
+             mock.patch.object(setup,'task_state',return_value='missing'),mock.patch.object(app,'about_you',side_effect=lambda v:self.person()) as add:
+            button(app.profiles,'Setup checklist').invoke()
             d,=dialogs();add_button=button(d,'Add profile')
             self.assertEqual(str(add_button.cget('style')),'Primary.TButton')
             self.assertEqual(str(button(d,'Review emails').cget('state')),'disabled')
-            add_button.invoke();add.assert_called_once_with()
+            add_button.invoke();add.assert_called_once()
             d,=dialogs();self.assertEqual(str(button(d,'Connect Gmail').cget('style')),'Primary.TButton')
 
     def test_review_emails_opens_the_email_field_and_a_fix_unblocks_it(self):

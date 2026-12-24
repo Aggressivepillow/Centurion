@@ -248,7 +248,7 @@ Use a disposable Windows VM/account, patched OS, restricted file permissions and
 
 - [ ] Verify archive SHA-256 and full payload manifest against independently recorded values.
 - [ ] Launch from clean extracted directory and confirm dark mode and every navigation page.
-- [ ] Use First-run setup to create encrypted vault and fictional self profile; confirm paused external actions.
+- [ ] Use the Setup checklist to create encrypted vault and fictional self profile; confirm paused external actions.
 - [ ] Enroll a few curated discovery reminders, record fictional local outcomes; check history and dashboard counts.
 - [ ] In Add profile, answer No to the question about your own profile and confirm nothing is added.
 - [ ] Create encrypted backup and inspect recovery in a new directory. Never overwrite live vault. Backup coverage is limited.
