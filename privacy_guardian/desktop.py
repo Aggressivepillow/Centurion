@@ -3123,6 +3123,10 @@ def main():
     if a.dpapi_smoke_test:
         from .service_review import smoke
         smoke();finish_ffi();return
+    if a.root is None and any((a.service_review_once,a.scheduled_discovery_once,a.auto_send_once,a.inbox_auto_once,a.recheck_once,a.scheduled_backup_once,a.review_once)):
+        # Nobody is watching a scheduled run: a missing data folder must end it, not leave an error box waiting.
+        try:a.root=data_root()
+        except ValueError:raise SystemExit(2) from None
     if a.service_review_once:
         from .service_runs import scheduled as run
         if run(a.root or data_root())['status']!='ok':raise SystemExit(2)
