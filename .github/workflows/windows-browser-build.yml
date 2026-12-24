@@ -32,7 +32,7 @@ jobs:
           (Resolve-Path .build-env/Scripts).Path | Out-File -FilePath $env:GITHUB_PATH -Encoding utf8 -Append
       - run: python -m pip check
       - run: python -c "from privacy_guardian.browser_smoke import run; run()"
-      - run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name PrivacyGuardian --collect-all playwright --add-data "privacy_guardian/data:privacy_guardian/data" desktop_entry.py
+      - run: python -m PyInstaller --noconfirm --clean --onedir --windowed --name PrivacyGuardian --icon privacy_guardian/data/centurion.ico --collect-all playwright --add-data "privacy_guardian/data:privacy_guardian/data" desktop_entry.py
       - name: Package verified restricted SQLite runtime
         shell: pwsh
         run: |

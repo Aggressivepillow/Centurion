@@ -1,4 +1,8 @@
 """Accessible local dark desktop theme; no changes to Windows system settings."""
+import base64
+from pathlib import Path
+import struct
+import sys
 import tkinter as tk
 from tkinter import ttk
 from .desktop_layout import factor
@@ -10,6 +14,8 @@ PALETTE=dict(bg='#1E1F24',panel='#2A2C33',field='#25262D',raised='#333640',
              selected='#B79CFF',selected_text='#24212D',selected_hover='#C8B4FF',
              pressed='#9E84F2',hover='#373942',focus='#C8B4FF',
              success='#A9D6B7',warning='#F0CE94',danger='#F0A7B0')
+
+ICON=Path(__file__).with_name('data')/'centurion.ico'
 
 def apply(root):
     p=PALETTE;style=ttk.Style(root);style.theme_use('clam')
@@ -135,18 +141,19 @@ def _check_marks(root,style,p,size):
         ('Checkbutton.focus',{'side':'left','sticky':'w','children':[('Checkbutton.label',{'sticky':'nswe'})]})]})])
 
 def window_icon(root):
-    """A purple shield for the title bar and taskbar instead of the Tk feather."""
-    p=PALETTE
-    def picture(size):
-        def shade(x,y):
-            half=.40 if y<.5 else .40*(1-((y-.5)/.45)**2) if y<.95 else 0
-            inside=min(half-abs(x-.5),y-.06,.95-y)
-            tick=max(0,min(1,(.06-min(_line(x,y,(.32,.47),(.45,.61)),_line(x,y,(.45,.61),(.69,.33))))*size+.5))
-            return _blend(_blend(p['bg'],p['selected'],max(0,min(1,inside*size+.5))),p['selected_text'],tick)
-        return _picture(root,size,shade)
-    root._icons=[picture(n) for n in (16,32,48)]
-    try:root.iconphoto(True,*root._icons)
-    except tk.TclError:pass
+    """The Centurion helmet for the title bar and taskbar instead of the Tk feather."""
+    try:
+        if sys.platform=='win32':root.iconbitmap(default=str(ICON))
+        else:
+            root._icons=[tk.PhotoImage(master=root,data=base64.b64encode(png).decode('ascii')) for png in icon_images()]
+            root.iconphoto(True,*root._icons)
+    except (tk.TclError,OSError):pass
+
+def icon_images():
+    """The PNG pictures stored in the .ico, smallest first (drawn by scripts/build_icon.py)."""
+    data=ICON.read_bytes()
+    sizes=[struct.unpack_from('<II',data,6+16*n+8) for n in range(struct.unpack_from('<H',data,4)[0])]
+    return [data[offset:offset+length] for length,offset in sizes]
 
 def _pad(value):
     if isinstance(value,(tuple,list)):
