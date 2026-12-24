@@ -1,6 +1,8 @@
 Centurion (one-folder Windows build)
 
 Start:      double-click "Start Centurion.cmd"
+            If Windows says it protected your PC, click "More info", then "Run anyway". Windows says
+            this because the app is not publisher-signed.
             The first start adds a "Centurion" shortcut with the helmet icon here and on your
             Desktop. Use either one from then on.
 Update:     double-click "Update Centurion.cmd" (or Maintenance > Check for updates in the app)

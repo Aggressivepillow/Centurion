@@ -33,7 +33,10 @@ param(
     # Install without moving the data folder (CI; the app packaged for a pull request may not support it).
     [switch]$KeepData,
     # Set by the in-app button, whose console window would otherwise close before the result can be read.
-    [switch]$PauseAtEnd
+    [switch]$PauseAtEnd,
+    # Set when the person already agreed in the app, so the same question is not typed again here. Unlike -Yes
+    # it covers only the first question of Install, Update or Schedule, never a repair or a runtime download.
+    [switch]$Confirmed
 )
 $AtGiven = $PSBoundParameters.ContainsKey('At')
 $ErrorActionPreference = 'Stop'
@@ -298,7 +301,7 @@ function Invoke-Update {
         }
     }
     if (-not $LocalZip) {
-        if (-not (Confirm-Step "Download and install Centurion build $id (currently $current)?")) { Say 'No changes made.'; return }
+        if (-not $Confirmed -and -not (Confirm-Step "Download and install Centurion build $id (currently $current)?")) { Say 'No changes made.'; return }
         $download = Join-Path $VersionsDir ('.download-' + [Guid]::NewGuid().ToString('N') + '.zip')
     }
     $staging = Join-Path $VersionsDir ('.staging-' + [Guid]::NewGuid().ToString('N'))
@@ -399,7 +402,7 @@ function Invoke-Schedule {
     $j = $Jobs[$Job]
     if (-not $script:AtGiven -and $j.ContainsKey('DefaultAt')) { $At = $j['DefaultAt'] }
     Say $j.Warning
-    if (-not $Yes -and (Read-Host "Type $($j.Confirm) to turn on the daily run at $At") -cne $j.Confirm) { Say 'Not registered.'; return }
+    if (-not $Yes -and -not $Confirmed -and (Read-Host "Type $($j.Confirm) to turn on the daily run at $At") -cne $j.Confirm) { Say 'Not registered.'; return }
     $root = $OwRoot.Replace("'", "''")
     $command = "`$c=(Get-Content -LiteralPath '$root\current.txt' -Raw).Trim(); if (`$c -notmatch '^[0-9a-f]{12}$') { exit 1 }; & ('$root\versions\'+`$c+'\tools\overwatch.ps1') -Action Task -Job $Job; exit `$LASTEXITCODE"
     $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
@@ -536,7 +539,7 @@ function Invoke-Install {
     $id = Read-Id 'current.txt'
     if ($id -cne (Split-Path -Leaf $VersionDir)) { throw 'Install from the active build.' }
     [void](Assert-Payload $VersionDir (Read-Release $VersionDir))
-    if (-not (Confirm-Step "Install Centurion for your Windows account in ${InstallDir}?")) { Say 'No changes made.'; return }
+    if (-not $Confirmed -and -not (Confirm-Step "Install Centurion for your Windows account in ${InstallDir}?")) { Say 'No changes made.'; return }
     Confirm-Runtime
     Wait-AppClosed
     $installed = Join-Path $InstallDir 'current.txt'
@@ -570,6 +573,8 @@ function Invoke-Install {
     Move-Tasks $moved
     Say ''
     Say 'Centurion is installed. Open it from the Start menu or the Desktop shortcut.'
+    # Started from the app, which closed itself to be installed: open the installed copy again.
+    if ($Confirmed -and $PauseAtEnd) { $script:OpenAfter = Join-Path $InstallDir 'Start Centurion.cmd' }
     if ($OwRoot -ine $InstallDir) { Say "You can delete the folder you ran it from: $OwRoot" }
 }
 
@@ -598,9 +603,12 @@ function Invoke-Uninstall {
 }
 
 $script:UpdateLock = $null
+$script:OpenAfter = $null
 function Exit-Centurion([int]$Code) {
     if ($script:UpdateLock) { $script:UpdateLock.Dispose() }
-    if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }
+    if ($PauseAtEnd -and $Confirmed -and $Code -eq 0 -and $Action -eq 'Schedule') { Start-Sleep -Seconds 8 }
+    elseif ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }
+    if ($script:OpenAfter -and $Code -eq 0) { Start-Process -FilePath $script:OpenAfter }
     exit $Code
 }
 

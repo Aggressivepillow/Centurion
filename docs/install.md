@@ -1,6 +1,6 @@
 # Installing and where data lives
 
-**Maintenance > Install on this PC** (release folder only; runs `overwatch.ps1 -Action Install`) installs for the
+**Install on this PC** on Home or Maintenance (release folder only; runs `overwatch.ps1 -Action Install -Confirmed`, so the yes in the app is not asked again, and opens the installed copy afterwards) installs for the
 current Windows account, with no administrator prompt beyond the Microsoft runtime if that is missing:
 
 - copies the active build to `%LOCALAPPDATA%\Programs\Centurion` (same one-folder layout, so Update and Roll back

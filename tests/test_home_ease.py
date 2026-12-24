@@ -49,5 +49,24 @@ class Home(unittest.TestCase):
             home.details.invoke()
             self.assertFalse(table.winfo_manager())
 
+class Flow(unittest.TestCase):
+    def test_tabs_lead_left_to_right_and_back_home(self):
+        import gc
+        import tkinter as tk
+        from tkinter import ttk
+        from privacy_guardian.desktop import App
+        try:window=tk.Tk()
+        except tk.TclError:self.skipTest('Tk display unavailable')
+        self.addCleanup(gc.collect);self.addCleanup(window.destroy)
+        def walk(w):
+            for c in w.winfo_children():
+                yield c;yield from walk(c)
+        def button(parent,start):return next(w for w in walk(parent) if isinstance(w,ttk.Button) and w.cget('text').startswith(start))
+        with tempfile.TemporaryDirectory() as t:
+            app=App(window,DesktopCore(t));app.navigate('exposures')
+            for following in ('planning','delivery','requests'):
+                button(app.pages[app.active_page][0],'Next: ').invoke();self.assertEqual(app.active_page,following)
+            button(app.requests,'Back to Home').invoke();self.assertEqual(app.active_page,'profiles')
+
 if __name__=='__main__':
     unittest.main()

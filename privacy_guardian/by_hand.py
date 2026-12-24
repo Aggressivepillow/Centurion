@@ -173,6 +173,8 @@ def dialog(app,v,profile,*,start=None,closed=None):
     ttk.Label(frame,textvariable=what,wraplength=770).pack(anchor='w',pady=(2,4))
     visit=ttk.Button(frame,text='Open the form');visit.pack(anchor='w',pady=(0,4))
     ttk.Label(frame,textvariable=note,style='Muted.TLabel',wraplength=770).pack(anchor='w',pady=(0,8))
+    ttk.Label(frame,text='A picture puzzle or a code sent to you is normal: do it yourself and carry on. If a site wants a photo ID and you would rather not, click Skip for now.',
+              style='Muted.TLabel',wraplength=770).pack(anchor='w',pady=(0,6))
     ttk.Label(frame,textvariable=hint,wraplength=770).pack(anchor='w')
     grid=ttk.Frame(frame);grid.pack(fill='x',pady=4)
     pick=ttk.Frame(frame);pick.pack(fill='x',pady=4)

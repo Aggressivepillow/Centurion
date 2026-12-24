@@ -166,7 +166,7 @@ jobs:
           }
           Remove-Item -Recurse -Force $fake; Remove-Item (Join-Path $ow 'previous.txt')
           # Scheduled job: register, inspect, run once unattended, remove. Runs the build named in current.txt.
-          if ((Run @('-Action','Schedule','-Job','AutoSend','-Yes')) -ne 0) { throw 'Schedule failed' }
+          if ((Run @('-Action','Schedule','-Job','AutoSend','-Confirmed')) -ne 0) { throw 'Schedule failed' }
           $task = Get-ScheduledTask -TaskName 'PrivacyGuardian-AutoSend' -TaskPath '\'
           $arg = $task.Actions[0].Arguments
           if ($arg -notmatch 'current\.txt' -or $arg -notmatch '-Action Task -Job AutoSend' -or $arg -notmatch '-WindowStyle Hidden' -or $task.Principal.RunLevel -ne 'Limited') { throw "Unexpected task action: $arg" }
@@ -264,7 +264,7 @@ jobs:
           cd rel
           sha256sum -c Centurion-Windows-x64.zip.sha256
           if gh api "repos/$GITHUB_REPOSITORY/releases/tags/build-$ID" >/dev/null 2>&1; then echo "Release build-$ID already exists"; exit 0; fi
-          printf 'Centurion one-folder Windows build %s (commit %s).\n\nDownload Centurion-Windows-x64.zip, extract it and double-click "Start Centurion.cmd". For the first switch from Overwatch, extract into a new folder and re-register scheduled jobs there. Existing Centurion installs: use "Update Centurion.cmd" or Maintenance > Check for updates.\n\nZIP SHA-256: %s\n\nTested on a fresh Windows runner (self-tests, automated owner checks, updater, rollback and tamper refusal). Not publisher-signed. Personal pilot, not a finished product.\n' \
+          printf 'Centurion one-folder Windows build %s (commit %s).\n\nDownload Centurion-Windows-x64.zip, extract it and double-click "Start Centurion.cmd" (if Windows says it protected your PC, click More info, then Run anyway, because the app is not publisher-signed). For the first switch from Overwatch, extract into a new folder and re-register scheduled jobs there. Existing Centurion installs: use "Update Centurion.cmd" or Maintenance > Check for updates.\n\nZIP SHA-256: %s\n\nTested on a fresh Windows runner (self-tests, automated owner checks, updater, rollback and tamper refusal). Not publisher-signed. Personal pilot, not a finished product.\n' \
             "$ID" "$COMMIT" "$(cut -d' ' -f1 Centurion-Windows-x64.zip.sha256)" > notes.md
           # Only the serialized publisher can advance latest. Re-read main after waiting.
           head=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')

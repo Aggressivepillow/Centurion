@@ -72,6 +72,7 @@ class App:
         self.navigate('profiles')
         self.build_brokers();self.build_requests();self.build_profiles();self.build_delivery();self.build_exposures();self.build_mailauth();self.build_maintenance();self.build_planning();self.build_reports();self.build_privacy_services()
         from .desktop_theme import flow_rows
+        self.build_next_links()
         enlarge(window,factor(window));scrollbars_first(outer);wrap_labels(outer)
         self.more_tools=[]
         for key,(page,_) in self.pages.items():
@@ -79,6 +80,17 @@ class App:
             for more in page.winfo_children():
                 if isinstance(more,More):more.changed=self.tools_toggled;self.more_tools.append((key,more))
         self.refresh_requests();self.poll()
+
+    def build_next_links(self):
+        """The last row of each everyday page leads to the tab on its right."""
+        for key,following,text in (('exposures','planning','These are the pages saved about you.'),
+                                   ('planning','delivery','This is what to ask each site.'),
+                                   ('delivery','requests','These are your removal emails.'),
+                                   ('requests','profiles','This is the last tab: web forms and what happened to them.')):
+            row=ttk.Frame(self.pages[key][0]);row.pack(fill='x',pady=(8,0))
+            ttk.Label(row,text=text,style='Muted.TLabel').pack(side='left',padx=4)
+            label='Back to Home' if following=='profiles' else 'Next: '+self.pages[following][1]+' →'
+            ttk.Button(row,text=label,command=lambda k=following:self.navigate(k)).pack(side='right',padx=4)
 
     def arrange_nav(self,width=None):
         """Everyday pages in one row; the other pages show under More pages. Fewer per row when larger text needs it."""
@@ -2248,11 +2260,11 @@ class App:
             if typed!='SEND AUTOMATICALLY':return messagebox.showinfo('Standing approval','Not approved.')
             r=auto_send.grant(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations,store,i,digest,confirmed=True)
             self.refresh_mode()
-            from .one_folder import updater_script,launch_job
+            from .one_folder import updater_script,launch_job,DAILY_SEND
             script=updater_script();done='Approved until '+r['expires']+'. Revoke any time from Removal plan.'
             if script is None:return messagebox.showinfo('Standing approval',done+' Register the daily task with deploy/windows/register-auto-send.ps1.')
-            if messagebox.askyesno('Standing approval',done+' Turn on the daily automatic run now? A window opens to register it; the optional local review key must be enrolled (Maintenance).'):
-                try:launch_job(script,'Schedule','AutoSend')
+            if messagebox.askyesno('Standing approval',done+'\n\n'+DAILY_SEND+' It also needs Set up key in the Setup checklist.'):
+                try:launch_job(script,'Schedule','AutoSend',confirmed=True)
                 except Exception:messagebox.showerror('Standing approval','Could not open the scheduler window.')
         self.with_vault(run)
     def automatic_email_requests(self,hub=False):
@@ -2324,10 +2336,10 @@ class App:
                 try:result=auto_send.grant_initial(self.core.root,v,self.core.delivery,store,pid,dict(chosen),confirmed=True)
                 except ValueError as e:return messagebox.showerror('Automatic email requests',str(e),parent=d)
                 d.destroy();self.refresh_mode()
-                from .one_folder import updater_script,launch_job
+                from .one_folder import updater_script,launch_job,DAILY_SEND
                 script=updater_script()
-                if script and messagebox.askyesno('Automatic email requests',str(result['approved'])+' requests approved until '+result['expires'][:10]+'. Turn on the daily automatic run now? A window opens to register it; the optional local review key must be enrolled (Maintenance).'):
-                    try:launch_job(script,'Schedule','AutoSend')
+                if script and messagebox.askyesno('Automatic email requests',str(result['approved'])+' requests approved until '+result['expires'][:10]+'.\n\n'+DAILY_SEND+' It also needs Set up key in the Setup checklist.'):
+                    try:launch_job(script,'Schedule','AutoSend',confirmed=True)
                     except Exception:messagebox.showerror('Automatic email requests','Could not open the scheduler window.')
                 elif not script:messagebox.showinfo('Automatic email requests','Approved. Register the daily task with deploy/windows/register-auto-send.ps1.')
             ttk.Button(row,text='Approve included',command=approve).pack(side='left',padx=4)
@@ -2563,7 +2575,7 @@ class App:
         from .one_folder import updater_script,launch_update
         script=updater_script()
         if script is None:return self.check_release_version()
-        if not messagebox.askyesno('Check for updates','Open the Centurion updater in a new window? It checks the public GitHub Releases, verifies and self-tests any new build on fictional data and asks before switching. Your vault is not read or changed.'):return
+        if not messagebox.askyesno('Check for updates','Get the newest Centurion now? A window opens, downloads it from the public GitHub Releases if there is one, tests it on made-up data and switches to it. Your details are not read or changed.\n\nWhen it finishes, close Centurion and open it again.'):return
         try:launch_update(script);self.health_text.set('Updater opened in a separate window. When it finishes, close Centurion and start it again.')
         except Exception:messagebox.showerror('Check for updates','Could not open the updater. Run "Update Centurion.cmd" in the Centurion folder instead.')
     def check_release_version(self):
@@ -2580,7 +2592,8 @@ class App:
         except Exception:messagebox.showerror('Release check','Version check unavailable.')
     def enroll_service_key(self):
         if sys.platform not in ('win32','linux'):return messagebox.showinfo('Local review','No supported OS credential provider. Continue using locked or manually unlocked monitoring.')
-        if not messagebox.askyesno('Optional OS key enrollment','Allow this OS account to decrypt the full vault key without a passphrase for up to 30 days? Linux requires an available unlocked Secret Service keyring. Other software running as this account may be able to recover the key, including access to saved OAuth credentials. The scheduled review itself is local-only, but automatic emails and the other daily runs you turn on also use this key. Use only on a trusted computer. This does not install a task.'):return
+        if not messagebox.askyesno('Let Centurion run on its own','Save a key so the daily runs you turn on can open your details without your passphrase? It lasts 30 days.\n\n'
+                'Anyone or any program using your Windows account could use that key to read your details, including your Gmail sign-in. Only do this on your own computer.'):return
         secret=self.ask_secret('Vault passphrase')
         if secret is None:return
         try:

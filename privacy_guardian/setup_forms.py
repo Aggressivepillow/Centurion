@@ -37,9 +37,11 @@ def passphrase_problem(first,second):
     return ''
 
 def ask_new_passphrase(parent):
-    d,frame=_window(parent,'Choose a passphrase','It locks your details on this PC. Nobody can reset it, so write it down and keep it somewhere safe.')
+    d,frame=_window(parent,'Choose a passphrase','It locks your details on this PC. Use a few words you will remember, such as four random ones. Write it on paper now: nobody can reset it, and without it your saved details are lost.')
     one=_field(frame,'Passphrase (at least 12 characters)',show='*')
     two=_field(frame,'Type it again',show='*')
+    seen=tk.BooleanVar(d)
+    ttk.Checkbutton(frame,text='Show what I type',variable=seen,command=lambda:[e.configure(show='' if seen.get() else '*') for e in (one,two)]).pack(anchor='w',pady=(6,0))
     return _finish(d,frame,'Create',lambda:(one.get(),passphrase_problem(one.get(),two.get())),one)
 
 def profile_attributes(name,email,address,phone,mine):

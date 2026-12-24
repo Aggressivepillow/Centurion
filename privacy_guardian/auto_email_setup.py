@@ -15,12 +15,14 @@ TASK='PrivacyGuardian-AutoSend'
 RENEW=timedelta(days=7)
 LABELS={'done':'Done','todo':'To do','blocked':'Waiting','check':'Check'}
 GOOGLE_PAGE='https://console.cloud.google.com/auth/overview/personal'
-GOOGLE_HELP=('Google needs a small file that identifies your own copy of Centurion. You make it once, for free.\n\n'
-             '1. Click Open Google\'s page below. Sign in with the Gmail address you will send from. Only that account can use the file.\n'
-             '2. Create a new project and choose Desktop app. The audience stays Personal: there is no External setting or test user to add. Leave the AI agent box unticked, accept the terms if you agree, and click Continue.\n'
-             '3. Click Download JSON before closing that window. It cannot be downloaded again later.\n'
-             '4. Keep the file private, outside any GitHub folder. Come back here, click Connect Gmail and choose it.\n\n'
-             'This is Google\'s Personal mode, which has no 7-day limit. If you use an older Google project that is still in Testing, Google ends the sign-in after 7 days and you reconnect here. An older project cannot be switched to Personal mode.')
+GOOGLE_FOUND='Your Google file is in Downloads. Click Connect Gmail and Centurion will offer it.'
+GOOGLE_HELP=('Google needs a small file before Centurion can send from your Gmail. It is free, and you only do this once.\n\n'
+             '1. Click Open Google\'s page below. Sign in with the Gmail address you will send from.\n'
+             '2. Create a new project, and choose Desktop app. Leave the audience on Personal and the AI agent box unticked. Accept the terms if you agree, then click Continue.\n'
+             '3. Click Download JSON. Do this before closing that window, because you cannot get it again.\n'
+             '4. Come back here, click Close, then Connect Gmail. Centurion finds the file in your Downloads folder.\n\n'
+             'Keep the file private. Only the Gmail address that made it can use it.\n'
+             'If Google ends your sign-in after 7 days, you used an older project in Testing. Make a new one as above.')
 
 def _query(name):
     exe=Path(os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'schtasks.exe'
@@ -174,14 +176,16 @@ def _renew(app):
 
 def _schedule(app,action):
     from tkinter import messagebox
-    from .one_folder import updater_script,launch_job
+    from .one_folder import updater_script,launch_job,DAILY_SEND
     script=updater_script()
     if script is None:
         messagebox.showinfo('Daily run','This copy cannot change the daily run by itself. Use the installed Centurion app, or see docs/auto-send.md.',parent=app.w);return ''
-    try:launch_job(script,action,'AutoSend')
+    turning_on=action=='Schedule'
+    if turning_on and not messagebox.askyesno('Daily run',DAILY_SEND,parent=app.w):return ''
+    try:launch_job(script,action,'AutoSend',confirmed=turning_on)
     except Exception:
         messagebox.showerror('Daily run','Could not open the scheduler window.',parent=app.w);return ''
-    return 'Finish in the window that opened, then click Refresh.'
+    return 'When the window that opened says Turned on or Turned off, click Refresh.'
 
 def act(app,row,vault=None):
     """Open the existing screen for one step. Returns a note to show when the setup window reopens."""
@@ -301,22 +305,28 @@ def show(app,vault,note=''):
         except Exception:
             head.set('Setup status unavailable');hint.set('Local records changed or are locked. Close this window and open it again.');return
         head.set(headline(rows))
+        from .google_oauth import downloaded_client
+        have_file=any(r['key']=='gmail' and r['state']=='todo' and r['button']=='Connect Gmail' for r in rows) and downloaded_client() is not None
         first=next((r['key'] for r in rows if r['state'] in ('todo','check')),None)
         for i,r in enumerate(rows):
             style={'done':'Success.TLabel','blocked':'Muted.TLabel'}.get(r['state'],'Warning.TLabel')
             ttk.Label(body,text=LABELS[r['state']],style=style,width=8).grid(row=i,column=0,sticky='nw',pady=5)
             text=ttk.Frame(body);text.grid(row=i,column=1,sticky='ew',pady=5)
             ttk.Label(text,text=str(i+1)+'. '+r['title'],font=('Segoe UI',11,'bold')).pack(anchor='w')
-            if r['detail']:ttk.Label(text,text=r['detail'],wraplength=440,justify='left').pack(anchor='w')
+            detail=GOOGLE_FOUND if have_file and r['key']=='gmail' else r['detail']
+            if detail:ttk.Label(text,text=detail,wraplength=440,justify='left').pack(anchor='w')
             side=ttk.Frame(body);side.grid(row=i,column=2,sticky='ne',padx=(12,0),pady=5)
             if r['button']:
                 b=ttk.Button(side,text=r['button'],command=lambda row=r:go(row),state='disabled' if r['state']=='blocked' else 'normal')
-                if r['key']==first:b.configure(style='Primary.TButton')
+                need_file=r['key']=='gmail' and r['button']=='Connect Gmail' and not have_file
+                if r['key']==first and not need_file:b.configure(style='Primary.TButton')
                 b.pack(fill='x')
             if r.get('send_all'):
                 ttk.Button(side,text='Send all now',command=lambda row=r:go(dict(row,button='Send all now'))).pack(fill='x',pady=(4 if r['button'] else 0,0))
             if r['key']=='gmail' and r['state'] not in ('done','blocked'):
-                ttk.Button(side,text='Get the Google file',command=lambda:google_help(d)).pack(fill='x',pady=(4,0))
+                extra=ttk.Button(side,text='Get the Google file',command=lambda:(google_help(d),refresh()))
+                if r['key']==first and not have_file and r['button']=='Connect Gmail':extra.configure(style='Primary.TButton')
+                extra.pack(fill='x',pady=(4,0))
     bar=ttk.Frame(frame);bar.pack(fill='x',pady=(12,0))
     ttk.Button(bar,text='Refresh',command=lambda:(hint.set(''),refresh())).pack(side='left')
     ttk.Button(bar,text='Back up my details',command=lambda:go({'key':'backup','button':''})).pack(side='left',padx=6)

@@ -50,7 +50,7 @@ class UpdaterLocationTests(unittest.TestCase):
         args, kw = calls[0]
         self.assertTrue(args[0].replace('\\', '/').endswith('System32/WindowsPowerShell/v1.0/powershell.exe'))
         self.assertEqual(args[1:6], ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', args[5]])
-        self.assertEqual(args[-3:], ['-Action', 'Update', '-PauseAtEnd'])
+        self.assertEqual(args[-4:], ['-Action', 'Update', '-Confirmed', '-PauseAtEnd'])
         self.assertEqual(kw['creationflags'], getattr(subprocess, 'CREATE_NEW_CONSOLE', 0))
 
 
@@ -64,6 +64,9 @@ class JobLauncherTests(unittest.TestCase):
         self.assertEqual(calls[1][-5:], ['-Action', 'Unschedule', '-Job', 'Inbox', '-PauseAtEnd'])
         launch_job(Path('x.ps1'), 'Schedule', 'Backup', popen=lambda args, **kw: calls.append(args), system_root='C:/Windows')
         self.assertIn('Backup', calls[-1])
+        launch_job(Path('x.ps1'), 'Schedule', 'AutoSend', popen=lambda args, **kw: calls.append(args),
+                   system_root='C:/Windows', confirmed=True)
+        self.assertEqual(calls[-1][-2:], ['-Confirmed', '-PauseAtEnd'])
         for action, job in (('Task', 'AutoSend'), ('Task', 'Inbox'), ('Schedule', 'Other'), ('Update', 'AutoSend')):
             with self.assertRaises(ValueError):
                 launch_job(Path('x.ps1'), action, job, popen=lambda *a, **k: self.fail())
@@ -115,6 +118,9 @@ class OneFolderScriptContractTests(unittest.TestCase):
         self.assertIn("Flags = @('--recheck-once')", self.ps)
         self.assertIn("$j.ContainsKey('DefaultAt')", self.ps)
         self.assertIn("Confirm = 'REGISTER'", self.ps)
+        # -Confirmed answers only the first question; a repair or a runtime download still asks.
+        self.assertIn('if (-not (Confirm-Step "Installed files failed verification.', self.ps)
+        self.assertIn('if (-not (Confirm-Step "Download it from $RuntimeUrl', self.ps)
         self.assertIn('SENDS REAL EMAILS', self.ps)
         self.assertIn("Flags = @('--auto-send-once')", self.ps)
         self.assertIn("throw 'Scheduled run is not using the active build.'", self.ps)

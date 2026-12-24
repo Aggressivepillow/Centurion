@@ -155,7 +155,7 @@ ENDINGS={'complete':'Finished.',
          'refused':'Brave refused the search. Check your key, your plan and your spending limit, then try again.',
          'unavailable':'Brave could not be reached several times in a row, so the search stopped. Try again later.',
          'changed':'External actions were paused or your profile changed, so the search stopped.'}
-HELP=('Click Search all sites and copy each results page it opens. Tick the pages that are yours, save them, then click Next steps. '
+HELP=('Click Search all sites and copy each results page it opens. Tick a page only if it is about you (Open page shows it), save them, then click Next steps. '
       '"Nothing found" only means the search showed no page. The site may still list you.')
 
 @reading()
@@ -294,7 +294,7 @@ def dialog(app,transport=None):
                 if active_self(v,profile)!=person:raise ValueError('Profile changed')
             except Exception:return finish('External actions were paused or your profile changed, so the search stopped.')
             state['number']=browser.clipboard_number();s['query']=browser.query(person,s['term'],s['batches'][s['at']])
-            step.set(f"Page {s['page']}, {len(pending())} sites left: in your browser press Ctrl+A, then Ctrl+C. The next page opens by itself.")
+            step.set(f"Page {s['page']}, {len(pending())} sites left: click the browser page, press Ctrl+A (select all), then Ctrl+C (copy). Paste nothing. The next page opens by itself.")
             import webbrowser
             webbrowser.open(browser.link(s['query'],s['engine']))
         def advance():
