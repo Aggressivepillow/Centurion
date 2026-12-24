@@ -11,7 +11,7 @@ Owner request: automate as much as practical. Items 1–6 keep the assisted-only
 | 5 | Count-only reminders | Off | `register-review.ps1 -Notify` | No |
 | 6 | Weekly official-route check | Weekly CI | `.github/workflows/route-check.yml` | No: public pages only |
 | 7 | Scheduled self-discovery, notify only | Off | Exposure review > Scheduled discovery (opt-in); `register-scheduled-discovery.ps1` | Yes: unattended searches, stored API key |
-| 8 | Scheduled encrypted backups | Off | Maintenance > Scheduled backups; `register-scheduled-backup.ps1` | Uses the optional OS-protected local review key |
+| 8 | Scheduled encrypted backups | Off | Maintenance > Scheduled backups (the release build also sets up the daily run; from source use `register-scheduled-backup.ps1`) | Uses the optional OS-protected local review key |
 | 9 | Automatic sending, pre-approved only | Off | Removal plan > Standing approval (auto-send); `register-auto-send.ps1` | Yes: sends without asking again |
 
 Items 7–9 all need the optional OS-protected local review key (Maintenance > Enroll OS local review key; see service-credentials.md). That key lets software running as your Windows account unlock the vault. Use it only on a trusted, encrypted, single-user account. All three stop when external actions are paused, when the vault is in inspection recovery, or when the local review key expires (30 days) or is revoked. Each writes a status file that contains only counts and times.

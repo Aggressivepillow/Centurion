@@ -2161,7 +2161,7 @@ class App:
         except Exception:current=None
         if current:
             if messagebox.askyesno('Scheduled backups','Scheduled backups are ON to '+current['destination']+' (keep '+str(current['keep'])+'). Turn them off? Existing backups are kept.'):
-                sb.disable(self.core.root,confirmed=True);messagebox.showinfo('Scheduled backups','Turned off. Unregister the PrivacyGuardian-ScheduledBackup task too.')
+                sb.disable(self.core.root,confirmed=True);self.backup_task('Unschedule','Turned off.')
             return
         if not messagebox.askyesno('Scheduled backups — opt in','This uses the optional Windows local review key (enroll it first), which lets software running as your Windows account unlock the vault. Each scheduled run writes an encrypted, authenticated backup to a folder you choose outside the data directory and keeps the newest copies. Restoring still needs your passphrase. Choose a folder on encrypted storage. Continue?'):return
         folder=filedialog.askdirectory(parent=self.w,title='Choose an existing backup folder outside the data directory')
@@ -2171,8 +2171,20 @@ class App:
         ops=messagebox.askyesno('Scheduled backups','Also include operational request ledgers (sensitive plaintext metadata)?')
         try:
             sb.enable(self.core.root,folder,keep=keep,include_operations=ops,confirmed=True)
-            messagebox.showinfo('Scheduled backups','Turned on. Register the daily task with deploy/windows/register-scheduled-backup.ps1. Status is written to scheduled-backup-status.json.')
-        except Exception:messagebox.showerror('Scheduled backups','Folder rejected. Choose an existing folder outside the data directory.')
+        except Exception:return messagebox.showerror('Scheduled backups','Folder rejected. Choose an existing folder outside the data directory.')
+        self.backup_task('Schedule','Turned on.')
+
+    def backup_task(self,action,done):
+        """Add or remove the daily Windows task. The release folder has no register script to point people at."""
+        from .one_folder import updater_script,launch_job
+        script=updater_script()
+        if script is None:
+            manual=('Register the daily task with deploy/windows/register-scheduled-backup.ps1.' if action=='Schedule'
+                    else 'Unregister the PrivacyGuardian-ScheduledBackup task too.')
+            return messagebox.showinfo('Scheduled backups',done+' '+manual)
+        try:launch_job(script,action,'Backup')
+        except Exception:return messagebox.showerror('Scheduled backups',done+' The Windows daily task could not be changed; check Task Scheduler.')
+        messagebox.showinfo('Scheduled backups',done+' Follow the window that opened to finish the daily task.')
     def install_on_this_pc(self):
         from .one_folder import updater_script,launch_install
         script=updater_script()
@@ -2223,7 +2235,13 @@ class App:
             typed=simpledialog.askstring('Standing approval','Type SEND AUTOMATICALLY to confirm',parent=self.w)
             if typed!='SEND AUTOMATICALLY':return messagebox.showinfo('Standing approval','Not approved.')
             r=auto_send.grant(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations,store,i,digest,confirmed=True)
-            self.refresh_mode();messagebox.showinfo('Standing approval','Approved until '+r['expires']+'. Register the daily task with deploy/windows/register-auto-send.ps1. Revoke any time from Removal plan.')
+            self.refresh_mode()
+            from .one_folder import updater_script,launch_job
+            script=updater_script();done='Approved until '+r['expires']+'. Revoke any time from Removal plan.'
+            if script is None:return messagebox.showinfo('Standing approval',done+' Register the daily task with deploy/windows/register-auto-send.ps1.')
+            if messagebox.askyesno('Standing approval',done+' Turn on the daily automatic run now? A window opens to register it; the optional local review key must be enrolled (Maintenance).'):
+                try:launch_job(script,'Schedule','AutoSend')
+                except Exception:messagebox.showerror('Standing approval','Could not open the scheduler window.')
         self.with_vault(run)
     def automatic_email_requests(self,hub=False):
         """Phase 1: review every not-yet-used reviewed email request for one self profile and pre-approve them."""

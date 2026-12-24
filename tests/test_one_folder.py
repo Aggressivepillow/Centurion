@@ -62,6 +62,8 @@ class JobLauncherTests(unittest.TestCase):
         self.assertEqual(calls[0][-5:], ['-Action', 'Schedule', '-Job', 'AutoSend', '-PauseAtEnd'])
         launch_job(Path('x.ps1'), 'Unschedule', 'Inbox', popen=lambda args, **kw: calls.append(args), system_root='C:/Windows')
         self.assertEqual(calls[1][-5:], ['-Action', 'Unschedule', '-Job', 'Inbox', '-PauseAtEnd'])
+        launch_job(Path('x.ps1'), 'Schedule', 'Backup', popen=lambda args, **kw: calls.append(args), system_root='C:/Windows')
+        self.assertIn('Backup', calls[-1])
         for action, job in (('Task', 'AutoSend'), ('Task', 'Inbox'), ('Schedule', 'Other'), ('Update', 'AutoSend')):
             with self.assertRaises(ValueError):
                 launch_job(Path('x.ps1'), action, job, popen=lambda *a, **k: self.fail())
@@ -106,7 +108,7 @@ class OneFolderScriptContractTests(unittest.TestCase):
         self.assertIn("if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }", self.ps)
 
     def test_scheduled_send_needs_typed_consent_and_follows_current_build(self):
-        self.assertIn("[ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery')][string]$Job", self.ps)
+        self.assertIn("[ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery', 'Backup')][string]$Job", self.ps)
         self.assertIn("Flags = @('--inbox-auto-once')", self.ps)
         self.assertIn("'PrivacyGuardian-InboxAuto'", self.ps)
         self.assertIn("$AtGiven = $PSBoundParameters.ContainsKey('At')", self.ps)

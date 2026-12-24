@@ -27,7 +27,7 @@ def launch_install(script,popen=subprocess.Popen,system_root=None):
     return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Install','-PauseAtEnd'],
                  creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True,cwd=os.environ.get('SystemRoot'))
 
-JOBS=('AutoSend','Inbox','Recheck', 'Discovery')
+JOBS=('AutoSend','Inbox','Recheck','Discovery','Backup')
 
 def launch_job(script,action,job,popen=subprocess.Popen,system_root=None):
     """Open the one-folder script in its own window to register or remove a scheduled job."""

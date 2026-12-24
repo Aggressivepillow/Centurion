@@ -22,7 +22,7 @@ data lives in a separate data directory and is never read or changed by this scr
 param(
     [ValidateSet('Start', 'Update', 'Rollback', 'Check', 'Schedule', 'Unschedule', 'Task', 'Install', 'Uninstall')][string]$Action = 'Start',
     # Scheduled jobs that run the active build unattended (Schedule/Unschedule/Task).
-    [ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery')][string]$Job,
+    [ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery', 'Backup')][string]$Job,
     [ValidatePattern('^([01][0-9]|2[0-3]):[0-5][0-9]$')][string]$At = '10:15',
     [switch]$Yes,
     # Test hooks for CI: update from a local release ZIP with an explicit digest instead of GitHub.
@@ -377,6 +377,9 @@ function Update-Shortcuts([string]$Launcher, [string]$Icon, [string]$Folder, [st
 
 # Scheduled jobs. The task runs whichever build current.txt names, so updates need no re-registration.
 $Jobs = @{
+    'Backup' = @{ Task = 'PrivacyGuardian-ScheduledBackup'; Flags = @('--scheduled-backup-once'); Confirm = 'REGISTER'; DefaultAt = '14:15'
+                  Warning = 'This writes an encrypted backup to the folder you chose in Maintenance > Scheduled backups, once a day. It needs the local review key. No network and no external actions.'
+                  Description = 'Centurion: daily encrypted backup to the configured folder; no network, no external actions' }
     'Discovery' = @{ Task = 'PrivacyGuardian-ScheduledDiscovery'; Flags = @('--scheduled-discovery-once'); Confirm = 'REGISTER'; DefaultAt = '13:15'
                      Warning = 'Sends your enrolled name and broker domains to Brave Search (up to five due watches). Requires separate local review enrollment. Check your provider spending limit.'
                      Description = 'Centurion daily discovery for enrolled watches, notification only' }
