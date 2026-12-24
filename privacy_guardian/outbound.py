@@ -12,7 +12,7 @@ import sqlite3
 import ssl
 import smtplib
 import uuid
-from .mail_transport import xoauth2
+from .mail_transport import xoauth2,AppPassword
 from .removal import stamp
 from . import laws
 
@@ -347,7 +347,8 @@ def smtp_send(provider,sender,token,message,factory=None):
             conn.ehlo()
             conn.starttls(context=ctx)
             conn.ehlo()
-            conn.auth('XOAUTH2',lambda challenge=None: auth if challenge is None else '',initial_response_ok=True)
+            if isinstance(token,AppPassword):conn.login(sender,str(token))
+            else:conn.auth('XOAUTH2',lambda challenge=None: auth if challenge is None else '',initial_response_ok=True)
             signed_in=True
             refused=conn.send_message(message,from_addr=sender,to_addrs=[str(message['To'])])
             if refused:raise ValueError('Recipient not accepted')

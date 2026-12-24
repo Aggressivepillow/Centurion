@@ -4,7 +4,8 @@ import json
 from pathlib import Path
 from privacy_guardian.vault import Vault,generate_key
 from privacy_guardian.oauth_store import OAuthStore
-from privacy_guardian.oauth_sessions import enroll,reconnect_google,token_for_review,google_data
+from privacy_guardian.oauth_sessions import enroll,enroll_app_password,reconnect_google,token_for_review,google_data,EnrollmentError
+from privacy_guardian.mail_transport import connect,AppPassword
 from privacy_guardian.google_oauth import SCOPES,TOKEN
 
 class FakeMail:
@@ -20,6 +21,87 @@ class Creds:
 
 class Flow:
     def run_local_server(self,**kwargs):return Creds()
+
+class LoginMail(FakeMail):
+    logins=[]
+    def authenticate(self,kind,callback):raise AssertionError('app passwords never use XOAUTH2')
+    def login(self,user,password):self.logins.append((user,password));return 'OK',[]
+
+class AppPasswordTests(unittest.TestCase):
+    PASSWORD='abcd efgh ijkl mnop'  # fictional
+    def setUp(self):
+        t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup);self.root=Path(t.name)
+        self.v=Vault(self.root/'identity.vault',generate_key());self.s=OAuthStore(self.root,self.v);LoginMail.logins=[]
+    def save(self,**kw):
+        kw={'confirmed':True,'separate_mailbox':True,'mail_factory':LoginMail}|kw
+        return enroll_app_password(self.s,'optout@example.invalid',self.PASSWORD,**kw)
+    def test_both_approvals_are_needed(self):
+        for kw in ({'confirmed':False},{'separate_mailbox':False}):
+            with self.assertRaises(ValueError):self.save(**kw)
+        self.assertIsNone(self.s.read('gmail'));self.assertEqual(LoginMail.logins,[])
+    def test_saved_encrypted_and_used_with_login(self):
+        self.save()
+        self.assertNotIn(b'abcdefghijklmnop',(self.root/'oauth.vault').read_bytes())
+        self.assertEqual(LoginMail.logins,[('optout@example.invalid','abcdefghijklmnop')])
+        mailbox,token=token_for_review(self.s,'gmail',confirmed=True)
+        self.assertIsInstance(token,AppPassword)
+        with connect('gmail',mailbox,token,LoginMail):pass
+        self.assertEqual(len(LoginMail.logins),2)
+        with self.assertRaises(ValueError):reconnect_google(self.s,confirmed=True)
+        with self.assertRaises(ValueError):self.save()
+        self.s.disconnect('gmail');self.assertIsNone(self.s.read('gmail'))
+    def test_rejected_password_is_not_saved_or_echoed(self):
+        class Refused(LoginMail):
+            def login(self,user,password):raise RuntimeError('refused '+password)
+        with self.assertRaises(EnrollmentError) as cm:self.save(mail_factory=Refused)
+        self.assertEqual(cm.exception.code,'PG-MAIL-05')
+        self.assertNotIn('abcdefgh',str(cm.exception));self.assertIsNone(self.s.read('gmail'))
+    def test_normal_password_is_refused_before_connecting(self):
+        with self.assertRaises(ValueError):
+            enroll_app_password(self.s,'optout@example.invalid','Fictional-password-1',confirmed=True,separate_mailbox=True,mail_factory=LoginMail)
+        self.assertEqual(LoginMail.logins,[])
+    def test_smtp_uses_login_only_for_app_passwords(self):
+        from email.message import EmailMessage
+        from privacy_guardian.outbound import smtp_send
+        calls=[]
+        class Smtp:
+            def __init__(self,*a,**k):pass
+            def __enter__(self):return self
+            def __exit__(self,*a):return False
+            def ehlo(self):pass
+            def starttls(self,context):calls.append('tls')
+            def login(self,user,password):calls.append(('login',user,password))
+            def auth(self,*a,**k):calls.append('xoauth2')
+            def send_message(self,*a,**k):return {}
+        message=EmailMessage();message['To']='privacy@example.invalid'
+        smtp_send('gmail','optout@example.invalid',AppPassword('abcdefghijklmnop'),message,factory=Smtp)
+        smtp_send('gmail','optout@example.invalid','synthetic-access-token',message,factory=Smtp)
+        self.assertEqual(calls,['tls',('login','optout@example.invalid','abcdefghijklmnop'),'tls','xoauth2'])
+
+class AppPasswordWindowTests(unittest.TestCase):
+    def test_connect_stays_off_until_the_separate_address_box_is_ticked(self):
+        import tkinter as tk
+        from tkinter import ttk
+        from privacy_guardian import app_password_ui as ui
+        try:w=tk.Tk()
+        except tk.TclError:self.skipTest('no display')
+        self.addCleanup(w.destroy);seen=[]
+        def walk(node):
+            for child in node.winfo_children():
+                yield child;yield from walk(child)
+        def drive():
+            d,=[c for c in w.winfo_children() if isinstance(c,tk.Toplevel)]
+            found=list(walk(d))
+            button=next(c for c in found if isinstance(c,ttk.Button) and c.cget('text')=='Connect')
+            seen.append(str(button.cget('state')))
+            seen.append(any('WHOLE mailbox' in str(c.cget('text')) for c in found if isinstance(c,ttk.Label)))
+            fields=[c for c in found if isinstance(c,ttk.Entry)]
+            fields[0].insert(0,'optout@example.invalid');fields[1].insert(0,'abcd efgh ijkl mnop')
+            seen.append(fields[1].cget('show'))
+            next(c for c in found if isinstance(c,ttk.Checkbutton)).invoke();button.invoke()
+        w.after(200,drive)
+        self.assertEqual(ui.ask(w),('optout@example.invalid','abcd efgh ijkl mnop'))
+        self.assertEqual(seen,['disabled',True,'*'])
 
 class OAuthSessionTests(unittest.TestCase):
     def setUp(self):

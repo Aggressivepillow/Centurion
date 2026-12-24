@@ -358,7 +358,7 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
                 short=(str(status['sent'])+' removal email'+('' if status['sent']==1 else 's')+' sent today.'+
                        (' '+str(status['uncertain'])+' uncertain: do not resend, check Centurion.' if status['uncertain'] else ''))
             if status.get('problem'):
-                text+=(' ' if text else '')+('Gmail sign-in' if status['problem']=='sign_in' else 'The mail server connection')+' failed, so the remaining approved emails were not sent. They stay approved. Open Setup checklist in Centurion.'
+                text+=(' ' if text else '')+('Gmail sign-in' if status['problem']=='sign_in' else 'The mail server connection or sign-in')+' failed, so the remaining approved emails were not sent. They stay approved. Open Setup checklist in Centurion.'
                 short+=(' ' if short else '')+'Some emails could not be sent. Open Centurion.'
             from . import popups
             more=popups.extras(root,vault)

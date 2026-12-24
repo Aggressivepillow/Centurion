@@ -7,7 +7,7 @@ from privacy_guardian import monitoring,monthly_summary,popups,review_notify,tod
 from tests import test_check_back as base
 from tests import test_self_search as search
 
-NOTHING=dict(paused=False,saved=True,replies_to_read=False,replies=0,approved=0,proven=False,unapproved=0,gmail=True,forms=0,due=0)
+NOTHING=dict(paused=False,saved=True,monthly_search=False,replies_to_read=False,replies=0,approved=0,proven=False,unapproved=0,gmail=True,forms=0,due=0)
 
 class Jobs(unittest.TestCase):
     def keys(self,**changed):return [j[0] for j in today.tasks(**{**NOTHING,**changed})]
@@ -15,6 +15,7 @@ class Jobs(unittest.TestCase):
         self.assertEqual(self.keys(),[])
         self.assertEqual(self.keys(paused=True,forms=3),['resume'])
         self.assertEqual(self.keys(saved=False),['search'])
+        self.assertEqual(self.keys(monthly_search=True),['search'])
         self.assertEqual(self.keys(replies_to_read=True,replies=1,approved=2,proven=True,unapproved=1,forms=2,due=1),
                          ['inbox','replies','send','approve','forms','check'])
         # Before a first email was accepted, or without Gmail, the checklist is the way.

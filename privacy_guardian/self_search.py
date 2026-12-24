@@ -167,7 +167,7 @@ def saved_urls(app,v,profile):
 
 def dialog(app,transport=None):
     def show(v):
-        from . import search_browser as browser,search_import as files
+        from . import search_browser as browser,search_import as files,search_memory
         from .first_listing import dialog as add_dialog,held_reason,offer_alias,own_profile
         from .planning import PLANNING_ROUTES
         profile=own_profile(app,v,TITLE)
@@ -191,6 +191,7 @@ def dialog(app,transport=None):
         ttk.Label(frame,text=HELP,wraplength=980).pack(anchor='w',pady=6)
         message=tk.StringVar(d);detail=tk.StringVar(d);key=tk.StringVar(d);agreed=tk.BooleanVar(d);near=tk.BooleanVar(d)
         opener=ttk.Button(head,text='Open results file');opener.pack(side='right',padx=4)
+        only=tk.BooleanVar(d);newest=ttk.Checkbutton(head,text='Only new',variable=only);newest.pack(side='right',padx=8)
         top=ttk.Frame(frame);top.pack(fill='x',pady=2)
         every=ttk.Button(top,text='Search all sites',style='Primary.TButton');every.pack(side='left',padx=(0,12))
         term=tk.StringVar(d,value=next(iter(terms),''));engine=tk.StringVar(d,value='Google')
@@ -228,6 +229,14 @@ def dialog(app,transport=None):
         bar.lift()
         def pending():return [i for i in status if i in searchable and (status[i] is None or status[i]['result']=='unchecked')]
         def is_saved(lead):return lead['save_url'] in state['saved']
+        def is_new(lead):return bool(lead.get('new')) and not is_saved(lead)
+        def remember(i,row):
+            """Mark the pages an earlier search did not show. A failure here never costs the search results."""
+            if row['result']=='unchecked':return
+            tags={x['save_url'] or x['url']:x for x in row['leads']}
+            try:new=search_memory.note(app.core.delivery,v.key,profile,i,tags)
+            except Exception:return
+            for url,lead in tags.items():lead['new']=url in new
         def is_confirmed(lead):return state['saved'].get(lead['save_url'],False)
         def can_tick(lead):return bool(lead and lead['save_url'] and not is_confirmed(lead) and lead.get('shown',{}).get('legal_name'))
         def render():
@@ -237,8 +246,10 @@ def dialog(app,transport=None):
                 for k,lead in enumerate(row['leads'] if row else ()):
                     iid=f'{i}/{k}';leads[iid]=lead
                     label=('Already saved' if is_confirmed(lead) else 'Saved, held') if is_saved(lead) else LABELS[lead['result']]
-                    lines.append((ORDER.index(lead['result']),n,iid,('✓' if lead['url'] in ticked else '',label,known[i].name,lead['title'] or lead['url'],route)))
-                if not row or not row['leads']:
+                    if is_new(lead):label='New: '+label
+                    elif only.get():continue
+                    lines.append((ORDER.index(lead['result'])-(len(ORDER) if is_new(lead) else 0),n,iid,('✓' if lead['url'] in ticked else '',label,known[i].name,lead['title'] or lead['url'],route)))
+                if (not row or not row['leads']) and not only.get():
                     result=row['result'] if row else None
                     lines.append((ORDER.index(result) if result else len(ORDER),n,i,('',LABELS.get(result,'Not checked'),known[i].name,'—',route)))
             for _,_,iid,cells in sorted(lines):tree.insert('','end',iid=iid,values=cells)
@@ -247,7 +258,8 @@ def dialog(app,transport=None):
             select()
         def summary():
             counts={k:sum(bool(s) and s['result']==k for s in status.values()) for k in ORDER}
-            return ', '.join(f'{LABELS[k]}: {counts[k]}' for k in ORDER)+'.'
+            new=sum(is_new(x) for s in status.values() if s for x in s['leads'])
+            return ', '.join(f'{LABELS[k]}: {counts[k]}' for k in ORDER)+'.'+(f' New since your earlier searches: {new}.' if new else '')
         def select(_event=None):
             lead=leads.get(app.selected(tree))
             view.configure(state='normal' if app.selected(tree) else 'disabled',text='Open page' if lead or not app.selected(tree) else 'Open site')
@@ -263,7 +275,7 @@ def dialog(app,transport=None):
                 if known[chosen.split('/')[0]].domain in forms:text+=' If the page shows nothing more, Opt-out form takes you to the site’s own form to fill in yourself.'
             detail.set(text)
         def merge(i,row):
-            old=status.get(i)
+            remember(i,row);old=status.get(i)
             if old and old['leads']:
                 have={x['save_url'] or x['url'] for x in row['leads']}
                 row['leads']+=[x for x in old['leads'] if (x['save_url'] or x['url']) not in have]
@@ -368,7 +380,7 @@ def dialog(app,transport=None):
                     try:event=events.get_nowait()
                     except Empty:break
                     if isinstance(event,str):ended=event;break
-                    status[event['broker_id']]=event;done[0]+=1;changed=True
+                    remember(event['broker_id'],event);status[event['broker_id']]=event;done[0]+=1;changed=True
                 if changed:render()
                 if ended:
                     busy(False);return message.set(ENDINGS[ended]+' '+summary())
@@ -440,7 +452,7 @@ def dialog(app,transport=None):
             if state['listen'] is not None:d.after_cancel(state['listen'])
             state['stop'].set()
             if state['poll'] is not None:d.after_cancel(state['poll'])
-        every.configure(command=search_all);skip.configure(command=skip_step);again.configure(command=open_step);onward.configure(command=go_on)
+        newest.configure(command=render);every.configure(command=search_all);skip.configure(command=skip_step);again.configure(command=open_step);onward.configure(command=go_on)
         end.configure(command=lambda:finish('Search ended.'))
         opener.configure(command=open_file);seek.configure(command=lambda:search_link(True));whole.configure(command=lambda:search_link(False))
         start.configure(command=begin);more.configure(command=paid);view.configure(command=open_page);mark.configure(command=toggle)

@@ -27,12 +27,13 @@ def headline(counts):
     return (f"{sent} asked: {counts['removed']} removed, {counts['waiting']} waiting, {counts['needs']} need you. "
             f"{counts['unsent']} not sent yet.")
 
-def tasks(*,paused,saved,replies_to_read,replies,approved,proven,unapproved,gmail,forms,due):
+def tasks(*,paused,saved,monthly_search,replies_to_read,replies,approved,proven,unapproved,gmail,forms,due):
     """Today's jobs, most useful first, as (key, sentence, button). Only what has something to do."""
     def n(count,one,many):return str(count)+' '+(one if count==1 else many)
     if paused:return [('resume','Centurion is paused, so nothing can be sent or opened.','Resume')]
     out=[]
     if not saved:out.append(('search','Look for pages about you.','Start searching'))
+    elif monthly_search:out.append(('search','Do the monthly search for new listings.','Start searching'))
     if replies_to_read:out.append(('inbox','Check your mail for answers from companies.','Check replies'))
     if replies:out.append(('replies','Read '+n(replies,'reply','replies')+' that Centurion could not sort.','Read replies'))
     if approved:
@@ -46,7 +47,7 @@ def tasks(*,paused,saved,replies_to_read,replies,approved,proven,unapproved,gmai
     return out
 
 def gather(app,v,profile):
-    from . import auto_send,by_hand,check_back,inbox_auto,search_flow
+    from . import auto_send,by_hand,check_back,inbox_auto,search_flow,search_memory
     from .oauth_store import OAuthStore
     core=app.core;paused=core.is_paused()
     emails,manual=search_flow.steps(app,v,profile)
@@ -57,7 +58,7 @@ def gather(app,v,profile):
     if not paused:
         try:gmail=OAuthStore(core.root,v).read('gmail') is not None
         except Exception:pass  # Setup checklist explains an unreadable sign-in.
-    jobs=tasks(paused=paused,saved=bool(emails or manual or found),
+    jobs=tasks(paused=paused,saved=bool(emails or manual or found),monthly_search=search_memory.due(core.root),
         replies_to_read=gmail and inbox_auto.enabled(core.root,v),replies=len(inbox_auto.pending_reviews(core.delivery,v)),
         approved=approved,proven=approved and gmail and auto_send.proven(core.delivery),
         unapproved=sum(r['status']==search_flow.TODO for r in emails.values()),gmail=gmail,
@@ -113,6 +114,9 @@ def dialog(app,v,profile):
     counts={}
     def run(key):
         if not act(app,v,profile,key,d) or not d.winfo_exists():return
+        # A job's window can lead on to another one; wait for that too before taking the screen back.
+        while d.winfo_exists() and (other:=d.grab_current()) not in (None,d):app.w.wait_window(other)
+        if not d.winfo_exists():return
         d.grab_set();refresh()
     def refresh():
         jobs,found=gather(app,v,profile);counts.clear();counts.update(found)

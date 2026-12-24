@@ -285,10 +285,13 @@ def dialog(app,v,profile):
         except Exception:return refresh('Not saved. This request changed meanwhile, so check it again.')
         refresh('Saved. Centurion will remind you to check back in two weeks.')
     def next_steps():d.destroy();app.next_steps()
+    def google():
+        from . import google_cleanup
+        d.destroy();google_cleanup.dialog(app,v,profile)
     page=button(first,'Open page',open_page);gone=button(first,'It is gone',lambda:saw('gone'));still=button(first,'Still there',lambda:saw('still'))
     unsure=button(first,'Could not tell',lambda:saw('unsure'))
     follow=button(second,'Read follow-up',follow_up);again=button(second,'Ask again',ask_again);asked=button(second,'I asked again',done)
-    button(second,'Close',d.destroy,'right');button(second,'Next steps',next_steps)
+    button(second,'Close',d.destroy,'right');button(second,'Next steps',next_steps);button(second,'Clear from Google',google)
     tree.bind('<<TreeviewSelect>>',select);d.bind('<Escape>',lambda _:d.destroy())
     refresh();d.grab_set();d.focus_set()
     return d
