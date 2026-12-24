@@ -1,4 +1,4 @@
-"""Dedicated mailbox, read-only IMAP over TLS with externally obtained OAuth token."""
+"""Dedicated mailbox, read-only IMAP over TLS with an OAuth token or a saved Gmail app password."""
 import imaplib
 import ssl
 import re
@@ -8,6 +8,15 @@ from email.parser import BytesHeaderParser
 
 HOSTS={'gmail':'imap.gmail.com','outlook':'outlook.office365.com'}
 HEADER_LIMIT=16384
+
+class AppPassword(str):
+    """A Gmail app password travelling where an access token would. It signs in with LOGIN, not XOAUTH2."""
+
+def app_password(value):
+    """Google shows 16 letters in groups of four; the spaces are not part of it."""
+    text=''.join(value.split()) if isinstance(value,str) else ''
+    if not re.fullmatch('[A-Za-z]{16}',text):raise ValueError('An app password is 16 letters. Do not use your normal Google password.')
+    return AppPassword(text)
 
 def xoauth2(address,token):
     if not isinstance(address,str) or not re.fullmatch(r'[^\s@\x00-\x1f]+@[^\s@\x00-\x1f]+',address) or len(address)>254:
@@ -29,7 +38,11 @@ def connect(provider,address,token,factory=None):
             if sent: return b''
             sent=True
             return auth
-        if connection.authenticate('XOAUTH2',response)[0]!='OK':
+        if isinstance(token,AppPassword):
+            if provider!='gmail':raise ValueError('App passwords are supported for Gmail only')
+            status=connection.login(address,str(token))[0]
+        else:status=connection.authenticate('XOAUTH2',response)[0]
+        if status!='OK':
             raise ValueError('Mailbox authentication failed')
         if connection.select('INBOX',readonly=True)[0]!='OK':
             raise ValueError('Cannot select dedicated inbox')

@@ -356,7 +356,7 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
                       (', '+str(status['uncertain'])+' uncertain (do not resend; check the tracker)' if status['uncertain'] else '')+
                       '. Acceptance is not removal. Review Email requests.')
             if status.get('problem'):
-                text+=(' ' if text else '')+('Gmail sign-in' if status['problem']=='sign_in' else 'The mail server connection')+' failed, so the remaining approved emails were not sent. They stay approved. Open Setup checklist in Centurion.'
+                text+=(' ' if text else '')+('Gmail sign-in' if status['problem']=='sign_in' else 'The mail server connection or sign-in')+' failed, so the remaining approved emails were not sent. They stay approved. Open Setup checklist in Centurion.'
     except Exception:
         status['status']='unavailable'
     try:
