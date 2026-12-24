@@ -28,7 +28,7 @@ class PlanningTests(unittest.TestCase):
         self.assertEqual(self.plan()[0]['recommended_action'],'review_existing_email')
         self.assertNotIn('profile_id',self.plan()[0])
     def test_unknown_and_ambiguous(self):
-        self.add('spokeo')
+        self.add('nuwber')
         self.add('apollo',{'legal_name':'Synthetic'})
         self.assertEqual({x['recommended_action'] for x in self.plan()},{'research_procedure','identity_or_listing_review'})
     def test_persistent_pause(self):
