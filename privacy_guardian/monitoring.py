@@ -5,22 +5,25 @@ from .automation_dashboard import _status,_when,JOBS
 
 NAME='notification-preferences.json'
 LABELS={'tray':'Windows tray alerts for due reviews (click to open Home)','bell':'Due reminder sound','watch':'Show recent scheduled activity in the main window',
-        'discovery':'Discovery popups','recheck':'Listing recheck popups'}
-DEFAULTS={k:k not in ('watch','tray') for k in LABELS}
+        'discovery':'Discovery popups','recheck':'Listing recheck popups',
+        'popups':'Show daily run messages as Windows pop-ups','monthly':'Save a progress report each month in Centurion Reports'}
+ADDED=('tray','popups','monthly')  # Newer settings, off in a file saved before they existed.
+DEFAULTS={k:k not in ('watch',*ADDED) for k in LABELS}
+
+def _filled(data):
+    return dict({k:False for k in ADDED},**data) if isinstance(data,dict) else data
 
 def settings(root):
     try:data=_status(root,NAME)
     except OSError:data=None
-    if isinstance(data,dict) and 'tray' not in data:
-        data = dict(data,tray=False)
+    data=_filled(data)
     if not data or set(data)!=set(DEFAULTS) or any(type(v) is not bool for v in data.values()):
         return DEFAULTS.copy()
     return data
 
 def save(root,data):
     from .scheduled_backup import _write_json
-    if isinstance(data,dict) and 'tray' not in data:
-        data=dict(data,tray=False)
+    data=_filled(data)
     if set(data)!=set(DEFAULTS) or any(type(v) is not bool for v in data.values()):raise ValueError('Invalid settings')
     _write_json(Path(root)/NAME,data)
 

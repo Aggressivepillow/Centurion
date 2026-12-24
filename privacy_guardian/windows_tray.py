@@ -101,9 +101,12 @@ def create_icon(window):
         active=False
         open_home=False
         def alert(self,count):
-            if not self.active or type(count) is not int or count<1:return False
+            if type(count) is not int or count<1:return False
+            return self.say(f'{count} local reviews due. Click to open Home.')
+        def say(self,text):
+            if not self.active:return False
             data.flags=16
-            data.info=f'{count} local reviews due. Click to open Home.'
+            data.info=text[:255]
             data.title='Centurion'
             data.info_flags=1
             try:return bool(notify(1,c.byref(data)))

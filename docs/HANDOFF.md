@@ -4,6 +4,7 @@ This repository is set up so that Claude, ChatGPT (Codex), Grok or another assis
 GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md](ROADMAP.md).
 
 ## Current state (update this section when it changes)
+- Home has **Do today's work** with one progress bar, and optional Windows pop-ups and monthly report. See [today's work](todays-work.md). Fictional data only.
 - [Clear from Google](google-cleanup.md) opens Google's tool for pages you saw as gone, and a
   [monthly search](self-search.md#searching-again-each-month) marks only new listings. Fictional data only; no real Google request.
 - Home is simpler for a non-technical person: one next step, profile tools behind **Show my details**, update and

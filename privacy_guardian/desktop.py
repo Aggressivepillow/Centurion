@@ -1609,6 +1609,9 @@ class App:
     def next_steps(self):
         from .search_flow import show
         show(self)
+    def todays_work(self):
+        from .today import show
+        show(self)
     def check_back(self):
         from .check_back import show
         show(self)
