@@ -1,6 +1,6 @@
 # Add a listing
 
-**Add a listing** saves a page you found about yourself in one window. It is on Home (until a first listing exists),
+**Add a listing** saves a page you found about yourself in one window. It is on
 Exposure review, Removal plan, an empty Batch review queue and Jump to (Ctrl+K). It replaces Record listing.
 
 1. Paste the page's HTTPS address. Centurion finds the site from the address, so no Broker directory selection is needed.

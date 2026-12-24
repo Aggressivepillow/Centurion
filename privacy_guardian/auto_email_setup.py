@@ -14,8 +14,9 @@ from pathlib import Path
 TASK='PrivacyGuardian-AutoSend'
 RENEW=timedelta(days=7)
 LABELS={'done':'Done','todo':'To do','blocked':'Waiting','check':'Check'}
+GOOGLE_PAGE='https://console.cloud.google.com/auth/overview/personal'
 GOOGLE_HELP=('Google needs a small file that identifies your own copy of Centurion. You make it once, for free.\n\n'
-             '1. In your browser, open console.cloud.google.com/auth/overview/personal, signed in with the Gmail address you will send from. Only that account can use the file.\n'
+             '1. Click Open Google\'s page below. Sign in with the Gmail address you will send from. Only that account can use the file.\n'
              '2. Create a new project and choose Desktop app. The audience stays Personal: there is no External setting or test user to add. Leave the AI agent box unticked, accept the terms if you agree, and click Continue.\n'
              '3. Click Download JSON before closing that window. It cannot be downloaded again later.\n'
              '4. Keep the file private, outside any GitHub folder. Come back here, click Connect Gmail and choose it.\n\n'
@@ -252,6 +253,21 @@ def send_all(app,vault):
     done['timer']=d.after(100,step)
     d.grab_set();app.w.wait_window(d);app.refresh_mode()
 
+def google_help(parent):
+    """The steps beside a button that opens Google's page, so nothing has to be typed."""
+    import tkinter as tk
+    import webbrowser
+    from tkinter import ttk
+    d=tk.Toplevel(parent);d.title('Get the Google file');d.transient(parent)
+    frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
+    ttk.Label(frame,text=GOOGLE_HELP,wraplength=560,justify='left').pack(anchor='w')
+    bar=ttk.Frame(frame);bar.pack(fill='x',pady=(12,0))
+    ttk.Button(bar,text="Open Google's page",style='Primary.TButton',command=lambda:webbrowser.open(GOOGLE_PAGE)).pack(side='left')
+    ttk.Button(bar,text='Close',command=d.destroy).pack(side='right')
+    d.bind('<Escape>',lambda e:d.destroy())
+    d.grab_set();parent.wait_window(d)
+    if parent.winfo_exists():parent.grab_set()
+
 def open_setup(app):
     from .first_run import status
     state=status(app.core)
@@ -300,7 +316,7 @@ def show(app,vault,note=''):
             if r.get('send_all'):
                 ttk.Button(side,text='Send all now',command=lambda row=r:go(dict(row,button='Send all now'))).pack(fill='x',pady=(4 if r['button'] else 0,0))
             if r['key']=='gmail' and r['state'] not in ('done','blocked'):
-                ttk.Button(side,text='Get the Google file',command=lambda:messagebox.showinfo('Get the Google file',GOOGLE_HELP,parent=d)).pack(fill='x',pady=(4,0))
+                ttk.Button(side,text='Get the Google file',command=lambda:google_help(d)).pack(fill='x',pady=(4,0))
     bar=ttk.Frame(frame);bar.pack(fill='x',pady=(12,0))
     ttk.Button(bar,text='Refresh',command=lambda:(hint.set(''),refresh())).pack(side='left')
     ttk.Button(bar,text='Back up my details',command=lambda:go({'key':'backup','button':''})).pack(side='left',padx=6)

@@ -1722,11 +1722,14 @@ class App:
     def refresh_mailauth(self):self.with_vault(self.show_oauth_status)
     def enroll_mailbox(self):
         provider=self.oauth_provider.get()
-        if not messagebox.askyesno('Authorize persistent mailbox access','Retain encrypted renewable credentials for a dedicated mailbox you are authorized to access? Provider scopes may be broader than this application’s read-only review.'):return
-        mailbox=self.ask_secret('Dedicated mailbox address')
+        name='Gmail' if provider=='gmail' else 'Outlook'
+        if not messagebox.askyesno('Connect '+name,'Sign in to '+name+' and keep that sign-in, locked, on this PC?\n\n'
+                'The permission you give covers more than Centurion does: it sends only emails you approve, and reads mail only for reply checks you ask for or turn on.'):return
+        mailbox=simpledialog.askstring('Connect '+name,'Which '+name+' address should the requests come from?',parent=self.w)
+        mailbox=(mailbox or '').strip()
         if not mailbox:return
         if provider=='gmail':
-            client=filedialog.askopenfilename(parent=self.w,title='Google Desktop client JSON',filetypes=[('JSON configuration','*.json')])
+            client=self.choose_google_file()
         else:
             client=simpledialog.askstring('Microsoft public client','Application (client) ID',parent=self.w)
         if not client:return
@@ -1740,6 +1743,15 @@ class App:
             self.show_oauth_status(v)
             messagebox.showinfo('Mailbox','Encrypted authorization saved. No message sent.')
         self.with_vault(run)
+    def choose_google_file(self):
+        """The file already in Downloads if the owner says so, otherwise the file picker."""
+        from .google_oauth import downloaded_client
+        found=downloaded_client()
+        if found and messagebox.askyesno('Google file','Use the Google file found in your Downloads folder?\n\n'+found.name+'\n\nChoose No to pick another file.',parent=self.w):
+            return str(found)
+        folder=Path.home()/'Downloads'
+        return filedialog.askopenfilename(parent=self.w,title='Choose the Google file you downloaded (client_secret...json)',filetypes=[('Google file','*.json')],
+                                          initialdir=str(folder) if folder.is_dir() else None)
     def review_saved_inbox(self):
         provider=self.oauth_provider.get()
         if not messagebox.askyesno('Review inbox','Authorize an on-demand read-only review of the saved dedicated mailbox?'):return
@@ -2632,6 +2644,7 @@ class App:
                   ('Vault',(('Backup',self.backup),))))
         self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)],'Click Show profiles to unlock and see your profiles.')
         ttk.Label(self.profiles,text='Keep the wrapped key and the encrypted backup in separate places.').pack(anchor='w',pady=8)
+        self.overview.footer()
     def show_first_run(self):
         from .auto_email_setup import open_setup
         open_setup(self)

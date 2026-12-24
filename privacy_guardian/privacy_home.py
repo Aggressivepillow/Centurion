@@ -1,4 +1,6 @@
 """Aggregate-only home view. No unlocked profiles retained."""
+import os
+from pathlib import Path
 from tkinter import ttk, Toplevel
 from .first_run import status
 from .controls import present,RECOVERY
@@ -21,24 +23,31 @@ def attention(manual, email):
     return [(count, *group) for count, group in zip(counts, groups) if count]
 
 
+def installable(script,local=None):
+    """True for a release folder that has not been installed for this Windows account."""
+    local=local or os.environ.get('LOCALAPPDATA')
+    if script is None or not local:return False
+    installed=Path(local,'Programs','Centurion').resolve()
+    return installed not in Path(script).resolve().parents
+
 def snapshot(core,manual,email,alert=None):
     blocked=core.is_paused() or present(core.root,RECOVERY)
     state=status(core)
-    if state=='fresh':hint='Create your vault and first profile';action='setup'
+    if state=='fresh':hint='Welcome. Start here: the checklist walks you through setup.';action='setup'
     elif state!='existing':hint='Check storage before continuing';action='maintenance'
     elif alert:hint=alert;action='key'
     elif manual or email:
         count, label, _, _ = attention(manual, email)[0]
         hint = f"{label} ({count})"
         action = "review"
-    elif saved_listings(core.root)==0:hint='Add a page you found about yourself';action='listing'
+    elif saved_listings(core.root)==0:hint='Next: look for pages about you';action='search'
     else:hint='Choose a profile for your exposure history';action='profiles'
     return ('Paused' if blocked else 'Available',str(len(manual)),str(len(email)),hint,action)
 
 class Overview:
     def __init__(self,app):
         self.app=app
-        strip=ttk.Frame(app.profiles);strip.pack(fill='x',pady=(0,10))
+        self.strip=strip=ttk.Frame(app.profiles);strip.pack(fill='x',pady=(0,10))
         self.cards=[]
         for col,(label,command) in enumerate([('External actions',lambda:app.navigate('planning')),
                 ('Form reviews due',lambda:app.navigate('requests')),('Email reviews due',lambda:app.navigate('delivery'))]):
@@ -49,14 +58,48 @@ class Overview:
             value.pack(side='left')
             ttk.Button(card,text='View',command=command).pack(side='right')
             self.cards.append(value)
-        row=ttk.Frame(app.profiles);row.pack(fill='x',padx=4,pady=(0,6))
+        self.row=row=ttk.Frame(app.profiles);row.pack(fill='x',padx=4,pady=(0,6))
         self.hint=ttk.Label(row,font=('Segoe UI',11,'bold'));self.hint.pack(side='left')
         self.next=ttk.Button(row);self.next.pack(side='right')
-        ttk.Button(row,text='Setup checklist',command=app.automatic_email_setup).pack(side='right',padx=4)
+        self.checklist=ttk.Button(row,text='Setup checklist',command=app.automatic_email_setup)
+        self.checklist.pack(side='right',padx=4)
         tools=ttk.Frame(app.profiles);tools.pack(fill='x',pady=(0,12))
         for text,command in (('Search for me',app.search_for_me),('Emails',app.emails),('Next steps',app.next_steps),('Check back',app.check_back),('Records and breaches',app.records_check),
                              ('Activity',app.automation_dashboard)):
             ttk.Button(tools,text=text,command=command,style='Primary.TButton' if text=='Search for me' else 'TButton').pack(side='left',padx=4)
+        self.tools_end=ttk.Label(app.profiles,text='How it works: Search for me finds pages about you. Next steps asks those sites to remove you. '
+                  'Emails shows what was sent. Check back says when to look again.',wraplength=930,justify='left',style='Muted.TLabel')
+        self.tools_end.pack(anchor='w',padx=4,pady=(0,10))
+        self.hidden=[]
+
+    def footer(self):
+        """Call after the profile tools are built: they stay tucked away until asked for."""
+        from .one_folder import updater_script
+        app=self.app
+        bar=ttk.Frame(app.profiles);bar.pack(fill='x',pady=(0,8))
+        self.details=ttk.Button(bar,command=self.toggle_details);self.details.pack(side='left',padx=4)
+        ttk.Button(bar,text='Check for updates',command=app.check_for_updates).pack(side='left',padx=4)
+        if installable(updater_script()):
+            ttk.Button(bar,text='Install on this PC',command=app.install_on_this_pc).pack(side='left',padx=4)
+        slaves=app.profiles.pack_slaves()
+        first=next(n for n,w in enumerate(slaves) if w is self.tools_end)+1
+        rest=[w for w in slaves[first:] if w is not bar]
+        bar.pack_configure(before=rest[0])
+        self.hidden=[(w,w.pack_info()) for w in rest]
+        for w,_ in self.hidden:w.pack_forget()
+        self.details.configure(text='Show my details')
+
+    def toggle_details(self):
+        if self.hidden:
+            for w,info in self.hidden:w.pack(**{k:v for k,v in info.items() if k!='in'})
+            self.hidden=[];self.details.configure(text='Hide my details')
+        else:
+            slaves=self.app.profiles.pack_slaves()
+            rest=slaves[slaves.index(self.details.master)+1:]
+            self.hidden=[(w,w.pack_info()) for w in rest]
+            for w,_ in self.hidden:w.pack_forget()
+            self.details.configure(text='Show my details')
+        self.app.schedule_fit()
 
     def show_attention(self):
         core = self.app.core
@@ -109,10 +152,15 @@ class Overview:
         for card,text in zip(self.cards,(state,a,b)):
             card.configure(text=text,style='Warning.TLabel' if text=='Paused' or text.isdigit() and int(text) else 'TLabel')
         self.hint.configure(text=hint)
+        # The counters appear only when they have something to say, and a new user sees one way to start.
+        if state=='Paused' or a!='0' or b!='0':self.strip.pack(fill='x',pady=(0,10),before=self.row)
+        else:self.strip.pack_forget()
+        if action=='setup':self.checklist.pack_forget()
+        elif not self.checklist.winfo_manager():self.checklist.pack(side='right',padx=4)
         label,fn={'setup':('Start setup',self.app.show_first_run),
                   'maintenance':('Check storage',lambda:self.app.navigate('maintenance')),
                   'key':('Renew key',self.renew_key),
                   'review':('Needs attention',self.show_attention),
-                  'listing':('Add a listing',self.app.add_listing),
+                  'search':('Start searching',self.app.search_for_me),
                   'profiles':('Choose profile',self.app.identify_profiles)}[action]
-        self.next.configure(text=label,command=fn)
+        self.next.configure(text=label,command=fn,style='Primary.TButton')

@@ -69,7 +69,7 @@ class Rules(unittest.TestCase):
         self.assertEqual(count(self.core.root),0)
         v=self.core.initialize_vault(PASS);pid=v.put(PERSON,'self')
         self.core.exposure_ledger(v)
-        self.assertEqual(snapshot(self.core,[],[])[-1],'listing')
+        self.assertEqual(snapshot(self.core,[],[])[-1],'search')
         b=self.core.broker('intelius');self.core.add_listing(v,pid,b.id,'https://'+b.domain+'/fictional',PERSON,confirmed=True)
         self.assertEqual(count(self.core.root),1);self.assertEqual(snapshot(self.core,[],[])[-1],'profiles')
 

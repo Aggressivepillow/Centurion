@@ -150,6 +150,8 @@ class SimplePageTests(unittest.TestCase):
         for key,more in self.app.more_tools:
             with self.subTest(page=key):
                 self.app.navigate(key);self.settle();self.assertFalse(more.winfo_ismapped())
+                # Home keeps the profile tools tucked away until they are asked for.
+                if key=='profiles':self.app.overview.details.invoke();self.settle()
                 more.button.invoke();self.settle()
                 page=self.app.pages[key][0]
                 for child in page.winfo_children():

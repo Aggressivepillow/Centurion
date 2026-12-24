@@ -1,0 +1,53 @@
+import json,os,tempfile,unittest
+from pathlib import Path
+from privacy_guardian.desktop_core import DesktopCore
+from privacy_guardian.google_oauth import downloaded_client,AUTH,TOKEN
+from privacy_guardian.privacy_home import installable,snapshot
+
+def client():
+    return json.dumps({'installed':{'client_id':'fictional.apps.googleusercontent.com','client_secret':'fictional','auth_uri':AUTH,'token_uri':TOKEN}})
+
+class Downloads(unittest.TestCase):
+    def test_newest_usable_google_file_only(self):
+        with tempfile.TemporaryDirectory() as t:
+            folder=Path(t)
+            self.assertIsNone(downloaded_client(folder))
+            for name,text,age in (('client_secret_old.json',client(),300),('client_secret_good.json',client(),200),
+                                  ('client_secret_bad.json','{}',100),('other.json',client(),0)):
+                (folder/name).write_text(text,encoding='utf-8')
+                stamp=(folder/name).stat().st_mtime-age;os.utime(folder/name,(stamp,stamp))
+            self.assertEqual(downloaded_client(folder).name,'client_secret_good.json')
+
+class Home(unittest.TestCase):
+    def test_install_is_offered_only_from_an_uninstalled_release_folder(self):
+        with tempfile.TemporaryDirectory() as t:
+            script=Path('versions','x','tools','overwatch.ps1')
+            self.assertFalse(installable(None,t))
+            self.assertTrue(installable(Path(t,'Downloads','Centurion')/script,t))
+            self.assertFalse(installable(Path(t,'Programs','Centurion')/script,t))
+
+    def test_new_vault_points_to_search(self):
+        with tempfile.TemporaryDirectory() as t:
+            core=DesktopCore(t);core.initialize_vault('fictional-long-passphrase')
+            self.assertEqual(snapshot(core,[],[])[-1],'search')
+
+    def test_details_stay_tucked_away_until_asked_for(self):
+        import gc
+        import tkinter as tk
+        from privacy_guardian.desktop import App
+        try:window=tk.Tk()
+        except tk.TclError:self.skipTest('Tk display unavailable')
+        self.addCleanup(gc.collect);self.addCleanup(window.destroy)
+        with tempfile.TemporaryDirectory() as t:
+            app=App(window,DesktopCore(t));home=app.overview
+            table=app.pt.master
+            self.assertFalse(table.winfo_manager())
+            self.assertFalse(home.strip.winfo_manager())
+            self.assertFalse(home.checklist.winfo_manager())
+            home.details.invoke()
+            self.assertTrue(table.winfo_manager())
+            home.details.invoke()
+            self.assertFalse(table.winfo_manager())
+
+if __name__=='__main__':
+    unittest.main()
