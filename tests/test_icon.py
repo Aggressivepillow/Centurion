@@ -17,7 +17,7 @@ class IconTests(unittest.TestCase):
             self.assertEqual(png[:8],b'\x89PNG\r\n\x1a\n')
             width,height=struct.unpack('>II',png[16:24])
             self.assertEqual(width,height);sizes.append(width)
-        self.assertEqual(sizes,[16,20,24,32,40,48,64,128,256])
+        self.assertEqual(sizes,[16,20,24,30,32,36,40,48,60,64,72,96,128,256])
         self.assertTrue(ICON.is_file())
 
     def test_shipped_builds_embed_the_icon(self):
