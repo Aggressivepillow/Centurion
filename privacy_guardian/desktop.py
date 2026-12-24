@@ -2618,7 +2618,7 @@ class App:
         More(bar,(('Selected profile',(('Letter law',self.letter_law),('Previous removal history',self.provider_history),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')))),
                   ('Vault',(('Backup',self.backup),))))
         self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)],'Click Show profiles to unlock and see your profiles.')
-        ttk.Label(self.profiles,text='Tested with fictional data only. Keep the wrapped key and the encrypted backup in separate places.').pack(anchor='w',pady=8)
+        ttk.Label(self.profiles,text='Keep the wrapped key and the encrypted backup in separate places.').pack(anchor='w',pady=8)
     def show_first_run(self):
         from .auto_email_setup import open_setup
         open_setup(self)
