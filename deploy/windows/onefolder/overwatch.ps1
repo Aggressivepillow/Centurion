@@ -521,6 +521,17 @@ function Register-Installed {
     foreach ($name in @('NoModify', 'NoRepair')) { New-ItemProperty -Path $UninstallKey -Name $name -Value 1 -PropertyType DWord -Force | Out-Null }
 }
 
+# The Start menu shortcut and Installed apps entry take their icon from a version folder, which a later update
+# removes. Every Start of the installed copy points them at the active build.
+function Update-InstalledIcon([string]$Icon, [string]$Programs, [string]$Key) {
+    $path = Join-Path $Programs 'Centurion.lnk'
+    if ((Test-Path -LiteralPath $path) -and -not (Test-Reparse (Get-Item -LiteralPath $path -Force))) {
+        $link = (New-Object -ComObject WScript.Shell).CreateShortcut($path)
+        if ((Split-Path -Leaf $link.TargetPath) -ieq 'Start Centurion.cmd') { $link.IconLocation = "$Icon,0"; $link.Save() }
+    }
+    if (Test-Path -LiteralPath $Key) { Set-ItemProperty -Path $Key -Name DisplayIcon -Value $Icon }
+}
+
 function Invoke-Install {
     $id = Read-Id 'current.txt'
     if ($id -cne (Split-Path -Leaf $VersionDir)) { throw 'Install from the active build.' }
@@ -616,6 +627,10 @@ try {
             Start-Process -FilePath $exe -WorkingDirectory (Join-Path $VersionDir 'app')
             try { Update-Shortcuts (Join-Path $OwRoot 'Start Centurion.cmd') $exe $OwRoot ([Environment]::GetFolderPath('Desktop')) ([Environment]::GetFolderPath('Startup')) }
             catch { Say "Shortcut icon not updated: $($_.Exception.Message)" }
+            if ($OwRoot -ieq $InstallDir) {
+                try { Update-InstalledIcon $exe ([Environment]::GetFolderPath('Programs')) $UninstallKey }
+                catch { Say "Start menu icon not updated: $($_.Exception.Message)" }
+            }
         }
         'Update' { Invoke-Update }
         'Rollback' { Invoke-Rollback }
