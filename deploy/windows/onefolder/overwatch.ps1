@@ -463,28 +463,29 @@ function Copy-Build([string]$Id) {
     }
 }
 
-# Scheduled jobs that name the folder Centurion ran from now name the installed one. Times are unchanged.
-function Move-Tasks([string]$From, [bool]$DataMoved) {
-    $old = $From.Replace("'", "''") + '\'
+# Scheduled jobs from any other Centurion folder now name the installed one, so none is left running a build that
+# looks at the old data folder. Times are unchanged. One job that cannot be changed does not stop the install.
+function Move-Tasks([bool]$DataMoved) {
     $new = $InstallDir.Replace("'", "''") + '\'
     foreach ($task in Get-CenturionTasks) {
-        $a = $task.Actions[0]
-        $arguments = [string]$a.Arguments
-        $directory = [string]$a.WorkingDirectory
-        if ($From -ine $InstallDir -and $arguments.IndexOf($old, [StringComparison]::OrdinalIgnoreCase) -ge 0) {
-            $arguments = $arguments -ireplace [regex]::Escape($old), $new.Replace('$', '$$')
-            $directory = $InstallDir
-        } else {
-            # An older app started directly by a job does not know about a moved data folder. Say so; change nothing.
-            if ($DataMoved -and (Split-Path -Leaf $a.Execute) -ieq 'PrivacyGuardian.exe') {
+        try {
+            $a = $task.Actions[0]
+            $arguments = [string]$a.Arguments
+            if ($arguments -match "-LiteralPath '((?:[^']|'')+\\)current\.txt'" -and $arguments -match '-Action Task -Job ') {
+                $old = [regex]::Match($arguments, "-LiteralPath '((?:[^']|'')+\\)current\.txt'").Groups[1].Value
+                if ($old -ieq $new) { continue }
+                $arguments = $arguments -ireplace [regex]::Escape($old), $new.Replace('$', '$$')
+                $action = New-ScheduledTaskAction -Execute $a.Execute -Argument $arguments -WorkingDirectory $InstallDir
+                Set-ScheduledTask -TaskName $task.TaskName -TaskPath '\' -Action $action | Out-Null
+                Say "Updated the scheduled job $($task.TaskName)."
+            } elseif ($DataMoved -and (Split-Path -Leaf $a.Execute) -ieq 'PrivacyGuardian.exe') {
+                # An older app started directly by a job does not know about a moved data folder. Say so; change nothing.
                 Say "The scheduled job $($task.TaskName) starts an older copy of the app and still looks at the old data folder. Delete it in Task Scheduler."
             }
-            continue
+        } catch {
+            Say "Could not update the scheduled job $($task.TaskName): $($_.Exception.Message)"
+            Say 'Turn it off and on again in Centurion, under Emails or setup, so it runs the installed copy.'
         }
-        $change = @{ Execute = $a.Execute; Argument = $arguments }
-        if ($directory) { $change.WorkingDirectory = $directory }
-        Set-ScheduledTask -TaskName $task.TaskName -TaskPath '\' -Action (New-ScheduledTaskAction @change) | Out-Null
-        Say "Updated the scheduled job $($task.TaskName)."
     }
 }
 
@@ -526,7 +527,7 @@ function Invoke-Install {
     Wait-AppClosed
     $installed = Join-Path $InstallDir 'current.txt'
     if (-not (Test-Path -LiteralPath $installed -PathType Leaf)) { Copy-Build $id; Say "Installed build $id." }
-    elseif ($OwRoot -ine $InstallDir) { Say 'Centurion is already installed. Refreshing its shortcuts and jobs.' }
+    elseif ($OwRoot -ine $InstallDir) { Say 'Centurion is already installed, and its build is kept. Refreshing its shortcuts and jobs; use Check for updates there for a newer build.' }
     Register-Installed
     $moved = $false
     if (-not $KeepData) {
@@ -552,7 +553,7 @@ function Invoke-Install {
             default { Say "Your data was not moved and is where it was: $($r.error)" }
         }
     }
-    Move-Tasks $OwRoot $moved
+    Move-Tasks $moved
     Say ''
     Say 'Centurion is installed. Open it from the Start menu or the Desktop shortcut.'
     if ($OwRoot -ine $InstallDir) { Say "You can delete the folder you ran it from: $OwRoot" }
