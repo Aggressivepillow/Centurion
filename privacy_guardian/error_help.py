@@ -4,7 +4,7 @@ import time
 import traceback
 from pathlib import Path
 
-SETUP='Open Home, then Automatic email setup, and connect Gmail in step 3.'
+SETUP='Open Home, then Setup checklist, and connect your Gmail.'
 REASONS={
     'No enrolled mailbox':'No mailbox is connected yet. '+SETUP,
     'Saved Gmail sign-in unavailable; nothing was sent':'The saved Gmail sign-in did not work, so nothing was sent. '+SETUP,

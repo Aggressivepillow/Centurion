@@ -155,6 +155,22 @@ def initial_candidates(root,vault,delivery,store,profile_id,*,today=None):
         rows.append({'procedure_id':pid,'message':msg,'digest':message_digest(msg)})
     return rows
 
+def request_status(root,vault,delivery,profile_id,candidates):
+    """For the review list: {procedure: approval time} still valid for the exact message shown, and
+    {procedure: (recipient, status)} for requests already recorded. Display only."""
+    try:approvals=pending(root,vault)
+    except (ValueError,TypeError,KeyError,OSError):approvals=[]
+    digests={r['procedure_id']:r['digest'] for r in candidates}
+    approved={a['procedure_id']:a['granted'] for a in approvals if a['profile_id']==profile_id and a.get('kind')!='followup'
+              and digests.get(a['procedure_id'])==a['digest']}
+    recorded={}
+    for r in delivery.list():
+        pid=r['procedure_id']
+        if r['profile_id']!=profile_id or pid not in DESTINATIONS:continue
+        sent=[e['occurred'] for e in delivery.history(r['id']) if e['state']=='smtp_accepted']
+        recorded[pid]=(DESTINATIONS[pid],'Sent '+min(sent)[:10] if sent else 'Recorded, check Email requests')
+    return approved,recorded
+
 def grant_initial(root,vault,delivery,store,profile_id,digests,*,confirmed=False,today=None,now=None):
     """Grant single-use approvals for previewed initial requests; digests maps procedure id to digest."""
     if confirmed is not True:raise ValueError('Explicit standing approval required')
@@ -340,7 +356,7 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
                       (', '+str(status['uncertain'])+' uncertain (do not resend; check the tracker)' if status['uncertain'] else '')+
                       '. Acceptance is not removal. Review Email requests.')
             if status.get('problem'):
-                text+=(' ' if text else '')+('Gmail sign-in' if status['problem']=='sign_in' else 'The mail server connection')+' failed, so the remaining approved emails were not sent. They stay approved. Open Automatic email setup in Centurion.'
+                text+=(' ' if text else '')+('Gmail sign-in' if status['problem']=='sign_in' else 'The mail server connection')+' failed, so the remaining approved emails were not sent. They stay approved. Open Setup checklist in Centurion.'
     except Exception:
         status['status']='unavailable'
     try:

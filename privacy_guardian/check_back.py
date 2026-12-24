@@ -110,7 +110,7 @@ def _plan(row,now):
         elif listing==UNSURE and fresh:step('Try again. '+look,_after(row['seen'],RETRY))
         else:step('Check it yourself. '+look,r['updated'])
     elif not late:step('Nothing now. Wait for them until this date.',r['due'])
-    elif row['approved']:step('Your follow-up is approved. Automatic email setup sends it.',None)
+    elif row['approved']:step('Your follow-up is approved. Setup checklist sends it.',None)
     elif listing!=NO_PAGE and not (row['seen'] and row['seen']>=r['due']):step('They are late. '+look,r['due'])
     elif listing==UNSURE:step('Try again. '+look,_after(row['seen'],RETRY))
     elif r['kind']=='email' and r['pid'] in DESTINATIONS and not row['followed_up']:step('They are late. Read the follow-up email.',r['due'],followup=True)
@@ -260,9 +260,9 @@ def dialog(app,v,profile):
         if not r['followup'] or not running():return
         try:msg,digest=auto_send.preview_followup(*args(),r['request']['key'])
         except LookupError:return note.set('No follow-up can be sent for this request. A reply may be waiting in Inbox queue, or the company needs a fresh check.')
-        except Exception:return note.set('Finish Automatic email setup first, then come back here.')
+        except Exception:return note.set('Finish Setup checklist first, then come back here.')
         if not messagebox.askyesno(TITLE,'First check your mailbox. Only say yes if '+r['site']+' has not answered.\n\n'
-            f"To: {msg['To']}\nFrom: {msg['From']}\nSubject: {msg['Subject']}\n\n{msg.get_content()}\nApprove this one follow-up? Automatic email setup sends it once, exactly as shown, within 30 days.",parent=d):return
+            f"To: {msg['To']}\nFrom: {msg['From']}\nSubject: {msg['Subject']}\n\n{msg.get_content()}\nApprove this one follow-up? Setup checklist sends it once, exactly as shown, within 30 days.",parent=d):return
         try:auto_send.grant_followup(*args(),r['request']['key'],digest,confirmed=True,mailbox_reviewed=True)
         except Exception:return refresh('Not approved. Something changed, so read it again.')
         app.refresh_mode();refresh('Follow-up approved. It counts toward the same daily limit as your other emails.')

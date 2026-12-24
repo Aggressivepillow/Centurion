@@ -514,7 +514,7 @@ class App:
             def go(action):
                 d.destroy()
                 action()
-            for title,action in [('Automatic email setup',self.automatic_email_setup),('Inbox queue',self.automatic_inbox_handling),('Returning listings',self.monthly_rechecks),('Due follow-ups',self.show_review_queue)]:
+            for title,action in [('Setup checklist',self.automatic_email_setup),('Inbox queue',self.automatic_inbox_handling),('Returning listings',self.monthly_rechecks),('Due follow-ups',self.show_review_queue)]:
                 ttk.Button(bar,text=title,command=lambda fn=action:go(fn)).pack(side='left',padx=4)
             ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
             refresh();d.grab_set();self.w.wait_window(d)
@@ -1658,7 +1658,7 @@ class App:
                 messagebox.showinfo('Observation history','\n'.join(when(r['at'])+' — '+words(r['outcome']) for r in rows[-20:]))
             self.with_vault(show)
     def build_mailauth(self):
-        ttk.Label(self.mailauth,text='Connect the mailbox Centurion may use. Automatic email setup on Home does this for Gmail step by step. Emails are sent only for exact messages you approved.',wraplength=900).pack(anchor='w',pady=(0,8))
+        ttk.Label(self.mailauth,text='Connect the mailbox Centurion may use. Setup checklist on Home does this for Gmail step by step. Emails are sent only for exact messages you approved.',wraplength=900).pack(anchor='w',pady=(0,8))
         self.oauth_provider=tk.StringVar(value='gmail')
         bar=ttk.Frame(self.mailauth);bar.pack(fill='x')
         Choice(bar,self.oauth_provider,('gmail','outlook'),width=18).pack(side='left',padx=4)
@@ -1803,7 +1803,7 @@ class App:
         ttk.Label(self.planning,textvariable=self.plan_hint,wraplength=900).pack(anchor='w',pady=4)
         self.plan_tree=self.tree(self.planning,[('Broker',230),('How to ask',160),('What to do next',290),('Exposure state',210)],'No saved listings yet. Click Add a listing, or Search for me on Home.')
         actions=button_row(self.planning,(('Use saved Gmail',lambda:self.saved_gmail_action('exposure')),('Open selected form',self.open_selected_plan),('Verify original listing',self.verify_original_listing)))
-        More(actions,(('Automatic emails',(('Automatic email setup',self.automatic_email_setup),('Automatic email requests',self.automatic_email_requests),('Automatic inbox handling',self.automatic_inbox_handling),
+        More(actions,(('Automatic emails',(('Setup checklist',self.automatic_email_setup),('Automatic email requests',self.automatic_email_requests),('Automatic inbox handling',self.automatic_inbox_handling),
                         ('Standing approval (auto-send)',self.grant_standing_approval),('Revoke standing approvals',self.revoke_standing_approvals))),
                       ('Selected listing',(('Request details',self.inspect_selected_plan),('Track listing request',self.track_listing_request),('Research lead',self.show_research_lead),
                         ('Review selected email',self.send_selected_plan),('Scheduled verification enrollment',self.manage_verification_enrollment))),
@@ -2212,14 +2212,17 @@ class App:
             r=auto_send.grant(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations,store,i,digest,confirmed=True)
             self.refresh_mode();messagebox.showinfo('Standing approval','Approved until '+r['expires']+'. Register the daily task with deploy/windows/register-auto-send.ps1. Revoke any time from Removal plan.')
         self.with_vault(run)
-    def automatic_email_requests(self):
+    def automatic_email_requests(self,hub=False):
         """Phase 1: review every not-yet-used reviewed email request for one self profile and pre-approve them."""
         def run(v):
             from . import auto_send
             from .oauth_store import OAuthStore
             from .outbound import BY_EMAIL,ProfileIssue
             ids=sorted(v.active_self_ids())
-            if not ids:return messagebox.showinfo('Automatic email requests','Add your own profile in Identity vault first.')
+            from .auto_email_setup import show as checklist
+            if not ids:
+                if hub:return checklist(self,v)
+                return messagebox.showinfo('Automatic email requests','Add your own profile in Identity vault first.')
             pid=ids[0]
             if len(ids)>1:
                 n=simpledialog.askinteger('Automatic email requests','Which of your '+str(len(ids))+' self profiles (1-'+str(len(ids))+')?',parent=self.w,minvalue=1,maxvalue=len(ids))
@@ -2230,33 +2233,40 @@ class App:
             except ProfileIssue as e:
                 if messagebox.askyesno('Check your profile',str(e)+'\n\nOpen your profile there now?'):self.view_profile(pid,'emails')
                 return
-            except ValueError as e:return messagebox.showinfo('Automatic email requests',str(e)+'. Enroll Gmail in Mailbox authorization and resume external actions, then try again.')
-            if not rows:return messagebox.showinfo('Automatic email requests','Every reviewed email route already has a request for this profile.')
+            except ValueError as e:
+                if hub:return checklist(self,v,'Finish these steps, then your emails show under Emails.')
+                return messagebox.showinfo('Automatic email requests',str(e)+'. Enroll Gmail in Mailbox authorization and resume external actions, then try again.')
+            approved,recorded=auto_send.request_status(self.core.root,v,self.core.delivery,pid,rows)
+            if not rows and not recorded:return messagebox.showinfo('Automatic email requests','Every reviewed email route already has a request for this profile.')
             d=tk.Toplevel(self.w);d.title('Automatic email requests — exact messages');d.transient(self.w)
             ttk.Label(d,text='Read each email, then choose Include or Skip. Included emails are sent from your saved Gmail by the scheduled task, at most '+str(auto_send.MAX_PER_RUN)+' per run. Each is sent once, exactly as shown, within 30 days. Each email gives that company your name and email (people-search sites also get your city and state), even if it has no record of you. All of them are on California\'s 2026 data broker registry, meaning they told the state they sell personal data. Any change to your profile or mailbox cancels it. Pause external actions to stop everything.',wraplength=760,justify='left').pack(anchor='w',padx=10,pady=6)
+            def idle(k):return 'Approved '+when(approved[k])[:10]+', not sent yet' if k in approved else 'Not included'
             chosen={};count=tk.StringVar(value='0 of '+str(len(rows))+' included')
             tree=Table(d,columns=('to','by','choice'),show='headings',height=8,selectmode='browse')
-            for k,t,w in (('to','Email to',330),('by','Finds you by',190),('choice','Your choice',160)):tree.heading(k,text=t);tree.column(k,width=w)
-            for r in rows:tree.insert('','end',iid=r['procedure_id'],values=(r['message']['To'],'Email address' if r['procedure_id'] in BY_EMAIL else 'Name, city and state','Not included'))
+            for k,t,w in (('to','Email to',330),('by','Finds you by',190),('choice','Status',260)):tree.heading(k,text=t);tree.column(k,width=w)
+            for r in rows:tree.insert('','end',iid=r['procedure_id'],values=(r['message']['To'],'Email address' if r['procedure_id'] in BY_EMAIL else 'Name, city and state',idle(r['procedure_id'])))
+            for k,(to,state) in recorded.items():tree.insert('','end',iid=k,values=(to,'Email address' if k in BY_EMAIL else 'Name, city and state',state))
             tree.pack(fill='x',padx=10)
             if not v.get(pid)['attributes'].get('records_email') and any(r['procedure_id'] in BY_EMAIL for r in rows):
                 ttk.Label(d,text='Sending from a new address? Companies that find you by email cannot match it. First add your usual address under Email companies may know in View / Edit Profile.',wraplength=760,justify='left').pack(anchor='w',padx=10,pady=(4,0))
             box=tk.Text(d,width=100,height=16,wrap='word');box.pack(fill='both',expand=True,padx=10,pady=6)
             def show(_event=None):
-                m=next(r['message'] for r in rows if r['procedure_id']==tree.selection()[0]) if tree.selection() else None
+                m=next((r['message'] for r in rows if tree.selection() and r['procedure_id']==tree.selection()[0]),None)
                 box.configure(state='normal');box.delete('1.0','end')
                 if m:box.insert('end','To: '+str(m['To'])+'\nFrom: '+str(m['From'])+'\nSubject: '+str(m['Subject'])+'\n\n'+m.get_content())
+                elif tree.selection():box.insert('end','This request is already recorded, so it is not sent again. See Email requests for details.')
                 box.configure(state='disabled')
             def choose(include):
                 if not tree.selection():return
                 k=tree.selection()[0]
+                if k in recorded:return
                 if include:chosen[k]=next(r['digest'] for r in rows if r['procedure_id']==k)
                 else:chosen.pop(k,None)
-                tree.set(k,'choice','Included' if include else 'Skipped');count.set(str(len(chosen))+' of '+str(len(rows))+' included')
+                tree.set(k,'choice','Included' if include else idle(k) if k in approved else 'Skipped');count.set(str(len(chosen))+' of '+str(len(rows))+' included')
                 following=tree.next(k)
                 if following:tree.selection_set(following);tree.focus(following);tree.see(following);show()
             tree.bind('<<TreeviewSelect>>',show)
-            first=rows[0]['procedure_id'];tree.selection_set(first);tree.focus(first);show()
+            first=tree.get_children()[0];tree.selection_set(first);tree.focus(first);show()
             pick=ttk.Frame(d);pick.pack(fill='x',padx=10)
             ttk.Button(pick,text='Include this email',command=lambda:choose(True)).pack(side='left')
             ttk.Button(pick,text='Skip this email',command=lambda:choose(False)).pack(side='left',padx=4)
@@ -2278,8 +2288,13 @@ class App:
                     except Exception:messagebox.showerror('Automatic email requests','Could not open the scheduler window.')
                 elif not script:messagebox.showinfo('Automatic email requests','Approved. Register the daily task with deploy/windows/register-auto-send.ps1.')
             ttk.Button(row,text='Approve included',command=approve).pack(side='left',padx=4)
-            ttk.Button(row,text='Cancel',command=d.destroy).pack(side='right',padx=4)
+            ttk.Button(row,text='Close',command=d.destroy).pack(side='right',padx=4)
+            onward=[]
+            if approved:
+                ttk.Label(d,text=str(len(approved))+' approved and waiting. To withdraw them, use Revoke standing approvals on Removal plan.',wraplength=760,justify='left').pack(anchor='w',padx=10)
+                ttk.Button(d,text='Send or schedule approved emails',command=lambda:(onward.append(True),d.destroy())).pack(anchor='w',padx=10,pady=(4,10))
             d.grab_set();self.w.wait_window(d)
+            if onward:checklist(self,v)
         self.with_vault(run)
     def automatic_inbox_handling(self):
         """Phase 2: turn read-only automatic handling of broker replies on or off and show what it did."""
@@ -2601,69 +2616,37 @@ class App:
             self.refresh_unlock()
         bar=button_row(self.profiles,(('View / Edit Profile',self.view_profile),('Add profile',self.add_profile),('Show profiles',self.list_profiles),('Show names',self.identify_profiles),('Backup set',self.backup_set)))
         More(bar,(('Selected profile',(('Letter law',self.letter_law),('Previous removal history',self.provider_history),('Revoke',lambda:self.change_profile('revoke')),('Delete',lambda:self.change_profile('delete')))),
-                  ('Vault',(('First-run setup',self.show_first_run),('Backup',self.backup)))))
+                  ('Vault',(('Backup',self.backup),))))
         self.pt=self.tree(self.profiles,[('Profile ID',460),('Authorization',250)],'Click Show profiles to unlock and see your profiles.')
         ttk.Label(self.profiles,text='Tested with fictional data only. Keep the wrapped key and the encrypted backup in separate places.').pack(anchor='w',pady=8)
     def show_first_run(self):
-        from .first_run import status,initialize,add_owner,setup_step
-        dialog=tk.Toplevel(self.w);dialog.title('Private setup wizard');dialog.geometry('850x535')
-        ttk.Label(dialog,text='Set up Centurion',font=('Segoe UI',16,'bold')).pack(anchor='w',padx=12,pady=10)
-        ttk.Label(dialog,text='Centurion has been tested with fictional data only, so try it with a made-up person first. Setup works offline and turns on nothing automatic.',wraplength=790).pack(anchor='w',padx=12,pady=8)
-        info=tk.StringVar();unlocked=False;backed_up=False
-        meter=ttk.Progressbar(dialog,maximum=4)
-        meter.pack(fill='x',padx=12,pady=8)
-        ttk.Label(dialog,textvariable=info,wraplength=780,font=('Segoe UI',12,'bold')).pack(anchor='w',padx=12,pady=8)
-        def refresh():
-            state=status(self.core)
-            step,hint=setup_step(state,unlocked,backed_up)
-            info.set((f'Step {step} of 4  •  ' if step else '')+hint)
-            meter.configure(value=step)
-            for index,button in enumerate((create_button,profile_button,backup_button,watch_button),1):
-                button.configure(state='normal' if index==step else 'disabled',style='Primary.TButton' if index==step else 'TButton')
-        def backup():
-            nonlocal backed_up
-            dialog.grab_release()
-            try:backed_up=self.backup_set() is True
-            finally:dialog.grab_set();refresh()
-        def choose():
-            dialog.destroy();self.navigate('profiles')
-            if self.selected(self.pt):self.add_watch_batch()
-            else:messagebox.showinfo('Local watches','Choose a self profile, then open Exposure review and Bulk watches.')
-        def create_vault():
-            if not messagebox.askyesno('Create local vault','Create a new encrypted vault and pause external actions? Do not lose the unique passphrase.',parent=dialog):return
-            password=simpledialog.askstring('New passphrase','Use a unique passphrase of at least 12 characters.',show='*',parent=dialog)
-            if password is None:return
-            repeat=simpledialog.askstring('Confirm passphrase','Repeat the passphrase.',show='*',parent=dialog)
-            if password!=repeat:return messagebox.showerror('Setup','Passphrases do not match.',parent=dialog)
-            try:initialize(self.core,password,confirmed=True);refresh();self.refresh_pause_status()
-            except Exception:refresh();messagebox.showerror('Setup','Initialization rejected or incomplete. Do not overwrite existing files.',parent=dialog)
-        def profile():
-            nonlocal unlocked
-            try:
-                v=self.open_desktop_vault(dialog)
-                if v is None:return
-                if v.list_profiles():
-                    self.render_profiles(v);unlocked=True;refresh()
-                    messagebox.showinfo('Setup','Existing profiles preserved. Select the appropriate profile in Identity vault.',parent=dialog)
-                    return
-                name=simpledialog.askstring('Initial self profile','Enter a fictional name for this synthetic rehearsal.',parent=dialog)
-                if not name:return
-                if not messagebox.askyesno('Confirm local profile','Confirm this is a synthetic self-profile for local testing. Create it now? No search is opened.',parent=dialog):return
-                i=add_owner(self.core,v,name,confirmed=True)
-                self.render_profiles(v);self.pt.selection_set(i);self.pt.see(i)
-                unlocked=True;refresh()
-                messagebox.showinfo('Setup','Initial profile created. External actions remain paused. Next make a backup and enroll local discovery reminders.',parent=dialog)
-            except Exception:messagebox.showerror('Setup','Profile creation or unlock rejected.',parent=dialog)
-        bar=ttk.Frame(dialog);bar.pack(fill='x',padx=12,pady=8)
-        create_button=ttk.Button(bar,text='1. Initialize encrypted vault',command=create_vault);create_button.pack(side='left',padx=4)
-        profile_button=ttk.Button(bar,text='2. Unlock / initial profile',command=profile);profile_button.pack(side='left',padx=4)
-        row=ttk.Frame(dialog);row.pack(fill='x',padx=12,pady=8)
-        backup_button=ttk.Button(row,text='3. Create backup set',command=backup);backup_button.pack(side='left',padx=4)
-        watch_button=ttk.Button(row,text='4. Choose local watches',command=choose);watch_button.pack(side='left',padx=4)
-        ttk.Button(row,text='Maintenance',command=lambda:(dialog.destroy(),self.navigate('maintenance'))).pack(side='right')
-        ttk.Label(dialog,text='You can close setup at any time and carry on later. Your passphrase is never saved here.',wraplength=770).pack(anchor='w',padx=12,pady=8)
-        ttk.Button(dialog,text='Close',command=dialog.destroy).pack(anchor='e',padx=12,pady=8)
-        dialog.transient(self.w);dialog.grab_set();refresh();self.w.wait_window(dialog)
+        from .auto_email_setup import open_setup
+        open_setup(self)
+    def ask_new_passphrase(self):
+        from .setup_forms import ask_new_passphrase
+        return ask_new_passphrase(self.w)
+    def ask_about_you(self):
+        from .setup_forms import ask_about_you
+        return ask_about_you(self.w)
+    def create_vault(self):
+        """First run: a new encrypted vault with external actions paused. None when cancelled or refused."""
+        from .first_run import initialize
+        password=self.ask_new_passphrase()
+        if password is None:return
+        try:vault=initialize(self.core,password,confirmed=True)
+        except Exception:
+            messagebox.showerror('Setup','The passphrase could not be set up. Nothing existing was overwritten. Open Maintenance to check the files.');return
+        self.refresh_pause_status();self.refresh_due()
+        return vault
+    def about_you(self,vault):
+        attrs=self.ask_about_you()
+        if attrs is None:return
+        vault.put(attrs,'self');self.render_profiles(vault)
+    def emails(self):
+        """Home > Emails: the list of removal emails, or the checklist when something is still missing."""
+        from .first_run import status
+        if status(self.core)!='existing':return self.show_first_run()
+        self.automatic_email_requests(hub=True)
     def provider_history(self):
         i=self.selected(self.pt)
         if not i:return messagebox.showinfo('History','Identify and select the correct profile first.')

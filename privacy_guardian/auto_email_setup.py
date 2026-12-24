@@ -62,6 +62,14 @@ def profile_issue(vault,ids):
         except ProfileIssue as e:first=first if first[0] else (i,str(e))
     return first
 
+TITLES=(('passphrase','Choose a passphrase'),('profile','About you'),('running','Allow Centurion to send'),('gmail','Connect your Gmail'),
+        ('key','Let it send without your passphrase'),('approve','Read and approve your emails'),('daily','Send a few each day'))
+
+def first_steps():
+    """The checklist before there is a passphrase: only step 1 can be done."""
+    return [{'key':k,'title':t,'state':'todo' if k=='passphrase' else 'blocked','button':'Create passphrase' if k=='passphrase' else '',
+             'detail':'It locks your details on this PC. Start here.' if k=='passphrase' else ''} for k,t in TITLES]
+
 def steps(root,vault,core,*,now=None,backend=None,task=None):
     """Ordered setup steps as {'key','title','state','detail','button'}. Read-only."""
     from . import auto_send
@@ -70,68 +78,68 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
     from .oauth_store import OAuthStore
     from .service_credentials import status as key_status
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc);rows=[]
-    def add(key,title,state,detail,button):
-        rows.append({'key':key,'title':title,'state':state,'detail':detail,'button':button})
+    def add(key,state,detail,button):
+        rows.append({'key':key,'title':dict(TITLES)[key],'state':state,'detail':detail,'button':button})
+    add('passphrase','done','Your details are locked with your passphrase.','')
     ids=vault.active_self_ids();issue=profile_issue(vault,ids)[1]
-    if issue:add('profile','Your profile','todo',issue,'Fix profile')
-    else:add('profile','Your profile','done' if ids else 'todo','Your own profile is saved.' if ids else 'Add your own name and contact details. They stay encrypted on this PC.','' if ids else 'Add profile')
+    if issue:add('profile','todo',issue,'Fix profile')
+    else:add('profile','done' if ids else 'todo','Your details are saved.' if ids else 'Your name, email and city. They stay locked on this PC.','' if ids else 'Add profile')
     try:pending=auto_send.pending(root,vault,now=now)
     except (ValueError,TypeError,KeyError,OSError):pending=None
     recovery=migration_blocked(root) or present(root,RECOVERY)
     running=not recovery and not paused(root)
-    if recovery:add('running','External actions allowed','check','This copy is for recovery or migration, so it cannot send anything.','Open Maintenance')
-    elif running:add('running','External actions allowed','done','Not paused. Pausing on Removal plan stops every automatic email.','')
-    else:add('running','External actions allowed','todo','Paused, so nothing can be connected or sent.'+
+    if recovery:add('running','check','This copy is for recovery or migration, so it cannot send anything.','Open Maintenance')
+    elif running:add('running','done','On. Pausing on Removal plan stops every automatic email.','')
+    else:add('running','todo','Paused, so nothing can be connected or sent.'+
              (' Resuming lets the daily run send the '+_count(len(pending),'email')+' you already approved.' if pending else ' Resuming sends nothing by itself.'),'Resume')
     store=saved=None;readable=running
     if running:
         try:store=OAuthStore(root,vault);saved=store.read('gmail')
         except Exception:readable=False
-    if not running:add('gmail','Gmail connected','blocked','Can be checked after external actions are resumed.','Connect Gmail')
-    elif not readable:add('gmail','Gmail connected','check','The saved sign-in could not be read. Check it in Mailbox authorization.','Open mailbox page')
-    elif saved is None:add('gmail','Gmail connected','todo','Sign in to the Gmail address the requests will come from. You need a file from Google first.','Connect Gmail')
-    elif _sign_in_ended(root):add('gmail','Gmail connected','todo','The last daily run could not sign in to Gmail, so nothing was sent. Google may have ended the sign-in, or this PC was offline. Reconnect to be sure. Approved emails are kept.','Reconnect')
-    else:add('gmail','Gmail connected','done','A Gmail sign-in is saved. Centurion cannot tell here whether Google has ended it.','Reconnect')
+    if not running:add('gmail','blocked','Can be checked after external actions are resumed.','Connect Gmail')
+    elif not readable:add('gmail','check','The saved sign-in could not be read. Check it in Mailbox authorization.','Open mailbox page')
+    elif saved is None:add('gmail','todo','Sign in to the Gmail address the requests will come from. You need a file from Google first.','Connect Gmail')
+    elif _sign_in_ended(root):add('gmail','todo','The last daily run could not sign in to Gmail, so nothing was sent. Google may have ended the sign-in, or this PC was offline. Reconnect to be sure. Approved emails are kept.','Reconnect')
+    else:add('gmail','done','A Gmail sign-in is saved. Centurion cannot tell here whether Google has ended it.','Reconnect')
     try:k=key_status(root,now=now,backend=backend)
     except Exception:k={'enrolled':False,'valid':False,'expires':None}
     expires=_when(k['expires']) if k['expires'] else None
-    title='Local review key'
     if not k['enrolled']:
-        add('key',title,'todo' if running else 'blocked','Lets the daily run open your vault without your passphrase for 30 days.','Set up key')
-    elif not running and expires and expires>now:add('key',title,'blocked','Saved until '+expires.date().isoformat()+'. Can be checked after external actions are resumed.','Renew')
-    elif not k['valid']:add('key',title,'todo' if running else 'blocked','Expired or no longer working. Renew it so the daily run can open your vault.','Renew')
-    else:add('key',title,'done','Works until '+expires.date().isoformat()+'.'+(' Renew it soon.' if expires-now<RENEW else ''),'Renew')
-    title='Emails approved';ready=None
+        add('key','todo' if running else 'blocked','Lets the daily send run for 30 days without asking for your passphrase.','Set up key')
+    elif not running and expires and expires>now:add('key','blocked','Saved until '+expires.date().isoformat()+'. Can be checked after external actions are resumed.','Renew')
+    elif not k['valid']:add('key','todo' if running else 'blocked','Expired or no longer working. Renew it so the daily run can open your vault.','Renew')
+    else:add('key','done','Works until '+expires.date().isoformat()+'.'+(' Renew it soon.' if expires-now<RENEW else ''),'Renew')
+    ready=None
     if ids and not issue and saved is not None:
         try:
             approved={(a['profile_id'],a['procedure_id']) for a in pending or []}
             ready=sum((i,r['procedure_id']) not in approved for i in ids if not profile_issue(vault,[i])[1] for r in auto_send.initial_candidates(root,vault,core.delivery,store,i))
         except Exception:ready=None
-    if pending is None:add('approve',title,'check','The saved approvals could not be verified, so none will be sent. Clear them, then approve again.','Clear approvals')
+    if pending is None:add('approve','check','The saved approvals could not be verified, so none will be sent. Clear them, then approve again.','Clear approvals')
     elif pending:
         first=min(_when(a['expires']) for a in pending).date().isoformat()
         proven=running and saved is not None and auto_send.proven(core.delivery)
-        add('approve',title,'done',_count(len(pending),'email')+' approved. '+('Send all now sends them one after another. ' if proven else 'After a first email has been sent, you can send the rest together here. ')+'Unsent approvals start to expire on '+first+'.'+(' '+str(ready)+' more can be approved.' if ready else ''),'Review emails' if ready else '')
+        add('approve','done',_count(len(pending),'email')+' approved. '+('Send all now sends them one after another. ' if proven else 'After a first email has been sent, you can send the rest together here. ')+'Unsent approvals start to expire on '+first+'.'+(' '+str(ready)+' more can be approved.' if ready else ''),'Review emails')
         rows[-1]['send_all']=proven
-    elif not ids or issue or saved is None:add('approve',title,'blocked','You read every exact email before approving. Finish the steps above first.','Review emails')
-    elif ready is None:add('approve',title,'check','The emails could not be prepared. Check your profile details.','Review emails')
-    elif ready:add('approve',title,'todo',_count(ready,'email')+' ready to read. Include or skip each one.','Review emails')
-    else:add('approve',title,'done','Nothing left to approve. Every available email already has a request.','')
+    elif not ids or issue or saved is None:add('approve','blocked','You read every exact email before approving. Finish the steps above first.','Review emails')
+    elif ready is None:add('approve','check','The emails could not be prepared. Check your profile details.','Review emails')
+    elif ready:add('approve','todo',_count(ready,'email')+' ready to read. Include or skip each one.','Review emails')
+    else:add('approve','done','Nothing left to approve. Every available email already has a request.','')
     task=task or task_state();last=_status(root,auto_send.STATUS);note=''
     if last and last.get('status') in ('ok','unavailable'):
         when=_when(last.get('checked_at'));day=when.date().isoformat() if when else 'unknown date'
-        if last['status']=='unavailable':note=' The last run ('+day+') could not start: check steps 2 and 4.'
+        if last['status']=='unavailable':note=' The last run ('+day+') could not start: check Allow Centurion to send and the passphrase step below it.'
         else:
             skipped=last.get('skipped');sent=last.get('sent')
             note=' Last run '+day+': '+str(sent if type(sent) is int else 0)+' sent.'
-            if last.get('problem')=='sign_in':note+=' Gmail sign-in failed: reconnect in step 3. Unsent emails stay approved.'
+            if last.get('problem')=='sign_in':note+=' Gmail sign-in failed: reconnect Gmail above. Unsent emails stay approved.'
             elif last.get('problem'):note+=' The mail server could not be reached. Unsent emails stay approved for the next run.'
             if type(last.get('uncertain')) is int and last['uncertain']:note+=' '+str(last['uncertain'])+' may or may not have been sent: check Email requests and do not resend.'
-            if type(skipped) is int and skipped:note+=' '+str(skipped)+' skipped because the email or request had changed: check step 5.'
-    ok=all(r['state']=='done' for r in rows);title='Daily run'
-    if task=='on':add('daily',title,'done','Turned on in Windows. Sends at most '+str(auto_send.MAX_PER_RUN)+' approved emails a day while you are signed in.'+note,'Turn off')
-    elif task=='unknown':add('daily',title,'check','Centurion could not ask Windows whether the daily run is on. Look for '+TASK+' in Task Scheduler.'+note,'Turn on')
-    else:add('daily',title,'todo' if ok else 'blocked',('Registered but disabled in Windows.' if task=='off' else 'Not turned on yet.')+' Without it, approved emails are not sent automatically.'+note,'Turn on')
+            if type(skipped) is int and skipped:note+=' '+str(skipped)+' skipped because the email or request had changed: check your approved emails.'
+    ok=all(r['state']=='done' for r in rows)
+    if task=='on':add('daily','done','Turned on in Windows. Sends at most '+str(auto_send.MAX_PER_RUN)+' approved emails a day while you are signed in.'+note,'Turn off')
+    elif task=='unknown':add('daily','check','Centurion could not ask Windows whether the daily run is on. Look for '+TASK+' in Task Scheduler.'+note,'Turn on')
+    else:add('daily','todo' if ok else 'blocked',('Registered but disabled in Windows.' if task=='off' else 'Not turned on yet.')+' Without it, approved emails are not sent automatically.'+note,'Turn on')
     return rows
 
 def headline(rows):
@@ -174,10 +182,12 @@ def _schedule(app,action):
         messagebox.showerror('Daily run','Could not open the scheduler window.',parent=app.w);return ''
     return 'Finish in the window that opened, then click Refresh.'
 
-def act(app,row):
+def act(app,row,vault=None):
     """Open the existing screen for one step. Returns a note to show when the setup window reopens."""
     key,button=row['key'],row['button']
-    if key=='profile':(app.fix_profile if button=='Fix profile' else app.add_profile)()
+    if key=='profile':
+        if button=='Fix profile':app.fix_profile()
+        else:app.about_you(vault)
     elif key=='running':
         if button!='Resume':return app.navigate('maintenance') or 'leave'
         app.change_pause(False)
@@ -190,6 +200,7 @@ def act(app,row):
         else:app.enroll_service_key()
     elif key=='approve' and button=='Send all now':app.with_vault(lambda v:send_all(app,v))
     elif key=='approve':(app.revoke_standing_approvals if button=='Clear approvals' else app.automatic_email_requests)()
+    elif key=='backup':app.backup_set()
     elif key=='daily':return _schedule(app,'Unschedule' if button=='Turn off' else 'Schedule')
     return ''
 
@@ -226,7 +237,7 @@ def send_all(app,vault):
         finally:done['sending']=False
         done['sent']+=r['sent'];done['skipped']+=r['skipped']
         if r['uncertain']:return finish('Stopped: one email may or may not have been sent. Check your Gmail Sent folder and Email requests, and do not resend it. The others stay approved.')
-        if r.get('problem'):return finish('Stopped: '+('Gmail sign-in failed. Reconnect in step 3.' if r['problem']=='sign_in' else 'the mail server could not be reached.')+' Unsent emails stay approved.')
+        if r.get('problem'):return finish('Stopped: '+('Gmail sign-in failed. Reconnect Gmail in the checklist.' if r['problem']=='sign_in' else 'the mail server could not be reached.')+' Unsent emails stay approved.')
         if not left:return finish('All approved emails have been handled. Accepted by Gmail does not mean removed, so watch for replies.')
         if done['stop']:return stop()
         if left==before:return finish('Stopped at the limit of '+str(auto_send.MANUAL_PER_DAY)+' in 24 hours. The other '+str(left)+' stay approved.')
@@ -244,47 +255,55 @@ def send_all(app,vault):
 def open_setup(app):
     from .first_run import status
     state=status(app.core)
-    if state=='fresh':return app.show_first_run()
+    if state=='fresh':return show(app,None)
     if state!='existing':return app.navigate('maintenance')
     app.with_vault(lambda v:show(app,v))
 
 def show(app,vault,note=''):
+    """One checklist from the first run to the daily send. vault is None until a passphrase exists."""
     import tkinter as tk
     from tkinter import ttk,messagebox
-    d=tk.Toplevel(app.w);d.title('Automatic email setup');d.transient(app.w)
+    d=tk.Toplevel(app.w);d.title('Setup checklist');d.transient(app.w)
     frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
     head=tk.StringVar(d);ttk.Label(frame,textvariable=head,font=('Segoe UI',14,'bold')).pack(anchor='w')
-    ttk.Label(frame,text='Nothing is sent automatically until every step is done, and only emails you approved word for word.',style='Muted.TLabel').pack(anchor='w',pady=(2,10))
+    ttk.Label(frame,text='Click the highlighted button. Nothing is emailed until you have read and approved it. You can close this and come back.',wraplength=640,justify='left',style='Muted.TLabel').pack(anchor='w',pady=(2,10))
     body=ttk.Frame(frame);body.pack(fill='both',expand=True);body.columnconfigure(1,weight=1)
-    hint=tk.StringVar(d,value=note);ttk.Label(frame,textvariable=hint,style='Warning.TLabel').pack(anchor='w',pady=(8,0))
+    hint=tk.StringVar(d,value=note);ttk.Label(frame,textvariable=hint,style='Warning.TLabel',wraplength=640).pack(anchor='w',pady=(8,0))
     def go(row):
-        d.destroy()
-        result=act(app,row)
-        if result!='leave':show(app,vault,result)
+        nonlocal vault
+        d.grab_release();d.withdraw();result=''
+        try:
+            if row['key']=='passphrase':vault=app.create_vault() or vault
+            else:result=act(app,row,vault)
+        finally:
+            if d.winfo_exists():
+                if result=='leave':d.destroy()
+                else:d.deiconify();d.grab_set();hint.set(result);refresh()
     def refresh():
         for w in body.winfo_children():w.destroy()
-        try:rows=steps(app.core.root,vault,app.core)
+        try:rows=first_steps() if vault is None else steps(app.core.root,vault,app.core)
         except Exception:
             head.set('Setup status unavailable');hint.set('Local records changed or are locked. Close this window and open it again.');return
         head.set(headline(rows))
         first=next((r['key'] for r in rows if r['state'] in ('todo','check')),None)
         for i,r in enumerate(rows):
             style={'done':'Success.TLabel','blocked':'Muted.TLabel'}.get(r['state'],'Warning.TLabel')
-            ttk.Label(body,text=LABELS[r['state']],style=style,width=8).grid(row=i,column=0,sticky='nw',pady=7)
-            text=ttk.Frame(body);text.grid(row=i,column=1,sticky='ew',pady=7)
+            ttk.Label(body,text=LABELS[r['state']],style=style,width=8).grid(row=i,column=0,sticky='nw',pady=5)
+            text=ttk.Frame(body);text.grid(row=i,column=1,sticky='ew',pady=5)
             ttk.Label(text,text=str(i+1)+'. '+r['title'],font=('Segoe UI',11,'bold')).pack(anchor='w')
-            ttk.Label(text,text=r['detail'],wraplength=520,justify='left').pack(anchor='w')
-            side=ttk.Frame(body);side.grid(row=i,column=2,sticky='ne',padx=(12,0),pady=7)
+            if r['detail']:ttk.Label(text,text=r['detail'],wraplength=440,justify='left').pack(anchor='w')
+            side=ttk.Frame(body);side.grid(row=i,column=2,sticky='ne',padx=(12,0),pady=5)
             if r['button']:
                 b=ttk.Button(side,text=r['button'],command=lambda row=r:go(row),state='disabled' if r['state']=='blocked' else 'normal')
                 if r['key']==first:b.configure(style='Primary.TButton')
                 b.pack(fill='x')
             if r.get('send_all'):
                 ttk.Button(side,text='Send all now',command=lambda row=r:go(dict(row,button='Send all now'))).pack(fill='x',pady=(4 if r['button'] else 0,0))
-            if r['key']=='gmail' and r['state']!='done':
+            if r['key']=='gmail' and r['state'] not in ('done','blocked'):
                 ttk.Button(side,text='Get the Google file',command=lambda:messagebox.showinfo('Get the Google file',GOOGLE_HELP,parent=d)).pack(fill='x',pady=(4,0))
     bar=ttk.Frame(frame);bar.pack(fill='x',pady=(12,0))
     ttk.Button(bar,text='Refresh',command=lambda:(hint.set(''),refresh())).pack(side='left')
+    ttk.Button(bar,text='Back up my details',command=lambda:go({'key':'backup','button':''})).pack(side='left',padx=6)
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right')
     d.bind('<Escape>',lambda e:d.destroy())
     refresh();d.grab_set();app.w.wait_window(d)

@@ -4,7 +4,7 @@ Added December 19, 2026 under the owner's "Build all 5 phases" decision (docs/RO
 `privacy_guardian/automation_dashboard.py`; UI: **Automation dashboard** button in Removal plan and in Reports; tests:
 `tests/test_automation_dashboard.py` (including a Tk test under xvfb). Read-only: it changes nothing.
 
-**Automatic email setup** at the bottom opens the [setup checklist](auto-email-setup.md).
+**Setup checklist** at the bottom opens the [setup checklist](auto-email-setup.md).
 
 One window with three lists:
 

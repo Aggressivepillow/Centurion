@@ -16,7 +16,7 @@ def picker(app):
                     "Batch review queue":app.batch_review_queue,"Add a listing":app.add_listing,
                     "Search for me":app.search_for_me,"Next steps":app.next_steps,"Check back":app.check_back,"Records and breaches":app.records_check,
                     "Photo check":app.photo_check,
-                    "Automatic email setup":app.automatic_email_setup,
+                    "Setup checklist":app.automatic_email_setup,
                     "Automation dashboard":app.automation_dashboard,
                     "Profile dashboard":app.selected_profile_report,
                     "Exposure timeline":app.exposure_timeline})
