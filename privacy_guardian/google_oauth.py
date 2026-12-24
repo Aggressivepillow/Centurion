@@ -16,6 +16,17 @@ def load_config(path):
         raise ValueError('Unexpected OAuth endpoint')
     return client_config(installed.get('client_id'),installed.get('client_secret'),installed['auth_uri'])
 
+def downloaded_client(folder=None):
+    """The newest usable desktop client file in Downloads, or None. Only client_secret*.json names are opened."""
+    folder=Path(folder) if folder else Path.home()/'Downloads'
+    try:found=sorted(folder.glob('client_secret*.json'),key=lambda p:p.stat().st_mtime,reverse=True)
+    except OSError:return None
+    for path in found[:10]:
+        try:load_config(path)
+        except (OSError,ValueError,KeyError,UnicodeError,RecursionError):continue
+        return path
+    return None
+
 def client_config(cid,secret,auth_uri=AUTH):
     if not isinstance(cid,str) or not cid.endswith('.apps.googleusercontent.com') or len(cid)>300 or not isinstance(secret,str) or not secret or len(secret)>500:
         raise ValueError('Invalid Google desktop client')
