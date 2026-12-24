@@ -21,7 +21,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
   as this note. Not covered: the packaged update from that build on a real PC, a real Gmail sign-in, and any real request.
 - **Rules learned that night.** Never let a test use the owner's clipboard: a browser started from a private window station still
   writes to the real one. In tests replace `by_hand.copy`, `by_hand.clear` and `search_browser.clipboard_html`.
-- 198 form procedures, 63 email procedures (22 of them can be approved for automatic sending) and letter wording for
+- 214 form procedures, 63 email procedures (22 of them can be approved for automatic sending) and letter wording for
   20 places are in the catalog. Count them from the code before quoting them, because they change often.
 - Light mode was removed on December 22, 2026. The app is dark only.
 - The adult consent screens were removed and Add profile is for the owner only. See [own profile only](own-profile-only.md).

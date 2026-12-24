@@ -142,11 +142,11 @@ class Flow(base.Window):
         with mock.patch('webbrowser.open',side_effect=AssertionError),mock.patch.object(browser,'clipboard_number',return_value=1):self.button(d,'Search all sites').invoke()
 
     def test_requests_are_split_and_grouped(self):
-        self.save('infotracer','https://infotracer.com/fictional');self.save('spokeo','https://www.spokeo.com/fictional')
+        self.save('infotracer','https://infotracer.com/fictional');self.save('nuwber','https://nuwber.com/fictional')
         self.save('intelius','https://www.intelius.com/fictional');self.save('truthfinder','https://www.truthfinder.com/fictional')
         emails,manual=search_flow.steps(self.app,self.v,self.pid)
         self.assertEqual(list(emails),['privacy-infotracer-com']);self.assertEqual(sorted(manual['peopleconnect-suppression']['sites']),['Intelius','TruthFinder'])
-        self.assertEqual(len(manual),2);self.assertIn('not confirmed',manual['https://www.spokeo.com/fictional']['what'])
+        self.assertEqual(len(manual),2);self.assertIn('not confirmed',manual['https://nuwber.com/fictional']['what'])
         with mock.patch.dict(auto_send.DESTINATIONS):
             del auto_send.DESTINATIONS['privacy-infotracer-com']
             emails,manual=search_flow.steps(self.app,self.v,self.pid)

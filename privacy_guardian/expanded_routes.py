@@ -296,6 +296,32 @@ for pid,name,url,scope,note in (
     REGISTRY_FORMS[pid]=(name,url,scope)
     REGISTRY_NOTES[pid]=note
     FORM_REVIEWED[pid]=RECHECKED
+# Read on ADDED. These were not picked from the registry, so a company may hold nothing about you.
+ADDED='2026-12-24'
+for pid,name,url,scope,note in (
+    ('thatsthem-optout','ThatsThem','https://thatsthem.com/optout','public search listing removal','It requires your name, postal address, email and phone number, and has a human check.'),
+    ('spokeo-optout','Spokeo','https://www.spokeo.com/optout','one listing per request, by profile URL','It requires the address of your listing and your email. Repeat it for each listing.'),
+    ('freepeopledirectory-optout','Free People Directory','https://www.freepeopledirectory.com/optout','one listing per request, by profile URL','It asks only for the address of your listing.'),
+    ('coloradoresidentdirectory-optout','Colorado Resident Directory','https://www.coloradoresidentdirectory.com/opt-out','one record per request, by profile URL','It asks for the address of your record and a short sum.'),
+    ('wyty-optout','Wyty','https://www.wyty.com/remove/','sale opt-out','It is a phone and name lookup. It asks you to enter as much as you can, so enter only what finds your record. It has a number check.'),
+    ('skipsmasher-optout','Skip Smasher','https://www.skipsmasher.com/Consumers/','consumer opt-out, not criminal records','It sells public records to investigators. Click "Start". It asks for your state first and every address you want removed.'),
+    ('callersmart-optout','CallerSmart','https://www.callersmart.com/opt-out','phone number listing removal','It needs a free account and a code sent to the phone number. Use it only if it lists your number.'),
+    ('rooftopdigital-optout','Rooftop Digital','https://rooftopdigital.com/do-not-sell-my-information/','marketing data opt-out or deletion where state law applies','Click "Submit a Request". It requires your name, email, state and a request type.'),
+    ('healthwisedata-optout','HealthWise Data','https://healthwisedata.com/compliance-optout/','sale opt-out or personal information deletion where state law applies','It holds health marketing data on consumers. It requires your name and email. Your postal address is optional.'),
+    ('homeownersmarketingservices-removal','Homeowners Marketing Services','https://homeownersmarketingservices.com/list-removal-request-new/','mailing list removal','It lists property owners and removes only an exact name and address match.'),
+    ('teamdms-optout','DMS (Direct Marketing Solutions)','https://teamdms.com/optout','marketing data opt-out or deletion','Choose what to remove, such as your mailing address, then fill in what it shows.'),
+    ('4legalleads-removal','4LegalLeads','https://4legalleads.com/removal/','opt-out of sharing your details with third parties','It passes on details people gave when asking for a lawyer. It requires your name, phone number and email.'),
+    ('heartbeat-optout','Heartbeat.ai','https://heartbeat.ai/optout','contact record suppression','It sells contact details to recruiters. It requires your name and email.'),
+    ('aeroleads-removal','AeroLeads','https://aeroleads.com/remove-my-data','one profile page per request','It sells business contacts. Use it only if you found your page there. It requires that page, your name and your email.'),
+    ('relpro-optout','RelPro','https://relpro.com/opt-out','business contact database removal','It sells business contacts. It also requires your job title and company.'),
+    ('datafy-optout','Datafy','https://www.datafy.com/opt-out','sale opt-out or deletion where state law applies','It studies visitor and location data. It requires your name, email, country, state and a signature.'),
+):
+    REGISTRY_FORMS[pid]=(name,url,scope)
+    REGISTRY_NOTES[pid]=note
+    FORM_REVIEWED[pid]=ADDED
+# Shown with every one of these, before the form is opened.
+SHARES='Sending it gives this company your details, even if it holds nothing about you.'
+REGISTRY_NOTES={pid:note+' '+SHARES for pid,note in REGISTRY_NOTES.items()}
 MANUAL_FORMS.update(REGISTRY_FORMS)
 FORM_NOTES.update(REGISTRY_NOTES)
 
