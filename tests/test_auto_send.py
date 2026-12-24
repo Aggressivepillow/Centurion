@@ -38,7 +38,7 @@ class AutoSendTests(unittest.TestCase):
 
     def test_summary_states_what_is_on_without_granting_anything(self):
         off=auto_send.summary(self.root,False)
-        self.assertIn('Automatic emails: off',off);self.assertIn('fictional data only',off)
+        self.assertIn('Automatic emails: off',off);self.assertNotIn('fictional',off)
         self.approve();path=self.root/auto_send.APPROVALS;before=path.read_bytes()
         self.assertIn('1 approved',auto_send.summary(self.root,False,self.now))
         self.assertIn('paused, 1 approved',auto_send.summary(self.root,True,self.now))

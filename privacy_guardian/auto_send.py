@@ -112,7 +112,7 @@ def summary(root,is_paused,now=None):
     elif not n:text='Automatic emails: off. You approve every email yourself.'
     elif is_paused:text=f'Automatic emails: paused, {n} approved.'
     else:text=f'Automatic emails: {n} approved. The daily scheduled run sends them if you turned it on.'
-    return text+' You submit web forms yourself. Tested with fictional data only.'
+    return text+' You submit web forms yourself.'
 
 def _write(root,key,approvals):
     root=Path(root);body=json.dumps(approvals,sort_keys=True).encode()
