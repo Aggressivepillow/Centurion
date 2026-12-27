@@ -9,7 +9,7 @@ from privacy_guardian.operations import PROCEDURES
 from tests import test_search_flow as flow,test_self_search as base
 
 NAME=base.PERSON['legal_name']
-SPOKEO='https://www.spokeo.com/fictional'
+NUWBER='https://nuwber.com/fictional'
 # Runs in its own window station, which has its own clipboard, so the owner's clipboard is never touched.
 CLIPBOARD='''
 import ctypes,sys
@@ -52,12 +52,13 @@ class Asking(unittest.TestCase):
             self.assertIn(pid,PROCEDURES);self.assertTrue(set(wanted)<=set(by_hand.LABELS),pid)
         self.assertTrue(set(by_hand.FIRST)<=set(PROCEDURES));self.assertFalse(set(by_hand.FIRST)&set(by_hand.ASKS))
         from privacy_guardian.expanded_routes import REGISTRY_FORMS
-        self.assertEqual(set(REGISTRY_FORMS)-set(by_hand.ASKS),{'infutor-optout','fullcontact-deletion','retention-optout'})  # not read for certain
+        self.assertEqual(set(REGISTRY_FORMS)-set(by_hand.ASKS),{'infutor-optout','fullcontact-deletion','retention-optout',
+            'wyty-optout','skipsmasher-optout','teamdms-optout'})  # not read for certain
         self.assertEqual(by_hand.asks('peoplesearcher-privacy',{'kind':'form'}),(('name','city','state','zip','email'),by_hand.KNOWN))
         self.assertFalse(any('birth' in x.lower() or 'security' in x.lower() for x in by_hand.LABELS.values()))
     def test_only_wanted_details_are_shown(self):
-        found=dict(by_hand.details(self.PERSON,{'pages':[SPOKEO]},('page','email')))
-        self.assertEqual(found,{by_hand.LABELS['page']:[SPOKEO],by_hand.LABELS['email']:['a@example.invalid','b@example.invalid']})
+        found=dict(by_hand.details(self.PERSON,{'pages':[NUWBER]},('page','email')))
+        self.assertEqual(found,{by_hand.LABELS['page']:[NUWBER],by_hand.LABELS['email']:['a@example.invalid','b@example.invalid']})
         found=dict(by_hand.details(self.PERSON,{},('name','street','city','state','zip')))
         self.assertEqual((found['First name'],found['Last name'],found['Full name'][0]),(['Fictional'],['Searcher'],'Fictional Q Searcher Jr.'))
         self.assertEqual([found[by_hand.LABELS[c]] for c in by_hand.PLACE],[['10 Example St, Unit 4'],['Sampletown'],['PA'],['19000']])
@@ -67,7 +68,7 @@ class Asking(unittest.TestCase):
         row={'kind':'page','domain':'unknown.invalid','pages':['https://unknown.invalid/x']}
         self.assertEqual(by_hand.asks('k',row),(('page',),by_hand.UNKNOWN));self.assertEqual(by_hand.asks('k',dict(row,pages=[])),((),by_hand.UNKNOWN))
         self.assertEqual(by_hand.asks('usphonebook-optout',{'kind':'form','pages':['x']}),(('email',),by_hand.STEP))
-        self.assertEqual(by_hand.asks('k',dict(row,domain='spokeo.com'))[1],by_hand.GUIDES)
+        self.assertEqual(by_hand.asks('k',dict(row,domain='nuwber.com'))[1],by_hand.GUIDES)
         self.assertEqual(by_hand.asks('k',{'kind':'reply','form':False,'domain':'truecaller.com','pages':[]}),((),by_hand.MAILBOX))
         self.assertEqual(by_hand.asks('k',{'kind':'reply','form':True,'domain':'truecaller.com','pages':[]})[0],('phone',))
 
@@ -95,41 +96,41 @@ class Steps(flow.Flow):
     def statuses(self):return {k:r['status'] for k,r in search_flow.steps(self.app,self.v,self.pid)[1].items()}
 
     def test_open_copy_record_and_move_on(self):
-        self.save('spokeo',SPOKEO);self.save('intelius','https://www.intelius.com/fictional')
-        parent,d=self.start(SPOKEO);keys=list(self.statuses());sent=self.button(d,'I sent it')
+        self.save('nuwber',NUWBER);self.save('intelius','https://www.intelius.com/fictional')
+        parent,d=self.start(NUWBER);keys=list(self.statuses());sent=self.button(d,'I sent it')
         self.assertIn('1 of 2',self.shown(d));self.assertEqual(str(sent.cget('state')),'disabled');self.assertEqual(self.opened,[])
         self.assertNotIn('Phone number',self.labels(d));self.button(d,'Open the form').invoke()
-        self.assertEqual(self.opened,['https://www.spokeo.com/optout']);self.assertEqual(self.statuses()[SPOKEO],search_flow.TODO)
-        self.button(d,'Copy').invoke();self.assertEqual(self.held,[SPOKEO]);self.clear.reset_mock()
+        self.assertEqual(self.opened,['https://nuwber.com/removal/link']);self.assertEqual(self.statuses()[NUWBER],search_flow.TODO)
+        self.button(d,'Copy').invoke();self.assertEqual(self.held,[NUWBER]);self.clear.reset_mock()
         sent.invoke();self.clear.assert_called_with(d,1)
-        self.assertEqual(self.statuses()[SPOKEO],search_flow.SENT);self.assertIn('2 of 2',self.shown(d));self.assertEqual(str(sent.cget('state')),'disabled')
+        self.assertEqual(self.statuses()[NUWBER],search_flow.SENT);self.assertIn('2 of 2',self.shown(d));self.assertEqual(str(sent.cget('state')),'disabled')
         self.assertIn('Email address',self.labels(d));self.assertNotIn(by_hand.LABELS['page'],self.labels(d))
         self.button(d,'Skip for now').invoke();self.assertIn('You skipped 1',self.shown(d));self.button(d,'Back').invoke();self.assertIn('Intelius',self.shown(d))
-        d.destroy();self.window.update();self.assertEqual(self.tree(parent,1).set(SPOKEO,'Status'),search_flow.SENT);self.assertEqual(len(keys),2)
+        d.destroy();self.window.update();self.assertEqual(self.tree(parent,1).set(NUWBER,'Status'),search_flow.SENT);self.assertEqual(len(keys),2)
     def test_more_details_only_when_picked_and_forgotten_afterwards(self):
-        self.save('spokeo',SPOKEO);self.save('intelius','https://www.intelius.com/fictional');_,d=self.start()
+        self.save('nuwber',NUWBER);self.save('intelius','https://www.intelius.com/fictional');_,d=self.start()
         box=next(w for w in self.walk(d) if isinstance(w,by_hand.Choice));box.shown.set('Phone number');self.window.update()
         self.assertIn('Phone number',self.labels(d));self.button(d,'Skip for now').invoke();self.window.update();self.assertNotIn('Phone number',self.labels(d))
         self.assertEqual(set(self.statuses().values()),{search_flow.TODO})
     def test_pause_opens_nothing(self):
-        self.save('spokeo',SPOKEO);_,d=self.start();self.core.set_paused(True,confirmed=True);self.button(d,'Open the form').invoke()
+        self.save('nuwber',NUWBER);_,d=self.start();self.core.set_paused(True,confirmed=True);self.button(d,'Open the form').invoke()
         self.assertEqual(self.opened,[]);self.assertIn('paused',self.shown(d));self.assertEqual(str(self.button(d,'I sent it').cget('state')),'disabled')
     def test_next_steps_opens_while_paused(self):
-        self.save('spokeo',SPOKEO);self.save('infotracer','https://infotracer.com/fictional');self.core.set_paused(True,confirmed=True)
+        self.save('nuwber',NUWBER);self.save('infotracer','https://infotracer.com/fictional');self.core.set_paused(True,confirmed=True)
         d,child=self.start();self.assertIn('External actions are paused',self.shown(d));self.assertIsNotNone(child)
         self.assertEqual(str(self.button(d,'Read and include').cget('state')),'disabled')
     def test_starting_lower_down_still_reaches_every_site(self):
-        self.save('spokeo',SPOKEO);self.save('intelius','https://www.intelius.com/fictional');self.save('mylife','https://www.mylife.com/fictional')
+        self.save('nuwber',NUWBER);self.save('intelius','https://www.intelius.com/fictional');self.save('mylife','https://www.mylife.com/fictional')
         rows=search_flow.steps(self.app,self.v,self.pid)[1];_,d=self.start(list(rows)[-1]);seen=set()
-        for _ in rows:seen.update(n for n in ('Spokeo','Intelius','MyLife') if n in self.shown(d));self.button(d,'Skip for now').invoke()
-        self.assertEqual(seen,{'Spokeo','Intelius','MyLife'});self.assertIn('You skipped 3',self.shown(d))
+        for _ in rows:seen.update(n for n in ('Nuwber','Intelius','MyLife') if n in self.shown(d));self.button(d,'Skip for now').invoke()
+        self.assertEqual(seen,{'Nuwber','Intelius','MyLife'});self.assertIn('You skipped 3',self.shown(d))
     def test_recorded_elsewhere_is_not_recorded_twice(self):
-        self.save('spokeo',SPOKEO);_,d=self.start();self.button(d,'Open the form').invoke()
-        search_flow.mark_sent(self.app,self.v,self.pid,SPOKEO,search_flow.steps(self.app,self.v,self.pid)[1][SPOKEO])
+        self.save('nuwber',NUWBER);_,d=self.start();self.button(d,'Open the form').invoke()
+        search_flow.mark_sent(self.app,self.v,self.pid,NUWBER,search_flow.steps(self.app,self.v,self.pid)[1][NUWBER])
         self.button(d,'I sent it').invoke();self.assertIn('Not recorded',self.shown(d))
     def test_nothing_to_do_and_layout(self):
         d=search_flow.dialog(self.app,self.v,self.pid);self.assertEqual(str(self.button(d,'Do these one by one').cget('state')),'disabled');d.destroy()
-        self.save('spokeo',SPOKEO);_,d=self.start()
+        self.save('nuwber',NUWBER);_,d=self.start()
         with mock.patch.object(by_hand,'asks',return_value=(tuple(by_hand.LABELS),by_hand.KNOWN)):self.button(d,'Skip for now').invoke();self.button(d,'Back').invoke()
         d.geometry('780x640');self.window.deiconify();self.window.update();self.assertIn('ZIP code',self.labels(d));self.assertEqual(ui_audit.clipped(d),[])
 

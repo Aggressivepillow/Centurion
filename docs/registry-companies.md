@@ -69,6 +69,20 @@ offered for copying. The form's note mentions it instead.
 About 270 registered companies have not been opened. They are mostly advertising technology, business contact and app data
 companies, which rarely hold details by name.
 
+## Added December 24, 2026
+
+16 more forms, again **by hand only**. These were found by trying sites in Centurion's own directory, not picked from the
+registry, so the tests above do not all apply. Every note on these and on the forms above ends with: "Sending it gives this
+company your details, even if it holds nothing about you." Public pages were read and nothing was submitted.
+
+- **Lookup sites:** ThatsThem, Spokeo, Free People Directory, Colorado Resident Directory, Wyty, Skip Smasher, CallerSmart.
+- **Marketing and contact data:** Rooftop Digital, HealthWise Data, Homeowners Marketing Services, DMS, 4LegalLeads,
+  Heartbeat.ai, AeroLeads, RelPro, Datafy.
+
+Left out: many large lookup sites (TruePeopleSearch, Radaris, Nuwber, SmartBackgroundChecks, FamilyTreeNow and others)
+asked for a human check, so their forms could not be read. 33 Mile Radius, Remodeling.com, EproDirect and Exact Customer
+accept California residents only.
+
 ## California residents
 
 California runs a free [Delete Request and Opt-out Platform](https://privacy.ca.gov/drop/). One request there goes to every

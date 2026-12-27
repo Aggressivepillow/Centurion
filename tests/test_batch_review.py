@@ -26,7 +26,7 @@ class BatchReviewTests(unittest.TestCase):
         return prepare(self.root,self.v,self.c.registry,self.c.delivery,self.c.operations,today=TODAY)
 
     def test_ready_items_held_items_and_previews_without_profile_values(self):
-        email=self.add('apollo');form=self.add('intelius');held=self.add('spokeo')
+        email=self.add('apollo');form=self.add('intelius');held=self.add('nuwber')
         with mock.patch.object(socket,'create_connection',side_effect=AssertionError('network')):
             result=self.prep()
         self.assertEqual(result['status'],'ready')

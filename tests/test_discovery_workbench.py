@@ -102,7 +102,7 @@ class WorkbenchTests(unittest.TestCase):
         self.assertEqual(len(r['candidates']),1)
         r=w.record_candidate(*self.args,'spokeo',url,'Synthetic Subject private@example.invalid 555-555-0100',confirmed=True,today=self.today,include_research=True)
         self.assertIsNotNone(r['id'])
-        self.assertEqual(self.c.removal_plan(self.v)[0]['recommended_action'],'research_procedure')
+        self.assertEqual(self.c.removal_plan(self.v)[0]['recommended_action'],'review_official_form')
         self.assertEqual(self.c.delivery.list(),[])
     def test_free_due_group_uses_current_profile_and_expiry(self):
         from datetime import datetime,timezone,timedelta
