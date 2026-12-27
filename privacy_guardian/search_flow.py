@@ -84,7 +84,8 @@ def _replies(app,profile,emails,manual,today):
         if kind in reply_sort.HAND and r['state'] in ('manual_review','acknowledged'):
             what,button,note=reply_sort.HAND[kind];link=''
             if kind=='use_form':link,extra=form_link(pid,today);note+=extra
-            manual['reply:'+pid]={'sites':sites,'pages':pages,'domain':reply_sort.domain_of(pid),'kind':'reply','request':r['id'],'form':kind=='use_form','what':what,'link':link,'note':note,'button':button,
+            if kind=='bounced' and _fresh(EMAILS[pid]['reviewed'],today):link=EMAILS[pid]['source']
+            manual['reply:'+pid]={'sites':sites,'pages':pages,'domain':reply_sort.domain_of(pid),'kind':'reply','request':r['id'],'form':kind=='use_form','bounce':kind=='bounced','what':what,'link':link,'note':note,'button':button,
                 'ready':True,'status':TODO if r['state']=='manual_review' else SENT,'due':(r['next_review'] or '')[:10]}
         else:emails[pid]={'sites':sites,'pages':pages,'address':EMAILS[pid]['recipient'],'status':reply_sort.STATUS.get(kind) or EMAIL_STATES.get(r['state'],CHECK)}
 

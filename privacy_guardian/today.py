@@ -9,23 +9,34 @@ from tkinter import messagebox,ttk
 
 TITLE="Do today's work"
 # (key, legend, colour) from left to right in the bar.
-PARTS=(('removed','Removed (you saw it gone)','#2fbf71'),('waiting','Sent, waiting','#4a90d9'),
+PARTS=(('removed','Seen gone','#2fbf71'),('claims','Broker outcome','#9277bd'),('waiting','Waiting','#4a90d9'),
        ('needs','Needs you','#e0a52f'),('unsent','Not sent yet','#6b7280'))
 
 def standing(found,emails,manual):
     """Counts for the bar, from Check back rows and Next steps rows."""
     from .check_back import GONE
     from .search_flow import TODO
-    removed=sum(r['listing']==GONE for r in found.values())
-    needs=sum(r['now'] and r['listing']!=GONE for r in found.values())
-    unsent=sum(r['status'] in (TODO,'Approved, not sent yet') for r in [*emails.values(),*manual.values()])
-    return {'removed':removed,'needs':needs,'waiting':len(found)-removed-needs,'unsent':unsent}
+    groups={}
+    for row in found.values():
+        req=row['request']
+        groups.setdefault((req['kind'],req['key']),[]).append(row)
+    counts=dict(removed=0,needs=0,waiting=0,unsent=0)
+    for rows in groups.values():
+        if any(r['now'] for r in rows):key='needs'
+        elif all(r['listing']==GONE for r in rows):key='removed'
+        elif rows[0]['request']['state'] in ('completion_claimed','provider_claimed'):key='claims'
+        else:key='waiting'
+        counts[key]=counts.get(key,0)+1
+    counts['unsent']=sum(r.get('kind')!='reply' and r['status'] in (TODO,'Approved, not sent yet')
+                         for r in [*emails.values(),*manual.values()])
+    return counts
 
 def headline(counts):
-    sent=counts['removed']+counts['waiting']+counts['needs']
+    claims=counts.get('claims',0)
+    sent=claims+counts['removed']+counts['waiting']+counts['needs']
     if not sent and not counts['unsent']:return 'Nothing to show yet.'
     return (f"{sent} asked: {counts['removed']} removed, {counts['waiting']} waiting, {counts['needs']} need you. "
-            f"{counts['unsent']} not sent yet.")
+            + (f"{claims} broker outcomes. " if claims else '') + f"{counts['unsent']} not sent yet.")
 
 def tasks(*,paused,saved,monthly_search,replies_to_read,replies,approved,proven,unapproved,gmail,forms,due):
     """Today's jobs, most useful first, as (key, sentence, button). Only what has something to do."""
@@ -42,7 +53,7 @@ def tasks(*,paused,saved,monthly_search,replies_to_read,replies,approved,proven,
     if unapproved:
         out.append(('approve','Read and approve '+n(unapproved,'new email','new emails')+'.','Read emails') if gmail else
                    ('setup','Connect your Gmail to send '+n(unapproved,'email','emails')+'.','Setup checklist'))
-    if forms:out.append(('forms','Fill in '+n(forms,'opt-out form','opt-out forms')+'.','Fill in forms'))
+    if forms:out.append(('forms','Review '+n(forms,'manual step','manual steps')+' for forms or replies.','Review steps'))
     if due:out.append(('check','Check back on '+n(due,'request','requests')+' that are due.','Check back'))
     return out
 
@@ -58,7 +69,7 @@ def gather(app,v,profile):
     if not paused:
         try:gmail=OAuthStore(core.root,v).read('gmail') is not None
         except Exception:pass  # Setup checklist explains an unreadable sign-in.
-    jobs=tasks(paused=paused,saved=bool(emails or manual or found),monthly_search=search_memory.due(core.root),
+    jobs=tasks(paused=paused,saved=bool(emails or manual or any(r['exposure'] for r in found.values())),monthly_search=search_memory.due(core.root),
         replies_to_read=gmail and inbox_auto.enabled(core.root,v),replies=len(inbox_auto.pending_reviews(core.delivery,v)),
         approved=approved,proven=approved and gmail and auto_send.proven(core.delivery),
         unapproved=sum(r['status']==search_flow.TODO for r in emails.values()),gmail=gmail,
@@ -70,7 +81,7 @@ def draw(canvas,counts):
     width=max(canvas.winfo_width(),int(canvas['width']));height=int(canvas['height']);total=sum(counts.values());x=0
     canvas.create_rectangle(0,0,width,height,fill='#374151',width=0)
     for key,_,colour in PARTS:
-        if not counts[key]:continue
+        if not counts.get(key):continue
         right=x+width*counts[key]/total
         canvas.create_rectangle(x,0,right,height,fill=colour,width=0,tags=key);x=right
 

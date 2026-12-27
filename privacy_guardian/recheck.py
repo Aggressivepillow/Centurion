@@ -35,7 +35,7 @@ EMAIL_STATES=('smtp_accepted','acknowledged','completion_claimed')
 FORM_STATES=('submitted','acknowledged','completion_claimed')
 HINTS={'not_found_status_hint':'still_gone','reachable_status_only':'may_be_back'}
 BLOCKED=(401,403,429)
-LABELS={'blocked':'Site blocks checks: look yourself','reviewed':'Reviewed since last check','still_gone':'Page missing (404 or 410)','may_be_back':'May be back: check it','unknown':'Could not tell'}
+LABELS={'manual':'Review in Check back','blocked':'Site blocks checks: look yourself','reviewed':'Reviewed since last check','still_gone':'Page missing (404 or 410)','may_be_back':'May be back: check it','unknown':'Could not tell'}
 
 def _mac(key,data):
     k=HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=b'PG-RECHECK-1').derive(key)
@@ -101,7 +101,7 @@ def _request(i,broker,profile_id,emails,forms):
     if not route:return None
     kind,pid=route
     if kind=='email':
-        row=emails.get((i,profile_id,pid))
+        row=emails.get((i,profile_id,pid)) or emails.get((None,profile_id,pid))
         return (kind,pid,row['id'],row['state'],row['updated']) if row else None
     case=forms.get(pid)
     return (kind,pid,None,case['state'],case['updated']) if case else None
@@ -118,15 +118,24 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
     closed=refusing(vault,ledger,delivery)
     out=[]
     emails={(r['exposure_id'],r['profile_id'],r['procedure_id']):r for r in delivery.list()
-            if r.get('exposure_id') and r['state'] in EMAIL_STATES}
+            if r['state'] in EMAIL_STATES}
     # Legacy forms lack profile keys. Never apply one to a multi-profile vault.
     forms={c['procedure_id']:c for c in operations.status()['cases'] if c['state'] in FORM_STATES} if len(vault.list_profiles())==1 else {}
+    from .planning import PLANNING_ROUTES
+    manual_email={h['procedure_id'] for h in operations.history() if h['action']=='manual_email_sent'}
     for i,data in ledger.active_snapshot(vault):
         row={'id':i,'state':data['state']}
         broker=brokers.get(data['broker_id'])
         if broker is None:continue
         req=_request(i,broker,data['profile_id'],emails,forms)
+        # Manual email records can use a form procedure for tracking. Never grant a probe from that association.
+        kind,pid=PLANNING_ROUTES.get(broker.domain,(None,None))
+        manual=kind=='form' and pid in forms and pid in manual_email
+        if manual:req=('form',pid,None,forms[pid]['state'],forms[pid]['updated'])
         if not req:continue
+        # An unlinked bulk request can cover multiple pages. Only corroborated pages qualify for new probes.
+        if req[0]=='email' and (i,data['profile_id'],req[1]) not in emails and data['confidence']!='high_confidence':
+            manual=True
         prior=last.get(row['id'])
         base=prior['checked'] if prior else req[4]
         hint=prior['result'] if prior else None
@@ -139,13 +148,15 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
                     'was_absent':row['state']=='operator_observed_absent',
                     'last_checked':prior['checked'] if prior else None,'last_result':hint,
                     'broker_id':broker.id,'blocked':broker.id in closed,
-                    'due':broker.id not in closed and base<=stamp(now-INTERVAL)})
+                    'manual_only':manual,'due':not manual and broker.id not in closed and base<=stamp(now-INTERVAL)})
+        if manual and hint is None:out[-1]['last_result']='manual'
         if broker.id in closed and hint in (None,'unknown'):out[-1]['last_result']='blocked'
     from .listing_verification import all_followup_rows
     reviews={r['id']:r for r in all_followup_rows(root,vault,registry,delivery,now=now)}
     for item in out:
         review=reviews.get(item['exposure_id'])
         item['verification']=review['status'].replace('_',' ') if review else 'No linked claim'
+        if item['manual_only']:item['verification']='Manual only. Use Check back.'
         item['verify_due']=bool(review and review['is_due'])
     return sorted(out,key=lambda r:(not r['verify_due'],r['last_result']!='may_be_back',r['broker']))
 

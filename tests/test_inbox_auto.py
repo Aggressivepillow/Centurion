@@ -99,6 +99,17 @@ class InboxAutoTests(unittest.TestCase):
         self.assertEqual([f['action'] for f in inbox_auto.findings(self.c.delivery)],['recorded_completion_claimed','recorded_acknowledged'])
         self.assertIn('not proof',self.shown[-1])
 
+    def test_ticket_receipt_then_explicit_deletion(self):
+        r=self.handle([self.message('Your request (123) has been received and is being reviewed by support.')])
+        self.assertEqual((r['recorded'],self.state()),(1,'acknowledged'))
+        r=self.handle([self.message('We found your data in our system and deleted it.')])
+        self.assertEqual((r['recorded'],self.state()),(1,'completion_claimed'))
+
+    def test_conditional_ticket_and_quoted_deletion_need_review(self):
+        r=self.handle([self.message('If your request has been received and is being reviewed, wait.'),
+                       self.message('Can you rate our service? We found your data in our system and deleted it.')])
+        self.assertEqual((r['needs_owner'],self.state()),(2,'smtp_accepted'))
+
     def test_information_and_denial_go_to_manual_review(self):
         from privacy_guardian.reply_sort import notes
         for body,kind in (('Additional information required to locate your record.','more_info'),('Request denied for this record.','denied')):

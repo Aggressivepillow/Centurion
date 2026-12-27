@@ -1,7 +1,7 @@
 """Opt-in automatic inbox handling (Phase 2 of the owner's December 19, 2026 automation plan). Off by default.
 
 What a scheduled run does, read-only on the enrolled Gmail mailbox:
-- Looks at the newest messages, keeps only replies that correlate to one of our sent requests by Message-ID
+- Checks sent receipts and recent All Mail headers where available, then, keeps only replies that correlate to one of our sent requests by Message-ID
   reference AND come from that procedure's reviewed sender domain (replies.correlate).
 - Accepts a reply as authentic only if Gmail's own topmost Authentication-Results header (authserv-id
   mx.google.com) reports dmarc=pass for that same domain. Anything else goes to the owner.
@@ -33,7 +33,6 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 SETTINGS='inbox-auto.json'
 STATUS='inbox-auto-status.json'
-SCAN=30
 MAX_MESSAGES=10
 MAX_LINKS=3
 EVENTS={'possible_acknowledgment':'acknowledged','possible_completion_claim':'completion_claimed',
@@ -162,6 +161,22 @@ def _handle(root,vault,ledger,raw,request_id,links_left,opener,now,guard):
     message=BytesParser(policy=policy.default).parsebytes(raw)
     category=view['category_hint']
     if not sender_authenticated(message,procedure['sender_domain']):return category,False,'owner_unauthenticated',0
+    # A request to use a form or a survey quoting an older reply is not a completion.
+    from .reply_sort import guess
+    meaning=guess(view['plain_text'])
+    from .reply_detail import hint_text
+    text=hint_text(view['plain_text'])
+    if 'rate the support' in text or 'rate our service' in text:return category,True,'owner_unclear',0
+    if category=='unclassified' and not re.search(r"\b(?:unless|if|pending|dispute|unable|cannot|except|verify|must|additional|please provide)\b",text):
+        if meaning=='received' and not re.search(r'\b(?:not|never)\b',text) and re.search(r"\bhas been received and is being reviewed\b",text):
+            category='possible_acknowledgment'
+        elif (meaning in ('','done') and re.search(
+                r'(?:^|[.] |based on the information you provided, )we (?:located|found) your (?:personal )?'
+                r'(?:information|data) (?:in our (?:database|system) )?and (?:have )?deleted it[.]',text)
+              and not re.search(r'\b(?:never|not|denied|refused|example|quoted|incorrect)\b',text.replace('will not be sold or shared',''))):
+            category='possible_completion_claim'
+    if category!='confirmation_requested' and meaning in ('use_form','no_record'):
+        return category,True,'owner_unclear',0
     if category=='confirmation_requested':
         host,path=procedure.get('confirmation_host'),procedure.get('confirmation_path')
         if not host or not path:return category,True,'owner_confirmation',0
@@ -190,7 +205,7 @@ def _handle(root,vault,ledger,raw,request_id,links_left,opener,now,guard):
 
 def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=open_link,now=None,scheduled=False):
     from .controls import require_running
-    from .mail_review import review_connection
+    from .mail_evidence import scan
     from .mail_transport import connect
     from .oauth_sessions import token_for_review
     from .oauth_store import OAuthStore
@@ -210,7 +225,7 @@ def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=ope
     guard()
     with connect('gmail',mailbox,token,mail_factory) as connection:
         guard()
-        candidates=[c for c in review_connection(connection,ledger,SCAN) if c['classification']=='possible_reply']
+        candidates=[c for c in scan(connection,ledger,vault,mailbox,now,guard) if c['classification']=='possible_reply']
         attempts=0  # link attempts count against the cap whatever their outcome
         # Scan oldest first so a backlog drains in order. Seen messages do not use the handling budget.
         for c in sorted(candidates,key=lambda item:int(item['uid'])):
@@ -223,7 +238,9 @@ def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=ope
             with ledger.connect() as db:
                 if db.execute('SELECT 1 FROM inbox_findings WHERE key=?',(key,)).fetchone():result['already_seen']+=1;continue
             result['checked']+=1
-            try:category,auth,action,tried=_handle(root,vault,ledger,raw,c['request_id'],MAX_LINKS-attempts,opener,now,guard)
+            try:
+                if c.get('review_only'):category,auth,action,tried='unmatched_sender',False,'owner_unauthenticated',0
+                else:category,auth,action,tried=_handle(root,vault,ledger,raw,c['request_id'],MAX_LINKS-attempts,opener,now,guard)
             except (ValueError,KeyError,LookupError,StopIteration):category,auth,action,tried='unreadable',False,'owner_unclear',0
             guard()
             attempts+=tried

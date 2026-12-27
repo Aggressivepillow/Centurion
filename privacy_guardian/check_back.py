@@ -45,6 +45,8 @@ def looks(ledger):
 
 def _requests(core,v,profile,now):
     """This profile's requests in one shape, by (kind, key)."""
+    from .mail_evidence import receipts
+    verified=receipts(core.delivery)
     out={};replaced={};replies=reply_sort.notes(core.delivery)
     law=core.delivery.jurisdiction(profile);limit=timedelta(days=laws.JURISDICTIONS[law]['deadline_days'] if law else 45)
     def add(kind,key,pid,state,status,asked,updated,due):
@@ -55,17 +57,25 @@ def _requests(core,v,profile,now):
     for r in core.delivery.list():
         if r['profile_id']!=profile or r['procedure_id'] not in EMAILS:continue
         add('email',r['id'],r['procedure_id'],r['state'],EMAIL.get(r['state'],NEEDS),r['created'],r['updated'],r['next_review'])
+        out[('email',r['id'])]['sent_copy']=r['id'] in verified
         meaning=replies.get(r['id'])
+        if meaning and meaning['current'] and meaning['kind']=='bounced' and r['state']=='manual_review':
+            out[('email',r['id'])].update(failure=True,status='Delivery failed')
         if meaning and meaning['current'] and r['state']=='completion_claimed':
             out[('email',r['id'])]['status']=reply_sort.STATUS.get(meaning['kind'],DONE)
+            if meaning['kind']=='vendor_claim':out[('email',r['id'])]['vendor']=True
         if r['procedure_id'] in NO_EMAIL or meaning and meaning['current'] and meaning['kind']=='use_form':
             replaced[('email',r['id'])]=PLANNING_ROUTES.get(reply_sort.domain_of(r['procedure_id']))
-    sent={}
+    sent={};manual_email=set()
     for h in core.operations.history():
-        if h['action']=='record_submitted':sent[h['procedure_id']]=h['at']
+        if h['action'] in ('record_submitted','manual_email_sent'):
+            sent[h['procedure_id']]=h['at']
+            if h['action']=='manual_email_sent':manual_email.add(h['procedure_id'])
+            else:manual_email.discard(h['procedure_id'])
     for c in core.operations.status(now=now)['cases']:
         if c['state'] in FORM and c['procedure_id'] in FORMS:
             add('form',c['procedure_id'],c['procedure_id'],c['state'],FORM[c['state']],sent.get(c['procedure_id'],c['updated']),c['updated'],c['due'])
+            if c['procedure_id'] in manual_email:out[('form',c['procedure_id'])]['manual_email']=True
     if (core.root/'exposures.vault').is_file():
         service=ServiceCases(core.root,v)
         for r in service.list(now,profile_id=profile):
@@ -98,14 +108,17 @@ def _plan(row,now):
     def step(text,due,**more):row.update(next=text,due=due,**more)
     ask=lambda text:step(text,stamp(now),ask=True)
     look='Open the page and say what you see.'
-    if row['hint'] and listing!=BACK:step('It may be back. '+look,stamp(now))
+    if r.get('failure'):step('Delivery failed. Check the official privacy page before trying another route.',stamp(now))
+    elif r.get('vendor') and listing==NO_PAGE:step('Third-party erasure claim. Confirm the sender with the company.',stamp(now))
+    elif row.get('blocked') and listing==NOT_LOOKED:step('Automated check blocked. Inspect the original page manually.',stamp(now))
+    elif row['hint'] and listing!=BACK:step('It may be back. '+look,stamp(now))
     elif listing==GONE:step('Nothing now. Look again on this date.' if _after(row['seen'],AGAIN)>stamp(now) else 'Make sure it is still gone. '+look,_after(row['seen'],AGAIN))
     elif r['status']==UNCLEAR:step('Check your Gmail Sent folder and Email requests. Do not send it again.',stamp(now))
     elif r['status']==NEEDS:step('Open Next steps to see what they asked for.',stamp(now))
     # A form request cannot be recorded again before its check-back date.
     elif listing==BACK and (not open_request or fresh and (late or r['kind']!='form')):ask('It came back. Ask them again.')
     elif not open_request:
-        if listing==NO_PAGE:step('Nothing to look up. You saved no page there.',None)
+        if listing==NO_PAGE:step('No saved listing. Track an original page if available. A reply alone cannot verify removal.',None)
         elif listing==STILL and fresh:ask('It is still there. Ask them again.')
         elif listing==UNSURE and fresh:step('Try again. '+look,_after(row['seen'],RETRY))
         else:step('Check it yourself. '+look,r['updated'])
@@ -129,14 +142,14 @@ def rows(core,v,profile,*,now=None):
     def base(r,site):return {'site':site,'request':r,'exposure':None,'data':None,'listing':NO_PAGE,'seen':'','hint':False,'ask':False,'followup':False,
                              'approved':r['key'] in approved,'followed_up':r['kind']=='email' and core.delivery.followup_used(r['key'])}
     if (core.root/'exposures.vault').is_file():
-        brokers={b.id:b for b in core.registry.list()};seen=looks(core.delivery);hints=recheck._last(core.delivery)
+        brokers={b.id:b for b in core.registry.list()};seen=looks(core.delivery);hints=recheck._last(core.delivery);blocked=recheck.blocked(core.delivery)
         for i,data in core.exposure_ledger(v).active_snapshot(v):
             broker=brokers.get(data['broker_id'])
             if data['profile_id']!=profile or broker is None:continue
             r=_find(requests,by_pid,broker,data)
             if r is None:continue
             covered.add((r['kind'],r['key']));status,at,hint=_seen(i,data,r,seen,hints)
-            out[i]=_plan(dict(base(r,broker.name),exposure=i,data=data,domain=broker.domain,listing=status,seen=at,hint=hint),now)
+            out[i]=_plan(dict(base(r,broker.name),exposure=i,data=data,blocked=i in blocked,domain=broker.domain,listing=status,seen=at,hint=hint),now)
     for (kind,key),r in requests.items():
         if (kind,key) in covered or kind=='case':continue
         site=names.get(reply_sort.domain_of(r['pid']),EMAILS[r['pid']]['target']) if kind=='email' else FORMS[r['pid']]['broker']
@@ -221,18 +234,34 @@ def dialog(app,v,profile):
     def current():return found.get(app.selected(tree))
     def select(_event=None):
         r=current();on=lambda b,yes:b.configure(state='normal' if yes else 'disabled')
+        on(track,r and r['request']['kind'] in ('email','form'))
         for b in (page,gone,still,unsure):on(b,r and r['exposure'])
         still.configure(text='It is back' if r and r['listing'] in (GONE,BACK) else 'Still there')
         on(follow,r and (r['followup'] or r['approved']));follow.configure(text='Cancel follow-up' if r and r['approved'] else 'Read follow-up')
         on(again,r and r['ask']);on(asked,r and r['ask'])
         if not r:return detail.set('')
-        x=r['request'];parts=['Asked '+day(x['asked'])+(' by email.' if x['kind']=='email' else ' with their form.')]
+        x=r['request'];parts=['Asked '+day(x['asked'])+(' by email.' if x['kind']=='email' or x.get('manual_email') else ' with their form.')]
+        if r['data'] and r['data']['confidence']!='high_confidence':parts.append('Identity unverified. Check the original before recording a result.')
+        if x.get('sent_copy'):parts.append('Matched in Gmail Sent.')
         if r['seen'] and r['listing'] not in (NO_PAGE,NOT_LOOKED):parts.append('You last looked '+day(r['seen'])+'.')
+        if r.get('blocked'):parts.append('Site blocked automated checks. Review manually.')
         if r['followed_up']:parts.append('You already sent the one follow-up.')
         detail.set(' '.join(parts))
     def running():
         if not core.is_paused():return True
         note.set('External actions are paused. Resume them on Removal plan first.');return False
+    def track_page():
+        from tkinter import simpledialog
+        from .listing_tracking import track
+        row=current()
+        if not row:return
+        req=row['request']
+        url=simpledialog.askstring(TITLE,'Paste the original public listing for '+row['site']+'. This saves it for review without visiting it.',parent=d)
+        if not url:return
+        try:i=track(core,v,profile,req['kind'],req['pid'],url.strip(),confirmed=True)
+        except ValueError as e:return note.set(str(e))
+        refresh('Page saved for review. A blocked page cannot confirm removal.')
+        if i in found:tree.selection_set(i);tree.see(i);select()
     def open_page():
         r=current()
         if not r or not r['exposure'] or not running():return
@@ -288,6 +317,7 @@ def dialog(app,v,profile):
     def google():
         from . import google_cleanup
         d.destroy();google_cleanup.dialog(app,v,profile)
+    track=button(first,'Track page',track_page)
     page=button(first,'Open page',open_page);gone=button(first,'It is gone',lambda:saw('gone'));still=button(first,'Still there',lambda:saw('still'))
     unsure=button(first,'Could not tell',lambda:saw('unsure'))
     follow=button(second,'Read follow-up',follow_up);again=button(second,'Ask again',ask_again);asked=button(second,'I asked again',done)

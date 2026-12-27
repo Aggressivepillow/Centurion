@@ -8,6 +8,7 @@ their own PC before the next phase starts. Everything else in AGENTS.md still ap
 broker's terms; follow arbitrary links from emails or pages; send real data from tests or CI.
 
 ## Desktop pilot review
+- Phases 2 and 4 now distinguish [mail receipts and original listing checks](removal-evidence.md). A public disappearance still needs a human observation.
 
 Build 1db7f31598d8 includes release ordering, guided setup, privacy home, action inbox, supervised broker assistance, Windows tray controls and the phase 25 audit. The packaged offline checks passed. Follow-up work includes lab image remediation, repair on update, four manual forms and a read-only pilot. See pilot-audit.md for scope and limitations.
 

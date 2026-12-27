@@ -13,24 +13,28 @@ from .reply_detail import MANUAL,MAX_TEXT,PHRASES,clean,hint_text
 
 TITLE='Sort a reply'
 # Order matters: a reply that asks for something wins over one that also says "done" or "received".
-KINDS={'use_form':'Use our form or website','confirm':'Confirm by link or code','more_info':'Send more information',
+KINDS={'vendor_claim':'Vendor reports erasure (verify separately)','suppression':'Suppression confirmed', 'no_match_optout':'No match and suppression confirmed',
+       'bounced':'Delivery failed','erasure':'Deletion claimed by company','use_form':'Use our form or website','confirm':'Confirm by link or code','more_info':'Send more information',
        'no_record':'No record found','denied':'They said no','done':'Done, removed or opted out','received':'Received, still working on it',
        'other':'Something else'}
-ASKS=('use_form','confirm','more_info','denied','other')
+ASKS=('bounced','use_form','confirm','more_info','denied','other')
 # What the by-hand list shows: (what to do, button once finished, note).
-HAND={'use_form':('Fill in their opt-out form','I sent it','They want you to use their form. The link below is one Centurion already knew, not one from their email. If you look and are not there, click Not listed there.'),
+HAND={'bounced':('Delivery failed. Check the official privacy page','I resolved it','The address rejected delivery. Do not resend to that address.'),
+      'use_form':('Fill in their opt-out form','I sent it','They want you to use their form. The link below is one Centurion already knew, not one from their email. If you look and are not there, click Not listed there.'),
       'confirm':('Confirm from their email','I confirmed it','Open their email in your own mailbox. Check that the sender and the link belong to this company, then confirm. Centurion never opens links from emails.'),
       'more_info':('Answer their email','I answered','Reply from your own mailbox with only what they need to find you. Be careful with ID documents and never send a Social Security number by email.'),
       'denied':('Read why they said no','I dealt with it','Read the reason in your own mailbox. If your state has a privacy law, you may be able to appeal.'),
       'no_record':('Send them the page you saved','I answered','They say they have no record, but you saved a page on their site. Check that it is still there, then reply with its address.'),
       'other':('Read their email and decide','I dealt with it','Centurion does not know what this reply asks for. Read it in your own mailbox.')}
-OUTCOME={'use_form':'Moves to Do these yourself, with their opt-out link.','confirm':'Moves to Do these yourself as a link to confirm in your mailbox.',
+OUTCOME={'vendor_claim':'Keeps the third-party claim separate from a direct confirmation.','suppression':'Records an opt-out without assuming deletion.','no_match_optout':'Records no match and an opt-out.',
+         'bounced':'Flags delivery for review and blocks automatic follow-up.','erasure':'Records a deletion claim for checking.',
+         'use_form':'Moves to Do these yourself, with their opt-out link.','confirm':'Moves to Do these yourself as a link to confirm in your mailbox.',
          'more_info':'Moves to Do these yourself as an email to answer.','denied':'Moves to Do these yourself so you can read the reason.',
          'other':'Moves to Do these yourself so you can read it.','received':'Stays on waiting, with a new date to check back.',
          'done':'Shows as Site says done. That is their claim, not proof.',
          'no_record':'Shows as No record found. If you saved a page there, it moves to Do these yourself instead.'}
 NOT_LISTED='not_listed'
-STATUS={'no_record':'No record found',NOT_LISTED:'Not listed when you looked'}
+STATUS={'vendor_claim':'Vendor claim, verify','suppression':'Opt-out confirmed','no_match_optout':'No match, opted out','erasure':'Deletion claimed','no_record':'No record found',NOT_LISTED:'Not listed when you looked'}
 
 # Wording rules. Each sentence is judged alone, so "nothing was deleted" or "for future requests" cannot count as an answer.
 _WHO=r"(?:information|data|details|records?|profiles?|listings?|names?|files?|you|account|entry|entries)"
