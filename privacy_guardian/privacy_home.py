@@ -47,7 +47,7 @@ def snapshot(core,manual,email,alert=None):
         action = "review"
     elif saved_listings(core.root)==0:hint='Next: look for pages about you';action='search'
     elif searched_long_ago(core.root):hint='Monthly search due: look for new listings';action='search'
-    else:hint='Choose a profile for your exposure history';action='profiles'
+    else:hint='Next: see what needs you today';action='profiles'
     return ('Paused' if blocked else 'Available',str(len(manual)),str(len(email)),hint,action)
 
 class Overview:
@@ -69,6 +69,7 @@ class Overview:
         self.next=ttk.Button(row);self.next.pack(side='right')
         self.checklist=ttk.Button(row,text='Setup checklist',command=app.automatic_email_setup)
         self.checklist.pack(side='right',padx=4)
+        self.today=ttk.Button(row,text="Do today's work",command=app.todays_work)
         tools=ttk.Frame(app.profiles);tools.pack(fill='x',pady=(0,12))
         # Left to right in the order they are used; the arrows stop at the last step of that path.
         for text,command in (('Search for me',app.search_for_me),('Next steps',app.next_steps),('Emails',app.emails),('Check back',app.check_back),
@@ -166,10 +167,13 @@ class Overview:
         else:self.strip.pack_forget()
         if action=='setup':self.checklist.pack_forget()
         elif not self.checklist.winfo_manager():self.checklist.pack(side='right',padx=4)
+        # One way in: the main button when nothing else is urgent, beside it otherwise.
+        if action in ('review','key') or hint.startswith('Monthly'):self.today.pack(side='right',padx=4)
+        else:self.today.pack_forget()
         label,fn={'setup':('Start setup',self.app.show_first_run),
                   'maintenance':('Check storage',lambda:self.app.navigate('maintenance')),
                   'key':('Renew key',self.renew_key),
                   'review':('Needs attention',self.show_attention),
                   'search':('Start searching',self.app.search_for_me),
-                  'profiles':('Choose profile',self.app.identify_profiles)}[action]
+                  'profiles':("Do today's work",self.app.todays_work)}[action]
         self.next.configure(text=label,command=fn,style='Primary.TButton')

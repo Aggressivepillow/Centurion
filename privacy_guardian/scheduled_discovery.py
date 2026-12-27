@@ -120,7 +120,7 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
             status.update(status='ok',strong_candidates=strong,possible_returns=returns,new_candidates=sum(new.values()),brokers_with_new=sorted(new))
             if status['new_candidates'] or returns:
                 if show is None:
-                    from .review_notify import show_window as show
+                    from functools import partial;from .popups import show as popup;show=partial(popup,root)
                 from .monitoring import settings
                 try:
                     if settings(root)['discovery']:show(message(status))

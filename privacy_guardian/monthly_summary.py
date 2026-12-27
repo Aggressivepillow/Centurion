@@ -37,6 +37,39 @@ th:first-child{text-align:left}thead{background:#e6f6f4}</style>
 History may be incomplete. Claims and observed absence do not prove deletion.</p>"""
 
 
+def folder():
+    """Where the monthly reports go: outside the vault, and not in a folder OneDrive uploads."""
+    from .data_location import documents, synced
+    try:
+        base = documents()
+        if synced(base):
+            base = Path.home()
+    except (ImportError, OSError):
+        base = Path.home()
+    return base/"Centurion Reports"
+
+
+def latest(where=None):
+    found = sorted((where or folder()).glob("centurion-report-*.html"))
+    return found[-1] if found else None
+
+
+def ready(core, vault, profile, *, where=None, now=None):
+    """Write last month's report once. Returns the new path, or None when there is nothing new."""
+    now = now or datetime.now(timezone.utc)
+    prior = now.astimezone(timezone.utc).date().replace(day=1)-timedelta(days=1)
+    where = where or folder()
+    path = where/f"centurion-report-{prior:%Y-%m}.html"
+    if path.exists():
+        return None
+    counts = snapshot(core.root, vault, core.registry, core.delivery, profile, now=now, monthly=True)
+    if not any(key[0] == f"{prior:%Y-%m}" for key in counts):
+        return None
+    where.mkdir(mode=0o700, parents=True, exist_ok=True)
+    export(core, vault, profile, path, confirmed=True, now=now)
+    return path
+
+
 def export(core, vault, profile, path, *, confirmed=False, now=None):
     dest = Path(path)
     if confirmed is not True or dest.suffix.lower() != ".html" or core.root.resolve() in dest.resolve().parents:

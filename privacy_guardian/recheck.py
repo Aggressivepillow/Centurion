@@ -207,7 +207,7 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
                 from .monitoring import settings
                 if status['may_be_back'] and settings(root)['recheck']:
                     if show is None:
-                        from .review_notify import show_window as show
+                        from functools import partial;from .popups import show as popup;show=partial(popup,root)
                     try:show('Monthly re-check: '+str(status['may_be_back'])+' listing(s) may be back. '+str(status['possible_returns'])+' followed a missing page or observed absence. Open Removal plan > Monthly re-checks, '
                              'look at each one and click "It\'s back" only if you really see yourself there.')
                     except Exception:pass

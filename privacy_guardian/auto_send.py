@@ -342,7 +342,7 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
 
 def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda:datetime.now(timezone.utc),show=None):
     root=Path(root).resolve();now=clock()
-    status={'format':'PG-AUTO-SEND-STATUS-1','checked_at':now.isoformat(),'status':'unavailable'};text=''
+    status={'format':'PG-AUTO-SEND-STATUS-1','checked_at':now.isoformat(),'status':'unavailable'};text='';short='';more=''
     try:
         if not (root/APPROVALS).is_file():
             status['status']='not_enabled'
@@ -355,8 +355,13 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
                 text=('Automatic sending: '+str(status['sent'])+' pre-approved removal email(s) accepted by the mail server'+
                       (', '+str(status['uncertain'])+' uncertain (do not resend; check the tracker)' if status['uncertain'] else '')+
                       '. Acceptance is not removal. Review Email requests.')
+                short=(str(status['sent'])+' removal email'+('' if status['sent']==1 else 's')+' sent today.'+
+                       (' '+str(status['uncertain'])+' uncertain: do not resend, check Centurion.' if status['uncertain'] else ''))
             if status.get('problem'):
                 text+=(' ' if text else '')+('Gmail sign-in' if status['problem']=='sign_in' else 'The mail server connection or sign-in')+' failed, so the remaining approved emails were not sent. They stay approved. Open Setup checklist in Centurion.'
+                short+=(' ' if short else '')+'Some emails could not be sent. Open Centurion.'
+            from . import popups
+            more=popups.extras(root,vault)
     except Exception:
         status['status']='unavailable'
     try:
@@ -364,10 +369,12 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
         with os.fdopen(fd,'w',encoding='utf-8') as f:json.dump(status,f)
         os.replace(name,p)
     except OSError:pass
+    if more:text=(text+' '+more).strip();short=(short+' '+more).strip()
     if text:
         # Shown after the status is saved, so closing or losing this window never hides the result.
         if show is None:
-            from .review_notify import show_window as show
+            from .popups import show as popup
+            show=lambda message:popup(root,message,short)
         try:show(text)
         except Exception:pass
     return status

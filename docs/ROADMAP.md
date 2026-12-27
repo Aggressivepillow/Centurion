@@ -153,4 +153,6 @@ Awaiting owner test. Tested with fictional data only.
 | Clear removed pages from Google | google-cleanup.md |
 | Monthly search that marks only new listings | self-search.md |
 
+December 24: **Do today's work**, optional Windows pop-ups and an optional monthly report ([todays-work.md](todays-work.md)). Awaiting owner test.
+
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.

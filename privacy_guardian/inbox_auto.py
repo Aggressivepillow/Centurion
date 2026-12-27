@@ -251,7 +251,7 @@ def run_once(root,*,backend=None,refresh_google=None,mail_factory=None,opener=op
                           str(status['links_opened'])+' confirmation link(s) opened, '+str(status['needs_owner'])+' need you. '
                           'A broker saying "done" is not proof of removal. See Removal plan > Automatic inbox handling.')
                     if show is None:
-                        from .review_notify import show_window as show
+                        from functools import partial;from .popups import show as popup;show=partial(popup,root)
                     try:show(text)
                     except Exception:pass
     except Exception:
