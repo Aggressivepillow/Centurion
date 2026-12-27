@@ -1,0 +1,17 @@
+# Tracking a removal
+
+**Do today's work** counts each request once. An email accepted for delivery, a reply, a company's claim and a page you saw disappear mean different things. One request with several saved pages counts as seen gone only when all of them have been marked gone. An upcoming check can move a request back to Needs you.
+
+## Mail
+
+When automatic inbox processing is enabled, Centurion opens Gmail read-only. It looks at up to 250 recent headers in Sent and 250 in All Mail, in batches of 50. It uses Inbox when All Mail is unavailable. A match in Sent requires the enrolled sender, expected recipient and stored Message-ID digest. It records a request key and check time. A sent copy can still bounce.
+
+Only a matching reference and sender domain with Gmail authentication can advance a request automatically. An unmatched support sender referencing one request, or a sender on a single known domain without references, can put an item in the review queue. This does not establish who sent it. The ten-message processing limit, link rules and pause checks still apply. Older messages, Trash, Spam and unrecognized third-party senders may need manual review. Use Sort a reply after checking the original. A bounce requires another route. Opt-outs, no matches and deletion claims have separate labels.
+
+## Original pages
+
+In Check back, select a request and click **Track page**. Use a specific original HTTPS listing on the mapped site. The address is encrypted locally. Pasting a URL does not verify identity or send anything. Record what you actually see on the exact page. Choose **Could not tell** if the site blocks access. Never mark a search miss or a company reply as a disappearance.
+
+For a bulk email without a directly linked page, monthly rechecks can include corroborated listings on the same reviewed route and active self profile. The normal limits and refusal rules apply. A 404 or 410 is only a hint. Manually imported email history does not authorize automated visits. Sites without public listings may only provide written evidence.
+
+A scheduled review depends on the Windows-protected enrollment remaining valid. Renew it in Centurion before expiration. A locked review alone cannot inspect encrypted listings.

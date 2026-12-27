@@ -55,7 +55,7 @@ ACTIONS={
  'recurrence':{'record_submitted':'submitted','record_uncertain':'manual_review'},
  'manual_review':{'reopen':'not_started'},
 }
-LABELS={'record_submitted':'Record actual submission','record_acknowledged':'Record acknowledgment','record_completion_claim':'Record completion claim','record_denied':'Record denial','record_followup':'Record actual follow-up','record_recheck':'Record actual recheck','record_recurrence':'Record recurrence','record_uncertain':'Record uncertainty','reopen':'Reopen for review'}
+LABELS={'manual_email_sent':'Manual email sent','record_submitted':'Record actual submission','record_acknowledged':'Record acknowledgment','record_completion_claim':'Record completion claim','record_denied':'Record denial','record_followup':'Record actual follow-up','record_recheck':'Record actual recheck','record_recurrence':'Record recurrence','record_uncertain':'Record uncertainty','reopen':'Reopen for review'}
 
 def now_utc(): return datetime.now(timezone.utc)
 
@@ -76,6 +76,17 @@ class Operations:
     def catalog(self,today=None):
         today=today or date.today()
         return [dict(p,id=k,review_status='current' if 0<=(today-date.fromisoformat(p['reviewed'])).days<=90 else 'revalidation_required') for k,p in PROCEDURES.items()]
+    def import_manual_email(self,procedure_id,sent,acknowledged,claimed,*,confirmed=False):
+        """Reconcile an earlier email under a manual procedure without claiming the form was submitted."""
+        if confirmed is not True or procedure_id not in PROCEDURES or not sent<=acknowledged<=claimed<=now_utc():
+            raise ValueError('Review the original request and dated replies first')
+        events=[('manual_email_sent',stamp(sent)),('record_acknowledged',stamp(acknowledged)),('record_completion_claim',stamp(claimed))]
+        with self.db() as db:
+            db.execute('BEGIN IMMEDIATE')
+            if db.execute('SELECT 1 FROM tracked WHERE procedure_id=?',(procedure_id,)).fetchone():
+                raise ValueError('Already tracked')
+            db.execute('INSERT INTO tracked VALUES (?,?,?,?)',(procedure_id,'completion_claimed',stamp(claimed+timedelta(days=30)),stamp(claimed)))
+            db.executemany('INSERT INTO history(procedure_id,action,at) VALUES (?,?,?)',[(procedure_id,a,t) for a,t in events])
     def start(self,procedure_id,now=None):
         if procedure_id not in PROCEDURES: raise ValueError('Unknown reviewed procedure')
         t=stamp(now or now_utc())

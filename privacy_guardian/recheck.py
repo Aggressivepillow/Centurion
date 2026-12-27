@@ -101,7 +101,7 @@ def _request(i,broker,profile_id,emails,forms):
     if not route:return None
     kind,pid=route
     if kind=='email':
-        row=emails.get((i,profile_id,pid))
+        row=emails.get((i,profile_id,pid)) or emails.get((None,profile_id,pid))
         return (kind,pid,row['id'],row['state'],row['updated']) if row else None
     case=forms.get(pid)
     return (kind,pid,None,case['state'],case['updated']) if case else None
@@ -118,15 +118,18 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
     closed=refusing(vault,ledger,delivery)
     out=[]
     emails={(r['exposure_id'],r['profile_id'],r['procedure_id']):r for r in delivery.list()
-            if r.get('exposure_id') and r['state'] in EMAIL_STATES}
+            if r['state'] in EMAIL_STATES}
     # Legacy forms lack profile keys. Never apply one to a multi-profile vault.
     forms={c['procedure_id']:c for c in operations.status()['cases'] if c['state'] in FORM_STATES} if len(vault.list_profiles())==1 else {}
+    manual_email={h['procedure_id'] for h in operations.history() if h['action']=='manual_email_sent'}
     for i,data in ledger.active_snapshot(vault):
         row={'id':i,'state':data['state']}
         broker=brokers.get(data['broker_id'])
         if broker is None:continue
         req=_request(i,broker,data['profile_id'],emails,forms)
-        if not req:continue
+        if not req or req[0]=='form' and req[1] in manual_email:continue
+        # Unlinked bulk requests may cover multiple pages. Only corroborated pages qualify for new probes.
+        if req[0]=='email' and (i,data['profile_id'],req[1]) not in emails and data['confidence']!='high_confidence':continue
         prior=last.get(row['id'])
         base=prior['checked'] if prior else req[4]
         hint=prior['result'] if prior else None
