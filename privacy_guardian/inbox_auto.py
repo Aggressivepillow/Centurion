@@ -164,7 +164,18 @@ def _handle(root,vault,ledger,raw,request_id,links_left,opener,now,guard):
     # A request to use a form or a survey quoting an older reply is not a completion.
     from .reply_sort import guess
     meaning=guess(view['plain_text'])
-    if (category!='confirmation_requested' and meaning in ('use_form','no_record')) or 'rate the support' in view['plain_text'].casefold():
+    from .reply_detail import hint_text
+    text=hint_text(view['plain_text'])
+    if 'rate the support' in text or 'rate our service' in text:return category,True,'owner_unclear',0
+    if category=='unclassified' and not re.search(r"\b(?:unless|if|pending|dispute|unable|cannot|except|verify|must|additional|please provide)\b",text):
+        if meaning=='received' and not re.search(r'\b(?:not|never)\b',text) and re.search(r"\bhas been received and is being reviewed\b",text):
+            category='possible_acknowledgment'
+        elif (meaning in ('','done') and re.search(
+                r'(?:^|[.] |based on the information you provided, )we (?:located|found) your (?:personal )?'
+                r'(?:information|data) (?:in our (?:database|system) )?and (?:have )?deleted it[.]',text)
+              and not re.search(r'\b(?:never|not|denied|refused|example|quoted|incorrect)\b',text.replace('will not be sold or shared',''))):
+            category='possible_completion_claim'
+    if category!='confirmation_requested' and meaning in ('use_form','no_record'):
         return category,True,'owner_unclear',0
     if category=='confirmation_requested':
         host,path=procedure.get('confirmation_host'),procedure.get('confirmation_path')

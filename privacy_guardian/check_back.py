@@ -63,6 +63,7 @@ def _requests(core,v,profile,now):
             out[('email',r['id'])].update(failure=True,status='Delivery failed')
         if meaning and meaning['current'] and r['state']=='completion_claimed':
             out[('email',r['id'])]['status']=reply_sort.STATUS.get(meaning['kind'],DONE)
+            if meaning['kind']=='vendor_claim':out[('email',r['id'])]['vendor']=True
         if r['procedure_id'] in NO_EMAIL or meaning and meaning['current'] and meaning['kind']=='use_form':
             replaced[('email',r['id'])]=PLANNING_ROUTES.get(reply_sort.domain_of(r['procedure_id']))
     sent={};manual_email=set()
@@ -108,6 +109,7 @@ def _plan(row,now):
     ask=lambda text:step(text,stamp(now),ask=True)
     look='Open the page and say what you see.'
     if r.get('failure'):step('Delivery failed. Check the official privacy page before trying another route.',stamp(now))
+    elif r.get('vendor') and listing==NO_PAGE:step('Third-party erasure claim. Confirm the sender with the company.',stamp(now))
     elif row.get('blocked') and listing==NOT_LOOKED:step('Automated check blocked. Inspect the original page manually.',stamp(now))
     elif row['hint'] and listing!=BACK:step('It may be back. '+look,stamp(now))
     elif listing==GONE:step('Nothing now. Look again on this date.' if _after(row['seen'],AGAIN)>stamp(now) else 'Make sure it is still gone. '+look,_after(row['seen'],AGAIN))
