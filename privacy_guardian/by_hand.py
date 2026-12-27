@@ -227,7 +227,7 @@ def dialog(app,v,profile,*,start=None,closed=None):
     def buttons():
         row=state['row'];key=queue[state['at']] if row else None
         sent.configure(text=row.get('button','I sent it') if row else 'I sent it',state='normal' if row and (key in opened or not row['link']) else 'disabled')
-        visit.configure(state='normal' if row and row['link'] else 'disabled',text='Open their privacy page' if row and row.get('to') else 'Open the form' if not row or row['link'] else 'No link to open')
+        visit.configure(state='normal' if row and row['link'] else 'disabled',text='Open their privacy page' if row and (row.get('to') or row.get('bounce')) else 'Open the form' if not row or row['link'] else 'No link to open')
         if row and row.get('form'):absent.pack(side='left',padx=4,after=sent);absent.configure(state='normal' if key in opened else 'disabled')
         else:absent.pack_forget()
         ready=bool(row) and (key in opened or not row['link'])  # purple marks the next click: open the form, then record it
@@ -257,7 +257,9 @@ def dialog(app,v,profile,*,start=None,closed=None):
         if app.core.is_paused():return message.set('External actions are paused. Resume them on Removal plan first.')
         try:flow.open_row(app,v,profile,key,row)
         except Exception:return message.set('The link was not opened. Try again.')
-        opened.add(key);buttons();message.set('Opened in your browser. Complete any human check yourself and send the form, then click '+row.get('button','I sent it')+' only if the site accepted it.')
+        opened.add(key);buttons()
+        if row.get('bounce'):return message.set('Check the official page for a working route. Do not resend to the failed address.')
+        message.set('Opened in your browser. Complete any human check yourself and send the form, then click '+row.get('button','I sent it')+' only if the site accepted it.')
     def record(not_listed=False):
         key,row=queue[state['at']],state['row'];now=flow.steps(app,v,profile)[1].get(key)
         try:

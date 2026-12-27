@@ -53,6 +53,8 @@ class Evidence(base.Setup):
         row=self.rows()[i]
         self.assertTrue(row['request']['manual_email'] and row['blocked'] and row['now'])
         self.assertEqual(row['listing'],check_back.NOT_LOOKED)
+        listing,=recheck.listings(*self.args)
+        self.assertEqual((listing['last_result'],listing['manual_only'],listing['due']),('blocked',True,False))
         self.assertEqual(today.standing(self.rows(),{},{})['removed'],0)
         probe=Mock()
         recheck.run_with_vault(self.core.root,self.v,transport=probe,now=self.now+timedelta(days=60))

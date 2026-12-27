@@ -53,7 +53,7 @@ def tasks(*,paused,saved,monthly_search,replies_to_read,replies,approved,proven,
     if unapproved:
         out.append(('approve','Read and approve '+n(unapproved,'new email','new emails')+'.','Read emails') if gmail else
                    ('setup','Connect your Gmail to send '+n(unapproved,'email','emails')+'.','Setup checklist'))
-    if forms:out.append(('forms','Fill in '+n(forms,'opt-out form','opt-out forms')+'.','Fill in forms'))
+    if forms:out.append(('forms','Review '+n(forms,'manual step','manual steps')+' for forms or replies.','Review steps'))
     if due:out.append(('check','Check back on '+n(due,'request','requests')+' that are due.','Check back'))
     return out
 
