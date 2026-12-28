@@ -59,10 +59,15 @@ class Window(base.Window):
         later=self_search.datetime.now(self_search.timezone.utc)+timedelta(days=31)
         real=search_memory.note
         with mock.patch.object(search_memory,'note',lambda *a,**k:real(*a,now=later)):
-            d,tree=self.open_results(old,dict(old,url='https://www.spokeo.com/new'))
+            # The imported rating alone cannot make a name-only result a strong match.
+            d,tree=self.open_results(old,dict(old,url='https://www.spokeo.com/new'),
+                dict(old,url='https://www.spokeo.com/strong',phone=base.PERSON['phones'],email=base.PERSON['emails'],result='possible'))
         self.button(d,'Only new').invoke()
         values=[tree.item(x,'values') for x in tree.get_children()]
-        self.assertEqual([v[1] for v in values],['New: Likely you']);d.destroy()
+        self.assertEqual([(v[1],v[3]) for v in values],[
+            ('New: Likely you','https://www.spokeo.com/strong'),
+            ('New: Possible','https://www.spokeo.com/new')])
+        d.destroy()
 
 for _name in [n for n in vars(base.Window) if n.startswith('test_')]:setattr(Window,_name,None)  # those run in their own module
 if __name__=='__main__':unittest.main()
