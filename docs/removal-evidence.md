@@ -12,8 +12,16 @@ Only a matching reference and sender domain with Gmail authentication can advanc
 
 ## Original pages
 
+Use **Check back → Find page** to approve a name search on Google for the selected site. Inspect the original result. Never save a search, help, account, consent or opt-out link as a listing. Repeat **Track page** for each listing.
+
+**Verify URL** requires Monthly re-checks, a corroborated identity and explicit approval for that page. For an unverified page you can match a fresh excerpt from the listing against your saved name, email and phone locally. Centurion discards the excerpt. Approve checks only if the site allows them. Each opted-in page uses one HTTPS GET for the status only. It sends no cookies and follows no redirects. A 404 or 410 triggers a second check after at least a day. Two consecutive missing results show **Missing twice**. That verifies repeated unavailability of the exact URL, never database deletion. A different result breaks the sequence. A 2xx response warrants inspection, and 401, 403 or 429 stops further checks for the site. Use **Stop URL checks** to withdraw the extra permission. Normal status checks on previously eligible sites are separate.
+
 In Check back, select a request and click **Track page**. Use a specific original HTTPS listing on the mapped site. The address is encrypted locally. Pasting a URL does not verify identity or send anything. Record what you actually see on the exact page. Choose **Could not tell** if the site blocks access. Never mark a search miss or a company reply as a disappearance.
 
 For a bulk email without a directly linked page, monthly rechecks can include corroborated listings on the same reviewed route and active self profile. The normal limits and refusal rules apply. A 404 or 410 is only a hint. Manually imported email history does not authorize automated visits. Sites without public listings may only provide written evidence.
 
 A scheduled review depends on the Windows-protected enrollment remaining valid. Renew it in Centurion before expiration. A locked review alone cannot inspect encrypted listings.
+
+## Indirect mail
+
+Automatic inbox handling checks delivery reports against a recent Sent reference and failed recipient. It also queues responses to alternate contacts and recognizes authenticated privacy portal and erasure notices for Circana and Persistent.id. A generic Zendesk receipt can be labeled probable when two other receipts from the same help desk match separate requests within a minute and there is one remaining verified send for that profile. Its sender can be authenticated without proving the broker. These review-only routes never alter request status or open links. Check the original message before acting. Recent activity retains the category after review.
