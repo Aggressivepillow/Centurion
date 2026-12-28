@@ -15,7 +15,10 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):return None
 
 def head(url):
-    req=Request(url,method='HEAD',headers={'User-Agent':'PrivacyGuardian/0.57 (user-initiated listing status check)','Accept':'text/html'})
+    return _status(url,'HEAD')
+
+def _status(url,method):
+    req=Request(url,method=method,headers={'User-Agent':'PrivacyGuardian/0.57 (user-initiated listing status check)','Accept':'text/html'})
     opener=build_opener(ProxyHandler({}),NoRedirect(),HTTPSHandler(context=ssl.create_default_context()))
     try:
         with opener.open(req,timeout=10) as response:return response.status
@@ -37,7 +40,7 @@ def classify(status):
             'absence_established':False,'backend_deletion_verified':False,'state_changed':False,
             'manual_inspection_required':True}
 
-def checked_target(root,vault,registry,delivery,i,*,today=None):
+def checked_target(root,vault,registry,delivery,i,*,today=None,verification=False):
     vault.require_external_actions()
     _,data,broker=context(root,vault,registry,delivery,i)
     profile=active_self(vault,data['profile_id'])
@@ -45,6 +48,12 @@ def checked_target(root,vault,registry,delivery,i,*,today=None):
     if broker.id in refusing(vault,ExposureLedger(vault.path.parent/'exposures.vault',vault.key),delivery):
         raise ValueError('This site refuses automatic checks; inspect manually')
     route=ROUTES.get(broker.domain)
+    if verification:
+        from .planning import PLANNING_ROUTES
+        from .recheck import enabled
+        if not data.get('verify_since') or data['confidence']!='high_confidence' or not enabled(root,vault):
+            raise ValueError('Page verification not authorized')
+        route=PLANNING_ROUTES.get(broker.domain)
     if route is None:raise ValueError('No current mapped route; inspect manually')
     kind,pid=route;proc=(EMAILS if kind=='email' else FORMS).get(pid)
     if not proc or not 0<=((today or date.today())-date.fromisoformat(proc['reviewed'])).days<=90:
@@ -56,11 +65,20 @@ def checked_target(root,vault,registry,delivery,i,*,today=None):
         raise ValueError('Unrecognized listing hostname; inspect manually')
     def guard():
         vault.require_external_actions()
+        if verification and not enabled(root,vault):raise ValueError('Checks disabled')
         _,latest,current_broker=context(root,vault,registry,delivery,i)
         if latest!=data or current_broker!=broker or active_self(vault,data['profile_id'])!=profile:
             raise ValueError('Listing or authorization changed')
     guard()
     return url,profile,guard
+
+def verify_status(root,vault,registry,delivery,i,*,transport=None,today=None):
+    """Explicitly enrolled pages only. No cookies, redirect, response body or retry."""
+    url,_,guard=checked_target(root,vault,registry,delivery,i,today=today,verification=True)
+    status=transport(url) if transport else _status(url,'GET')
+    result=classify(status)
+    guard()
+    return dict(result,method='GET')
 
 def probe(root,vault,registry,delivery,i,*,confirmed=False,transport=None,today=None):
     if confirmed is not True:raise ValueError('Explicit single status check approval required')

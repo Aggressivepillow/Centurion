@@ -18,6 +18,7 @@ def items(core,vault,now=None):
     for r in inbox_auto.pending_reviews(core.delivery,vault):
         if r['profile_id'] not in active:continue
         kind='Confirmation' if r['action'] in ('owner_confirmation','owner_link') else 'Reply'
+        if r['action'] in ('owner_bounce','owner_delay'):kind='Delivery'
         rows.append((kind,r['seen'],email(r['procedure_id']),inbox_auto.LABELS.get(r['action'],'Review message'),'reply',r['key']))
     for r in core.delivery.due(now):
         if r['profile_id'] not in active:continue

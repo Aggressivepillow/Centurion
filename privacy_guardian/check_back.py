@@ -149,7 +149,14 @@ def rows(core,v,profile,*,now=None):
             r=_find(requests,by_pid,broker,data)
             if r is None:continue
             covered.add((r['kind'],r['key']));status,at,hint=_seen(i,data,r,seen,hints)
-            out[i]=_plan(dict(base(r,broker.name),exposure=i,data=data,blocked=i in blocked,domain=broker.domain,listing=status,seen=at,hint=hint),now)
+            prior=hints.get(i)
+            evidence=recheck.url_evidence(data,prior)
+            out[i]=_plan(dict(base(r,broker.name),exposure=i,data=data,blocked=i in blocked,domain=broker.domain,listing=status,seen=at,hint=hint,url_evidence=evidence),now)
+            if evidence and not r.get('failure') and r['status']!=NEEDS:
+                delay=AGAIN if evidence=='url_confirmed' else timedelta(days=1)
+                due=_after(prior['checked'],delay)
+                out[i].update(next=recheck.LABELS[evidence]+'. Check the original page.',due=due,
+                              now=due<=stamp(now),followup=False,ask=False)
     for (kind,key),r in requests.items():
         if (kind,key) in covered or kind=='case':continue
         site=names.get(reply_sort.domain_of(r['pid']),EMAILS[r['pid']]['target']) if kind=='email' else FORMS[r['pid']]['broker']
@@ -227,7 +234,8 @@ def dialog(app,v,profile):
     def refresh(text=''):
         chosen=app.selected(tree);found.clear();found.update(rows(core,v,profile));tree.delete(*tree.get_children())
         for key,r in found.items():
-            tree.insert('','end',iid=key,values=(r['site'],r['listing'],'Follow-up approved' if r['approved'] else r['request']['status'],'Now' if r['now'] else day(r['due']),r['next']))
+            label={'url_confirmed':'Missing twice','url_missing':'Missing once'}.get(r.get('url_evidence'),r['listing'])
+            tree.insert('','end',iid=key,values=(r['site'],label,'Follow-up approved' if r['approved'] else r['request']['status'],'Now' if r['now'] else day(r['due']),r['next']))
         if chosen in found:tree.selection_set(chosen)
         elif found:tree.selection_set(next(iter(found)))
         head.set(summary(found));note.set(text);select()
@@ -235,6 +243,9 @@ def dialog(app,v,profile):
     def select(_event=None):
         r=current();on=lambda b,yes:b.configure(state='normal' if yes else 'disabled')
         on(track,r and r['request']['kind'] in ('email','form'))
+        on(find,r and r['request']['kind'] in ('email','form'))
+        on(verify,r and r['exposure'] and (not r.get('blocked') or r['data'].get('verify_since')))
+        verify.configure(text='Stop URL checks' if r and (r['data'] or {}).get('verify_since') else 'Verify URL')
         for b in (page,gone,still,unsure):on(b,r and r['exposure'])
         still.configure(text='It is back' if r and r['listing'] in (GONE,BACK) else 'Still there')
         on(follow,r and (r['followup'] or r['approved']));follow.configure(text='Cancel follow-up' if r and r['approved'] else 'Read follow-up')
@@ -245,11 +256,45 @@ def dialog(app,v,profile):
         if x.get('sent_copy'):parts.append('Matched in Gmail Sent.')
         if r['seen'] and r['listing'] not in (NO_PAGE,NOT_LOOKED):parts.append('You last looked '+day(r['seen'])+'.')
         if r.get('blocked'):parts.append('Site blocked automated checks. Review manually.')
+        if r.get('url_evidence'):parts.append('The URL returned 404 or 410. This cannot prove database deletion.')
         if r['followed_up']:parts.append('You already sent the one follow-up.')
         detail.set(' '.join(parts))
     def running():
         if not core.is_paused():return True
         note.set('External actions are paused. Resume them on Removal plan first.');return False
+    def find_page():
+        from .exposure import launch_search
+        r=current()
+        if not r or not running():return
+        req=r['request']
+        brokers=[b for b in core.registry.list() if PLANNING_ROUTES.get(b.domain)==(req['kind'],req['pid'])]
+        broker=next((b for b in brokers if b.domain==r.get('domain')),None) or next(iter(brokers),None)
+        if not broker:return note.set('No mapped site. Use Search for me.')
+        if not messagebox.askyesno(TITLE,'Search Google for your saved name on '+broker.domain+'? Google will receive both. Use Track page to save only your own original listing.',parent=d):return
+        try:launch_search(v,profile,broker,confirmed=True)
+        except (ValueError,OSError):note.set('Search unavailable. Check your profile or pause settings.')
+    def verify_page():
+        from .listing_tracking import allow_checks
+        from tkinter import simpledialog
+        r=current()
+        if not r or not r['exposure']:return
+        i=r['exposure'];data=r['data'];allow=not data.get('verify_since')
+        if allow and not running():return
+        try:
+            if allow and data['confidence']!='high_confidence':
+                text=simpledialog.askstring(TITLE,'Paste the visible text of your own single listing, including your name, email and phone. Matching happens locally. No excerpt is saved.\n\n'+data['url'],parent=d)
+                if not text or not messagebox.askyesno(TITLE,'Did you just see this exact record on the saved page?',parent=d):return
+                broker=next(b for b in core.registry.list() if b.id==data['broker_id'])
+                result=core.exposure_ledger(v).record_excerpt(v,i,broker,data['url'],text,expected=data,attested=True)
+                refresh()
+                if result['classification']!='corroborated_presence':return note.set('Identity inconclusive. Keep checking this listing manually.')
+                data=found[i]['data']
+            question=('Allow scheduled HTTPS status checks on this exact public URL? Confirm the site permits them. The site sees each visit. Checks run monthly and repeat a missing result after at least 24 hours. No redirects or sign-ins.' if allow else
+                      'Stop extra URL verification? Standard monthly checks remain enabled for previously eligible sites.')
+            if not messagebox.askyesno(TITLE,question+'\n\n'+data['url'],parent=d):return
+            allow_checks(core,v,i,data,allow=allow,confirmed=True)
+            refresh('URL verification enabled for the next scheduled run.' if allow else 'Extra verification stopped.')
+        except (ValueError,KeyError,StopIteration) as e:refresh(str(e) or 'Refresh your saved page first.')
     def track_page():
         from tkinter import simpledialog
         from .listing_tracking import track
@@ -317,7 +362,9 @@ def dialog(app,v,profile):
     def google():
         from . import google_cleanup
         d.destroy();google_cleanup.dialog(app,v,profile)
+    find=button(first,'Find page',find_page)
     track=button(first,'Track page',track_page)
+    verify=button(first,'Verify URL',verify_page)
     page=button(first,'Open page',open_page);gone=button(first,'It is gone',lambda:saw('gone'));still=button(first,'Still there',lambda:saw('still'))
     unsure=button(first,'Could not tell',lambda:saw('unsure'))
     follow=button(second,'Read follow-up',follow_up);again=button(second,'Ask again',ask_again);asked=button(second,'I asked again',done)

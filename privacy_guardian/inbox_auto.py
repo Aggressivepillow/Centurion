@@ -38,6 +38,11 @@ MAX_LINKS=3
 EVENTS={'possible_acknowledgment':'acknowledged','possible_completion_claim':'completion_claimed',
         'information_requested':'manual_review','possible_denial':'manual_review'}
 LABELS={'recorded_acknowledged':'Broker acknowledged (recorded)','recorded_completion_claimed':'Broker says done (recorded, not proof)',
+        'owner_bounce':'Delivery failure for a sent message. Check the failed address.',
+        'owner_delay':'Delivery delayed. Check for a final report.',
+        'owner_probable':'Likely receipt from the same support batch. Broker unconfirmed.',
+        'owner_portal':'Privacy portal reply. Verify the request number.',
+        'owner_provider':'Provider reports erasure. Check the original request.',
         'recorded_manual_review':'Broker needs something from you','link_opened':'Confirmation link opened',
         'owner_unauthenticated':'Could not confirm sender: check it yourself','owner_confirmation':'Confirmation needed. Verify the original message independently',
         'owner_unclear':'Unclear reply: read it yourself','owner_state':'Reply needs your review','owner_link':'Link not opened: check it yourself'}
@@ -239,7 +244,9 @@ def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=ope
                 if db.execute('SELECT 1 FROM inbox_findings WHERE key=?',(key,)).fetchone():result['already_seen']+=1;continue
             result['checked']+=1
             try:
-                if c.get('review_only'):category,auth,action,tried='unmatched_sender',False,'owner_unauthenticated',0
+                if c.get('review_only'):
+                    from .mail_routes import review
+                    category,auth,action,tried=review(BytesParser(policy=policy.default).parsebytes(raw),c)
                 else:category,auth,action,tried=_handle(root,vault,ledger,raw,c['request_id'],MAX_LINKS-attempts,opener,now,guard)
             except (ValueError,KeyError,LookupError,StopIteration):category,auth,action,tried='unreadable',False,'owner_unclear',0
             guard()

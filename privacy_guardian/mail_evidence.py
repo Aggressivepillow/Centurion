@@ -47,53 +47,72 @@ def scan(conn,ledger,vault,mailbox,now,guard):
             if role in m[1].split():folders[role]=m[2]
     active=set(vault.active_self_ids())
     sent={r['message_digest']:r for r in ledger.list() if r['profile_id'] in active}
+    from .mail_routes import Routes
+    domains={}
+    for row in sent.values():
+        domain=PROCEDURES.get(row['procedure_id'],{}).get('sender_domain')
+        if domain:domains.setdefault(domain.casefold(),[]).append(row)
+    routes=Routes(domains)
+    active_requests={x['id'] for x in sent.values()}
     # Gmail IDs identify the same copy across folders. UIDs are folder-local,
     # and an RFC Message-ID can be reused by a different message.
     outgoing=set()
     if b'\\Sent' in folders and sent:
         verified=set()
-        for _,gid,raw in _headers(conn,folders[b'\\Sent'],'FROM TO MESSAGE-ID',guard):
+        for _,gid,raw in _headers(conn,folders[b'\\Sent'],'FROM TO MESSAGE-ID DATE',guard):
             if gid:outgoing.add(gid)
             msg=BytesHeaderParser(policy=policy.default).parsebytes(raw)
             try:
                 if len(msg.get_all('Message-ID',[]))!=1:continue
-                row=sent.get(message_digest(str(msg['Message-ID'])))
-                if not row:continue
+                key=message_digest(str(msg['Message-ID']))
+                row=sent.get(key)
                 addr=lambda k:[a.casefold() for _,a in getaddresses(msg.get_all(k,[]))]
-                if addr('From')==[mailbox.casefold()] and addr('To')==[PROCEDURES[row['procedure_id']]['recipient'].casefold()]:
-                    verified.add(row['id'])
+                to=addr('To')
+                if addr('From')!=[mailbox.casefold()] or len(to)!=1:continue
+                if row and to[0]!=PROCEDURES[row['procedure_id']]['recipient'].casefold():continue
+                routes.sent(msg,key,to[0],row)
+                if row:verified.add(row['id'])
             except (ValueError,KeyError,TypeError):continue
         guard()
         with ledger.connect() as db:
             db.execute('CREATE TABLE IF NOT EXISTS sent_receipts(request_id TEXT PRIMARY KEY REFERENCES delivery(id),checked TEXT NOT NULL)')
             db.executemany('INSERT OR IGNORE INTO sent_receipts VALUES(?,?)',[(i,now.isoformat()) for i in verified])
     found=[]
-    domains={}
-    for row in sent.values():
-        domain=PROCEDURES.get(row['procedure_id'],{}).get('sender_domain')
-        if domain:domains.setdefault(domain.casefold(),[]).append(row)
-    for uid,gid,raw in _headers(conn,folders.get(b'\\All','INBOX'),'FROM IN-REPLY-TO REFERENCES',guard):
+    fields='FROM IN-REPLY-TO REFERENCES SUBJECT DATE CONTENT-TYPE X-ZENDESK-FROM-ACCOUNT-ID'
+    for uid,gid,raw in _headers(conn,folders.get(b'\\All','INBOX'),fields,guard):
         if gid in outgoing:continue
         try:
             msg=BytesHeaderParser(policy=policy.default).parsebytes(raw)
             senders=getaddresses(msg.get_all('From',[]))
-            if len(senders)==1 and senders[0][1].casefold()==mailbox.casefold():continue
+            if len(senders)!=1:continue
+            sender=senders[0][1].casefold()
+            if sender==mailbox.casefold():continue
             match=correlate(raw,ledger)
         except (TypeError,ValueError):continue
         if match['classification']=='possible_reply':
+            if match['request_id'] not in active_requests:continue
+            routes.receipt(msg,uid,sender,match)
             found.append(dict(match,uid=uid))
         elif match['classification']=='unmatched':
             # A support vendor or delivery report can reference a real request.
             # A reference alone can only queue a human review, never authorize a transition.
             refs=re.findall(r'<[^<>\s]+>',str(msg.get('References',''))+' '+str(msg.get('In-Reply-To','')))[:40]
-            try:matches={message_digest(ref) for ref in refs}.intersection(sent)
+            try:keys={message_digest(ref) for ref in refs}
             except ValueError:continue
+            matches=keys.intersection(sent)
+            if len(matches)>1:continue
+            extra=routes.extra(msg,sender,keys)
+            if extra:
+                if matches and extra['request_id']!=sent[next(iter(matches))]['id']:continue
+                found.append(dict(uid=uid,classification='possible_reply',review_only=True,**extra))
+                continue
+            if not matches:routes.receipt(msg,uid,sender)
             if len(matches)==1:row=sent[matches.pop()]
             elif not refs:
-                if len(senders)!=1:continue
                 possible=domains.get(senders[0][1].casefold().split('@')[-1],[])
                 if len(possible)!=1:continue
                 row=possible[0]
             else:continue
             found.append(dict(uid=uid,classification='possible_reply',request_id=row['id'],review_only=True))
+    found.extend(routes.probable())
     return found

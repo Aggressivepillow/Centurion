@@ -1,5 +1,8 @@
 """Opt-in monthly re-checks of listings after a removal request (Phase 4 of the owner's December 19, 2026 plan).
 
+Separately enrolled matched pages use GET status instead of HEAD, with a second check after at least
+one day if missing. Only repeated URL unavailability is measured. The default path below is unchanged.
+
 Off by default. When on, a daily scheduled run looks at recorded listings (exposures) of active self profiles whose
 broker has a mapped reviewed route and where a request was made (email request accepted, acknowledged or claimed
 complete; or the mapped form tracked as submitted, acknowledged or claimed complete). Each listing is checked at most
@@ -36,6 +39,14 @@ FORM_STATES=('submitted','acknowledged','completion_claimed')
 HINTS={'not_found_status_hint':'still_gone','reachable_status_only':'may_be_back'}
 BLOCKED=(401,403,429)
 LABELS={'manual':'Review in Check back','blocked':'Site blocks checks: look yourself','reviewed':'Reviewed since last check','still_gone':'Page missing (404 or 410)','may_be_back':'May be back: check it','unknown':'Could not tell'}
+
+LABELS.update(url_missing='URL missing once. Check again after 24 hours.',url_confirmed='URL missing on repeated checks')
+
+def url_evidence(data,prior):
+    if (prior and data.get('verify_since') and data['confidence']=='high_confidence'
+            and prior['checked']>=max(data['verify_since'],data['updated'])
+            and prior['result'] in ('url_missing','url_confirmed') and prior['http_status'] in (404,410)):
+        return prior['result']
 
 def _mac(key,data):
     k=HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=b'PG-RECHECK-1').derive(key)
@@ -75,7 +86,7 @@ def _last(delivery):
         latest = {r['exposure_id']:dict(r) for r in rows}
         signals = db.execute("""SELECT exposure_id, checked, result FROM listing_rechecks
             WHERE id IN (SELECT max(id) FROM listing_rechecks
-            WHERE result IN ('still_gone','may_be_back') GROUP BY exposure_id)""")
+            WHERE result IN ('still_gone','may_be_back','url_missing','url_confirmed') GROUP BY exposure_id)""")
         for row in signals:
             entry = latest.get(row['exposure_id'])
             if entry:
@@ -94,10 +105,10 @@ def refusing(vault,ledger,delivery):
     refused=blocked(delivery)
     return {d['broker_id'] for i,d in ledger.active_snapshot(vault) if i in refused} if refused else set()
 
-def _request(i,broker,profile_id,emails,forms):
+def _request(i,broker,profile_id,emails,forms,verification=False):
     """The request made for this listing, as (kind, procedure_id, request_id or None, state, updated), or None."""
-    from .planning import ROUTES
-    route=ROUTES.get(broker.domain)
+    from .planning import ROUTES,PLANNING_ROUTES
+    route=(PLANNING_ROUTES if verification else ROUTES).get(broker.domain)
     if not route:return None
     kind,pid=route
     if kind=='email':
@@ -127,7 +138,8 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
         row={'id':i,'state':data['state']}
         broker=brokers.get(data['broker_id'])
         if broker is None:continue
-        req=_request(i,broker,data['profile_id'],emails,forms)
+        verify=bool(data.get('verify_since') and data['confidence']=='high_confidence')
+        req=_request(i,broker,data['profile_id'],emails,forms,verify)
         # Manual email records can use a form procedure for tracking. Never grant a probe from that association.
         kind,pid=PLANNING_ROUTES.get(broker.domain,(None,None))
         manual=kind=='form' and pid in forms and pid in manual_email
@@ -139,16 +151,21 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
         prior=last.get(row['id'])
         base=prior['checked'] if prior else req[4]
         hint=prior['result'] if prior else None
+        evidence=url_evidence(data,prior)
+        if not evidence and hint in ('url_missing','url_confirmed'):hint='reviewed'
+        if verify and not prior:base=None
+        interval=timedelta(days=1) if evidence=='url_missing' else INTERVAL
         if hint=='may_be_back' and row['state'] in ('observed_present','observed_recurrence','operator_observed_absent'):
             # A later conclusive observation supersedes this hint without changing its audit trail or due date.
             if data['updated']>prior['checked']:hint='reviewed'
         out.append({'exposure_id':row['id'],'broker':broker.name,'kind':req[0],'procedure_id':req[1],'request_id':req[2],'request_state':req[3],
-                    'previously_missing':bool(prior and prior.get('signal')=='still_gone'
+                    'verify_url':verify,'url_evidence':evidence,
+                    'previously_missing':bool(prior and prior.get('signal') in ('still_gone','url_missing','url_confirmed')
                                               and data['updated']<=prior['signal_at']),
                     'was_absent':row['state']=='operator_observed_absent',
                     'last_checked':prior['checked'] if prior else None,'last_result':hint,
                     'broker_id':broker.id,'blocked':broker.id in closed,
-                    'manual_only':manual,'due':not manual and broker.id not in closed and base<=stamp(now-INTERVAL)})
+                    'manual_only':manual,'due':not manual and broker.id not in closed and (not base or base<=stamp(now-interval))})
         if manual and hint is None:out[-1]['last_result']='manual'
         if broker.id in closed and hint in (None,'unknown'):out[-1]['last_result']='blocked'
     from .listing_verification import all_followup_rows
@@ -156,6 +173,7 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
     for item in out:
         review=reviews.get(item['exposure_id'])
         item['verification']=review['status'].replace('_',' ') if review else 'No linked claim'
+        if item['url_evidence']:item['verification']=LABELS[item['url_evidence']]
         if item['manual_only']:item['verification']='Manual only. Use Check back.'
         item['verify_due']=bool(review and review['is_due'])
     return sorted(out,key=lambda r:(not r['verify_due'],r['last_result']!='may_be_back',r['broker']))
@@ -163,7 +181,7 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
 def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=None,scheduled=False):
     from .controls import require_running
     from .desktop_core import DesktopCore
-    from .listing_probe import probe
+    from .listing_probe import probe,verify_status
     from .removal import stamp
     root=Path(root);now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     require_running(root)
@@ -178,15 +196,22 @@ def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=N
         if scheduled and not enabled(root,vault):
             raise ValueError('Recheck consent changed')
         if item['kind']=='form' and len(vault.list_profiles())!=1:continue
-        try:r=probe(root,vault,core.registry,core.delivery,item['exposure_id'],confirmed=True,transport=transport,today=today)
+        try:
+            args=(root,vault,core.registry,core.delivery,item['exposure_id'])
+            if item['verify_url']:r=verify_status(*args,transport=transport,today=today)
+            else:r=probe(*args,confirmed=True,transport=transport,today=today)
         except ValueError:r={'classification':'error','http_status':None}
         hint=HINTS.get(r['classification'],'unknown')
+        result[hint]+=1
+        if item['verify_url'] and hint=='still_gone':
+            hint='url_confirmed' if item['url_evidence'] else 'url_missing'
+            result[hint]=result.get(hint,0)+1
         with core.delivery.connect() as db:
             db.execute('INSERT INTO listing_rechecks(exposure_id,checked,result,http_status) VALUES (?,?,?,?)',(item['exposure_id'],stamp(now),hint,r.get('http_status')))
         if r.get('http_status') in BLOCKED:closed.add(item['broker_id'])
         if hint=='may_be_back' and (item['previously_missing'] or (item['was_absent'] and item['last_result']!='may_be_back')):
             result['possible_returns']+=1
-        result['checked']+=1;result[hint]+=1
+        result['checked']+=1
     return result
 
 def confirm_back(root,vault,core,exposure_id,*,confirmed=False,now=None):
@@ -216,10 +241,12 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
             else:
                 status.update(run_with_vault(root,vault,transport=transport,now=now,sleep=sleep,scheduled=True),status='ok')
                 from .monitoring import settings
-                if status['may_be_back'] and settings(root)['recheck']:
+                if (status['may_be_back'] or status.get('url_confirmed')) and settings(root)['recheck']:
                     if show is None:
                         from functools import partial;from .popups import show as popup;show=partial(popup,root)
-                    try:show('Monthly re-check: '+str(status['may_be_back'])+' listing(s) may be back. '+str(status['possible_returns'])+' followed a missing page or observed absence. Open Removal plan > Monthly re-checks, '
+                    verified=status.get('url_confirmed',0)
+                    prefix=(str(verified)+' URL(s) missing on repeated checks. ' if verified else '')
+                    try:show(prefix+'Monthly re-check: '+str(status['may_be_back'])+' listing(s) may be back. '+str(status['possible_returns'])+' followed a missing page or observed absence. Open Removal plan > Monthly re-checks, '
                              'look at each one and click "It\'s back" only if you really see yourself there.')
                     except Exception:pass
     except Exception:

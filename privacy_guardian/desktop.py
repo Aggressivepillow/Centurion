@@ -2398,7 +2398,9 @@ class App:
             box=tk.Text(d,width=90,height=6,wrap='word');box.pack(fill='both',expand=True,padx=10)
             rows=inbox_auto.findings(self.core.delivery,vault=v)
             for r in rows:
-                box.insert('end',r['seen'][:16].replace('T',' ')+'  '+PROCEDURES.get(r['procedure_id'],{}).get('target',r['procedure_id'])+': '+('Reviewed' if r['action'].startswith('reviewed_') else inbox_auto.LABELS.get(r['action'],'Check reply'))+'\n')
+                label=inbox_auto.LABELS.get(r['action'],'Check reply')
+                if r['action'].startswith('reviewed_'):label='Reviewed · '+r['category'].replace('_',' ')
+                box.insert('end',r['seen'][:16].replace('T',' ')+'  '+PROCEDURES.get(r['procedure_id'],{}).get('target',r['procedure_id'])+': '+label+'\n')
             if not rows:box.insert('end','Nothing handled yet.\n')
             box.configure(state='disabled')
             row=ttk.Frame(d);row.pack(fill='x',padx=10,pady=8)
@@ -2429,8 +2431,8 @@ class App:
             on=recheck.enabled(self.core.root,v)
             rows=recheck.listings(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations)
             d=tk.Toplevel(self.w);d.title('Monthly re-checks');d.transient(self.w)
-            ttk.Label(d,text=('On. ' if on else 'Off. ')+'When on, a daily task checks each listing you asked a broker to remove, once every 30 days and at most '+
-                      str(recheck.MAX_PER_RUN)+' per day, with one status request to the exact page. It only notifies you: a status code is not proof. '
+            ttk.Label(d,text=('On. ' if on else 'Off. ')+'The daily task checks eligible pages monthly, up to '+
+                      str(recheck.MAX_PER_RUN)+' per run. Verify URL adds a second check after at least 24 hours if a page is missing. A missing URL cannot establish database deletion. '
                       'If a listing may be back, open it, and click "It\'s back" only if you really see yourself there; that reopens the request.',wraplength=720,justify='left').pack(anchor='w',padx=10,pady=6)
             tree=Table(d,columns=('broker','request','checked','result','evidence'),show='headings',height=10)
             for c,t,w in (('broker','Broker',180),('request','Request',150),('checked','Last check',150),('result','Result',205),('evidence','Guided verification',300)):

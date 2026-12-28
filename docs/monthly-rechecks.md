@@ -9,7 +9,9 @@ active self profile whose broker has a mapped reviewed route and where a request
 - email route: the request for that listing was accepted, acknowledged or claimed complete;
 - form route: the mapped form is tracked as submitted, acknowledged or claimed complete.
 
-Each listing is checked once every 30 days (counted from the request, then from the last check), at most 10 per run,
+For separately approved [URL verification](removal-evidence.md), the same task and limits apply to corroborated pages on reviewed planning routes. It checks GET status starting at the next eligible run, then monthly, with one additional check at least 24 hours after a first missing result.
+
+By default each listing is checked once every 30 days (counted from the request, then from the last check), at most 10 per run,
 5 seconds apart, using the existing one-shot HEAD probe (`listing_probe`): the exact recorded URL on the broker's own
 domain, no redirects, no page body, no retries. The result is stored as a hint:
 
