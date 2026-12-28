@@ -4,6 +4,8 @@
 
 ## Mail
 
+Gmail includes sent messages in All Mail. Before matching replies, Centurion skips copies found in Sent by Gmail message ID, including follow-ups sent from aliases. It also skips messages from the enrolled address when the Sent folder or ID is unavailable. The Gmail IDs stay in memory for that scan. A different message in the same thread can still be a reply or delivery failure. Previous review flags stay available for manual review.
+
 When automatic inbox processing is enabled, Centurion opens Gmail read-only. It looks at up to 250 recent headers in Sent and 250 in All Mail, in batches of 50. It uses Inbox when All Mail is unavailable. A match in Sent requires the enrolled sender, expected recipient and stored Message-ID digest. It records a request key and check time. A sent copy can still bounce.
 
 Only a matching reference and sender domain with Gmail authentication can advance a request automatically. An unmatched support sender referencing one request, or a sender on a single known domain without references, can put an item in the review queue. This does not establish who sent it. The ten-message processing limit, link rules and pause checks still apply. Older messages, Trash, Spam and unrecognized third-party senders may need manual review. Use Sort a reply after checking the original. A bounce requires another route. Opt-outs, no matches and deletion claims have separate labels.

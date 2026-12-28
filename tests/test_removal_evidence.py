@@ -6,6 +6,37 @@ from privacy_guardian.migration_inventory import validate_ledger
 from tests import test_check_back as base
 
 class Evidence(base.Setup):
+    def test_outgoing_thread_copies_never_become_replies(self):
+        req=self.email()
+        conn=Mock(capabilities=(b'X-GM-EXT-1',))
+        conn.list.return_value=('OK',[b'(\\Sent) "/" Sent',b'(\\All) "/" All'])
+        conn.select.return_value=('OK',[b'5'])
+        def header(uid,gid,sender):
+            meta=f'1 (X-GM-MSGID {gid} UID {uid} BODY[HEADER]'.encode()
+            raw=(f'From: {sender}\r\nReferences: <privacy-peoplelooker-com@example.invalid>\r\n'
+                 'Message-ID: <same@example.invalid>\r\n\r\n').encode()
+            return meta,raw
+        alias='alias@peoplelooker.com'
+        conn.fetch.side_effect=[
+            ('OK',[header(1,101,alias)]),
+            ('OK',[header(8,101,alias),header(9,102,'Me <SENDER@example.invalid>'),
+                   header(1,103,'support@peoplelooker.com'),header(4,104,'mailer-daemon@example.invalid'),
+                   header(5,105,'help@vendor.invalid')])]
+        rows=mail_evidence.scan(conn,self.core.delivery,self.v,'sender@example.invalid',self.now,lambda:None)
+        self.assertEqual([(r['uid'],r.get('review_only',False)) for r in rows],
+                         [('1',False),('4',True),('5',True)])
+        self.assertTrue(all(r['request_id']==req for r in rows))
+        self.assertTrue(all('X-GM-MSGID' in call.args[1] for call in conn.fetch.call_args_list))
+
+    def test_own_reply_without_sent_folder_or_gmail_id(self):
+        self.email()
+        conn=Mock(capabilities=('X-GM-EXT-1',))
+        conn.list.return_value=('OK',[])
+        conn.select.return_value=('OK',[b'1'])
+        raw=b'From: sender@example.invalid\r\nIn-Reply-To: <privacy-peoplelooker-com@example.invalid>\r\n\r\n'
+        conn.fetch.return_value=('OK',[(b'1 (UID 2 BODY[HEADER]',raw)])
+        self.assertEqual(mail_evidence.scan(conn,self.core.delivery,self.v,'sender@example.invalid',self.now,lambda:None),[])
+
     def test_sent_archive_claim_observation_return(self):
         req=self.email('apollo-privacy',days=35)
         conn=Mock(capabilities=(b'X-GM-EXT-1',))
