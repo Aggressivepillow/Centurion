@@ -315,6 +315,34 @@ class Vault:
             self._check(db)
             return db.execute('DELETE FROM profiles WHERE id=?',(profile_id,)).rowcount==1
 
+    def pilot(self,choice=None,*,confirmed=False):
+        """Vault-wide policy. Existing installations retain their separate permissions."""
+        aad=b'pg-autopilot-v1'
+        with self._db() as db:
+            if choice is not None:db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            if choice is None:
+                row=db.execute("SELECT value FROM metadata WHERE name='autopilot'").fetchone()
+                if row is None:return 'Custom'
+                choice=_open(self.key,row[0],aad).decode('ascii')
+            elif confirmed is not True:raise ValueError('Confirm the mode first')
+            if choice not in ('Automatic','Assisted','Manual'):raise ValueError('Unknown mode')
+            if confirmed is True:
+                db.execute("INSERT OR REPLACE INTO metadata VALUES ('autopilot',?)",(_seal(self.key,choice.encode('ascii'),aad),))
+            return choice
+
+    def release_checks(self,enable=None,*,confirmed=False):
+        aad=b'pg-release-watch-v1'
+        with self._db() as db:
+            if enable is not None:db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            if enable is None:
+                row=db.execute("SELECT value FROM metadata WHERE name='release_watch'").fetchone()
+                return bool(row and _open(self.key,row[0],aad)==b'on')
+            if type(enable) is not bool or confirmed is not True:raise ValueError('Confirmation required')
+            db.execute("INSERT OR REPLACE INTO metadata VALUES ('release_watch',?)",(_seal(self.key,b'on' if enable else b'off',aad),))
+            return enable
+
     def rotate(self,new_key):
         """Caller must securely persist the new key before rotation; retain old key for old backups."""
         _cipher(new_key)
@@ -328,6 +356,14 @@ class Vault:
             for profile_id,ciphertext in db.execute('SELECT id,ciphertext FROM profiles').fetchall():
                 plaintext=_open(self.key,ciphertext,_aad(profile_id))
                 db.execute('UPDATE profiles SET ciphertext=? WHERE id=?',(_seal(new_key,plaintext,_aad(profile_id)),profile_id))
+            watch=db.execute("SELECT value FROM metadata WHERE name='release_watch'").fetchone()
+            if watch:
+                aad=b'pg-release-watch-v1'
+                db.execute("UPDATE metadata SET value=? WHERE name='release_watch'",(_seal(new_key,_open(self.key,watch[0],aad),aad),))
+            policy=db.execute("SELECT value FROM metadata WHERE name='autopilot'").fetchone()
+            if policy:
+                aad=b'pg-autopilot-v1'
+                db.execute("UPDATE metadata SET value=? WHERE name='autopilot'",(_seal(new_key,_open(self.key,policy[0],aad),aad),))
             db.execute("UPDATE metadata SET value=? WHERE name='key_check'",(_seal(new_key,b'vault-ready',CHECK_AAD),))
         self.key=new_key
 

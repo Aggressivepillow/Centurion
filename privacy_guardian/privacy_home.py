@@ -87,6 +87,7 @@ class Overview:
         from .one_folder import updater_script
         app=self.app
         bar=ttk.Frame(app.profiles);bar.pack(fill='x',pady=(0,8))
+        ttk.Button(bar,text='Autopilot',style='Primary.TButton',command=lambda:app.autopilot()).pack(side='left',padx=4)
         self.details=ttk.Button(bar,command=self.toggle_details);self.details.pack(side='left',padx=4)
         ttk.Button(bar,text='Check for updates',command=app.check_for_updates).pack(side='left',padx=4)
         if installable(updater_script()):

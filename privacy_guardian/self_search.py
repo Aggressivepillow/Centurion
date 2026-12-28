@@ -107,7 +107,10 @@ def read(profile,broker,items):
         result,why=judge(profile,item.get('title'),item.get('description'))
         title=item.get('title') if isinstance(item.get('title'),str) else ''
         title=' '.join(''.join(c if c.isprintable() else ' ' for c in title).split())[:150]
-        leads.append({'result':result,'why':why,'title':title,'url':url,'save_url':save})
+        from .search_browser import shown
+        fields=shown(profile,item)
+        if not all(k in fields for k in ('legal_name','phones','emails')):fields={}
+        leads.append({'shown':fields,'result':result,'why':why,'title':title,'url':url,'save_url':save})
     return sorted(leads,key=lambda x:ORDER.index(x['result']))[:10]
 
 def run(root,vault,registry,profile_id,key,broker_ids,*,confirmed=False,billing_confirmed=False,place='',transport=None,
@@ -348,7 +351,11 @@ def dialog(app,transport=None):
             if not path:return
             try:result=files.load(path,app.core.registry.list())
             except Exception:return message.set('That file could not be read. Use a results file ending in .json, .csv or .txt.')
-            for i,row in result['sites'].items():known.setdefault(i,result['brokers'][i]);merge(i,row)
+            from .autopilot import rank_import
+            for i,row in result['sites'].items():
+                known.setdefault(i,result['brokers'][i])
+                rank_import(person,i,row)
+                merge(i,row)
             render()
             message.set(f"Opened results for {len(result['sites'])} sites. "+summary()+(f" {result['skipped']} rows were skipped because the site or address is not usable." if result['skipped'] else '')
                         +' The file holds personal details, so delete it when you are done.')

@@ -815,9 +815,9 @@ class App:
             ttk.Button(dialog,text='Close',command=dialog.destroy).pack(anchor='e',padx=12,pady=8)
             dialog.transient(self.w);dialog.grab_set();self.w.wait_window(dialog)
         self.with_vault(run)
-    def prefill_selected_form(self):
+    def prefill_selected_form(self,procedure=None,owner=None):
         from .playwright_assist import PREFILL as SUPPORTED,available
-        i=self.selected(self.rt);profile=self.selected(self.pt)
+        i=procedure or self.selected(self.rt);profile=owner or self.selected(self.pt)
         if i not in SUPPORTED or not profile:
             return messagebox.showinfo('Browser assistance','Select an active self profile and one of the supported supervised procedures: '+', '.join(SUPPORTED.values()))
         if not available():
@@ -842,10 +842,10 @@ class App:
             result=self.core.browser_prefill(v,profile,i,email_index=email_index,approved=True,confirm=confirm,confirm_name=confirm_name if i=='pdl-sale-optout' else None,finish=finish,channel='msedge' if sys.platform=='win32' else None)
             messagebox.showinfo('Browser assistance',result+' — no automatic submission recorded.')
         self.with_vault(run)
-    def one_click_selected_form(self):
+    def one_click_selected_form(self,procedure=None,owner=None):
         """Roadmap Phase 3: one approval, then the app fills and submits the reviewed form. Any challenge hands over."""
         from .playwright_assist import SUPPORTED,SUBMITTED,available,select_email
-        i=self.selected(self.rt);profile=self.selected(self.pt)
+        i=procedure or self.selected(self.rt);profile=owner or self.selected(self.pt)
         if i not in SUPPORTED or not profile:
             return messagebox.showinfo('One-click opt-out','Select your own profile and one of: '+', '.join(SUPPORTED.values()))
         if not available():
@@ -1609,6 +1609,10 @@ class App:
     def next_steps(self):
         from .search_flow import show
         show(self)
+    def autopilot(self):
+        from .autopilot_ui import show
+        if not self.core.vaultfile.exists():return self.automatic_email_setup()
+        self.with_vault(lambda v:show(self,v))
     def todays_work(self):
         from .today import show
         show(self)
@@ -2243,14 +2247,14 @@ class App:
             try:launch_job(script,action,'Discovery')
             except Exception:messagebox.showerror('Discovery','Task launcher unavailable. Check Task Scheduler.')
 
-    def configure_scheduled_discovery(self):
+    def configure_scheduled_discovery(self,profile=None):
         from . import scheduled_discovery as sd
         if (self.core.root/sd.NAME).exists():
             if messagebox.askyesno('Scheduled discovery','Scheduled discovery is enrolled. Revoke it now? The stored API key is deleted. Also unregister the PrivacyGuardian-ScheduledDiscovery task.'):
                 sd.revoke(self.core.root,confirmed=True);self.discovery_task('Unschedule')
             else:self.discovery_task('Schedule')
             return
-        profile=self.selected(self.pt)
+        profile=profile or self.selected(self.pt)
         if not profile:return messagebox.showinfo('Scheduled discovery','Select your own active self profile in Identity vault first.')
         if not messagebox.askyesno('Scheduled discovery — opt in','Unattended daily searches will send this profile\'s legal name and due broker domains to Brave Search, using an API key stored with Windows protection for 30 days. It needs the optional local review key. Results are only counted and shown as a reminder; nothing is recorded, contacted or submitted. Confirm you have a provider-side billing limit that prevents charges. Continue?'):return
         limit=simpledialog.askinteger('Scheduled discovery','Searches per daily run (1-5)?',initialvalue=3,minvalue=1,maxvalue=5,parent=self.w)
@@ -2577,6 +2581,7 @@ class App:
         if secret is None:return
         try:r=recovery_candidate(self.core.root,secret,limit=limit)
         except Exception:return messagebox.showerror('Recovery','No authenticated copy found. Check your backup folder and passphrase.')
+        messagebox.showinfo('Recovery','Verified '+r['folder']+' ('+str(r['files'])+' files). No data was replaced. Use Maintenance to compare this copy.')
         self.health_text.set('Verified '+r['folder']+' ('+str(r['files'])+' files). Newer copies that did not verify: '+str(r['skipped'])+'. No restore performed.')
     def toggle_updates(self):
         watch=self.update_watch
@@ -2811,6 +2816,11 @@ class App:
         except Exception:return messagebox.showerror('Vault locked','The vault could not be unlocked. Check your passphrase and try again. Nothing was changed.')
         if vault is None:return
         from .outbound import ProfileIssue
+        try:
+            if hasattr(self,'update_watch') and not self.update_watch.enabled and vault.release_checks() and vault.pilot() in ('Assisted','Automatic'):
+                self.update_watch.toggle(confirmed=True)
+                self.poll_updates()
+        except Exception:pass  # An unreadable preference never authorizes a release check.
         try:fn(vault)
         except ProfileIssue as e:messagebox.showerror('Check your profile',str(e))
         except Exception as e:
@@ -3194,19 +3204,19 @@ def main():
     if a.notify and not a.review_once:parser.error('--notify requires --review-once')
     if a.scheduled_discovery_once:
         from .scheduled_discovery import run_once as scheduled_discovery
-        if scheduled_discovery(a.root or data_root())['status'] not in ('ok','not_enrolled'):raise SystemExit(2)
+        if scheduled_discovery(a.root or data_root())['status'] not in ('ok','held','not_enrolled'):raise SystemExit(2)
         return
     if a.auto_send_once:
         from .auto_send import run_once as auto_send_once
-        if auto_send_once(a.root or data_root())['status'] not in ('ok','not_enabled'):raise SystemExit(2)
+        if auto_send_once(a.root or data_root())['status'] not in ('ok','held','not_enabled'):raise SystemExit(2)
         return
     if a.inbox_auto_once:
         from .inbox_auto import run_once as inbox_auto_once
-        if inbox_auto_once(a.root or data_root())['status'] not in ('ok','not_enabled'):raise SystemExit(2)
+        if inbox_auto_once(a.root or data_root())['status'] not in ('ok','held','not_enabled'):raise SystemExit(2)
         return
     if a.recheck_once:
         from .recheck import run_once as recheck_once
-        if recheck_once(a.root or data_root())['status'] not in ('ok','not_enabled'):raise SystemExit(2)
+        if recheck_once(a.root or data_root())['status'] not in ('ok','held','not_enabled'):raise SystemExit(2)
         return
     if a.scheduled_backup_once:
         from .scheduled_backup import run_once as scheduled_backup

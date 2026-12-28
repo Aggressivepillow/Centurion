@@ -141,7 +141,10 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
             if type(last.get('uncertain')) is int and last['uncertain']:note+=' '+str(last['uncertain'])+' may or may not have been sent: check Email requests and do not resend.'
             if type(skipped) is int and skipped:note+=' '+str(skipped)+' skipped because the email or request had changed: check your approved emails.'
     ok=all(r['state']=='done' for r in rows)
-    if task=='on':add('daily','done','Turned on in Windows. Sends at most '+str(auto_send.MAX_PER_RUN)+' approved emails a day while you are signed in.'+note,'Turn off')
+    if vault.pilot() in ('Manual','Assisted'):
+        add('daily','done','Scheduled sending is held. Use Send approved in Autopilot to send yourself.','')
+        rows[-1]['held']=True
+    elif task=='on':add('daily','done','Turned on in Windows. Sends at most '+str(auto_send.MAX_PER_RUN)+' approved emails a day while you are signed in.'+note,'Turn off')
     elif task=='unknown':add('daily','check','Centurion could not ask Windows whether the daily run is on. Look for '+TASK+' in Task Scheduler.'+note,'Turn on')
     else:add('daily','todo' if ok else 'blocked',('Registered but disabled in Windows.' if task=='off' else 'Not turned on yet.')+' Without it, approved emails are not sent automatically.'+note,'Turn on')
     return rows
@@ -150,6 +153,7 @@ def headline(rows):
     """One plain sentence about where setup stands."""
     n=next((i for i,r in enumerate(rows,1) if r['state'] in ('todo','check')),None)
     if n is None:
+        if rows[-1].get('held'):return 'Scheduled sending is held by Autopilot.'
         return 'Setup is complete. Approved emails go out with the daily run.' if all(r['state']=='done' for r in rows) else 'Finish the waiting steps in order.'
     done=sum(r['state']=='done' for r in rows)
     return str(done)+' of '+str(len(rows))+' done. Next: step '+str(n)+', '+rows[n-1]['title'][0].lower()+rows[n-1]['title'][1:]+'.'
@@ -338,6 +342,12 @@ def show(app,vault,note=''):
                 if r['button']=='Connect Gmail':ttk.Button(side,text='Use app password',command=lambda row=r:go(dict(row,button='App password'))).pack(fill='x',pady=(4,0))
     bar=ttk.Frame(frame);bar.pack(fill='x',pady=(12,0))
     ttk.Button(bar,text='Refresh',command=lambda:(hint.set(''),refresh())).pack(side='left')
+    def choose_mode():
+        if vault is None or not vault.active_self_ids():return hint.set('Create your passphrase and add your details first.')
+        d.destroy()
+        from .autopilot_ui import show as pilot
+        pilot(app,vault)
+    ttk.Button(bar,text='Autopilot',command=choose_mode).pack(side='left',padx=6)
     ttk.Button(bar,text='Back up my details',command=lambda:go({'key':'backup','button':''})).pack(side='left',padx=6)
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right')
     d.bind('<Escape>',lambda e:d.destroy())

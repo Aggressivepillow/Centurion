@@ -213,7 +213,7 @@ def asked_again(core,v,profile,row,*,attested=False,now=None):
         if (current['state'],current['updated'])!=(r['state'],r['updated']):raise ValueError('Request changed')
         for event in ('manual_review','acknowledged'):core.delivery.review(r['key'],event,attested=True,now=now,vault=v)
 
-def dialog(app,v,profile):
+def dialog(app,v,profile,*,start=None):
     from . import auto_send
     from .oauth_store import OAuthStore
     core=app.core;found={}
@@ -232,11 +232,11 @@ def dialog(app,v,profile):
     def button(parent,text,command,side='left'):
         b=ttk.Button(parent,text=text,command=command);b.pack(side=side,padx=(0,6) if side=='left' else 0);return b
     def refresh(text=''):
-        chosen=app.selected(tree);found.clear();found.update(rows(core,v,profile));tree.delete(*tree.get_children())
+        chosen=app.selected(tree) or start;found.clear();found.update(rows(core,v,profile));tree.delete(*tree.get_children())
         for key,r in found.items():
             label={'url_confirmed':'Missing twice','url_missing':'Missing once'}.get(r.get('url_evidence'),r['listing'])
             tree.insert('','end',iid=key,values=(r['site'],label,'Follow-up approved' if r['approved'] else r['request']['status'],'Now' if r['now'] else day(r['due']),r['next']))
-        if chosen in found:tree.selection_set(chosen)
+        if chosen in found:tree.selection_set(chosen);tree.see(chosen)
         elif found:tree.selection_set(next(iter(found)))
         head.set(summary(found));note.set(text);select()
     def current():return found.get(app.selected(tree))
@@ -249,7 +249,9 @@ def dialog(app,v,profile):
         for b in (page,gone,still,unsure):on(b,r and r['exposure'])
         still.configure(text='It is back' if r and r['listing'] in (GONE,BACK) else 'Still there')
         on(follow,r and (r['followup'] or r['approved']));follow.configure(text='Cancel follow-up' if r and r['approved'] else 'Read follow-up')
-        on(again,r and r['ask']);on(asked,r and r['ask'])
+        failure=bool(r and r['request'].get('failure'))
+        on(again,r and (r['ask'] or failure));again.configure(text='Privacy page' if failure else 'Ask again')
+        on(asked,r and r['ask'])
         if not r:return detail.set('')
         x=r['request'];parts=['Asked '+day(x['asked'])+(' by email.' if x['kind']=='email' or x.get('manual_email') else ' with their form.')]
         if r['data'] and r['data']['confidence']!='high_confidence':parts.append('Identity unverified. Check the original before recording a result.')
@@ -342,6 +344,18 @@ def dialog(app,v,profile):
         app.refresh_mode();refresh('Follow-up approved. It counts toward the same daily limit as your other emails.')
     def ask_again():
         r=current()
+        if r and r['request'].get('failure') and running():
+            try:
+                import webbrowser
+                req=r['request']
+                if req['kind']!='email' or not search_flow._fresh(EMAILS[req['pid']]['reviewed'],datetime.now(timezone.utc).date()):raise ValueError
+                url=EMAILS[req['pid']]['source']
+                if not url.startswith('https://'):raise ValueError
+                if not messagebox.askyesno(TITLE,'Open the reviewed privacy page to find another route? No email will be resent.\n\n'+url,parent=d):return
+                v.require_external_actions();active_self(v,profile)
+                webbrowser.open(url)
+            except Exception:note.set('Check the current official instructions manually.')
+            return
         if not r or not r['ask'] or not running():return
         url=link(r,datetime.now(timezone.utc).date())
         if not messagebox.askyesno(TITLE,'Open this in your normal browser? Ask them again there yourself, then come back and click I asked again.\n\n'+url,parent=d):return

@@ -119,4 +119,12 @@ def scheduled(root,*,backend=None,clock=lambda:datetime.now(timezone.utc)):
         if result['status']=='ok' and credential_stamp(root)!=generation:
             raise ValueError('Credential changed before publication')
     ledger.finish(i,result,finished,guard=guard)
+    if result['status']=='ok':
+        try:
+            from .vault import Vault
+            from .autopilot import alerts
+            from .popups import show
+            root=Path(root)
+            alerts(root,Vault(root/'identity.vault',load(root,now=finished,backend=backend)),lambda text:show(root,text))
+        except Exception:pass  # Notification failures must not change a published run.
     return result
