@@ -20,14 +20,16 @@ def _headers(conn,box,fields,guard):
     total=int(count[0])
     for first in range(max(1,total-WINDOW+1),total+1,50):
         guard()
-        status,rows=conn.fetch(f'{first}:{min(first+49,total)}',f'(UID BODY.PEEK[HEADER.FIELDS ({fields})]<0.32768>)')
+        status,rows=conn.fetch(f'{first}:{min(first+49,total)}',f'(X-GM-MSGID UID BODY.PEEK[HEADER.FIELDS ({fields})]<0.32768>)')
         if status!='OK':raise ValueError('Header scan unavailable')
         for row in rows:
             if not isinstance(row,tuple) or len(row)!=2:continue
             meta,raw=row
             if not isinstance(raw,bytes) or len(raw)>=MAX_HEADERS or not raw.endswith((b'\r\n\r\n',b'\n\n')):continue
+            if not isinstance(meta,bytes):continue
             uid=re.search(rb'\bUID ([1-9]\d{0,9})\b',meta)
-            if uid:yield uid[1].decode(),raw
+            gid=re.search(rb'\bX-GM-MSGID ([1-9]\d{0,19})\b',meta)
+            if uid:yield uid[1].decode(),gid[1] if gid else None,raw
 
 def scan(conn,ledger,vault,mailbox,now,guard):
     from .mail_review import review_connection
@@ -45,9 +47,13 @@ def scan(conn,ledger,vault,mailbox,now,guard):
             if role in m[1].split():folders[role]=m[2]
     active=set(vault.active_self_ids())
     sent={r['message_digest']:r for r in ledger.list() if r['profile_id'] in active}
+    # Gmail IDs identify the same copy across folders. UIDs are folder-local,
+    # and an RFC Message-ID can be reused by a different message.
+    outgoing=set()
     if b'\\Sent' in folders and sent:
         verified=set()
-        for _,raw in _headers(conn,folders[b'\\Sent'],'FROM TO MESSAGE-ID',guard):
+        for _,gid,raw in _headers(conn,folders[b'\\Sent'],'FROM TO MESSAGE-ID',guard):
+            if gid:outgoing.add(gid)
             msg=BytesHeaderParser(policy=policy.default).parsebytes(raw)
             try:
                 if len(msg.get_all('Message-ID',[]))!=1:continue
@@ -66,21 +72,24 @@ def scan(conn,ledger,vault,mailbox,now,guard):
     for row in sent.values():
         domain=PROCEDURES.get(row['procedure_id'],{}).get('sender_domain')
         if domain:domains.setdefault(domain.casefold(),[]).append(row)
-    for uid,raw in _headers(conn,folders.get(b'\\All','INBOX'),'FROM IN-REPLY-TO REFERENCES',guard):
-        try:match=correlate(raw,ledger)
+    for uid,gid,raw in _headers(conn,folders.get(b'\\All','INBOX'),'FROM IN-REPLY-TO REFERENCES',guard):
+        if gid in outgoing:continue
+        try:
+            msg=BytesHeaderParser(policy=policy.default).parsebytes(raw)
+            senders=getaddresses(msg.get_all('From',[]))
+            if len(senders)==1 and senders[0][1].casefold()==mailbox.casefold():continue
+            match=correlate(raw,ledger)
         except (TypeError,ValueError):continue
         if match['classification']=='possible_reply':
             found.append(dict(match,uid=uid))
         elif match['classification']=='unmatched':
             # A support vendor or delivery report can reference a real request.
             # A reference alone can only queue a human review, never authorize a transition.
-            msg=BytesHeaderParser(policy=policy.default).parsebytes(raw)
             refs=re.findall(r'<[^<>\s]+>',str(msg.get('References',''))+' '+str(msg.get('In-Reply-To','')))[:40]
             try:matches={message_digest(ref) for ref in refs}.intersection(sent)
             except ValueError:continue
             if len(matches)==1:row=sent[matches.pop()]
             elif not refs:
-                senders=getaddresses(msg.get_all('From',[]))
                 if len(senders)!=1:continue
                 possible=domains.get(senders[0][1].casefold().split('@')[-1],[])
                 if len(possible)!=1:continue
