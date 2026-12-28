@@ -34,6 +34,7 @@ def inspect(core,now=None,report=None):
         if config=='auto-send-approvals.json':
             grants=_status(core.root,config)
             if grants and grants.get('approvals')==[]:continue
+        if data.get('status')=='held':continue
         if not at or at>now or now-at>STALE:
             rows.append((label,'Missing, stale or future run','Check task schedule and local key'))
         elif data.get('status')!='ok' or any(data.get(k) for k in ('failed','uncertain','skipped','expired')):

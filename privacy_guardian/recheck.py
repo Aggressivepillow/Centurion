@@ -193,6 +193,7 @@ def run_with_vault(root,vault,*,transport=None,now=None,sleep=time.sleep,today=N
         if item['broker_id'] in closed:continue
         if n:sleep(GAP_SECONDS)
         require_running(root)
+        if scheduled:pilot_guard(vault,"Recheck")
         if scheduled and not enabled(root,vault):
             raise ValueError('Recheck consent changed')
         if item['kind']=='form' and len(vault.list_profiles())!=1:continue
@@ -228,6 +229,8 @@ def confirm_back(root,vault,core,exposure_id,*,confirmed=False,now=None):
         reopened=True
     return {'exposure_state':state,'request_reopened':reopened}
 
+from .autopilot import guard as pilot_guard,Held
+
 def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezone.utc),sleep=time.sleep,show=None):
     root=Path(root).resolve();now=clock()
     status={'format':'PG-RECHECK-STATUS-1','checked_at':now.isoformat(),'status':'unavailable'}
@@ -237,6 +240,7 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
             from .service_credentials import load
             from .vault import Vault
             vault=Vault(root/'identity.vault',load(root,now=now,backend=backend))
+            pilot_guard(vault,"Recheck")
             if not enabled(root,vault):status['status']='not_enabled'
             else:
                 status.update(run_with_vault(root,vault,transport=transport,now=now,sleep=sleep,scheduled=True),status='ok')
@@ -249,6 +253,8 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
                     try:show(prefix+'Monthly re-check: '+str(status['may_be_back'])+' listing(s) may be back. '+str(status['possible_returns'])+' followed a missing page or observed absence. Open Removal plan > Monthly re-checks, '
                              'look at each one and click "It\'s back" only if you really see yourself there.')
                     except Exception:pass
+    except Held:
+        status['status']='held'
     except Exception:
         status['status']='unavailable'
     try:_atomic(root,STATUS,status)

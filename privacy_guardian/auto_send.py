@@ -267,7 +267,7 @@ def send_next(root,vault,*,confirmed=False,**kwargs):
     if not proven(DesktopCore(root).delivery):raise ValueError('Send one email with the daily run first')
     return run_with_vault(root,vault,limit=1,per_day=MANUAL_PER_DAY,window=timedelta(hours=24),**kwargs)
 
-def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,now=None,limit=MAX_PER_RUN,per_day=MAX_PER_RUN,window=CAP_WINDOW):
+def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,now=None,limit=MAX_PER_RUN,per_day=MAX_PER_RUN,window=CAP_WINDOW,scheduled=False):
     from .desktop_core import DesktopCore
     from .oauth_store import OAuthStore
     from .removal import stamp
@@ -313,6 +313,7 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
             def current_approval(item=a):
                 from .controls import require_running
                 require_running(root)
+                if scheduled:pilot_guard(vault,"AutoSend")
                 if item not in _read(root,vault.key):
                     raise ValueError('Approval withdrawn')
             approve=lambda m,d=a['digest']:hmac.compare_digest(message_digest(_checked(pair[1],m)),d)
@@ -340,6 +341,8 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
     if kept!=latest:_write(root,vault.key,kept)
     return result
 
+from .autopilot import guard as pilot_guard,Held
+
 def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda:datetime.now(timezone.utc),show=None):
     root=Path(root).resolve();now=clock()
     status={'format':'PG-AUTO-SEND-STATUS-1','checked_at':now.isoformat(),'status':'unavailable'};text='';short='';more=''
@@ -350,7 +353,8 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
             from .service_credentials import load
             from .vault import Vault
             vault=Vault(root/'identity.vault',load(root,now=now,backend=backend))
-            status.update(run_with_vault(root,vault,refresh_google=refresh_google,transport=transport,now=now),status='ok')
+            pilot_guard(vault,"AutoSend")
+            status.update(run_with_vault(root,vault,refresh_google=refresh_google,transport=transport,now=now,scheduled=True),status='ok')
             if status['sent'] or status['uncertain']:
                 text=('Automatic sending: '+str(status['sent'])+' pre-approved removal email(s) accepted by the mail server'+
                       (', '+str(status['uncertain'])+' uncertain (do not resend; check the tracker)' if status['uncertain'] else '')+
@@ -362,6 +366,8 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
                 short+=(' ' if short else '')+'Some emails could not be sent. Open Centurion.'
             from . import popups
             more=popups.extras(root,vault)
+    except Held:
+        status['status']='held'
     except Exception:
         status['status']='unavailable'
     try:

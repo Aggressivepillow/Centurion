@@ -194,6 +194,7 @@ def _handle(root,vault,ledger,raw,request_id,links_left,opener,now,guard):
         require_running(root)
         guard()
         active_self(vault,row['profile_id'])
+        if vault.pilot() in ("Assisted","Manual"):return category,True,"owner_link",0
         try:code=opener(allowed[0])
         except Exception:code=0
         return category,True,('link_opened' if 200<=code<300 else 'owner_link'),1
@@ -219,6 +220,7 @@ def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=ope
     require_running(root)
     def guard():
         require_running(root)
+        if scheduled:pilot_guard(vault,"Inbox")
         if scheduled and not enabled(root,vault):
             raise ValueError('Inbox permission withdrawn')
     guard()
@@ -258,6 +260,8 @@ def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=ope
                 db.execute('INSERT OR IGNORE INTO inbox_findings VALUES (?,?,?,?,?,?)',(key,c['request_id'],category,int(auth),action,now.isoformat()))
     return result
 
+from .autopilot import guard as pilot_guard,Held
+
 def run_once(root,*,backend=None,refresh_google=None,mail_factory=None,opener=open_link,clock=lambda:datetime.now(timezone.utc),show=None):
     root=Path(root).resolve();now=clock()
     status={'format':'PG-INBOX-AUTO-STATUS-1','checked_at':now.isoformat(),'status':'unavailable'}
@@ -267,6 +271,7 @@ def run_once(root,*,backend=None,refresh_google=None,mail_factory=None,opener=op
             from .service_credentials import load
             from .vault import Vault
             vault=Vault(root/'identity.vault',load(root,now=now,backend=backend))
+            pilot_guard(vault,"Inbox")
             if not enabled(root,vault):status['status']='not_enabled'
             else:
                 status.update(run_with_vault(root,vault,refresh_google=refresh_google,mail_factory=mail_factory,opener=opener,now=now,scheduled=True),status='ok')
@@ -278,6 +283,8 @@ def run_once(root,*,backend=None,refresh_google=None,mail_factory=None,opener=op
                         from functools import partial;from .popups import show as popup;show=partial(popup,root)
                     try:show(text)
                     except Exception:pass
+    except Held:
+        status['status']='held'
     except Exception:
         status['status']='unavailable'
     try:_atomic(root,STATUS,status)

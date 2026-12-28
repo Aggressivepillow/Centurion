@@ -107,6 +107,7 @@ def shown(profile,item):
     text='. '.join(x[:2000] for x in (item.get('title'),item.get('description')) if isinstance(x,str) and x)
     if not text.strip() or not _name_shown(profile,normalize(text)):return {}
     names=values(profile['attributes'],'legal_name');result={'legal_name':names[0]};facts=assess(profile,text)
+    if facts['conflicting_contacts']:return result
     for field,key in (('phones','phone_match'),('emails','email_match')):
         found=values(profile['attributes'],field)
         if facts[key] and len(found)==1:result[field]=[found[0]]

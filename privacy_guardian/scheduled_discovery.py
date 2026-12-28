@@ -86,6 +86,8 @@ def message(status):
     return ('Scheduled discovery found '+str(n)+' new unverified candidate link(s) on '+str(sites)+' broker site(s). '
              +str(status.get('strong_candidates',0))+' matched all three signals. '+str(status.get('possible_returns',0))+' previously absent URLs appeared in search. Open Exposure review > Due API searches to look at them. Nothing was recorded or submitted.')
 
+from .autopilot import guard as pilot_guard,Held
+
 def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezone.utc),sleep=time.sleep,show=None):
     root=Path(root).resolve();started=clock()
     status={'format':'PG-SCHEDULED-DISCOVERY-STATUS-1','checked_at':started.isoformat(),'status':'unavailable',
@@ -100,11 +102,16 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
             from .registry import Registry
             from .discovery_session import Session
             vault=Vault(root/'identity.vault',load_key(root,now=started,backend=backend))
+            pilot_guard(vault,"Discovery")
             session=Session(root,vault,Registry(root/'registry.db'),cfg['profile_id'],confirmed=True,limit=cfg['limit'],now=started)
             new={};strong=0;returns=0
             try:
-                for index,item in enumerate(session.items()[:cfg['limit']]):
+                from .autopilot import rotate
+                items=session.items()
+                if vault.pilot()!='Custom':items=rotate(items,cfg['limit'],started)
+                for index,item in enumerate(items[:cfg['limit']]):
                     if index:sleep(GAP_SECONDS)
+                    pilot_guard(vault,"Discovery")
                     if _load(root,backend,clock()) != cfg:
                         raise ValueError('Discovery enrollment changed')
                     status['searches']+=1
@@ -125,6 +132,8 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
                 try:
                     if settings(root)['discovery']:show(message(status))
                 except Exception:pass
+    except Held:
+        status['status']='held'
     except Exception:
         status['status']='unavailable'
     try:_write(root/STATUS,status)

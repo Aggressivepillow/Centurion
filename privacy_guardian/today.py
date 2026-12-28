@@ -74,6 +74,21 @@ def gather(app,v,profile):
         approved=approved,proven=approved and gmail and auto_send.proven(core.delivery),
         unapproved=sum(r['status']==search_flow.TODO for r in emails.values()),gmail=gmail,
         forms=len(by_hand.waiting(manual)),due=sum(r['now'] for r in found.values()))
+    mode=v.pilot()
+    if mode in ('Manual','Assisted'):
+        jobs=[('pilot','You have approved email waiting. Choose Send approved in Autopilot.','Open Autopilot')
+              if k=='setup' and approved and not proven and 'daily run' in text else (k,text,label) for k,text,label in jobs]
+    if mode in ('Automatic','Assisted'):
+        from .automation_dashboard import _status,_when
+        from datetime import datetime,timedelta,timezone
+        last=_status(core.root,inbox_auto.STATUS) or {}
+        at=_when(last.get('checked_at'))
+        if at and last.get('status')=='ok' and not last.get('unreadable') and timedelta(0)<=datetime.now(timezone.utc)-at<timedelta(days=1):
+            jobs=[job for job in jobs if job[0]!='inbox']
+        if mode=='Automatic' and not core.is_paused():
+            from .autopilot import diagnostics
+            if not any(task=='AutoSend' for task,_ in diagnostics(core.root,mode)):
+                jobs=[job for job in jobs if job[0]!='send' and 'daily run' not in job[1]]
     return jobs,standing(found,emails,manual)
 
 def draw(canvas,counts):
@@ -96,6 +111,7 @@ def act(app,v,profile,key,d):
     """Run one job. Returns False when the job takes over and this window should close."""
     from . import auto_email_setup,by_hand,check_back,search_flow
     child=None
+    if key=='pilot':d.destroy();app.autopilot();return False
     if key=='search':d.destroy();app.search_for_me();return False
     if key=='setup':d.destroy();app.automatic_email_setup();return False
     if key=='replies':d.destroy();app.automatic_inbox_handling();return False
