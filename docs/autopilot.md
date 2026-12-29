@@ -32,3 +32,5 @@ Enable Windows pop-ups in Notifications. With authorized local review, a change 
 **Family** keeps separate local reports for explicitly consenting adults. Permission lasts up to 90 days and can be revoked. No representative submissions, inbox access or searches. Legacy forms lack a profile identifier so adding another profile limits their automatic checks. For independent automatic work use separate Windows accounts.
 
 Tests use fictional data and fake services. No claim of a real removal or provider availability.
+
+**Only new** compares page addresses with earlier searches. A new name-only file result remains Possible even if the file calls it likely. A corroborated result can show Likely you. Neither label records a verified observation.
