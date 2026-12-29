@@ -36,7 +36,7 @@ class DiscoveryWatch:
                 return row['id']
             db.execute('INSERT INTO discovery_watch VALUES (?,?,?)',(i,fingerprint,self.ledger.seal(i,data)))
         return i
-    def add_batch(self,profile_id,registry,selection,*,confirmed=False,now=None):
+    def add_batch(self,profile_id,registry,selection,*,confirmed=False,now=None,reviewed_search=False):
         """Enroll an explicitly previewed set of current search-only routes atomically."""
         from .discovery_workbench import routes
         if confirmed is not True:raise ValueError('Explicit batch enrollment required')
@@ -50,7 +50,12 @@ class DiscoveryWatch:
         now=now or datetime.now(timezone.utc)
         current=stamp(now)
         profile=active_self(self.vault,profile_id)
-        allowed={b.id:b for b in routes(registry,today=now.date(),include_research=True)}
+        if type(reviewed_search) is not bool:raise ValueError('Invalid search choice')
+        if reviewed_search:self.vault.require_external_actions()
+        def latest():
+            return {b.id:b for b in routes(registry,today=now.date(),include_research=not reviewed_search,
+                                           include_reviewed_email=reviewed_search)}
+        allowed=latest()
         chosen=[]
         for bid,domain,interval in selection:
             b=allowed.get(bid)
@@ -77,10 +82,12 @@ class DiscoveryWatch:
                 fingerprint=hmac.new(self.ledger.index,json.dumps(['discovery-watch',profile_id,b.id],separators=(',',':')).encode(),hashlib.sha256).hexdigest()
                 data={'profile_id':profile_id,'broker_id':b.id,'domain':b.domain,
                       'interval_days':b.interval_days,'next_review':current,'last_outcome':None,'last_review':None}
+                if reviewed_search:data['reviewed_search']=True
                 db.execute('INSERT INTO discovery_watch VALUES (?,?,?)',(i,fingerprint,self.ledger.seal(i,data)))
                 added.append(i)
             if active_self(self.vault,profile_id)!=profile:raise ValueError('Profile changed')
-            fresh={b.id:b for b in routes(registry,today=now.date(),include_research=True)}
+            if reviewed_search:self.vault.require_external_actions()
+            fresh=latest()
             if any(fresh.get(b.id)!=b for b in chosen):raise ValueError('Broker registry changed')
         return {'added':len(added),'existing':len(existing),'watch_ids':added+existing,'external_requests':0}
 
@@ -158,7 +165,22 @@ class DiscoveryWatch:
         if not broker or broker.domain!=data['domain']:raise ValueError('Broker changed; review watch')
         broker.validate()
         return launch_search(self.vault,data['profile_id'],broker,engine,confirmed=True,opener=opener,approved_names=approved_names,approved_addresses=approved_addresses,address_confirmed=address_confirmed)
-    def record(self,i,outcome,*,attested=False,now=None,expected=None):
+    def record_public(self,i,profile_id,registry,outcome,*,expected,confirmed=False,now=None):
+        """Log a completed external public-index review, never a listing observation."""
+        from .discovery_session import Session
+        from .autopilot import guard
+        if confirmed is not True or outcome not in ('no_results','potential_match','blocked','deferred'):
+            raise ValueError('Confirm a completed public search')
+        now=now or datetime.now(timezone.utc)
+        guard(self.vault,'Discovery')
+        session=Session(self.vault.path.parent,self.vault,registry,profile_id,confirmed=True,now=now)
+        try:
+            session.guard(i,now)
+            if expected!=session.tasks[i][0]:raise ValueError('Refresh this watch')
+            return self.record(i,outcome,attested=True,now=now,expected=expected,_public=True)
+        finally:session.close()
+
+    def record(self,i,outcome,*,attested=False,now=None,expected=None,_public=False):
         if attested is not True or outcome not in OUTCOMES:raise ValueError('Actual review outcome must be attested')
         now=now or datetime.now(timezone.utc)
         with self.ledger.db() as db:
@@ -175,6 +197,11 @@ class DiscoveryWatch:
             delay=data['interval_days'] if outcome in ('reviewed','no_results') else 7
             history,dropped=self.history_data(data)
             history.append({'at':current,'outcome':outcome,'source':'operator_attested'})
+            if _public:
+                from .autopilot import guard
+                guard(self.vault,'Discovery')
+                self.vault.require_external_actions()
+                history[-1]['method']='public_index'
             excess=max(0,len(history)-HISTORY_LIMIT)
             data.update(review_history=history[excess:],history_dropped=dropped+excess,
                         last_outcome=outcome,last_review=current,next_review=stamp(now+timedelta(days=delay)))

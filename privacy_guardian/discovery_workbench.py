@@ -18,7 +18,8 @@ SEARCH_ONLY={'whitepages.com','peoplefinders.com','familytreenow.com','fastpeopl
 MAX_CANDIDATES=30
 ENGINES={'google':'https://www.google.com/search','bing':'https://www.bing.com/search'}
 
-def routes(registry,*,today=None,include_research=False):
+def routes(registry,*,today=None,include_research=False,include_reviewed_email=False):
+    from .planning import PLANNING_ROUTES
     today=today or date.today()
     from .research_handoff import LEADS,RESEARCH_DATE,lead
     research_domains=set()
@@ -28,6 +29,11 @@ def routes(registry,*,today=None,include_research=False):
     chosen={}
     for broker in registry.list():
         route=ROUTES.get(broker.domain)
+        if not route and include_reviewed_email is True:
+            # One canonical reviewed target per email procedure. Never infer consent for regional aliases.
+            kind,pid=PLANNING_ROUTES.get(broker.domain,(None,None))
+            if kind=='email' and EMAILS.get(pid,{}).get('target')==broker.domain:
+                route=(kind,pid)
         if route:
             kind,pid=route
             proc=(EMAILS if kind=='email' else FORMS).get(pid)

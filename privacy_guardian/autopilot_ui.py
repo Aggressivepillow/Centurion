@@ -75,7 +75,7 @@ def show(app,v):
         v.require_external_actions()
         if not messagebox.askyesno(TITLE,'Add these sites to your watch list? An enabled Brave search can send your name and these domains using your account.\n\n'+
                 ', '.join(b.domain for b in chosen),parent=d):return
-        core.discovery_watch(v).add_batch(profile,core.registry,[(b.id,b.domain,b.interval_days) for b in chosen],confirmed=True)
+        core.discovery_watch(v).add_batch(profile,core.registry,[(b.id,b.domain,b.interval_days) for b in chosen],confirmed=True,reviewed_search=True)
         refresh()
     def schedule(task):
         script=updater_script()
@@ -195,8 +195,9 @@ def show(app,v):
         note(find,'Centurion compares previews locally. Inspect each match before saving. In Check back, use Verify URL only for an exact page that permits visits.')
         brokers=pilot.suggestions(core,v,profile,found)
         watched=core.discovery_watch(v).list(profile_id=profile) if (root/'exposures.vault').exists() else []
-        note(find,'Optional daily searches   •   '+str(len(watched))+' watched sites',True)
-        note(find,'Choose up to 25 more sites. Uncovered requests come first where supported. Brave needs your own key and a spending limit. Results are counted only. Use Search for me to inspect matches.')
+        due=sum(bool(r['due']) for r in watched)
+        note(find,'Recurring searches   •   '+str(len(watched))+' watched sites, '+str(due)+' due',True)
+        note(find,'Choose up to 25 sites. Free searches use public results. The optional Brave API searches due sites automatically with your own key and a spending limit. No indexed match does not prove removal.')
         sites=tk.Listbox(find,selectmode='multiple',exportselection=False,height=7,bg='#202835',fg='#eeeeee',selectbackground='#215887')
         for b in brokers:sites.insert('end',b.name+'  •  '+b.domain)
         sites.pack(fill='x',pady=4)

@@ -34,3 +34,11 @@ Enable Windows pop-ups in Notifications. With authorized local review, a change 
 Tests use fictional data and fake services. No claim of a real removal or provider availability.
 
 **Only new** compares page addresses with earlier searches. A new name-only file result remains Possible even if the file calls it likely. A corroborated result can show Likely you. Neither label records a verified observation.
+
+## Recurring public listing reviews
+
+Find listings includes the exact primary domains of current reviewed email procedures, including those outside the original discovery list. Selecting a domain does not include related state sites. Older research-only watches remain manual. Adding a reviewed watch does not enroll a search provider.
+
+A free external public-index review can record a dated outcome with DiscoveryWatch.record_public after a due search. The app checks the active profile, mode, pause, exact site, current route and watch snapshot. The next review follows the site interval after no matching result. A blocked search or possible match needs earlier review. No page, raw name, snippet or removal is inferred from a search outcome. The discovery history identifies public index reviews.
+
+For recurring public reviews without an API key, an external assistant must perform the searches. Centurion alone only opens supervised free searches. Optional Brave API runs still need separate enrollment and respect the same per-run and monthly limits.
