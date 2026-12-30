@@ -20,7 +20,11 @@ def ask(parent,address=''):
     frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True);frame.columnconfigure(1,weight=1)
     ttk.Label(frame,text=WARNING,style='Warning.TLabel',wraplength=520,justify='left').grid(row=0,column=0,columnspan=2,sticky='w')
     ttk.Label(frame,text=STEPS,wraplength=520,justify='left').grid(row=1,column=0,columnspan=2,sticky='w',pady=10)
-    ttk.Button(frame,text='Open app password page',command=lambda:webbrowser.open(PAGE)).grid(row=2,column=0,columnspan=2,sticky='w')
+    links=ttk.Frame(frame);links.grid(row=2,column=0,columnspan=2,sticky='w')
+    for label,url in [('Create Gmail','https://accounts.google.com/signup'),
+                      ('2-Step Verification','https://myaccount.google.com/signinoptions/two-step-verification'),
+                      ('Open app password page',PAGE)]:
+        ttk.Button(links,text=label,command=lambda u=url:webbrowser.open(u)).pack(side='left',padx=3)
     mailbox=tk.StringVar(d,value=address);password=tk.StringVar(d);separate=tk.BooleanVar(d,value=False);result=[]
     ttk.Label(frame,text='Opt-out Gmail address').grid(row=3,column=0,sticky='w',pady=(10,0))
     ttk.Entry(frame,textvariable=mailbox,state='readonly' if address else 'normal').grid(row=3,column=1,sticky='ew',padx=(8,0),pady=(10,0))
@@ -29,7 +33,12 @@ def ask(parent,address=''):
     def connect():
         if not mailbox.get().strip() or not password.get().strip():
             return messagebox.showinfo('Use a Gmail app password','Enter the address and the app password.',parent=d)
-        result.append((mailbox.get().strip(),password.get()));d.destroy()
+        from .mail_transport import app_password
+        try:app_password(password.get())
+        except ValueError:
+            password.set('')
+            return messagebox.showinfo('Check the app password','Use the 16 letters from the app password page. Spaces are fine.',parent=d)
+        result.append((mailbox.get().strip(),password.get()));password.set('');d.destroy()
     bar=ttk.Frame(frame);bar.grid(row=6,column=0,columnspan=2,sticky='ew',pady=(12,0))
     button=ttk.Button(bar,text='Connect',command=connect,state='disabled');button.pack(side='right')
     ttk.Button(bar,text='Cancel',command=d.destroy).pack(side='right',padx=6)

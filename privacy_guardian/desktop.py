@@ -824,6 +824,8 @@ class App:
             return messagebox.showinfo('Optional browser support','Use the separate browser-enabled Windows package, or install requirements-browser.txt and Chromium in the source environment. The ordinary official-form button remains available.')
         if not messagebox.askyesno('Supervised browser','Confirm that current provider terms permit this assistance. Open the reviewed '+SUPPORTED[i]+' form in a temporary browser? No data is entered yet.'):return
         def run(v):
+            from .first_listing import before_request
+            if not before_request(self,v,profile,'form',i,self.w):return
             from .playwright_assist import select_email
             values=v.get(profile)['attributes'].get('emails',[])
             if isinstance(values,str):values=[values]
@@ -851,6 +853,8 @@ class App:
         if not available():
             return messagebox.showinfo('One-click opt-out','This needs the browser edition of Centurion (included in the one-folder release).')
         def run(v):
+            from .first_listing import before_request
+            if not before_request(self,v,profile,'form',i,self.w):return
             values=v.get(profile)['attributes'].get('emails',[])
             if isinstance(values,str):values=[values]
             email_index=0
@@ -916,6 +920,8 @@ class App:
         if not i:return
         if not messagebox.askyesno('Authorize saved Gmail','Use the encrypted saved dedicated Gmail mailbox for this one request? '+('Confirm you reviewed the prior request and mailbox; no unresolved request remains. ' if action in ('followup','renewal') else '')+'You must separately approve the exact message. No unattended sends.'):return
         def run(v):
+            from .first_listing import before_request
+            if action=='initial' and not before_request(self,v,i,'email',proc,self.w):return
             if action=='renewal' and not self.check_renewal_ready(v,i):return
             def approve(msg):
                 return messagebox.askyesno('Approve exact message','From: '+str(msg['From'])+'\nTo: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact message?')
@@ -985,6 +991,8 @@ class App:
         if not inputs:return
         provider,sender,token=inputs
         def execute(v):
+            from .first_listing import before_request
+            if not before_request(self,v,profile,'email',proc,self.w):return
             def approve(msg):
                 return messagebox.askyesno('Review exact email','From: '+str(msg['From'])+'\nTo: '+str(msg['To'])+'\nSubject: '+str(msg['Subject'])+'\n\n'+msg.get_content()+'\nSend this exact request?')
             result=self.core.send_email(v,profile,proc,provider,sender,token,approved=approve,dedicated_confirmed=True,transport=waiting.smtp(self.w))
@@ -2333,6 +2341,8 @@ class App:
                 if not tree.selection():return
                 k=tree.selection()[0]
                 if k in recorded:return
+                from .first_listing import before_request
+                if include and k not in chosen and not before_request(self,v,pid,'email',k,d):return
                 if include:chosen[k]=next(r['digest'] for r in rows if r['procedure_id']==k)
                 else:chosen.pop(k,None)
                 tree.set(k,'choice','Included' if include else idle(k) if k in approved else 'Skipped');count.set(str(len(chosen))+' of '+str(len(rows))+' included')
@@ -2380,6 +2390,14 @@ class App:
                       str(inbox_auto.MAX_MESSAGES)+' per run). Replies Gmail confirms came from the broker are recorded in the tracker when they clearly say received, done, '
                       'or need something. Confirmation links are opened only on a reviewed broker address. Everything unclear is left for you. A broker saying done is not proof of removal. '
                       'Pause external actions to stop it.',wraplength=720,justify='left').pack(anchor='w',padx=10,pady=6)
+            import json
+            from .mail_progress import summary
+            info=tk.StringVar(d,value='Check up to 250 headers at a time. Older mail is processed first.')
+            try:
+                last=json.loads((self.core.root/inbox_auto.STATUS).read_text(encoding='utf8'))
+                info.set(last['checked_at'][:16]+' UTC   '+summary(last))
+            except (OSError,ValueError,TypeError,KeyError,AttributeError):pass
+            ttk.Label(d,textvariable=info,wraplength=760).pack(anchor='w',padx=10)
             ttk.Label(d,text='Waiting for your review',font=('Segoe UI',12,'bold')).pack(anchor='w',padx=10)
             queue=self.tree(d,[('Received',155),('Broker',240),('Review needed',420)],'No replies are waiting for you.')
             pending={}
@@ -2400,13 +2418,16 @@ class App:
             ttk.Button(d,text='Mark selected reply reviewed',command=reviewed).pack(anchor='w',padx=10,pady=8)
             ttk.Label(d,text='Recent inbox activity').pack(anchor='w',padx=10)
             box=tk.Text(d,width=90,height=6,wrap='word');box.pack(fill='both',expand=True,padx=10)
-            rows=inbox_auto.findings(self.core.delivery,vault=v)
-            for r in rows:
-                label=inbox_auto.LABELS.get(r['action'],'Check reply')
-                if r['action'].startswith('reviewed_'):label='Reviewed · '+r['category'].replace('_',' ')
-                box.insert('end',r['seen'][:16].replace('T',' ')+'  '+PROCEDURES.get(r['procedure_id'],{}).get('target',r['procedure_id'])+': '+label+'\n')
-            if not rows:box.insert('end','Nothing handled yet.\n')
-            box.configure(state='disabled')
+            def refresh_activity():
+                box.configure(state='normal');box.delete('1.0','end')
+                rows=inbox_auto.findings(self.core.delivery,vault=v)
+                for r in rows:
+                    label=inbox_auto.LABELS.get(r['action'],'Check reply')
+                    if r['action'].startswith('reviewed_'):label='Reviewed · '+r['category'].replace('_',' ')
+                    box.insert('end',r['seen'][:16].replace('T',' ')+'  '+PROCEDURES.get(r['procedure_id'],{}).get('target',r['procedure_id'])+': '+label+'\n')
+                if not rows:box.insert('end','Nothing handled yet.\n')
+                box.configure(state='disabled')
+            refresh_activity()
             row=ttk.Frame(d);row.pack(fill='x',padx=10,pady=8)
             from .one_folder import updater_script,launch_job
             def turn_on():
@@ -2424,6 +2445,14 @@ class App:
                 if script and messagebox.askyesno('Automatic inbox handling','Turned off. Also remove the daily task?'):
                     try:launch_job(script,'Unschedule','Inbox')
                     except Exception:messagebox.showerror('Automatic inbox handling','Could not open the scheduler window.')
+            def recover():
+                if not messagebox.askyesno('Catch up on Gmail','Read the next batch from the dedicated mailbox and update matching cases? No emails will be sent. Confirmation links stay for your review.',parent=d):return
+                try:
+                    stats=waiting.run(d,'Checking Gmail for missed replies…',lambda:inbox_auto.run_with_vault(self.core.root,v,manual=True))
+                    info.set(summary(dict(stats,status='ok'))+f" Recorded {stats['recorded']}. Need review {stats['needs_owner']}.")
+                    refresh_queue();refresh_activity()
+                except Exception:info.set('Check paused or incomplete. Check your Gmail connection and resume external actions before retrying.')
+            ttk.Button(row,text='Catch up now',command=recover).pack(side='left',padx=4)
             ttk.Button(row,text='Turn off' if on else 'Turn on',command=turn_off if on else turn_on).pack(side='left',padx=4)
             ttk.Button(row,text='Close',command=d.destroy).pack(side='right',padx=4)
             d.grab_set();self.w.wait_window(d)

@@ -160,8 +160,8 @@ class HandOverTests(Base):
             self.assertEqual(str(add_button.cget('style')),'Primary.TButton')
             self.assertEqual(str(button(d,'Review emails').cget('state')),'disabled')
             add_button.invoke();add.assert_called_once()
-            # No Google file yet: fetching it is the highlighted click. With the file there, connecting is.
-            d,=dialogs();self.assertEqual(str(button(d,'Get the Google file').cget('style')),'Primary.TButton')
+            # No Google file yet: use the guided app password path. With the file there, connecting is.
+            d,=dialogs();self.assertEqual(str(button(d,'Use app password').cget('style')),'Primary.TButton')
             self.assertNotEqual(str(button(d,'Connect Gmail').cget('style')),'Primary.TButton')
             button(d,'Refresh').invoke();self.assertEqual(str(button(d,'Connect Gmail').cget('style')),'Primary.TButton')
 

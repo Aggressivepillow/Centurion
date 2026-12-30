@@ -101,7 +101,7 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
         except Exception:readable=False
     if not running:add('gmail','blocked','Can be checked after external actions are resumed.','Connect Gmail')
     elif not readable:add('gmail','check','The saved sign-in could not be read. Check it in Mailbox authorization.','Open mailbox page')
-    elif saved is None:add('gmail','todo','Sign in to the Gmail address the requests will come from. You need a file from Google first.','Connect Gmail')
+    elif saved is None:add('gmail','todo','Use a dedicated Gmail address. The guided app password option needs no developer account. A Google sign-in file is optional.','Connect Gmail')
     elif _sign_in_ended(root):add('gmail','todo','The last daily run could not sign in to Gmail, so nothing was sent. Google may have ended the sign-in, or this PC was offline. Reconnect to be sure. Approved emails are kept.','Reconnect')
     elif 'app_password' in saved[1]:add('gmail','done','A Gmail app password is saved. It opens the whole mailbox, so keep that address for opt-outs only.','Reconnect')
     else:add('gmail','done','A Gmail sign-in is saved. Centurion cannot tell here whether Google has ended it.','Reconnect')
@@ -210,6 +210,10 @@ def act(app,row,vault=None):
     elif key=='gmail':
         if button=='Open mailbox page':return app.navigate('mailauth') or 'leave'
         if button=='Reconnect':_reconnect(app,vault)
+        elif button=='App password' and vault is not None:
+            from .app_password_ui import connect_mailbox
+            app.oauth_provider.set('gmail')
+            if connect_mailbox(app,vault):app.show_oauth_status(vault)
         elif button=='App password':app.enroll_app_password()
         else:app.oauth_provider.set('gmail');app.enroll_mailbox()
     elif key=='key':
@@ -336,10 +340,12 @@ def show(app,vault,note=''):
             if r.get('send_all'):
                 ttk.Button(side,text='Send all now',command=lambda row=r:go(dict(row,button='Send all now'))).pack(fill='x',pady=(4 if r['button'] else 0,0))
             if r['key']=='gmail' and r['state'] not in ('done','blocked'):
+                if r['button']!='Connect Gmail':continue
+                guided=ttk.Button(side,text='Use app password',command=lambda row=r:go(dict(row,button='App password')))
+                if r['key']==first and not have_file:guided.configure(style='Primary.TButton')
+                guided.pack(fill='x',pady=(4,0))
                 extra=ttk.Button(side,text='Get the Google file',command=lambda:(google_help(d),refresh()))
-                if r['key']==first and not have_file and r['button']=='Connect Gmail':extra.configure(style='Primary.TButton')
                 extra.pack(fill='x',pady=(4,0))
-                if r['button']=='Connect Gmail':ttk.Button(side,text='Use app password',command=lambda row=r:go(dict(row,button='App password'))).pack(fill='x',pady=(4,0))
     bar=ttk.Frame(frame);bar.pack(fill='x',pady=(12,0))
     ttk.Button(bar,text='Refresh',command=lambda:(hint.set(''),refresh())).pack(side='left')
     def choose_mode():

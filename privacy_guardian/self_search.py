@@ -168,7 +168,36 @@ def saved_urls(app,v,profile):
     ledger=app.core.exposure_ledger(v)
     return {d['url']:d['confidence']=='high_confidence' for d in (ledger.get(r['id']) for r in ledger.list(v)) if d['profile_id']==profile}
 
-def dialog(app,transport=None):
+class DueSearch:
+    """A supervised public search over eligible due watches, five per session."""
+    def __init__(self,core,v,profile):
+        from .autopilot import guard
+        from .discovery_session import Session
+        guard(v,'Discovery')
+        self.watch=core.discovery_watch(v)
+        self.session=Session(core.root,v,core.registry,profile,confirmed=True)
+        self.tasks={}
+        for item in self.session.items()[:self.session.limit]:
+            i=item['id']
+            b=self.session.guard(i,datetime.now(timezone.utc))
+            self.tasks[b.id]=(i,b)
+
+    def check(self,brokers):
+        from .autopilot import guard
+        guard(self.session.vault,'Discovery')
+        for b in brokers:
+            i,expected=self.tasks[b.id]
+            if b!=expected or self.session.guard(i,datetime.now(timezone.utc))!=b:
+                raise ValueError('Search changed')
+
+    def record(self,broker_id,outcome):
+        i,b=self.tasks[broker_id]
+        self.check([b])
+        self.watch.record_public(i,self.session.profile_id,self.session.registry,outcome,
+                                 expected=self.session.tasks[i][0],confirmed=True)
+        del self.tasks[broker_id]
+
+def dialog(app,transport=None,*,due_only=False):
     def show(v):
         from . import search_browser as browser,search_import as files,search_memory
         from .first_listing import dialog as add_dialog,held_reason,offer_alias,own_profile
@@ -178,6 +207,12 @@ def dialog(app,transport=None):
         person=active_self(v,profile);area=places(person)
         forms={b:pid for b,(method,pid) in PLANNING_ROUTES.items() if method=='form' and pid in app.procedure_rows}
         rows=sites(app.core.registry,states={p[-2:] for p in area});known={b.id:b for b,_ in rows}
+        due=None
+        if due_only:
+            try:due=DueSearch(app.core,v,profile)
+            except Exception:return app.show_info(TITLE,'Check the Discovery mode, pause setting and watch dates before searching.')
+            known={i:b for i,(_,b) in due.tasks.items()}
+            if not known:return app.show_info(TITLE,'No eligible watches are due. Manage watches shows upcoming dates and sites needing review.')
         searchable=set(known);status={i:None for i in known};leads={};ticked=set();agreed_terms=set()
         state={'stop':Event(),'poll':None,'saved':saved_urls(app,v,profile),'steps':None,'listen':None,'number':None}
         def search_terms():
@@ -194,6 +229,8 @@ def dialog(app,transport=None):
         ttk.Label(frame,text=HELP,wraplength=980).pack(anchor='w',pady=6)
         message=tk.StringVar(d);detail=tk.StringVar(d);key=tk.StringVar(d);agreed=tk.BooleanVar(d);near=tk.BooleanVar(d)
         opener=ttk.Button(head,text='Open results file');opener.pack(side='right',padx=4)
+        if due:
+            opener.pack_forget();more.pack_forget()
         only=tk.BooleanVar(d);newest=ttk.Checkbutton(head,text='Only new',variable=only);newest.pack(side='right',padx=8)
         top=ttk.Frame(frame);top.pack(fill='x',pady=2)
         every=ttk.Button(top,text='Search all sites',style='Primary.TButton');every.pack(side='left',padx=(0,12))
@@ -203,6 +240,9 @@ def dialog(app,transport=None):
         ttk.Combobox(top,textvariable=engine,values=tuple(files.ENGINES),state='readonly',width=11).pack(side='right',padx=4)
         terms_box=ttk.Combobox(top,textvariable=term,values=tuple(terms),state='readonly',width=20);terms_box.pack(side='right',fill='x',expand=True,padx=4)
         seek.lift();whole.lift()
+        if due:
+            seek.pack_forget();whole.pack_forget()
+            every.configure(text='Search due sites')
         # Shown only while a grouped search is open in the browser.
         guide=ttk.Frame(frame);step=tk.StringVar(d)
         ttk.Label(guide,textvariable=step,font=('Segoe UI',11,'bold'),wraplength=640).pack(side='left',fill='x',expand=True)
@@ -307,6 +347,7 @@ def dialog(app,transport=None):
             try:
                 v.require_external_actions()
                 if active_self(v,profile)!=person:raise ValueError('Profile changed')
+                if due:due.check(s['batches'][s['at']])
             except Exception:return finish('External actions were paused or your profile changed, so the search stopped.')
             state['number']=browser.clipboard_number();s['query']=browser.query(person,s['term'],s['batches'][s['at']])
             step.set(f"Page {s['page']}, {len(pending())} sites left: click the browser page, press Ctrl+A (select all), then Ctrl+C (copy). Paste nothing. The next page opens by itself.")
@@ -340,10 +381,25 @@ def dialog(app,transport=None):
             s=state['steps']
             if found is None or found['engine']!=s['engine'] or not browser.same(found['query'],s['query']):
                 return message.set('What you copied is not the search page Centurion opened, so it was ignored.')
+            if due:
+                try:due.check(s['batches'][s['at']])
+                except Exception:return finish('Watch or permissions changed. Reopen due sites.')
             rows=browser.collect(person,s['batches'][s['at']],found)
             if browser.elsewhere(s['batches'][s['at']],found):return finish(f"{s['engine']} ignored the list of sites and showed other pages, so nothing on that page was used.")
             if not rows and not found['items']:return message.set('No results could be read from that page. If it asks you to prove you are human, do that first. Then press Ctrl+A and Ctrl+C again.')
-            for i,row in rows.items():merge(i,row)
+            from .autopilot import rank_import
+            for i,row in rows.items():
+                rank_import(person,i,row)
+                merge(i,row)
+            if due and rows:
+                outcomes={i:'potential_match' if r['leads'] else 'no_results' for i,r in rows.items()}
+                report='\n'.join(known[i].domain+' — '+('possible page' if x=='potential_match' else 'no indexed results') for i,x in outcomes.items())
+                if messagebox.askyesno(TITLE,'Save these watch results and schedule the next review? This does not confirm a match or removal.\n\n'+report,parent=d):
+                    try:
+                        for i,outcome in outcomes.items():due.record(i,outcome)
+                    except Exception:
+                        render()
+                        return finish('A watch changed. Reopen due sites to resume.')
             render();message.set(summary());advance()
         def open_file():
             from tkinter import filedialog
@@ -456,6 +512,7 @@ def dialog(app,transport=None):
         def closed(event):
             if event.widget is not d:return
             state['steps']=None
+            if due:due.session.close()
             if state['listen'] is not None:d.after_cancel(state['listen'])
             state['stop'].set()
             if state['poll'] is not None:d.after_cancel(state['poll'])
@@ -466,6 +523,6 @@ def dialog(app,transport=None):
         save.configure(command=save_ticked);form.configure(command=open_form);add.configure(command=add_page)
         tree.bind('<<TreeviewSelect>>',select);tree.bind('<space>',toggle)
         d.bind('<Destroy>',closed,add='+');d.bind('<Escape>',lambda _:d.destroy())
-        render();message.set(f'{len(rows)} sites publish pages about people. None are checked yet.')
+        render();message.set(f'{len(known)} due sites. Copy each results page and confirm outcomes. Skipped sites stay due.' if due else f'{len(rows)} sites publish pages about people. None are checked yet.')
         d.grab_set();every.focus_set()
     app.with_vault(show)

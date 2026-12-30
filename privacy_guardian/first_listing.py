@@ -121,7 +121,35 @@ def own_profile(app,v,title):
               else 'Choose your own profile on Home / Identity vault first (Show names shows the names), then come back to '+title+'.')
     return profile
 
-def dialog(app,url='',vault=None,profile=None,shown=None):
+def originals(core,v,profile,method,procedure):
+    from .planning import PLANNING_ROUTES
+    from .exposure import active_self
+    active_self(v,profile)
+    domains={domain for domain,route in PLANNING_ROUTES.items() if route==(method,procedure)}
+    brokers={b.id:b for b in core.registry.list() if b.domain in domains}
+    pages=[]
+    if brokers and (core.root/'exposures.vault').exists():
+        pages=[r for r in core.exposure_ledger(v).list(v,profile_id=profile) if r['broker_id'] in brokers]
+    return brokers,pages
+
+def before_request(app,v,profile,method,procedure,parent):
+    """Offer a local baseline before disclosing anything. Never approve a request here."""
+    brokers,pages=originals(app.core,v,profile,method,procedure)
+    if not brokers or any(r['confidence']=='high_confidence' for r in pages):return True
+    sites=', '.join(sorted({b.domain for b in brokers.values()}))
+    prompt=('Saved page still needs matching details. ' if pages else 'No original page saved. ')
+    choice=messagebox.askyesnocancel('Save a page before requesting removal?',
+        sites+'\n\n'+prompt+'If you have a public listing, save it now so Centurion can check it later. '
+        'Some companies have only private records.\n\nYes — add the page now\nNo — continue without a confirmed page\nCancel — return without proceeding',parent=parent)
+    if choice is not True:return choice is False
+    child=dialog(app,vault=v,profile=profile,allowed=brokers)
+    if child is None:return False
+    parent.wait_window(child)
+    if parent!=app.w and parent.winfo_exists():parent.grab_set()
+    _,pages=originals(app.core,v,profile,method,procedure)
+    return any(r['confidence']=='high_confidence' for r in pages)
+
+def dialog(app,url='',vault=None,profile=None,shown=None,*,allowed=None):
     """Add one listing. Asks for the vault once and picks the broker from the address.
 
     Search for me passes its address, open vault, profile and any details already known, and gets the window back. The owner still attests.
@@ -156,6 +184,8 @@ def dialog(app,url='',vault=None,profile=None,shown=None):
             for k in ('emails','phones','addresses'):
                 if k in attrs:attrs[k]=[x.strip() for x in attrs[k].split(';') if x.strip()]
             issue=problem(url,broker)
+            if not issue and allowed is not None and broker.id not in allowed:
+                issue='Use a listing from '+', '.join(sorted({b.domain for b in allowed.values()}))
             if not issue and 'legal_name' not in attrs:issue='Enter the name as the page shows it.'
             if not issue and not attested.get():issue='Confirm that you looked at the page and it is about you.'
             if issue:return message.set(issue)

@@ -116,6 +116,10 @@ def show(app,v):
         refresh()
     def gmail():
         row=next(r for r in setup.steps(root,v,core,task='on') if r['key']=='gmail')
+        if row['state']=='blocked':return app.automatic_email_setup()
+        if row['button']=='Connect Gmail':
+            from .google_oauth import downloaded_client
+            if downloaded_client() is None:row=dict(row,button='App password')
         setup.act(app,row,v)
     def send():
         if auto_send.proven(core.delivery):return setup.send_all(app,v)
@@ -197,10 +201,13 @@ def show(app,v):
         watched=core.discovery_watch(v).list(profile_id=profile) if (root/'exposures.vault').exists() else []
         due=sum(bool(r['due']) for r in watched)
         note(find,'Recurring searches   •   '+str(len(watched))+' watched sites, '+str(due)+' due',True)
-        note(find,'Choose up to 25 sites. Free searches use public results. The optional Brave API searches due sites automatically with your own key and a spending limit. No indexed match does not prove removal.')
+        note(find,'Choose up to 25 sites. Free checks use your browser. Copy each results page for up to five due sites per session. The optional Brave API searches due sites automatically with your own key and a spending limit. No indexed match does not prove removal.')
         sites=tk.Listbox(find,selectmode='multiple',exportselection=False,height=7,bg='#202835',fg='#eeeeee',selectbackground='#215887')
         for b in brokers:sites.insert('end',b.name+'  •  '+b.domain)
         sites.pack(fill='x',pady=4)
+        f=line(find)
+        from .self_search import dialog as search_dialog
+        button(f,'Check due for free',leave(lambda:search_dialog(app,due_only=True)),bool(due))
         f=line(find)
         button(f,'Select first 25',lambda:(sites.selection_clear(0,'end'),sites.selection_set(0,24)))
         button(f,'Watch selected',safely(watches))

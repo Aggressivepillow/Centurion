@@ -1,5 +1,7 @@
 # Roadmap: automating opt-outs (owner-approved December 19, 2026)
 
+Desktop milestone for phases 1 and 2 and discovery — [standalone review](autopilot.md#standalone-review) adds a supervised free watch queue, original-page prompts, guided Gmail setup and UID-based catch-up. Live owner acceptance remains open.
+
 The owner approved building five automation phases, in order. Each phase is opt-in, off by default, capped per run,
 logged, and stopped by **Pause external actions**. The owner installs each phase's Release build and tests it on
 their own PC before the next phase starts. Everything else in AGENTS.md still applies.
