@@ -41,4 +41,14 @@ Find listings includes the exact primary domains of current reviewed email proce
 
 A free external public-index review can record a dated outcome with DiscoveryWatch.record_public after a due search. The app checks the active profile, mode, pause, exact site, current route and watch snapshot. The next review follows the site interval after no matching result. A blocked search or possible match needs earlier review. No page, raw name, snippet or removal is inferred from a search outcome. The discovery history identifies public index reviews.
 
-For recurring public reviews without an API key, an external assistant must perform the searches. Centurion alone only opens supervised free searches. Optional Brave API runs still need separate enrollment and respect the same per-run and monthly limits.
+## Standalone review
+
+Choose **Find listings → Check due for free** for up to five eligible watches per session in Assisted, Automatic or Custom. Review the search terms before opening DuckDuckGo. Select all and copy each results page. Centurion recognizes the expected search, compares fields locally and offers to record the outcomes. Unanswered and skipped sites stay due. Reopen the queue to continue. No external assistant or API key is needed. Free searches require your participation. A private database may have no indexed page.
+
+Open possible matches yourself and save only your own original pages. Initial email review and mapped browser-assisted forms also offer to save an original before proceeding. Cancel stops that action. For private databases you can continue without a confirmed page. A saved page is separate from permission to check it automatically. Prior approvals are unchanged.
+
+Use **Setup checklist** for [dedicated Gmail setup](auto-email-setup.md). Under **Review replies**, **Catch up now** reads one batch and refreshes your review queue without opening links. Enabled scheduled inbox runs resume automatically. Gmail checks recent Sent receipts and processes All Mail (Inbox if unavailable) oldest first, up to 250 headers and ten new replies per pass. Spam and Trash are outside All Mail. Older Sent receipts beyond the recent 250 may be unavailable for matching.
+
+The local inbox-progress.json file stores a UID with a keyed tag bound to the mailbox, folder and UIDVALIDITY. A folder reset or invalid checkpoint starts recovery again. Previously handled message hashes prevent duplicate findings. Incomplete fetches stop progress for retry. Oversized replies go to review and skipped headers are flagged. Check Gmail directly for messages Centurion cannot read. No subject, mailbox address or raw message is written to the checkpoint.
+
+ Optional Brave API runs still need separate enrollment and respect the same per-run and monthly limits.

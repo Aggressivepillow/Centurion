@@ -4,6 +4,7 @@ This repository is set up so that Claude, ChatGPT (Codex), Grok or another assis
 GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md](ROADMAP.md).
 
 ## Current state (update this section when it changes)
+- [Standalone review](autopilot.md#standalone-review) connects supervised due searches, pre-request capture, guided Gmail setup and resumable mailbox checks. Synthetic tests only.
 - [Discovery](autopilot.md#recurring-public-listing-reviews) includes newly selected reviewed email domains and distinguishes public-index outcomes from listing evidence.
 - [Autopilot](autopilot.md) coordinates enabled jobs, discovery, verification, diagnostics and local adult case reports. Custom preserves existing installations. Fictional testing only.
 - [Removal evidence](removal-evidence.md) matches Sent receipts, queues uncertain replies and tracks original pages separately from company claims.

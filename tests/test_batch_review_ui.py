@@ -37,7 +37,8 @@ class BatchReviewUiTests(unittest.TestCase):
             b=self.core.broker(broker);ledger.add(v,self.pid,b,'https://'+b.domain+'/fictional',attrs,attested=True,now=now)
         self.app=App(self.window,self.core)
         self.answers=[];self.info=[];self.errors=[];self.sent=[];self.opened=[]
-        patches=[mock.patch.object(desktop.messagebox,'askyesno',side_effect=lambda *a,**k:self.answers.pop(0)),
+        patches=[mock.patch.object(desktop.messagebox,'askyesnocancel',return_value=False),
+                 mock.patch.object(desktop.messagebox,'askyesno',side_effect=lambda *a,**k:self.answers.pop(0)),
                  mock.patch.object(desktop.messagebox,'showinfo',side_effect=lambda *a,**k:self.info.append(a)),
                  mock.patch.object(desktop.messagebox,'showerror',side_effect=lambda *a,**k:self.errors.append(a)),
                  mock.patch.object(outbound,'smtp_send',side_effect=lambda *a:self.sent.append(a)),
