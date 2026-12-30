@@ -50,3 +50,57 @@ class SessionTests(unittest.TestCase):
         with self.assertRaises(ValueError):self.run_one(s,self.a,lambda *a:self.fail())
         self.v.revoke(self.i)
         with self.assertRaises(ValueError):self.run_one(s,self.b,lambda *a:self.fail())
+
+    def test_expanded_watch_requires_new_consent_and_fresh_canonical_domain(self):
+        from privacy_guardian.discovery_workbench import routes
+        now=datetime(2026,12,28,tzinfo=timezone.utc)
+        brokers={b.domain:b for b in routes(self.c.registry,today=now.date(),include_reviewed_email=True)}
+        self.assertIn('courtrecords.us',brokers)
+        self.assertNotIn('pennsylvaniacourtrecords.us',brokers)
+        b=brokers['clay.com']
+        old=self.w.add(self.i,b,confirmed=True,now=now)
+        self.assertNotIn(old,Session(self.root,self.v,self.c.registry,self.i,confirmed=True,now=now).tasks)
+        self.w.remove(old,profile_id=self.i,confirmed=True,expected=self.w.get(old))
+        selected=[(b.id,b.domain,b.interval_days)]
+        r=self.w.add_batch(self.i,self.c.registry,selected,confirmed=True,reviewed_search=True,now=now)
+        i,=r['watch_ids']
+        s=Session(self.root,self.v,self.c.registry,self.i,confirmed=True,now=now)
+        self.assertEqual(s.guard(i,now),b)
+        with self.assertRaises(ValueError):s.guard(i,now+timedelta(days=100))
+        self.v.pilot('Manual',confirmed=True)
+        data=self.w.get(i)
+        def record():return self.w.record_public(i,self.i,self.c.registry,'no_results',confirmed=True,expected=data,now=now)
+        with self.assertRaises(ValueError):record()
+        self.v.pilot('Automatic',confirmed=True)
+        self.c.set_paused(True,confirmed=True)
+        with self.assertRaises(ValueError):record()
+        self.c.set_paused(False,confirmed=True)
+        record()
+        with self.assertRaises(ValueError):record()
+        self.assertEqual(self.w.history(i,self.i)['events'][0]['method'],'public_index')
+        self.assertFalse(self.w.history(i,self.i)['removal_verified'])
+        self.assertEqual(self.c.exposure_ledger(self.v).list(self.v),[])
+
+    def test_reviewed_email_search_batches_and_limits(self):
+        from privacy_guardian.discovery_workbench import routes
+        from privacy_guardian.autopilot import rotate
+        now=datetime(2026,12,28,tzinfo=timezone.utc)
+        domains={b.domain for b in routes(self.c.registry,today=now.date())}
+        reviewed=[b for b in routes(self.c.registry,today=now.date(),include_reviewed_email=True) if b.domain not in domains][:20]
+        self.assertEqual(len(reviewed),20)
+        profile=self.v.put({'legal_name':'Synthetic Two'},'self')
+        self.w.add_batch(profile,self.c.registry,[(b.id,b.domain,b.interval_days) for b in reviewed],
+                         confirmed=True,reviewed_search=True,now=now)
+        sent=[]
+        def transport(payload,key):
+            sent.append(payload['q'].split()[0])
+            return b'{"web":{"results":[]}}'
+        for offset in range(4):
+            at=now+timedelta(days=offset)
+            s=Session(self.root,self.v,self.c.registry,profile,confirmed=True,now=at)
+            self.assertEqual(len(s.items()),20)
+            for n,item in enumerate(rotate(s.items(),5,at)):
+                s.run_one(item['id'],'fake',confirmed=True,billing_confirmed=True,transport=transport,now=at+timedelta(minutes=n))
+            s.close()
+        self.assertEqual(set(sent),{'site:'+b.domain for b in reviewed})
+        self.assertEqual(len(sent),20)

@@ -108,7 +108,7 @@ def suggestions(core,v,profile,found):
     watched=set()
     if (core.root/'exposures.vault').exists():
         watched={r['broker_id'] for r in core.discovery_watch(v).list(profile_id=profile)}
-    choices=[b for b in routes(core.registry) if b.id not in watched]
+    choices=[b for b in routes(core.registry,include_reviewed_email=True) if b.id not in watched]
     return sorted(choices,key=lambda b:PLANNING_ROUTES.get(b.domain) not in wanted)
 
 def family_consent(v,i,expected):

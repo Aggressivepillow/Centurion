@@ -1415,7 +1415,7 @@ class App:
                     data=watch.get(r['id'])
                     if data['profile_id']!=profile:raise ValueError('Watch changed')
                     snapshots[r['id']]=data
-                    tree.insert('','end',iid=r['id'],values=(self.broker_name(r['broker_id']),r['next_review'] or '—',r['last_outcome'] or 'Not reviewed',(r['pattern'] or 'unavailable').replace('_',' '),'Yes' if r['due'] else 'No'))
+                    tree.insert('','end',iid=r['id'],values=(self.broker_name(r['broker_id']),r['next_review'] or '—',('No indexed match' if data.get('review_history') and data['review_history'][-1].get('method')=='public_index' and r['last_outcome']=='no_results' else r['last_outcome'] or 'Not reviewed'),(r['pattern'] or 'unavailable').replace('_',' '),'Yes' if r['due'] else 'No'))
                 summary.set(f'{due} due / {len(rows)} total')
             def action(kind):
                 i=self.chosen(tree,'a broker')
@@ -1432,7 +1432,7 @@ class App:
                             watch.launch(i,self.core.registry,kind,confirmed=True,approved_names=names,approved_addresses=addresses,address_confirmed=addresses is not None)
                     elif kind=='history':
                         history=watch.history(i,profile)
-                        text='\n'.join(when(row['at'])+' — '+words(row['outcome'])+' ('+words(row['source'])+')' for row in history['events'])
+                        text='\n'.join(when(row['at'])+' — '+words(row['outcome'])+' ('+words(row.get('method',row['source']))+')' for row in history['events'])
                         detail=tk.Toplevel(dialog);detail.title('Local review history');detail.geometry('820x400')
                         ttk.Label(detail,text=f"{len(history['events'])} retained events; {history['dropped']} older events omitted. No verified removal.",wraplength=760).pack(anchor='w',padx=8,pady=8)
                         body=tk.Text(detail,wrap='word');body.pack(fill='both',expand=True,padx=8,pady=4);body.insert('1.0',text or 'No reviews recorded.');body.configure(state='disabled')

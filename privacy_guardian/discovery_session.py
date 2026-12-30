@@ -21,11 +21,13 @@ class Session:
         if not (self.root/'exposures.vault').is_file():return
         now=now or datetime.now(timezone.utc)
         watch=DiscoveryWatch(self.root,vault)
-        current={b.id:b for b in routes(registry,today=now.date())}
+        current={b.id:b for b in routes(registry,today=now.date(),include_reviewed_email=True)}
+        from .planning import ROUTES
         for row in watch.list(now):
             if not row['due']:continue
             data=watch.get(row['id'])
             b=current.get(data['broker_id'])
+            if b and b.domain not in ROUTES and data.get('reviewed_search') is not True:continue
             if data['profile_id']==profile_id and b and b.domain==data['domain']:
                 self.tasks[row['id']]=(data,b)
     def items(self):
@@ -40,7 +42,7 @@ class Session:
         data,b=self.tasks[i]
         if DiscoveryWatch(self.root,self.vault).get(i)!=data or data['next_review']>stamp(now):
             raise ValueError('Watch changed or no longer due')
-        if b not in routes(self.registry,today=now.date()):raise ValueError('Broker route changed or expired')
+        if b not in routes(self.registry,today=now.date(),include_reviewed_email=data.get("reviewed_search") is True):raise ValueError('Broker route changed or expired')
         return b
     def run_one(self,i,key,*,confirmed=False,billing_confirmed=False,now=None,transport=None):
         if confirmed is not True or billing_confirmed is not True:raise ValueError('Explicit query and billing consent required')

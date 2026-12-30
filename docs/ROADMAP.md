@@ -8,6 +8,7 @@ their own PC before the next phase starts. Everything else in AGENTS.md still ap
 broker's terms; follow arbitrary links from emails or pages; send real data from tests or CI.
 
 ## Desktop pilot review
+- [Discovery](autopilot.md#recurring-public-listing-reviews) includes newly selected reviewed email domains and distinguishes public-index outcomes from listing evidence.
 - [Autopilot](autopilot.md) coordinates enabled jobs, discovery, verification, diagnostics and local adult case reports. Custom preserves existing installations. Fictional testing only.
 - Phases 2 and 4 now distinguish [mail receipts and original listing checks](removal-evidence.md). A public disappearance still needs a human observation.
 
