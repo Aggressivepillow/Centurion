@@ -96,6 +96,14 @@ class LayoutAccessibilityTests(unittest.TestCase):
                     problems.append('%s/%s %s %r short by %dx%d px'%(scaling,key,widget.winfo_class(),text_of(widget)[:30],max(short_w,0),max(short_h,0)))
         self.assertEqual(problems,[],'Clipped controls:\n'+'\n'.join(problems[:40]))
 
+    def test_update_is_in_view_on_every_page(self):
+        button=self.app.update_button
+        for where,key in self.each_page():
+            for b in button.master.winfo_children():
+                left=b.winfo_rootx()-self.window.winfo_rootx()
+                self.assertTrue(b.winfo_viewable() and b.winfo_width()>=b.winfo_reqwidth()-SLACK and left>=0 and left+b.winfo_width()<=self.window.winfo_width(),(where,key,text_of(b)))
+            self.assertLess(button.winfo_rooty()-self.window.winfo_rooty(),self.window.winfo_height()//4)
+
     def test_tab_traversal_reaches_every_focusable_control(self):
         problems=[]
         for scaling,key in self.each_page():

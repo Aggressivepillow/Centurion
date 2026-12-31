@@ -14,8 +14,8 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 - Home has **Do today's work** with one progress bar, and optional Windows pop-ups and monthly report. See [today's work](todays-work.md). Fictional data only.
 - [Clear from Google](google-cleanup.md) opens Google's tool for pages you saw as gone, and a
   [monthly search](self-search.md#searching-again-each-month) marks only new listings. Fictional data only; no real Google request.
-- Home is simpler for a non-technical person: one next step, profile tools behind **Show my details**, update and
-  install buttons on Home, and an easier Gmail connection. See [home](privacy-home.md). Fictional data only.
+- Home is simpler for a non-technical person: one next step, profile tools behind **Show my details**, an
+  install button on Home, **Update** at the top of every page, and an easier Gmail connection. See [home](privacy-home.md). Fictional data only.
 - [Install](install.md) on this PC copies the program to the user's account and the data to Documents. Tested with
   fictional data only; the owner has not run it yet.
 - Home has an **Emails** button that lists approved and sent emails with dates, and first run is one seven-step

@@ -33,6 +33,8 @@ class App:
         ttk.Label(header,text='Centurion',font=('Segoe UI',22,'bold')).pack(side='left')
         from .monitoring import configure
         ttk.Button(header,text='Notifications',command=lambda:configure(self)).pack(side='right')
+        # On every page, so an update never depends on finding Maintenance or scrolling Home.
+        self.update_button=ttk.Button(header,text='Update',command=self.check_for_updates);self.update_button.pack(side='right',padx=(0,4))
         self.mode=tk.StringVar();self.refresh_mode()
         ttk.Label(outer,textvariable=self.mode,style='Muted.TLabel').pack(anchor='w',pady=(2,2))
         self.notice=tk.StringVar(value='Loading...')

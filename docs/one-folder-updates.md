@@ -47,7 +47,7 @@ shortcut to `Start Centurion.cmd` with that icon in the folder and, created once
   If not, Start asks before downloading `https://aka.ms/vc14/vc_redist.x64.exe`, refuses it unless
   it is validly Microsoft-signed, runs it with one administrator prompt (`/install /passive
   /norestart`) and checks again.
-- **Update** (also Maintenance > Check for updates, which opens the same script in its own window):
+- **Update** (also **Update** at the top of every page and Maintenance > Check for updates, which open the same script in its own window):
   reads `releases/latest` of this repository; accepts only a stable `build-<12 hex>` tag with exactly
   one `Centurion-Windows-x64.zip` at the expected GitHub download address and a GitHub SHA-256
   digest; asks before downloading; checks size and digest; rejects unsafe, duplicate or unexpected
@@ -82,7 +82,9 @@ branch packages and tests but never publishes.
 
 Download `Centurion-Windows-x64.zip` from the latest release on the repository's Releases page,
 extract it (for example to the Desktop) and double-click `Start Centurion.cmd`. Later updates:
-double-click `Update Centurion.cmd` or use Maintenance > Check for updates.
+click **Update** at the top of the app. Builds from before December 24, 2026 have it only under More pages > Maintenance >
+Check for updates. Double-clicking `Update Centurion.cmd` works with every build: right-click the Desktop shortcut and choose
+Open file location to find it.
 
 ## Rollback status and cleanup
 
