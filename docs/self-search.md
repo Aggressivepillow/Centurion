@@ -95,7 +95,7 @@ within 400 characters.
 
 ## Which sites
 
-People-search and professional directories with a removal route or current research, likeliest first. Marketing and risk
+People-search and professional directories with a removal route or current research, likeliest first, starting with the [do-first sites](opt-out-checklist.md#do-first). Marketing and risk
 companies publish no pages about people, so there is nothing to search. Use their opt-out requests instead. A results file may
 name any site in the Broker directory.
 

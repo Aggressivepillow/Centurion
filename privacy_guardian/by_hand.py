@@ -52,12 +52,13 @@ ASKS|={k:tuple(v.split()) for k,v in {
     'thatsthem-optout':_FULL+' phone','spokeo-optout':'page email','freepeopledirectory-optout':'page','coloradoresidentdirectory-optout':'page',
     'callersmart-optout':'email phone','rooftopdigital-optout':'name email state','healthwisedata-optout':'name email',
     'homeownersmarketingservices-removal':_FULL,'4legalleads-removal':'name phone email','heartbeat-optout':'name email',
+    'radaris-removal':'page email','unpan-optout':'page email','thisnation-removal':'page email',
     'aeroleads-removal':'page name email','relpro-optout':'name email','datafy-optout':'name email state'}.items()}
 # These ask for an email address first and send a link to the real form, whose boxes were not seen.
 FIRST=('usapeoplesearch-optout','searchpeoplefree-optout','peoplesearchnow-optout','advancedbackgroundchecks-optout','fastpeoplesearch-optout','usphonebook-optout',
-       'spydialer-optout','checkpeople-suppression','information-assisted')
+       'spydialer-optout','checkpeople-suppression','information-assisted','unmask-optout')
 # Reported by independent guides only (research_handoff.LEADS).
-REPORTED={'spokeo.com':('page','email'),'nuwber.com':('page','email')}
+REPORTED={'spokeo.com':('page','email'),'nuwber.com':('page','email'),**dict.fromkeys(('clustal.org','nictusa.com','menstoppingviolence.org'),('page','email'))}
 SUFFIX_NAMES={'jr','sr','ii','iii','iv','v'}
 KNOWN='The form requires these. Leave optional boxes empty.'
 STEP='The first step asks for this. The site then emails you a link to the real form.'

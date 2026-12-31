@@ -41,13 +41,13 @@ def sites(registry,*,today=None,states=()):
     One-state sites come last, and with states given only those states' sites are kept.
     """
     from .discovery_workbench import routes
-    from .planning import PLANNING_ROUTES
+    from .planning import PLANNING_ROUTES,first_rank
     found={b.domain:b for b in routes(registry,today=today,include_research=True)}
     for b in registry.list():
         if b.domain in PLANNING_ROUTES:found.setdefault(b.domain,b)
     rows=[(b,b.domain in PLANNING_ROUTES) for b in found.values() if b.category in PUBLIC]
     if states:rows=[r for r in rows if site_state(r[0].domain) in (None,*states)]
-    return sorted(rows,key=lambda r:(site_state(r[0].domain) is not None,PUBLIC[r[0].category],r[0].priority!='high',not r[1],r[0].name.casefold(),r[0].id))
+    return sorted(rows,key=lambda r:(site_state(r[0].domain) is not None,PUBLIC[r[0].category],first_rank(r[0].domain),r[0].priority!='high',not r[1],r[0].name.casefold(),r[0].id))
 
 def places(profile):
     """Distinct "City ST" from the profile's own complete US addresses."""

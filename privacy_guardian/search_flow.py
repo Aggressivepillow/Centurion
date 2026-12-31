@@ -10,7 +10,7 @@ from .exposure import active_self
 from .local_storage import reading
 from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES as EMAILS
-from .planning import PLANNING_ROUTES
+from .planning import DO_FIRST,PLANNING_ROUTES,first_rank
 from .research_handoff import lead
 from .service_cases import ServiceCases
 from . import reply_sort
@@ -61,13 +61,14 @@ def steps(app,v,profile,*,today=None):
             if kind=='email':
                 row.update(to=EMAILS[pid]['recipient'],what='Email '+EMAILS[pid]['recipient']+' yourself',link=EMAILS[pid]['source'],note='The link is the company’s own privacy page. Check there that the address is still right.')
             elif found and _fresh(found['research_date'],today):
-                row.update(what='Fill in the opt-out form (link not confirmed)',link=found['form'],note='Centurion could not confirm this form on the site itself. Check that you are on the right site before entering anything.')
+                row.update(what='Fill in the opt-out form (link not confirmed)',link=found['form'],note=found.get('tip','')+' '*('tip' in found)+'Centurion could not confirm this form on the site itself. Check that you are on the right site before entering anything.')
             else:row.update(what='Find the opt-out link on the page',link=data['url'],note='Centurion knows no opt-out page for this site. Look for "Do not sell" or "Privacy" at the bottom of the page.')
             manual[data['url']]=row
         if broker.name not in row['sites']:row['sites'].append(broker.name)
         if data['url'] not in row['pages']:row['pages'].append(data['url'])
     _replies(app,profile,emails,manual,today)
-    return emails,manual
+    for r in manual.values():r['first']=r['domain'] in DO_FIRST
+    return dict(sorted(emails.items(),key=lambda x:first_rank(EMAILS[x[0]]['target']))),dict(sorted(manual.items(),key=lambda x:first_rank(x[1]['domain'])))
 
 def _replies(app,profile,emails,manual,today):
     """Place each company whose reply was sorted, also when no page was saved for it."""
@@ -141,7 +142,7 @@ def dialog(app,v,profile):
     row=ttk.Frame(frame);row.pack(fill='x',pady=(6,2))
     ttk.Label(row,text='2. Do these yourself',font=('Segoe UI',11,'bold')).pack(side='left')
     each=ttk.Button(row,text='Do these one by one',state='disabled');each.pack(side='left',padx=12)
-    hand=app.tree(frame,[('Site',250),('What to do',330),('Status',160),('Check back',120)]);hand.configure(height=6)
+    hand=app.tree(frame,[('Site',250),('What to do',390),('Status',160),('Check back',120)]);hand.configure(height=6)
     ttk.Label(bar,textvariable=detail,wraplength=940).pack(anchor='w',pady=(0,6))
     visit=ttk.Button(bar,text='Open link',state='disabled');visit.pack(side='left',padx=(0,4))
     mark=ttk.Button(bar,text='I sent it',state='disabled');mark.pack(side='left',padx=4)
@@ -159,7 +160,7 @@ def dialog(app,v,profile):
             if pid not in messages or messages[pid]['digest']!=included[pid] or emails[pid]['status']!=TODO:included.pop(pid)
         for tree in (mails,hand):tree.chosen=app.selected(tree);tree.delete(*tree.get_children())
         for pid,r in emails.items():mails.insert('','end',iid=pid,values=('✓' if pid in included else '',', '.join(r['sites']),r['address'],r['status']))
-        for key,r in sorted(manual.items(),key=lambda x:x[1]['status']!=TODO):hand.insert('','end',iid=key,values=(', '.join(r['sites']),r['what'],r['status'],r['due']))
+        for key,r in sorted(manual.items(),key=lambda x:x[1]['status']!=TODO):hand.insert('','end',iid=key,values=(', '.join(r['sites']),('Do first: ' if r['first'] and r['status']==TODO else '')+r['what'],r['status'],r['due']))
         for tree in (mails,hand):
             if tree.chosen and tree.exists(tree.chosen):tree.selection_set(tree.chosen)
         message.set(progress(emails,manual));each.configure(state='normal' if by_hand.waiting(manual) else 'disabled')

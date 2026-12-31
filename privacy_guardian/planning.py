@@ -32,6 +32,9 @@ ROUTES={
  'truthfinder.com':('form','peopleconnect-suppression'),
  'instantcheckmate.com':('form','peopleconnect-suppression'),
  'ussearch.com':('form','peopleconnect-suppression'),
+ # Both say on their own pages that Intelius powers them (read December 31, 2026).
+ 'addresses.com':('form','peopleconnect-suppression'),
+ 'publicrecords.com':('form','peopleconnect-suppression'),
  'data-axle.com':('form','data-axle-privacy'),
  'epsilon.com':('form','epsilon-privacy'),
  'peopledatalabs.com':('form','pdl-privacy'),
@@ -44,6 +47,16 @@ ROUTES={
 
 from .expanded_routes import supervised_routes
 PLANNING_ROUTES={**supervised_routes(),**ROUTES}
+
+# Which sites to search and ask first: well-known sites that show home addresses, and requests that cover several sites at once.
+# Centurion's own order (docs/opt-out-checklist.md). It changes only the order, never whether a request is allowed.
+DO_FIRST=('spokeo.com','whitepages.com','411.com','beenverified.com','peoplelooker.com','intelius.com','truthfinder.com','instantcheckmate.com',
+    'ussearch.com','addresses.com','radaris.com','peoplefinders.com','smartbackgroundchecks.com','truepeoplesearch.com','mylife.com','thatsthem.com',
+    'checkpeople.com','clustal.org','nictusa.com','menstoppingviolence.org')
+
+def first_rank(domain):
+    """Position in DO_FIRST. Every other site shares the place after it."""
+    return DO_FIRST.index(domain) if domain in DO_FIRST else len(DO_FIRST)
 
 @reading()
 def plan(root,vault,registry,delivery,operations,*,today=None):

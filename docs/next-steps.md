@@ -11,6 +11,8 @@ request covers several sites.
    form. **Open link** opens it in your browser. Fill it in yourself, including any CAPTCHA or identity check, then click **I sent
    it**. The list keeps the status and a date to check back.
 
+Well-known sites come first and say **Do first**. See [opt-out checklist](opt-out-checklist.md).
+
 ## Do these one by one
 
 Code: `privacy_guardian/by_hand.py`; tests: `tests/test_by_hand.py`. This button works through list 2 one site at a time.

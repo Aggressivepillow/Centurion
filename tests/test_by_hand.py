@@ -53,7 +53,7 @@ class Asking(unittest.TestCase):
         self.assertTrue(set(by_hand.FIRST)<=set(PROCEDURES));self.assertFalse(set(by_hand.FIRST)&set(by_hand.ASKS))
         from privacy_guardian.expanded_routes import REGISTRY_FORMS
         self.assertEqual(set(REGISTRY_FORMS)-set(by_hand.ASKS),{'infutor-optout','fullcontact-deletion','retention-optout',
-            'wyty-optout','skipsmasher-optout','teamdms-optout'})  # not read for certain
+            'wyty-optout','skipsmasher-optout','teamdms-optout','unmask-optout','veripages-optout','truepeoplesearchnet-removal'})  # not read for certain
         self.assertEqual(by_hand.asks('peoplesearcher-privacy',{'kind':'form'}),(('name','city','state','zip','email'),by_hand.KNOWN))
         self.assertFalse(any('birth' in x.lower() or 'security' in x.lower() for x in by_hand.LABELS.values()))
     def test_only_wanted_details_are_shown(self):

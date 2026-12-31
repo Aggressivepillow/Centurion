@@ -1,6 +1,6 @@
 # Supervised planning
 
-Batch review covers 277 additional sites: 109 through 61 supervised email routes and 168 through official forms from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://privacy.clay.com/policies), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The automated probe list and one-click forms remain unchanged.
+Batch review covers 283 additional sites: 109 through 61 supervised email routes and 174 through official forms from recorded high-confidence listings. Existing destinations take precedence. The new email sources are [Clay](https://privacy.clay.com/policies), [Cognism](https://www.cognism.com/en/privacy-policy) and [Snov.io](https://snov.io/privacy-policy). Clay covers sale opt-out and the others cover platform inclusion. Confirm each scope before using the preview. The automated probe list and one-click forms remain unchanged.
 
 ## Checked again December 22, 2026
 
