@@ -132,7 +132,7 @@ def pending_reviews(ledger,vault):
     with ledger.connect() as db:
         if not db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='inbox_findings'").fetchone():return []
         return [dict(r) for r in db.execute(
-            "SELECT f.key,f.seen,f.action,d.profile_id,d.procedure_id FROM inbox_findings f JOIN delivery d ON d.id=f.request_id "
+            "SELECT f.key,f.seen,f.action,d.profile_id,d.procedure_id,f.request_id FROM inbox_findings f JOIN delivery d ON d.id=f.request_id "
             "WHERE f.action GLOB 'owner_*' ORDER BY f.seen,f.rowid") if r['profile_id'] in active]
 
 def mark_reviewed(ledger,vault,item,*,confirmed=False):

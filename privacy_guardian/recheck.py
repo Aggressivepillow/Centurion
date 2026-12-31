@@ -153,7 +153,10 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
         hint=prior['result'] if prior else None
         evidence=url_evidence(data,prior)
         if not evidence and hint in ('url_missing','url_confirmed'):hint='reviewed'
-        if verify and not prior:base=None
+        # A new completion claim should bring forward the next consented URL
+        # check. The first check after that claim resets the ordinary cadence.
+        if verify and evidence!='url_missing' and (not prior or req[3]=='completion_claimed' and req[4]>prior['checked']):
+            base=None
         interval=timedelta(days=1) if evidence=='url_missing' else INTERVAL
         if hint=='may_be_back' and row['state'] in ('observed_present','observed_recurrence','operator_observed_absent'):
             # A later conclusive observation supersedes this hint without changing its audit trail or due date.
