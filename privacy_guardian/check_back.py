@@ -231,13 +231,15 @@ def dialog(app,v,profile,*,start=None):
     first=ttk.Frame(bar);first.pack(fill='x');second=ttk.Frame(bar);second.pack(fill='x',pady=(6,0))
     def button(parent,text,command,side='left'):
         b=ttk.Button(parent,text=text,command=command);b.pack(side=side,padx=(0,6) if side=='left' else 0);return b
+    needs_you=tk.BooleanVar(d, value=False)
     def refresh(text=''):
         chosen=app.selected(tree) or start;found.clear();found.update(rows(core,v,profile));tree.delete(*tree.get_children())
         for key,r in found.items():
+            if needs_you.get() and not r['now']:continue
             label={'url_confirmed':'Missing twice','url_missing':'Missing once'}.get(r.get('url_evidence'),r['listing'])
             tree.insert('','end',iid=key,values=(r['site'],label,'Follow-up approved' if r['approved'] else r['request']['status'],'Now' if r['now'] else day(r['due']),r['next']))
-        if chosen in found:tree.selection_set(chosen);tree.see(chosen)
-        elif found:tree.selection_set(next(iter(found)))
+        if chosen in found and tree.exists(chosen):tree.selection_set(chosen);tree.see(chosen)
+        elif tree.get_children():tree.selection_set(tree.get_children()[0])
         head.set(summary(found));note.set(text);select()
     def current():return found.get(app.selected(tree))
     def select(_event=None):
@@ -383,6 +385,13 @@ def dialog(app,v,profile,*,start=None):
     unsure=button(first,'Could not tell',lambda:saw('unsure'))
     follow=button(second,'Read follow-up',follow_up);again=button(second,'Ask again',ask_again);asked=button(second,'I asked again',done)
     button(second,'Close',d.destroy,'right');button(second,'Next steps',next_steps);button(second,'Clear from Google',google)
+    third=ttk.Frame(bar);third.pack(fill='x',pady=(6,0))
+    ttk.Checkbutton(third,text='Needs you only',variable=needs_you,command=refresh).pack(side='left',padx=(0,6))
+    def recover_originals():
+        from .original_discovery_ui import show
+        d.destroy()
+        show(app,v,profile)
+    button(third,'Recover original listings',recover_originals)
     tree.bind('<<TreeviewSelect>>',select);d.bind('<Escape>',lambda _:d.destroy())
     refresh();d.grab_set();d.focus_set()
     return d
