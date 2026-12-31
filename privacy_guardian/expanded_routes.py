@@ -218,9 +218,12 @@ MANUAL_FORMS = {
 
 # Forms first read on a later day than the rest, and what to know before opening one.
 FORM_REVIEWED=dict.fromkeys(('simiocloud-optout','clickagy-privacy','datasys-privacy','statsocial-optout'),CHECKED)|{'mylife-deletion':RECHECKED}
+# Reported by a public opt-out checklist on December 5, 2026, not confirmed on the sites themselves.
+STATE_LIMIT='It is reported to refuse removing addresses in states without a privacy law. Check afterwards whether your listing is gone.'
 FORM_NOTES={
     'simiocloud-optout': 'It asks for your name, email and full postal address, and does not process requests sent by email.',
     'clickagy-privacy': 'Open it in every browser and device you use: each request covers only the browser it is made from.',
+    **dict.fromkeys(('fastpeoplesearch-optout','usphonebook-optout'),STATE_LIMIT),
     'mylife-deletion': 'It requires your name, state, city, ZIP code and birth year. Your email is optional and brings a confirmation.',
 }
 
@@ -322,6 +325,19 @@ for pid,name,url,scope,note in (
     REGISTRY_FORMS[pid]=(name,url,scope)
     REGISTRY_NOTES[pid]=note
     FORM_REVIEWED[pid]=ADDED
+# People-search sites found by comparing the catalog with a public opt-out checklist (docs/opt-out-checklist.md). Each page was
+# read on MOVED. By hand only, and only useful once a listing was found there.
+for pid,name,url,scope,note in (
+    ('radaris-removal','Radaris','https://radaris.com/control-privacy','one listing per request, by profile URL','It asks for the address of your page and your email, then sends a link and a code. Its other website names may still show you, so search again later.'),
+    ('unpan-optout','UNPAN','https://unpan.org/opt-out','one listing per request, by profile URL','This people-search site uses the name of a former United Nations program. It asks for the address of your page and your email.'),
+    ('thisnation-removal','ThisNation','https://www.thisnation.com/remove-my-info/','one listing per request, by record URL','EveryJoe.com now leads here. Open the removal form from this page. It asks for the address of your record and your email, and removes it once you click the emailed link.'),
+    ('unmask-optout','UnMask','https://unmask.com/opt-out/','public search listing suppression','It asks for your email and sends a link to the next step.'),
+    ('truepeoplesearchnet-removal','TruePeopleSearch.net','https://truepeoplesearch.net/remove-my-info','one listing per request','This is not TruePeopleSearch.com. The page leads to a form hosted by Google. Send one request for each listing.'),
+    ('veripages-optout','Veripages','https://veripages.com/inner/control-privacy','one listing per request, by profile URL','Follow the steps on the page and choose opt-out. It asks for the address of your profile and an email it can verify. You do not need an account.'),
+):
+    REGISTRY_FORMS[pid]=(name,url,scope)
+    REGISTRY_NOTES[pid]=note
+    FORM_REVIEWED[pid]=MOVED
 # Shown with every one of these, before the form is opened.
 SHARES='Sending it gives this company your details, even if it holds nothing about you.'
 REGISTRY_NOTES={pid:note+' '+SHARES for pid,note in REGISTRY_NOTES.items()}

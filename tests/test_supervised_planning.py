@@ -63,7 +63,7 @@ class Planning(unittest.TestCase):
         from privacy_guardian.operations import PROCEDURES
         from privacy_guardian.outbound import BY_EMAIL,PROCEDURES as LETTERS
         from privacy_guardian.playwright_assist import PREFILL
-        self.assertEqual(len(REGISTRY_FORMS),76)
+        self.assertEqual(len(REGISTRY_FORMS),82)
         # They join no approval the owner already gave: no email address, scheduled recipient or prefill.
         for group in (DESTINATIONS,BY_EMAIL,EMAILS,LETTERS,PREFILL,UNCONFIRMED):self.assertTrue(set(REGISTRY_FORMS).isdisjoint(group))
         routed={pid:domain for domain,(kind,pid) in PLANNING_ROUTES.items() if kind=='form' and domain!='tracers.com'}
@@ -102,7 +102,7 @@ class Planning(unittest.TestCase):
 
     def test_review_ready_and_separate_from_automation(self):
         extra=set(PLANNING_ROUTES)-set(ROUTES)
-        self.assertEqual(len(extra),293)
+        self.assertEqual(len(extra),299)
         # Only the owner-approved subset may be scheduled, each pinned to its reviewed address.
         self.assertEqual(len(set(EMAILS)&set(DESTINATIONS)),21)
         self.assertEqual(PEOPLE_SEARCH-set(DESTINATIONS),{'privacy-searchquarry-com'})  # not a registered broker
@@ -117,7 +117,7 @@ class Planning(unittest.TestCase):
                 c.exposure_ledger(v).add(v,i,brokers[domain],'https://'+domain+'/example',attrs,attested=True)
             args=c.root,v,c.registry,c.delivery,c.operations
             rows=prepare(*args,today=date(2026,12,31))['items']
-            self.assertEqual(len(rows),293)
+            self.assertEqual(len(rows),299)
             for row in rows:
                 pid=row['procedure_id'];preview=row['preview']
                 if pid in EMAILS:self.assertEqual(preview['recipient'],EMAILS[pid]['recipient'])

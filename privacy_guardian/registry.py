@@ -93,6 +93,11 @@ CANDIDATES=[
     ('epsilon','Epsilon','epsilon.com','marketing'),
     ('lexisnexis','LexisNexis Risk Solutions','risk.lexisnexis.com','risk_data'),
     ('mylife','MyLife','mylife.com','people_search'),
+    ('clustal','Clustal','clustal.org','people_search'),
+    ('nictusa','Clustal (nictusa.com)','nictusa.com','people_search'),
+    ('men-stopping-violence','Men Stopping Violence','menstoppingviolence.org','people_search'),
+    ('unpan','UNPAN','unpan.org','people_search'),
+    ('thisnation','ThisNation','thisnation.com','people_search'),
     ('cyberbackgroundchecks','CyberBackgroundChecks','cyberbackgroundchecks.com','people_search'),
 ]
 

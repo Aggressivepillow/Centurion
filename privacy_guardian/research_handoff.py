@@ -1,8 +1,10 @@
 """Source-backed research leads; never executable adapters or verified procedures."""
 from datetime import date
 from pathlib import Path
+from .expanded_routes import STATE_LIMIT
 from .exposure import ExposureLedger,active_self,listing_url
 
+_BY_HAND=' Not a confirmed procedure. By hand only.'
 LEADS={
  "peoplewhiz.com":{
     "form":"https://www.peoplewhiz.com/remove-my-info",
@@ -117,7 +119,64 @@ LEADS={
     'source':'https://databrokertracker.com/opt-out/beenverified/',
     'secondary':'https://erase-yourself.com/guides/how-to-remove-yourself-from-beenverified/',
     'note':'Independent guidance identifies several historical or alternative opt-out paths. Current authoritative destination, scope, eligibility and verification remain unresolved; verify through the provider before entering data. Its own privacy page, read December 22, links this form and accepts requests by email. The form has a human check, so its fields were not seen.'},
+ 'smartbackgroundchecks.com':{
+    'form':'https://www.smartbackgroundchecks.com/optout',
+    'source':'https://www.smartbackgroundchecks.com/optout',
+    'secondary':'https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List',
+    'tip':'Its own page allows up to three records per request every 72 hours, after you accept its terms.',
+    'note':'Its opt-out page was read from a stored copy on December 31, 2026; the form behind the terms was not seen.'+_BY_HAND,
+    'research_date':'2026-12-31'},
+ '411.com':{
+    'form':'https://www.411.com/your-privacy-choices',
+    'source':'https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List',
+    'secondary':'https://www.411.com/',
+    'tip':'Whitepages runs this site. Find your page there first, because the form asks for its address.',
+    'note':'Its own home page names this link for removals. The form page was not read.'+_BY_HAND,
+    'research_date':'2026-12-31'},
+ 'clustal.org':{
+    'form':'https://www.clustal.org/privacy-control',
+    'source':'https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List',
+    'secondary':'https://onerep.com/blog/clustal-opt-out',
+    'tip':'This site now leads to nictusa.com. Other guides say it asks for the address of your full record and your email.',
+    'note':'On December 31, 2026 the address redirected to nictusa.com, which refused the request.'+_BY_HAND,
+    'research_date':'2026-12-31'},
+ 'nictusa.com':{
+    'form':'https://www.clustal.org/privacy-control',
+    'source':'https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List',
+    'secondary':'https://onerep.com/blog/clustal-opt-out',
+    'tip':'Clustal.org now leads here. Other guides say it asks for the address of your full record and your email.',
+    'note':'On December 31, 2026 clustal.org redirected here and the page refused the request.'+_BY_HAND,
+    'research_date':'2026-12-31'},
+ 'menstoppingviolence.org':{
+    'form':'https://www.menstoppingviolence.org/opt-out/',
+    'source':'https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List',
+    'secondary':'https://onerep.com/blog/men-stopping-violence-opt-out',
+    'tip':'This people-search site uses the name of a closed charity. Other guides say it asks for the address of your page and your email.',
+    'note':'The site refused the request on December 31, 2026.'+_BY_HAND,
+    'research_date':'2026-12-31'},
+ 'spyfly.com':{
+    'form':'https://www.spyfly.com/help-center/privacy-requests',
+    'source':'https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List',
+    'secondary':'https://www.spyfly.com/',
+    'tip':'Its search is paid. Use the form only if you know it lists you, and do not pay to be removed.',
+    'note':'Its own home page links this form. The form refused the request on December 31, 2026.'+_BY_HAND,
+    'research_date':'2026-12-31'},
+ 'unitedstatesphonebook.com':{
+    'form':'https://www.unitedstatesphonebook.com/contact.php',
+    'source':'https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List',
+    'secondary':'https://www.unitedstatesphonebook.com/search.php',
+    'tip':'Its own page sends listing removals to this contact form.',
+    'note':'The contact form refused the request on December 31, 2026.'+_BY_HAND,
+    'research_date':'2026-12-31'},
+ 'voterrecords.com':{
+    'form':'https://voterrecords.com/contact',
+    'source':'https://github.com/yaelwrites/Big-Ass-Data-Broker-Opt-Out-List',
+    'secondary':'https://voterrecords.com/privacy-policy',
+    'tip':'First look for the opt-out link at the bottom of your record. Its policy says voter records themselves are corrected by the election office.',
+    'note':'Its privacy policy was read on December 31, 2026 and sends privacy requests to this contact page.'+_BY_HAND,
+    'research_date':'2026-12-31'},
 }
+for _d in ('truepeoplesearch.com','familytreenow.com','cyberbackgroundchecks.com'):LEADS[_d]['tip']=STATE_LIMIT
 RESEARCH_DATE=date(2026,12,13)
 
 def lead(domain):

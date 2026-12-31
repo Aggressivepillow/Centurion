@@ -4,6 +4,7 @@ This repository is set up so that Claude, ChatGPT (Codex), Grok or another assis
 GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md](ROADMAP.md).
 
 ## Current state (update this section when it changes)
+- [Opt-out checklist](opt-out-checklist.md): six more by-hand forms, eight unconfirmed leads and a **Do first** order, from a comparison with a public list. Fictional data only.
 - December 31, 2026: every main screen was opened with fictional data to remove rough spots. The main Home button was hidden when a review
   was due, tools stopped to ask for a profile when only one exists, and nothing led to setup before it was done. In a row that
   `flow_rows` has laid out, show or hide a control with `desktop_theme.show_in_row`, never `pack`.
@@ -29,7 +30,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
   as this note. Not covered: the packaged update from that build on a real PC, a real Gmail sign-in, and any real request.
 - **Rules learned that night.** Never let a test use the owner's clipboard: a browser started from a private window station still
   writes to the real one. In tests replace `by_hand.copy`, `by_hand.clear` and `search_browser.clipboard_html`.
-- 214 form procedures, 63 email procedures (22 of them can be approved for automatic sending) and letter wording for
+- 220 form procedures, 63 email procedures (22 of them can be approved for automatic sending) and letter wording for
   20 places are in the catalog. Count them from the code before quoting them, because they change often.
 - Light mode was removed on December 22, 2026. The app is dark only.
 - The adult consent screens were removed and Add profile is for the owner only. See [own profile only](own-profile-only.md).

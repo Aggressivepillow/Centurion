@@ -47,7 +47,9 @@ class PrivateResearchExpansionTests(unittest.TestCase):
                 self.assertEqual(row['official_policy_access'],'unavailable')
                 self.assertEqual(public_url(domain,row['form']),row['form'])
                 self.assertNotIn(domain,ROUTES)
-                self.assertNotIn(domain,FORM_HOSTS.values())
+            self.assertNotIn('peoplelooker.com',FORM_HOSTS.values())
+            # Radaris's own form was read on December 31, 2026 and is a by-hand form since then.
+            self.assertEqual([p for p,h in FORM_HOSTS.items() if h=='radaris.com'],['radaris-removal'])
             def domains(today,include=False):
                 return {b.domain for b in routes(registry,today=today,include_research=include)}
             self.assertFalse(selected & domains(date(2026,12,14),True))
