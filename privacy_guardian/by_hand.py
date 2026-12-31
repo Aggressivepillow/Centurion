@@ -1,12 +1,13 @@
 """Do these yourself, one site after another: open the form, copy what it asks for, record the result.
 
-Centurion never fills in or submits a form here. A detail is shown only when the form is known to require it, or when the
+Centurion never submits a form here. For forms whose boxes were checked, form_fill can enter the details shown after the
+owner approves them; the owner checks the page and sends it. A detail is shown only when the form is known to require it, or when the
 owner looked at the form and picked it. Copied details stay out of Windows clipboard history and are cleared afterwards.
 """
 import sys
 import time
 import tkinter as tk
-from tkinter import ttk
+from tkinter import messagebox,ttk
 from .address_variants import SUFFIXES,parse
 from .desktop_layout import Choice
 from .discovery import values
@@ -65,12 +66,15 @@ GUIDES='Other guides say the form asks for these. Check before pasting.'
 UNKNOWN='Centurion does not know what this form requires. Look at it first, then pick only what it needs.'
 MAILBOX='Pick a detail only if they need it.'
 
-def asks(key,row):
-    """What to offer for one row: (details, sentence about them). Nothing is guessed for a form nobody has read."""
+def form_id(key,row):
+    """The reviewed form behind a row, or None."""
     from .planning import PLANNING_ROUTES
     kind,pid=PLANNING_ROUTES.get(row.get('domain'),(None,None))
-    if row['kind']=='form':pid=key
-    elif kind!='form':pid=None
+    return key if row['kind']=='form' else pid if kind=='form' else None
+
+def asks(key,row):
+    """What to offer for one row: (details, sentence about them). Nothing is guessed for a form nobody has read."""
+    pid=form_id(key,row)
     page=('page',) if row.get('pages') else ()
     if row['kind']=='reply' and not row.get('form') or row.get('to'):return page,MAILBOX
     if pid in FIRST:return ('email',),STEP
@@ -176,7 +180,9 @@ def dialog(app,v,profile,*,start=None,closed=None):
     ttk.Checkbutton(head,text='Keep this window on top',variable=top,command=lambda:d.attributes('-topmost',top.get())).pack(side='right')
     ttk.Label(frame,textvariable=site,font=('Segoe UI',15,'bold'),wraplength=770).pack(anchor='w',pady=(4,0))
     ttk.Label(frame,textvariable=what,wraplength=770).pack(anchor='w',pady=(2,4))
-    visit=ttk.Button(frame,text='Open the form');visit.pack(anchor='w',pady=(0,4))
+    links=ttk.Frame(frame);links.pack(anchor='w',pady=(0,4))
+    visit=ttk.Button(links,text='Open the form');visit.pack(side='left')
+    helper=ttk.Button(links,text='Fill it in for me')
     ttk.Label(frame,textvariable=note,style='Muted.TLabel',wraplength=770).pack(anchor='w',pady=(0,8))
     ttk.Label(frame,text='A picture puzzle or a code sent to you is normal: do it yourself and carry on. If a site wants a photo ID and you would rather not, click Skip for now.',
               style='Muted.TLabel',wraplength=770).pack(anchor='w',pady=(0,6))
@@ -204,7 +210,7 @@ def dialog(app,v,profile,*,start=None,closed=None):
         wanted=[*wanted,*(c for c in state['extra'] if c not in wanted)]
         try:person=active_self(v,profile)
         except Exception:hint.set('Your profile is not available. Close this window and unlock Centurion again.');person=None
-        shown=details(person,row,wanted,state['place']) if person else []
+        shown=details(person,row,wanted,state['place']) if person else [];state['cells']={}
         if row.get('to'):shown.insert(0,('Their email address',[row['to']]))
         for i,(label,choices) in enumerate(shown):
             cell=ttk.Frame(grid);cell.grid(row=i//2,column=i%2,sticky='ew',padx=(0,12),pady=3);grid.columnconfigure(i%2,weight=1,uniform='cell')
@@ -212,7 +218,7 @@ def dialog(app,v,profile,*,start=None,closed=None):
             value=tk.StringVar(cell,choices[0] if choices else 'Not in your profile')
             button=ttk.Button(cell,text='Copy',state='normal' if choices else 'disabled',command=lambda l=label,x=value:take(l,x.get()));button.pack(side='right',padx=(6,0))
             box=ttk.Combobox(cell,textvariable=value,values=choices,state='readonly') if len(choices)>1 else ttk.Entry(cell,textvariable=value,state='readonly')
-            box.pack(side='left',fill='x',expand=True);cell.value=value
+            box.pack(side='left',fill='x',expand=True);cell.value=value;state['cells'][label]=(value,bool(choices))
         homes=values(person['attributes'],'addresses') if person else []
         if len(homes)>1 and any(c in PLACE for c in wanted):
             cell=ttk.Frame(grid);cell.grid(row=len(shown),column=0,columnspan=2,sticky='ew',pady=3)
@@ -231,6 +237,8 @@ def dialog(app,v,profile,*,start=None,closed=None):
         visit.configure(state='normal' if row and row['link'] else 'disabled',text='Open their privacy page' if row and (row.get('to') or row.get('bounce')) else 'Open the form' if not row or row['link'] else 'No link to open')
         if row and row.get('form'):absent.pack(side='left',padx=4,after=sent);absent.configure(state='normal' if key in opened else 'disabled')
         else:absent.pack_forget()
+        if fillable(key,row):helper.pack(side='left',padx=6)
+        else:helper.pack_forget()
         ready=bool(row) and (key in opened or not row['link'])  # purple marks the next click: open the form, then record it
         sent.configure(style='Primary.TButton' if ready else 'TButton');visit.configure(style='TButton' if ready else 'Primary.TButton')
         skip.configure(state='normal' if row else 'disabled')
@@ -261,6 +269,33 @@ def dialog(app,v,profile,*,start=None,closed=None):
         opened.add(key);buttons()
         if row.get('bounce'):return message.set('Check the official page for a working route. Do not resend to the failed address.')
         message.set('Opened in your browser. Complete any human check yourself and send the form, then click '+row.get('button','I sent it')+' only if the site accepted it.')
+    def fillable(key,row):
+        from .form_fill import available
+        return bool(row and row['link'] and not row.get('to') and not row.get('bounce')) and available(form_id(key,row))
+    def fill_form():
+        """Show exactly what will be entered, then fill the form in a temporary browser for the owner to finish."""
+        from . import form_fill
+        key,row=queue[state['at']],state['row'];pid=form_id(key,row)
+        if app.core.is_paused():return message.set('External actions are paused. Resume them on Removal plan first.')
+        labels={'first':'First name','last':'Last name','name':'Full name',**{c:l for c,l in LABELS.items() if c not in ('name','page')}}
+        need=set().union(*form_fill.wanted(form_fill.READY[pid]))
+        values={c:state['cells'][l][0].get() for c,l in labels.items() if c in need and state['cells'].get(l,(None,False))[1]}
+        missing=[LABELS[c] for c in form_fill.READY[pid] if c not in values]
+        if missing:return message.set('Not in your profile: '+', '.join(missing)+'. Add it first, or open the form and fill it in yourself.')
+        listed='\n'.join(f'{labels[c]}: {values[c]}' for c in labels if c in values)
+        if not messagebox.askyesno('Fill it in for me','Open '+row['link']+' and enter these details?\n\n'+listed+'\n\nThe site may see them before you send the form. '
+                                   'Centurion does not send it, tick any boxes or do any human check. Those are yours.',parent=d):return
+        def finish(problem):
+            opened.add(key)
+            messagebox.showinfo('Your turn',(problem or 'The details are entered. Check each one in the browser, answer anything else it asks, do any human check, then send the form.')+
+                                '\n\nClick OK only when you have finished there. That closes the browser.',parent=d)
+        forget();d.update_idletasks()
+        try:done=form_fill.session(v,profile,pid,values,approved=True,finish=finish,channel='msedge' if sys.platform=='win32' else None)
+        except ValueError as e:return message.set(str(e))
+        except Exception:return message.set('The browser could not open this form. Use Open the form instead.')
+        finally:
+            if d.winfo_exists():buttons()
+        message.set('If the site accepted the form, click '+row.get('button','I sent it')+'.' if done else 'Nothing was entered. Use Open the form instead, or click '+row.get('button','I sent it')+' if you sent it yourself.')
     def record(not_listed=False):
         key,row=queue[state['at']],state['row'];now=flow.steps(app,v,profile)[1].get(key)
         try:
@@ -273,7 +308,7 @@ def dialog(app,v,profile,*,start=None,closed=None):
         if event.widget is not d:return
         forget()
         if closed:closed()
-    visit.configure(command=open_form);sent.configure(command=record);absent.configure(command=lambda:record(True))
+    visit.configure(command=open_form);helper.configure(command=fill_form);sent.configure(command=record);absent.configure(command=lambda:record(True))
     skip.configure(command=lambda:go(1));back.configure(command=lambda:go(-1));more.trace_add('write',add)
     d.bind('<Destroy>',gone,add='+');d.bind('<Escape>',lambda _:d.destroy())
     show();d.grab_set();d.focus_set()
