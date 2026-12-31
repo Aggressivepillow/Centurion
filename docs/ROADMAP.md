@@ -160,4 +160,6 @@ Awaiting owner test. Tested with fictional data only.
 
 December 24: **Do today's work**, optional Windows pop-ups and an optional monthly report ([todays-work.md](todays-work.md)). Awaiting owner test.
 
+December 31: optional **Email breach check**, off by default ([breach-assistance.md](breach-assistance.md#email-breach-check-inside-centurion)). Awaiting owner test.
+
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.

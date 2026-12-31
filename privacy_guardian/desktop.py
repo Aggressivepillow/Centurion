@@ -183,7 +183,7 @@ class App:
     def build_privacy_services(self):
         from .services import CATALOG
         tools=button_row(self.privacy_services,(('Records and breaches',self.records_check),('Account cleanup',self.account_cleanup),('Photo check',self.photo_check)))
-        More(tools,(('Extra checks',(('Check one password',self.check_password_breach),('Breach remediation',self.breach_remediation),
+        More(tools,(('Extra checks',(('Check an email for breaches',self.email_breach),('Check one password',self.check_password_breach),('Breach remediation',self.breach_remediation),
                                      ('Phone privacy / Do Not Call',self.phone_privacy),('Prevention checklist',self.prevention_checklist))),))
         ttk.Label(self.privacy_services,text='Track other requests here, such as search removals, closed accounts and marketing choices. Nothing is sent or closed for you. Select your own profile on Home before adding a case.',wraplength=930).pack(anchor='w',pady=(12,4))
         self.service_choice=tk.StringVar(value='google')
@@ -1636,6 +1636,9 @@ class App:
         show(self)
     def photo_check(self):
         from .photo_details import dialog
+        dialog(self)
+    def email_breach(self):
+        from .email_breach import dialog
         dialog(self)
     def records_check(self):
         from .records_check import dialog

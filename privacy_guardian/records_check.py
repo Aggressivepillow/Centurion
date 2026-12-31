@@ -1,7 +1,7 @@
 """Records and breaches: guided official and free lookups the owner runs in their own browser.
 
 Only fixed public pages are opened, with no profile data in the address. Centurion records what the owner says they saw and
-when to look again. It does not search, read the pages or check for breaches itself.
+when to look again. It does not search or read the pages itself. The one exception is email_breach.py, off by default.
 """
 import tkinter as tk
 from datetime import datetime,timezone
@@ -88,7 +88,7 @@ def dialog(app):
         bar=ttk.Frame(frame);bar.pack(side='bottom',fill='x',pady=(8,0))
         ttk.Label(frame,text='Check records, breaches and alerts',font=('Segoe UI',15,'bold')).pack(anchor='w')
         ttk.Label(frame,text='Each check opens a public page in your browser, and you do the search there. Centurion sends nothing about you and '
-                  'cannot see the result, so record what you found.',wraplength=940).pack(anchor='w',pady=6)
+                  'cannot see the result, so record what you found. Only the optional check inside Centurion, off until you turn it on, sends an email address.',wraplength=940).pack(anchor='w',pady=6)
         count=tk.StringVar(d);ttk.Label(frame,textvariable=count).pack(anchor='w',pady=(0,4))
         tree=app.tree(frame,[('Check',380),('Status',220),('Look again',160),('Due',70)])
         detail=tk.StringVar(d,value='Select a check to see what to do.')
@@ -121,6 +121,9 @@ def dialog(app):
             detail.set(text)
             for label,url in links(check,person):
                 ttk.Button(opens,text=label,command=lambda a=label,b=url:visit(a,b)).pack(side='left',padx=4)
+            if check=='records-breach':
+                from .email_breach import window
+                ttk.Button(opens,text='Check inside Centurion',command=lambda:window(app,v,profile,d)).pack(side='left',padx=4)
         def save(something):
             check=app.selected(tree)
             if not check or not messagebox.askyesno(TITLE,'Did you do this check yourself and '+('find something about you?' if something else 'find nothing new?'),parent=d):return
