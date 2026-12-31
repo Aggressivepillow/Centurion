@@ -102,6 +102,7 @@ def main(argv=None):
     if a.summary:
         with open(a.summary,'a',encoding='utf-8') as f:f.write(summary(results))
     hard=[r for r in results if r['result'] in ('gone','redirected_off_site')]
+    for r in hard:print('Needs review: %s %s %s -> %s (HTTP %s, now on %s)'%(r['procedure_id'],r['kind'],r['url'],r['result'],r['status'] or '-',r['final_host']))
     print(json.dumps({'checked':len(results),'hard_failures':len(hard),'revalidation_due':sum(r['revalidation_due'] for r in results)}))
     return 1 if hard else 0
 

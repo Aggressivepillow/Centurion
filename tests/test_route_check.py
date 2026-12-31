@@ -1,7 +1,7 @@
 """Route checker classification with a fake fetcher; no network."""
 import unittest
 from datetime import date
-from privacy_guardian.route_check import routes,classify,check,summary,site
+from privacy_guardian.route_check import routes,classify,check,summary,site,main
 
 class RouteCheckTests(unittest.TestCase):
     def test_routes_cover_all_procedures_https(self):
@@ -43,6 +43,17 @@ class RouteCheckTests(unittest.TestCase):
         self.assertEqual(clash,[]);self.assertLessEqual(most[0],4)
         def broken(url):raise RuntimeError('fake')
         with self.assertRaises(RuntimeError):check(fetcher=broken,delay=0,today=date(2026,12,16))
+
+    def test_failing_routes_are_named_in_the_log(self):
+        import contextlib,io,os,tempfile
+        from unittest.mock import patch
+        base={'procedure_id':'fixture','kind':'form','url':'https://www.example.com/opt-out','reviewed':'2026-12-01','review_age_days':15}
+        rows=[classify(base,404,base['url'],None),classify(dict(base,procedure_id='fine'),200,base['url'],None)]
+        out=io.StringIO()
+        with tempfile.TemporaryDirectory() as d,patch('privacy_guardian.route_check.check',return_value=rows),contextlib.redirect_stdout(out):
+            self.assertEqual(main(['--output',os.path.join(d,'r.json')]),1)
+        self.assertIn('Needs review: fixture form https://www.example.com/opt-out -> gone',out.getvalue())
+        self.assertNotIn('fine',out.getvalue())
 
     def test_site(self):
         self.assertEqual(site('www.optout.example.com'),'example.com')

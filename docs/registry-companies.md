@@ -54,6 +54,9 @@ these requests cover the company's copy only. They do not change your registrati
 FullContact have no list, because they show their boxes one page at a time, and Retention.com does not mark which it requires. A required birth date or age is never
 offered for copying. The form's note mentions it instead.
 
+NFocus Consulting replaced its separate opt-out and deletion pages with one Consumer Privacy Request form. The route was
+corrected on December 31, 2026, after the weekly check found the old page gone.
+
 ## Looked at and left out
 
 - **Could not be confirmed**, because the site asked for a human check or refused the page: NumLookup, SpyFly, USPeopleSearch,
