@@ -128,6 +128,26 @@ class Steps(flow.Flow):
         self.save('nuwber',NUWBER);_,d=self.start();self.button(d,'Open the form').invoke()
         search_flow.mark_sent(self.app,self.v,self.pid,NUWBER,search_flow.steps(self.app,self.v,self.pid)[1][NUWBER])
         self.button(d,'I sent it').invoke();self.assertIn('Not recorded',self.shown(d))
+    def filling(self,answer=True,**change):
+        """Open one form with Fill it in for me available and press it. Returns the dialog, the question and the browser stand-in."""
+        from privacy_guardian import form_fill
+        self.save('mylife','https://www.mylife.com/fictional');session=mock.Mock(side_effect=lambda *a,finish,**k:finish(None) or ['last'],**change)
+        with mock.patch.dict(form_fill.READY,{'mylife-deletion':('name','state')},clear=True),mock.patch('privacy_guardian.playwright_assist.available',return_value=True),\
+             mock.patch.object(form_fill,'session',session),mock.patch.object(by_hand,'messagebox') as box:
+            box.askyesno.return_value=answer;_,d=self.start();self.button(d,'Fill it in for me').invoke();self.window.update()
+        return d,box,session
+    def test_filling_shows_the_details_first_and_leaves_sending_to_the_owner(self):
+        d,box,session=self.filling();asked=box.askyesno.call_args.args[1];values=session.call_args.args[3]
+        self.assertEqual(set(values),{'first','last','name','state'});self.assertTrue(all(v in asked for v in values.values()));self.assertNotIn('City',asked)
+        self.assertIn('Centurion does not send it',asked);self.assertEqual(str(self.button(d,'I sent it').cget('state')),'normal')
+        self.assertEqual(set(self.statuses().values()),{search_flow.TODO})  # filling is not sending
+    def test_filling_needs_a_yes_and_no_pause(self):
+        self.core.set_paused(True,confirmed=True);d,box,session=self.filling();box.askyesno.assert_not_called();session.assert_not_called();self.assertIn('paused',self.shown(d))
+        d.destroy();self.core.set_paused(False,confirmed=True)
+    def test_filling_declined_opens_nothing(self):
+        d,_,session=self.filling(False);session.assert_not_called();self.assertEqual(str(self.button(d,'I sent it').cget('state')),'disabled')
+    def test_filling_is_not_offered_for_an_unchecked_form(self):
+        self.save('nuwber',NUWBER);_,d=self.start();self.assertFalse([w for w in self.walk(d) if isinstance(w,ttk.Button) and w.cget('text')=='Fill it in for me' and w.winfo_manager()])
     def test_nothing_to_do_and_layout(self):
         d=search_flow.dialog(self.app,self.v,self.pid);self.assertEqual(str(self.button(d,'Do these one by one').cget('state')),'disabled');d.destroy()
         self.save('nuwber',NUWBER);_,d=self.start()
