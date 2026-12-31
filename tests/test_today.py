@@ -21,7 +21,7 @@ class Jobs(unittest.TestCase):
         # Before a first email was accepted, or without Gmail, the checklist is the way.
         self.assertEqual(self.keys(approved=2),['setup']);self.assertEqual(self.keys(unapproved=2,gmail=False),['setup'])
     def test_headline(self):
-        self.assertEqual(today.headline({'removed':1,'waiting':2,'needs':1,'unsent':3}),'4 asked: 1 removed, 2 waiting, 1 need you. 3 not sent yet.')
+        self.assertEqual(today.headline({'removed':1,'waiting':2,'needs':1,'unsent':3}),'4 asked: 1 removed, 2 waiting, 1 needs you. 3 not sent yet.')
         self.assertEqual(today.headline({'removed':0,'waiting':0,'needs':0,'unsent':0}),'Nothing to show yet.')
 
 class Standing(base.Setup):
@@ -71,7 +71,15 @@ class Window(search.Window):
             self.button(d,'Windows pop-ups').invoke()
             self.assertTrue(monitoring.settings(self.core.root)['popups'])
             d.destroy()
-    def test_home_has_the_button(self):
-        self.button(self.window,"Do today's work")
+    def test_home_shows_every_button_when_something_is_due(self):
+        self.email();self.app.refresh_due();home=self.app.overview
+        for width in (1250,1000):
+            self.window.geometry(f'{width}x800')
+            for _ in range(4):self.window.update()
+            self.assertEqual(home.next.cget('text'),'Needs attention')
+            buttons=sorted((home.today,home.checklist,home.next),key=lambda b:b.winfo_x())
+            for b in buttons:self.assertGreaterEqual(b.winfo_width(),b.winfo_reqwidth(),b.cget('text'))
+            for a,b in zip(buttons,buttons[1:]):self.assertLessEqual(a.winfo_x()+a.winfo_width(),b.winfo_x())
+            self.assertLessEqual(buttons[-1].winfo_x()+buttons[-1].winfo_width(),home.row.winfo_width())
 
 if __name__=='__main__':unittest.main()

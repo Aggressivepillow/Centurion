@@ -10,7 +10,7 @@ from tkinter import ttk
 from tkinter.font import Font
 
 WORDS={'reserved':'Send not confirmed','followup_reserved':'Follow-up not confirmed','delivery_uncertain':'Delivery uncertain',
-       'smtp_accepted':'Accepted by mail server','self':'Own profile','explicit_subject_consent':'Adult with consent',
+       'smtp_accepted':'Accepted by mail server','followup_smtp_accepted':'Follow-up accepted by mail server','self':'Own profile','explicit_subject_consent':'Adult with consent',
        'mapped':'Documented route','unmapped':'No documented route','google':'Google','bing':'Bing','gmail':'Gmail','outlook':'Outlook',
        'listing_url':'Listing URL','captcha':'CAPTCHA',
        # What Removal plan suggests next.
