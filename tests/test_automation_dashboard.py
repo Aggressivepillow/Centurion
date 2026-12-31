@@ -82,7 +82,7 @@ class DashboardTests(unittest.TestCase):
             db.execute("INSERT INTO listing_rechecks(exposure_id,checked,result,http_status) VALUES ('e1','t','still_gone',404),('e1','t2','may_be_back',200),('e2','t','still_gone',404)")
         w=self.whats()
         self.assertIn('1 broker reply needs you',w);self.assertNotIn('1 listing may be back',w)  # orphaned hint has no actionable listing
-        self.assertIn('1 email request need review',w)
+        self.assertIn('1 email request needs review',w)
 
     def test_due_list_is_sorted_and_marks_overdue(self):
         self.c.operations.start('atdata-optout');self.c.operations.record('atdata-optout','record_submitted',attested=True)

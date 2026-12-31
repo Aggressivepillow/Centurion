@@ -112,28 +112,29 @@ def waiting(root,vault,core,*,now=None,backend=None,jobs=None):
         n=sum(row['last_result']=='may_be_back' for row in current)
         if n:rows.append((str(n)+' listing'+(' may be' if n==1 else 's may be')+' back','Look at the page and confirm only if you see yourself','Removal plan > Monthly re-checks'))
     email=[r for r in core.delivery.list() if r['state'] in ('manual_review','delivery_uncertain','recurrence')]
-    if email:rows.append((str(len(email))+' email request'+('' if len(email)==1 else 's')+' need review','Needs info, refused, uncertain delivery or listing came back','Email requests'))
+    if email:rows.append((str(len(email))+(' email request needs review' if len(email)==1 else ' email requests need review'),'Needs info, refused, uncertain delivery or listing came back','Email requests'))
     forms=[c for c in core.operations.status(now=now)['cases'] if c['state'] in ('manual_review','recurrence')]
-    if forms:rows.append((str(len(forms))+' form request'+('' if len(forms)==1 else 's')+' need you','Refused, uncertain or listing came back','Removal tracker'))
+    if forms:rows.append((str(len(forms))+(' form request needs you' if len(forms)==1 else ' form requests need you'),'Refused, uncertain or listing came back','Removal tracker'))
     return [{'what':a,'why':b,'where':c} for a,b,c in rows]
 
 def due(root,vault,core,*,now=None,days=14):
     """Follow-ups and reviews due now or within `days`, soonest first."""
     from .operations import PROCEDURES as FORMS
     from .outbound import PROCEDURES as EMAILS
+    from .desktop_layout import words
     from .removal import stamp
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc);horizon=stamp(now+timedelta(days=days));rows=[]
     for c in core.operations.status(now=now)['cases']:
         if c['due'] and c['due']<=horizon:
-            rows.append((c['due'],FORMS.get(c['procedure_id'],{}).get('broker',c['procedure_id']),'Form request: '+c['state'].replace('_',' '),'Removal tracker'))
+            rows.append((c['due'],FORMS.get(c['procedure_id'],{}).get('broker',c['procedure_id']),'Form request: '+words(c['state']),'Removal tracker'))
     for r in core.delivery.list():
         if r['next_review'] and r['next_review']<=horizon:
-            rows.append((r['next_review'],EMAILS.get(r['procedure_id'],{}).get('target',r['procedure_id']),'Email request: '+r['state'].replace('_',' '),'Email requests'))
+            rows.append((r['next_review'],EMAILS.get(r['procedure_id'],{}).get('target',r['procedure_id']),'Email request: '+words(r['state']),'Email requests'))
     if (Path(root)/'exposures.vault').is_file():
         brokers={b.id:b.name for b in core.registry.list()}
         for e in core.exposure_ledger(vault).list(vault,now):
             if e['next_review'] and e['next_review']<=horizon:
-                rows.append((e['next_review'],brokers.get(e['broker_id'],e['broker_id']),'Listing review: '+e['state'].replace('_',' '),'Exposure review'))
+                rows.append((e['next_review'],brokers.get(e['broker_id'],e['broker_id']),'Listing review: '+words(e['state']),'Exposure review'))
     rows.sort()
     t=stamp(now)
     return [{'when':w,'overdue':w<=t,'who':b,'what':a,'where':c} for w,b,a,c in rows]

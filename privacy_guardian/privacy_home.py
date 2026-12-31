@@ -4,6 +4,7 @@ from pathlib import Path
 from tkinter import ttk, Toplevel
 from . import search_memory
 from .first_run import status
+from .desktop_theme import show_in_row
 from .controls import present,RECOVERY
 from .first_listing import count as saved_listings
 
@@ -70,11 +71,12 @@ class Overview:
         self.checklist=ttk.Button(row,text='Setup checklist',command=app.automatic_email_setup)
         self.checklist.pack(side='right',padx=4)
         self.today=ttk.Button(row,text="Do today's work",command=app.todays_work)
+        self.today.pack(side='right',padx=4)
         tools=ttk.Frame(app.profiles);tools.pack(fill='x',pady=(0,12))
         # Left to right in the order they are used; the arrows stop at the last step of that path.
         for text,command in (('Search for me',app.search_for_me),('Next steps',app.next_steps),('Emails',app.emails),('Check back',app.check_back),
                              ('Records and breaches',app.records_check),('Activity',app.automation_dashboard)):
-            ttk.Button(tools,text=text,command=command,style='Primary.TButton' if text=='Search for me' else 'TButton').pack(side='left',padx=4)
+            ttk.Button(tools,text=text,command=command).pack(side='left',padx=4)
             if text in ('Search for me','Next steps','Emails'):ttk.Label(tools,text='→',style='Muted.TLabel').pack(side='left')
             elif text=='Check back':ttk.Label(tools,text='Extras:',style='Muted.TLabel').pack(side='left',padx=(20,0))
         self.tools_end=ttk.Label(app.profiles,text='How it works: Search for me finds pages about you. Next steps asks those sites to remove you. '
@@ -87,7 +89,7 @@ class Overview:
         from .one_folder import updater_script
         app=self.app
         bar=ttk.Frame(app.profiles);bar.pack(fill='x',pady=(0,8))
-        ttk.Button(bar,text='Autopilot',style='Primary.TButton',command=lambda:app.autopilot()).pack(side='left',padx=4)
+        ttk.Button(bar,text='Autopilot',command=lambda:app.autopilot()).pack(side='left',padx=4)
         self.details=ttk.Button(bar,command=self.toggle_details);self.details.pack(side='left',padx=4)
         ttk.Button(bar,text='Check for updates',command=app.check_for_updates).pack(side='left',padx=4)
         if installable(updater_script()):
@@ -166,11 +168,9 @@ class Overview:
         # The counters appear only when they have something to say, and a new user sees one way to start.
         if state=='Paused' or a!='0' or b!='0':self.strip.pack(fill='x',pady=(0,10),before=self.row)
         else:self.strip.pack_forget()
-        if action=='setup':self.checklist.pack_forget()
-        elif not self.checklist.winfo_manager():self.checklist.pack(side='right',padx=4)
+        show_in_row(self.checklist,action!='setup')
         # One way in: the main button when nothing else is urgent, beside it otherwise.
-        if action in ('review','key') or hint.startswith('Monthly'):self.today.pack(side='right',padx=4)
-        else:self.today.pack_forget()
+        show_in_row(self.today,action in ('review','key') or hint.startswith('Monthly'))
         label,fn={'setup':('Start setup',self.app.show_first_run),
                   'maintenance':('Check storage',lambda:self.app.navigate('maintenance')),
                   'key':('Renew key',self.renew_key),

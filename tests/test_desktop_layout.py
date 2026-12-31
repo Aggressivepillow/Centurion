@@ -180,8 +180,9 @@ class MessageTests(unittest.TestCase):
 
     def test_vault_problems_have_different_messages(self):
         action=mock.Mock()
-        with mock.patch.object(desktop.messagebox,'showinfo') as info:self.app.with_vault(action)
-        self.assertEqual(info.call_args.args[0],'No vault yet');action.assert_not_called()
+        for answer in (False,True):
+            with mock.patch.object(desktop.messagebox,'askyesno',return_value=answer) as ask,mock.patch.object(self.app,'show_first_run') as setup:self.app.with_vault(action)
+            self.assertEqual(ask.call_args.args[0],'Set up Centurion first');self.assertEqual(setup.called,answer);action.assert_not_called()
         vault=self.core.initialize_vault('synthetic-message-passphrase')
         with mock.patch.object(desktop.messagebox,'showerror') as error:
             with mock.patch.object(self.app,'open_desktop_vault',side_effect=ValueError('private detail')):self.app.with_vault(action)
@@ -190,5 +191,20 @@ class MessageTests(unittest.TestCase):
             with mock.patch.object(self.app,'open_desktop_vault',return_value=vault):self.app.with_vault(action)
         self.assertEqual(error.call_args.args[0],'Not completed')
         self.assertNotIn('private detail',str(error.call_args_list))
+
+    def test_the_only_profile_is_used_without_a_second_passphrase(self):
+        vault=self.core.initialize_vault('synthetic-message-passphrase');seen=[]
+        def tool():
+            profile=self.app.selected(self.app.pt)
+            if not profile:return self.app.with_my_profile('Tool',tool)
+            self.app.with_vault(lambda v:seen.append((v,profile)))
+        with mock.patch.object(self.app,'open_desktop_vault',return_value=vault) as unlock,mock.patch.object(desktop.messagebox,'showinfo') as info:
+            tool();self.assertEqual(seen,[]);self.assertIn('Add your own profile',info.call_args.args[1])
+            mine=vault.put({'legal_name':'Fictional Owner'},'self');unlock.reset_mock()
+            tool();self.assertEqual(seen,[(vault,mine)]);unlock.assert_called_once_with()
+            self.assertIsNone(self.app.unlocked);tool();self.assertEqual(unlock.call_count,2)
+            # Two profiles stay the owner's choice.
+            self.app.pt.selection_set(());vault.put({'legal_name':'Fictional Second'},'self')
+            tool();self.assertEqual(len(seen),2);self.assertIn('Choose your own profile',info.call_args.args[1])
 
 if __name__=='__main__':unittest.main()

@@ -20,7 +20,7 @@ EVERYDAY=('profiles','exposures','planning','delivery','requests')
 
 class App:
     def __init__(self,window,core):
-        self.w=window;self.core=core;self.due_signature=()
+        self.w=window;self.core=core;self.due_signature=();self.unlocked=None
         self._poll_id=self._fit_id=None
         window.bind('<Destroy>',self._cancel_callbacks,add='+')
         self.monitor_thread=None;self.monitor_stop=None;self.monitor_events=None
@@ -192,7 +192,7 @@ class App:
         self.st=self.tree(self.privacy_services,[('Service',340),('State',260),('Check again',160),('Due',80)],'Click List cases to unlock and see your saved cases.')
     def prevention_checklist(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Prevention checklist','Select your active self profile first.')
+        if not profile:return self.with_my_profile('Prevention checklist',self.prevention_checklist)
         def show(v):
             from . import prevention_checklist as prevention
             from .services import service
@@ -242,7 +242,7 @@ class App:
         self.with_vault(show)
     def breach_remediation(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Breach remediation','Select your active self profile first.')
+        if not profile:return self.with_my_profile('Breach remediation',self.breach_remediation)
         def show(v):
             from . import breach_remediation as remediation
             dialog=tk.Toplevel(self.w);dialog.title('Breach remediation — selected profile');dialog.geometry('1100x660')
@@ -441,7 +441,7 @@ class App:
     def add_service_case(self):
         from .services import service
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Privacy service','Select an active self profile first.')
+        if not profile:return self.with_my_profile('Privacy service',self.add_service_case)
         item=service(self.service_choice.get())
         if not messagebox.askyesno('Privacy service',item.instruction+'\n\nConfirm this concerns your own information/account and you reviewed the consequences?'):return
         if item.id=='california-drop' and not messagebox.askyesno('California eligibility','Confirm you are currently an eligible California resident and will complete verification only on the official state site. If unsure, cancel and review CalPrivacy guidance separately.'):return
@@ -475,7 +475,7 @@ class App:
     def monthly_report(self):
         from .monthly_summary import export
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Monthly report','Select a self profile in Identity vault.')
+        if not profile:return self.with_my_profile('Monthly report',self.monthly_report)
         if not messagebox.askyesno('Monthly report','Save local activity counts outside the vault and repository? Keep this report private.'):return
         path=filedialog.asksaveasfilename(parent=self.w,defaultextension='.html',filetypes=[('Monthly report','*.html')])
         if path:
@@ -535,7 +535,7 @@ class App:
         self.with_vault(show)
     def exposure_timeline(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Exposure timeline','Select your active self profile first.')
+        if not profile:return self.with_my_profile('Exposure timeline',self.exposure_timeline)
         def show(v):
             from .exposure_timeline import snapshot
             dialog=tk.Toplevel(self.w);dialog.title('Personal exposure timeline');dialog.geometry('1080x620')
@@ -552,7 +552,7 @@ class App:
                 try:
                     data=snapshot(self.core.root,v,self.core.registry,self.core.delivery,profile,days=int(days.get()))
                     for row in data['rows']:
-                        tree.insert('','end',values=(row['at'],row['kind'].replace('_',' '),row['provider'],row['outcome'].replace('_',' '),row['source']))
+                        tree.insert('','end',values=(row['at'],row['kind'],self.company_name(row['provider']),row['outcome'],row['source']))
                     summary.set(f"{data['total_events']} retained events in window; {data['display_omitted']} beyond display limit; {data['legacy_unbound_omitted']} legacy unbound omitted; {data['older_watch_events_dropped']} older watch events dropped; {data['future_events_omitted']} future events omitted. Coverage unknown.")
                 except Exception:messagebox.showerror('Exposure timeline','History unavailable or authorization changed.',parent=dialog)
             ttk.Button(bar,text='Refresh',command=refresh).pack(side='left',padx=5)
@@ -561,7 +561,7 @@ class App:
         self.with_vault(show)
     def selected_profile_report(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Profile dashboard','Select a profile in Identity vault first.')
+        if not profile:return self.with_my_profile('Profile dashboard',self.selected_profile_report)
         def show(v):
             from .profile_dashboard import snapshot
             dialog=tk.Toplevel(self.w);dialog.title('Privacy dashboard — selected profile');dialog.geometry('1100x690')
@@ -790,8 +790,9 @@ class App:
         from .form_worksheet import FIELDS,prepare
         from .playwright_assist import select_email
         i=self.selected(self.rt);profile=self.selected(self.pt)
-        if i not in FIELDS or not profile:
-            return messagebox.showinfo('Local worksheet','Select an active self profile and a supported email-prefill procedure.')
+        if i in FIELDS and not profile:return self.with_my_profile('Local worksheet',self.show_form_worksheet)
+        if i not in FIELDS:
+            return messagebox.showinfo('Local worksheet','Select a company with a supported email-prefill form in the table first.')
         if not messagebox.askyesno('Local worksheet','Display only the documented fields from your encrypted profile? No browser, clipboard or network action is performed by the app. Copy values manually only if required by the official form.'):return
         def run(v):
             data=v.get(profile)
@@ -818,8 +819,9 @@ class App:
     def prefill_selected_form(self,procedure=None,owner=None):
         from .playwright_assist import PREFILL as SUPPORTED,available
         i=procedure or self.selected(self.rt);profile=owner or self.selected(self.pt)
-        if i not in SUPPORTED or not profile:
-            return messagebox.showinfo('Browser assistance','Select an active self profile and one of the supported supervised procedures: '+', '.join(SUPPORTED.values()))
+        if i in SUPPORTED and not profile:return self.with_my_profile('Browser assistance',lambda:self.prefill_selected_form(procedure))
+        if i not in SUPPORTED:
+            return messagebox.showinfo('Browser assistance','Select one of these companies in the table first: '+', '.join(SUPPORTED.values()))
         if not available():
             return messagebox.showinfo('Optional browser support','Use the separate browser-enabled Windows package, or install requirements-browser.txt and Chromium in the source environment. The ordinary official-form button remains available.')
         if not messagebox.askyesno('Supervised browser','Confirm that current provider terms permit this assistance. Open the reviewed '+SUPPORTED[i]+' form in a temporary browser? No data is entered yet.'):return
@@ -848,8 +850,9 @@ class App:
         """Roadmap Phase 3: one approval, then the app fills and submits the reviewed form. Any challenge hands over."""
         from .playwright_assist import SUPPORTED,SUBMITTED,available,select_email
         i=procedure or self.selected(self.rt);profile=owner or self.selected(self.pt)
-        if i not in SUPPORTED or not profile:
-            return messagebox.showinfo('One-click opt-out','Select your own profile and one of: '+', '.join(SUPPORTED.values()))
+        if i in SUPPORTED and not profile:return self.with_my_profile('One-click opt-out',lambda:self.one_click_selected_form(procedure))
+        if i not in SUPPORTED:
+            return messagebox.showinfo('One-click opt-out','Select one of these companies in the table first: '+', '.join(SUPPORTED.values()))
         if not available():
             return messagebox.showinfo('One-click opt-out','This needs the browser edition of Centurion (included in the one-folder release).')
         def run(v):
@@ -912,7 +915,7 @@ class App:
         proc=None
         if action=='initial':
             i=self.selected(self.pt)
-            if not i:return messagebox.showinfo('Saved Gmail','Select a self profile first.')
+            if not i:return self.with_my_profile('Saved Gmail',lambda:self.saved_gmail_action(action))
             proc=self.choose_email_route()
             if proc not in PROCEDURES:return
         elif action=='exposure':i=self.selected(self.plan_tree)
@@ -983,8 +986,7 @@ class App:
 
     def send_email(self):
         profile=self.selected(self.pt)
-        if not profile:
-            return messagebox.showinfo('Select profile','Open Identity Vault, list IDs and select an active self profile first.')
+        if not profile:return self.with_my_profile('Send email',self.send_email)
         proc=self.choose_email_route()
         if proc not in PROCEDURES:return
         inputs=self.mailbox_inputs()
@@ -1062,7 +1064,7 @@ class App:
         ttk.Label(self.exposures,text='A search result is not proof that a page is about you, and a missing one is not proof of removal. Record only pages you looked at yourself.',wraplength=920).pack(anchor='w')
     def custom_url_removal(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Custom URL removal','Select an active self profile first.')
+        if not profile:return self.with_my_profile('Custom URL removal',self.custom_url_removal)
         def show(v):
             from .custom_removal import snapshot,intake
             dialog=tk.Toplevel(self.w);dialog.title('Custom URL removal — selected profile');dialog.geometry('1120x600')
@@ -1120,7 +1122,7 @@ class App:
         self.with_vault(show)
     def discovery_coverage(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Discovery coverage','Select your active self profile first.')
+        if not profile:return self.with_my_profile('Discovery coverage',self.discovery_coverage)
         def show(v):
             from .discovery_coverage import report
             data=report(self.core.root,v,self.core.registry,profile)
@@ -1156,7 +1158,7 @@ class App:
         self.with_vault(show)
     def guided_review_session(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Guided discovery','Select your active self profile first.')
+        if not profile:return self.with_my_profile('Guided discovery',self.guided_review_session)
         if not messagebox.askyesno('Guided review','Prepare up to five permitted brokers, due watches first, then new brokers? Each visit and outcome requires separate approval. Recording an outcome enrolls a recurring local reminder if necessary.'):return
         def show(v):
             from .guided_review import Session
@@ -1235,7 +1237,7 @@ class App:
         self.with_vault(show)
     def direct_discovery(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Direct discovery','Identify and select your real self profile first.')
+        if not profile:return self.with_my_profile('Direct discovery',self.direct_discovery)
         def show(v):
             from . import direct_discovery as direct
             from . import discovery_workbench as work
@@ -1311,7 +1313,7 @@ class App:
         self.with_vault(show)
     def discovery_workbench(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Discovery','List profiles and select an active self profile first.')
+        if not profile:return self.with_my_profile('Discovery',self.discovery_workbench)
         def show(v):
             from . import discovery_workbench as work
             from .exposure import active_self
@@ -1400,7 +1402,7 @@ class App:
         self.with_vault(show)
     def show_watchlist(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Watchlist','Select an active self profile in Identity vault first.')
+        if not profile:return self.with_my_profile('Watchlist',self.show_watchlist)
         def show(v):
             from .exposure import active_self
             active_self(v,profile)
@@ -1465,7 +1467,7 @@ class App:
         self.with_vault(show)
     def add_watch_batch(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Bulk watches','Select an active self profile in Identity vault first.')
+        if not profile:return self.with_my_profile('Bulk watches',self.add_watch_batch)
         def show(v):
             from .exposure import active_self
             from .discovery_workbench import enrollment_preview
@@ -1853,7 +1855,7 @@ class App:
         ttk.Label(self.planning,textvariable=self.pause_status).pack(anchor='w',pady=4)
         self.plan_hint=tk.StringVar(value='Click Refresh plan to show your saved listings, or Add a listing to save your first one.')
         ttk.Label(self.planning,textvariable=self.plan_hint,wraplength=900).pack(anchor='w',pady=4)
-        self.plan_tree=self.tree(self.planning,[('Broker',230),('How to ask',160),('What to do next',290),('Exposure state',210)],'No saved listings yet. Click Add a listing, or Search for me on Home.')
+        self.plan_tree=self.tree(self.planning,[('Broker',230),('How to ask',160),('What to do next',290),('Exposure state',210)],'Click Refresh plan to unlock and see your saved listings.')
         actions=button_row(self.planning,(('Use saved Gmail',lambda:self.saved_gmail_action('exposure')),('Open selected form',self.open_selected_plan),('Verify original listing',self.verify_original_listing)))
         More(actions,(('Automatic emails',(('Setup checklist',self.automatic_email_setup),('Automatic email requests',self.automatic_email_requests),('Automatic inbox handling',self.automatic_inbox_handling),
                         ('Standing approval (auto-send)',self.grant_standing_approval),('Revoke standing approvals',self.revoke_standing_approvals))),
@@ -1901,7 +1903,7 @@ class App:
         self.with_vault(run)
     def show_profile_followups(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Profile follow-ups','Select an active self profile first.')
+        if not profile:return self.with_my_profile('Profile follow-ups',self.show_profile_followups)
         def show(v):
             from .removal_workbench import snapshot
             dialog=tk.Toplevel(self.w);dialog.title('Profile removal follow-ups');dialog.geometry('1160x610')
@@ -1953,7 +1955,7 @@ class App:
         self.with_vault(show)
     def show_post_claim_followups(self):
         profile=self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Follow-ups','Select your active self profile in Identity vault first.')
+        if not profile:return self.with_my_profile('Follow-ups',self.show_post_claim_followups)
         chosen=[None]
         def show(v):
             from .listing_verification import followup_rows
@@ -2122,6 +2124,7 @@ class App:
         self.plan_tree.delete(*self.plan_tree.get_children())
         for r in rows:
             self.plan_tree.insert('','end',iid=r['exposure_id'],values=(self.broker_name(r['broker_id']),{'email':'Email','form':'Web form'}.get(r['method'],'Not known yet'),r['recommended_action'],r['state']))
+        self.plan_tree.say('No saved listings yet. Click Add a listing, or Search for me on Home.')
         self.plan_hint.set(str(len(rows))+' saved listing'+('' if len(rows)==1 else 's')+'. Next steps shows what to do for each one.' if rows else 'No listings are saved yet. Click Add a listing to save a page you found about yourself.')
         self.refresh_pause_status()
     def batch_review_queue(self):
@@ -2756,7 +2759,7 @@ class App:
         self.automatic_email_requests(hub=True)
     def provider_history(self):
         i=self.selected(self.pt)
-        if not i:return messagebox.showinfo('History','Identify and select the correct profile first.')
+        if not i:return self.with_my_profile('History',self.provider_history)
         def show(v):
             from . import provider_history as history
             dialog=tk.Toplevel(self.w);dialog.title('Previous removal history — selected profile');dialog.geometry('1000x650')
@@ -2838,10 +2841,24 @@ class App:
                 messagebox.showwarning('Vault','Windows could not update saved unlock. This operation can still continue.',parent=self.w)
         return vault
 
+    def with_my_profile(self,title,again):
+        """Select the owner's only profile, then run `again` without asking for the passphrase twice."""
+        from .first_listing import own_profile
+        def run(v):
+            profile=own_profile(self,v,title)
+            if profile is None:return
+            self.render_profiles(v);self.pt.selection_set(profile)
+            self.unlocked=v
+            try:again()
+            finally:self.unlocked=None
+        self.with_vault(run)
     def with_vault(self,fn):
         if not self.core.vaultfile.exists():
-            return messagebox.showinfo('No vault yet','Create your encrypted vault first. Open Home / Identity vault and click Start setup.')
-        try:vault=self.open_desktop_vault()
+            if messagebox.askyesno('Set up Centurion first','This needs your details, and they are not saved yet. Open the setup checklist now?',parent=self.w):self.show_first_run()
+            return
+        try:
+            vault,self.unlocked=self.unlocked,None
+            if vault is None:vault=self.open_desktop_vault()
         except Exception:return messagebox.showerror('Vault locked','The vault could not be unlocked. Check your passphrase and try again. Nothing was changed.')
         if vault is None:return
         from .outbound import ProfileIssue
@@ -2890,7 +2907,7 @@ class App:
         self.with_vault(run)
     def view_profile(self,profile_id=None,start='legal_name'):
         profile_id=profile_id or self.selected(self.pt)
-        if not profile_id:return messagebox.showinfo('Profile details','Select your profile using Show names first.')
+        if not profile_id:return self.with_my_profile('Profile details',self.view_profile)
         if not messagebox.askyesno('Private local details','Open a masked local view of the selected self profile? Revealed values may be visible to others. Close before sharing your screen; avoid copying private data. Nothing will be sent or logged.'):return
         def show(v):
             from .exposure import active_self
@@ -3078,7 +3095,7 @@ class App:
         """Choose which reviewed law a profile's request letters cite. Stored locally; nothing is sent."""
         from . import laws
         profile_id=self.selected(self.pt)
-        if not profile_id:return messagebox.showinfo('Letter law','Select a profile first.')
+        if not profile_id:return self.with_my_profile('Letter law',self.letter_law)
         try:current=self.core.delivery.jurisdiction(profile_id)
         except ValueError:return messagebox.showerror('Letter law','Select a valid profile.')
         dialog=tk.Toplevel(self.w);dialog.title('Letter law');dialog.geometry('720x420');dialog.transient(self.w)

@@ -180,11 +180,12 @@ def flow(frame,on_change=None):
         info=s.pack_info()
         items.append((s,_pad(info.get('padx',0)),_pad(info.get('pady',0)),str(info['side'])=='right'))
         s.pack_forget()
-    left=[i for i in items if not i[3]];right=[i for i in items if i[3]]
     def need(item):return item[0].winfo_reqwidth()+sum(item[1])
     def reflow(_event=None):
         width=frame.winfo_width()
         if width<=1:return
+        shown=[i for i in items if i[0] not in getattr(frame,'left_out',())]
+        left=[i for i in shown if not i[3]];right=[i for i in shown if i[3]]
         lines=[[]];used=0
         for item in left:
             if lines[-1] and used+need(item)>width:lines.append([]);used=0
@@ -211,6 +212,7 @@ def flow(frame,on_change=None):
             frame.configure(height=y)
             if on_change is not None:on_change()
     frame.configure(height=max(w.winfo_reqheight()+t+b for w,_,(t,b),_ in items),width=(max if _stretches(frame) else sum)(map(need,items)))
+    frame.reflow=reflow
     frame.bind('<Configure>',reflow,add='+')
     for item in items:item[0].bind('<Configure>',reflow,add='+')
     # Destroying a row before the idle pass removes its Tcl command but not the queued event.
@@ -223,6 +225,15 @@ def flow(frame,on_change=None):
     pending=frame.after_idle(initial_layout)
     frame.bind('<Destroy>',cancel_layout,add='+')
     return True
+
+def show_in_row(widget,visible):
+    """Show or hide one control of a flow() row. Packing it again would break the row's layout."""
+    frame=widget.master
+    if not hasattr(frame,'left_out'):frame.left_out=set()
+    (frame.left_out.discard if visible else frame.left_out.add)(widget)
+    if hasattr(frame,'reflow'):
+        if not visible:widget.place_forget()
+        frame.reflow()
 
 def flow_rows(container,on_change=None):
     """Apply flow() to every eligible horizontal control row under container."""

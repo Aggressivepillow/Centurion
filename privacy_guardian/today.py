@@ -31,12 +31,14 @@ def standing(found,emails,manual):
                          for r in [*emails.values(),*manual.values()])
     return counts
 
+def needing(count):return f"{count} need{'s' if count==1 else ''} you"
+
 def headline(counts):
     claims=counts.get('claims',0)
     sent=claims+counts['removed']+counts['waiting']+counts['needs']
     if not sent and not counts['unsent']:return 'Nothing to show yet.'
-    return (f"{sent} asked: {counts['removed']} removed, {counts['waiting']} waiting, {counts['needs']} need you. "
-            + (f"{claims} broker outcomes. " if claims else '') + f"{counts['unsent']} not sent yet.")
+    return (f"{sent} asked: {counts['removed']} removed, {counts['waiting']} waiting, {needing(counts['needs'])}. "
+            + (f"{claims} broker outcome{'' if claims==1 else 's'}. " if claims else '') + f"{counts['unsent']} not sent yet.")
 
 def tasks(*,paused,saved,monthly_search,replies_to_read,replies,approved,proven,unapproved,gmail,forms,due):
     """Today's jobs, most useful first, as (key, sentence, button). Only what has something to do."""
@@ -54,7 +56,7 @@ def tasks(*,paused,saved,monthly_search,replies_to_read,replies,approved,proven,
         out.append(('approve','Read and approve '+n(unapproved,'new email','new emails')+'.','Read emails') if gmail else
                    ('setup','Connect your Gmail to send '+n(unapproved,'email','emails')+'.','Setup checklist'))
     if forms:out.append(('forms','Review '+n(forms,'manual step','manual steps')+' for forms or replies.','Review steps'))
-    if due:out.append(('check','Check back on '+n(due,'request','requests')+' that are due.','Check back'))
+    if due:out.append(('check','Check back on '+n(due,'request that is','requests that are')+' due.','Check back'))
     return out
 
 def gather(app,v,profile):
@@ -105,7 +107,7 @@ def check_replies(app,v,parent):
     try:r=waiting.run(parent,'Checking your mail for answers. This can take a minute.',lambda:inbox_auto.run_with_vault(app.core.root,v))
     except Exception:
         return messagebox.showerror(TITLE,'Your mail could not be checked. Open Setup checklist and reconnect Gmail.',parent=parent)
-    messagebox.showinfo(TITLE,f"Recorded {r['recorded']} new answer(s). {r['needs_owner']} need you to read them.",parent=parent)
+    messagebox.showinfo(TITLE,f"Recorded {r['recorded']} new {'answer' if r['recorded']==1 else 'answers'}. {needing(r['needs_owner'])} to read {'it' if r['needs_owner']==1 else 'them'}.",parent=parent)
 
 def act(app,v,profile,key,d):
     """Run one job. Returns False when the job takes over and this window should close."""
@@ -151,7 +153,7 @@ def dialog(app,v,profile):
         for w in listing.winfo_children():w.destroy()
         for row,(key,text,button) in enumerate(jobs):
             ttk.Label(listing,text=f'{row+1}. {text}',wraplength=520,justify='left').grid(row=row,column=0,sticky='w',pady=4)
-            ttk.Button(listing,text=button,command=lambda k=key:run(k)).grid(row=row,column=1,sticky='e',padx=(12,0))
+            ttk.Button(listing,text=button,command=lambda k=key:run(k)).grid(row=row,column=1,sticky='e',padx=(12,0),pady=3)
         listing.columnconfigure(0,weight=1)
         if jobs:
             if not start.winfo_manager():start.pack(anchor='w',pady=(8,0))
