@@ -10,6 +10,7 @@ import tkinter as tk
 from tkinter import messagebox,ttk
 from .address_variants import SUFFIXES,parse
 from .desktop_layout import Choice
+from .desktop_theme import show_in_row
 from .discovery import values
 from .exposure import active_self
 from .expanded_routes import PRIVACY_REQUEST_SITES
@@ -182,7 +183,7 @@ def dialog(app,v,profile,*,start=None,closed=None):
     ttk.Label(frame,textvariable=what,wraplength=770).pack(anchor='w',pady=(2,4))
     links=ttk.Frame(frame);links.pack(anchor='w',pady=(0,4))
     visit=ttk.Button(links,text='Open the form');visit.pack(side='left')
-    helper=ttk.Button(links,text='Fill it in for me')
+    helper=ttk.Button(links,text='Fill it in for me');helper.pack(side='left',padx=6)
     ttk.Label(frame,textvariable=note,style='Muted.TLabel',wraplength=770).pack(anchor='w',pady=(0,8))
     ttk.Label(frame,text='A picture puzzle or a code sent to you is normal: do it yourself and carry on. If a site wants a photo ID and you would rather not, click Skip for now.',
               style='Muted.TLabel',wraplength=770).pack(anchor='w',pady=(0,6))
@@ -192,7 +193,7 @@ def dialog(app,v,profile,*,start=None,closed=None):
     ttk.Label(pick,text='It also requires').pack(side='left',padx=(0,8))
     adder=Choice(pick,more,(),LABELS,width=28);adder.pack(side='left')
     sent=ttk.Button(bar);sent.pack(side='left',padx=(0,4))
-    absent=ttk.Button(bar,text='Not listed there')
+    absent=ttk.Button(bar,text='Not listed there');absent.pack(side='left',padx=4)
     skip=ttk.Button(bar,text='Skip for now');skip.pack(side='left',padx=4)
     back=ttk.Button(bar,text='Back');back.pack(side='left',padx=4)
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
@@ -235,10 +236,8 @@ def dialog(app,v,profile,*,start=None,closed=None):
         row=state['row'];key=queue[state['at']] if row else None
         sent.configure(text=row.get('button','I sent it') if row else 'I sent it',state='normal' if row and (key in opened or not row['link']) else 'disabled')
         visit.configure(state='normal' if row and row['link'] else 'disabled',text='Open their privacy page' if row and (row.get('to') or row.get('bounce')) else 'Open the form' if not row or row['link'] else 'No link to open')
-        if row and row.get('form'):absent.pack(side='left',padx=4,after=sent);absent.configure(state='normal' if key in opened else 'disabled')
-        else:absent.pack_forget()
-        if fillable(key,row):helper.pack(side='left',padx=6)
-        else:helper.pack_forget()
+        absent.configure(state='normal' if key in opened else 'disabled')
+        show_in_row(absent,bool(row and row.get('form')));show_in_row(helper,fillable(key,row))
         ready=bool(row) and (key in opened or not row['link'])  # purple marks the next click: open the form, then record it
         sent.configure(style='Primary.TButton' if ready else 'TButton');visit.configure(style='TButton' if ready else 'Primary.TButton')
         skip.configure(state='normal' if row else 'disabled')

@@ -124,6 +124,27 @@ class Steps(flow.Flow):
         rows=search_flow.steps(self.app,self.v,self.pid)[1];_,d=self.start(list(rows)[-1]);seen=set()
         for _ in rows:seen.update(n for n in ('Nuwber','Intelius','MyLife') if n in self.shown(d));self.button(d,'Skip for now').invoke()
         self.assertEqual(seen,{'Nuwber','Intelius','MyLife'});self.assertIn('You skipped 3',self.shown(d))
+    def test_buttons_come_and_go_once_the_window_is_on_screen(self):
+        # Shown windows place their button rows, so packing one of those buttons again stops the step.
+        real=search_flow.steps
+        def steps(*a):
+            emails,manual=real(*a)
+            for n,r in enumerate(manual.values()):r['form']=n==1
+            return emails,manual
+        self.save('nuwber',NUWBER);self.save('intelius','https://www.intelius.com/fictional');self.save('mylife','https://www.mylife.com/fictional')
+        errors=[];self.window.report_callback_exception=lambda *e:errors.append(e);self.window.deiconify();self.window.update()
+        on=lambda text:any(w.winfo_ismapped() for w in self.walk(d) if isinstance(w,ttk.Button) and w.cget('text')==text)
+        with mock.patch.object(search_flow,'steps',steps),mock.patch('privacy_guardian.form_fill.available',side_effect=lambda pid:pid==helped):
+            keys=list(steps(self.app,self.v,self.pid)[1]);row=steps(self.app,self.v,self.pid)[1][keys[1]];helped=by_hand.form_id(keys[1],row)
+            _,d=self.start(keys[0]);self.window.update();self.assertTrue(d._fitted)
+            self.assertFalse(on('Not listed there'));self.assertFalse(on('Fill it in for me'))
+            self.button(d,'Open the form').invoke();self.button(d,'I sent it').invoke();self.window.update()
+            self.assertEqual(errors,[]);self.assertIn('recorded.',self.shown(d));self.assertIn('2 of 3',self.shown(d));self.assertEqual(self.statuses()[keys[0]],search_flow.SENT)
+            self.assertEqual([self.statuses()[k] for k in keys[1:]],[search_flow.TODO]*2)
+            self.assertTrue(on('Not listed there'));self.assertTrue(on('Fill it in for me'));self.assertEqual(ui_audit.clipped(d),[])
+            self.assertEqual(str(self.button(d,'I sent it').cget('state')),'disabled')
+            self.button(d,'Skip for now').invoke();self.window.update();self.assertFalse(on('Not listed there'));self.assertFalse(on('Fill it in for me'))
+        d.destroy();self.window.update();self.assertEqual(errors,[])
     def test_recorded_elsewhere_is_not_recorded_twice(self):
         self.save('nuwber',NUWBER);_,d=self.start();self.button(d,'Open the form').invoke()
         search_flow.mark_sent(self.app,self.v,self.pid,NUWBER,search_flow.steps(self.app,self.v,self.pid)[1][NUWBER])
