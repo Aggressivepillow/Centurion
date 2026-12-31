@@ -5,6 +5,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 
 ## Current state (update this section when it changes)
 - [Opt-out checklist](opt-out-checklist.md): six more by-hand forms, eight unconfirmed leads and a **Do first** order, from a comparison with a public list. Fictional data only.
+- [Email breach check](breach-assistance.md#email-breach-check-inside-centurion) asks XposedOrNot about one address at a time. Off by default. Fictional data only.
 - December 31, 2026: every main screen was opened with fictional data to remove rough spots. The main Home button was hidden when a review
   was due, tools stopped to ask for a profile when only one exists, and nothing led to setup before it was done. In a row that
   `flow_rows` has laid out, show or hide a control with `desktop_theme.show_in_row`, never `pack`.
