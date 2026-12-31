@@ -63,16 +63,21 @@ def _target(href):
         if p.scheme!='https' or '.' not in (p.hostname or '') or p.hostname.split('.')[-2] in HOSTS:return None
     return href
 
+def _host(href):
+    try:return urlsplit(href).hostname or ''
+    except ValueError:return ''
+
 class _Links(HTMLParser):
     """Results are links with a heading, as all three search engines mark them. Menus, footers and related searches are not."""
     def __init__(self):
-        super().__init__(convert_charrefs=True);self.items={};self.text=[];self.item=None;self.link=self.open=False;self.hidden=self.heading=0
+        super().__init__(convert_charrefs=True);self.items={};self.text=[];self.hosts=set();self.item=None;self.link=self.open=False;self.hidden=self.heading=0
     def handle_starttag(self,tag,attrs):
         if tag in ('script','style'):self.hidden+=1
         # A new block ends the last result, so its preview cannot pick up the next result's text.
         if tag in ('li','article') or tag in HEADINGS and not self.link:self.item=None
         if tag in HEADINGS:self.heading+=1
         if tag!='a':return
+        self.hosts.add(_host(dict(attrs).get('href') or ''))
         url=_target(dict(attrs).get('href') or '');self.link=True;self.open=bool(url)
         if url:self.item=self.items.setdefault(url,{'url':url,'title':'','description':''})
     def handle_endtag(self,tag):
@@ -87,15 +92,25 @@ class _Links(HTMLParser):
         field='title' if self.link else 'description'
         if len(self.item[field])<2000:self.item[field]+=' '+' '.join(data.split())
 
-def page(raw):
-    """Read one copied page: {'engine','query','items','nothing'}, or None when it is not a search results page."""
+def page(raw,expected=None,brokers=()):
+    """Read one copied page: {'engine','query','items','nothing'}, or None when it is not a search results page.
+
+    Browsers may leave the page address out of a copy or cut it to the site, for example in private windows. Then the
+    page counts as the expected search only if it links to the search engine and either shows results from the sites
+    that were asked for, or says nothing was found and names those sites.
+    """
     if not isinstance(raw,bytes) or len(raw)>MAX_HTML:return None
-    m=re.search(rb'^SourceURL:(\S+)',raw[:8192],re.M)
-    engine,q=_engine(m[1].decode('utf-8','replace')) if m else (None,'')
-    if not q:return None
-    start=raw.find(b'<');parser=_Links();parser.feed(raw[max(start,0):].decode('utf-8','replace'));parser.close()
+    start=max(raw.find(b'<'),0);m=re.search(rb'^SourceURL:(\S+)',raw[:min(start,8192)],re.M)
+    source=m[1].decode('utf-8','replace') if m else '';engine,q=_engine(source)
+    if not q and (not expected or source not in ('','about:blank','about:internet') and not re.fullmatch(r'https://(?:[a-z]+\.)?duckduckgo\.com/?',source)):return None
+    parser=_Links();parser.feed(raw[start:].decode('utf-8','replace'));parser.close()
     items=[dict(x,title=x['title'].strip(),description=x['description'].strip()) for x in parser.items.values() if x['title'].strip()]
-    return {'engine':engine,'query':q,'items':items,'nothing':bool(NOTHING.search(' '.join(parser.text)))}
+    text=' '.join(' '.join(parser.text).split());nothing=bool(NOTHING.search(text))
+    result={'engine':engine,'query':q,'items':items,'nothing':nothing}
+    if q:return result
+    ours=bool(items) and not elsewhere(brokers,result) or not items and nothing and bool(brokers) and all('site:'+b.domain in text for b in brokers)
+    if not ours or not any(h=='duckduckgo.com' or h.endswith('.duckduckgo.com') for h in parser.hosts):return None
+    return dict(result,engine=GROUP_ENGINE,query=expected)
 
 def same(a,b):return ' '.join(a.split()).casefold()==' '.join(b.split()).casefold()
 

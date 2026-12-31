@@ -243,12 +243,15 @@ def dialog(app,transport=None,*,due_only=False):
         if due:
             seek.pack_forget();whole.pack_forget()
             every.configure(text='Search due sites')
-        # Shown only while a grouped search is open in the browser.
-        guide=ttk.Frame(frame);step=tk.StringVar(d)
-        ttk.Label(guide,textvariable=step,font=('Segoe UI',11,'bold'),wraplength=640).pack(side='left',fill='x',expand=True)
-        end=ttk.Button(guide,text='End search');end.pack(side='right',padx=4)
-        skip=ttk.Button(guide,text='Skip this page');skip.pack(side='right',padx=4)
-        again=ttk.Button(guide,text='Open it again');again.pack(side='right',padx=4)
+        # Shown only while a grouped search is open. It stays above the browser, which covers the search window itself.
+        guide=tk.Toplevel(d);guide.withdraw();guide.title('Centurion search');guide.resizable(False,False);guide.attributes('-topmost',True);guide.corner=True
+        step=tk.StringVar(d);note=tk.StringVar(d);panel=ttk.Frame(guide,padding=12);panel.pack(fill='both',expand=True)
+        ttk.Label(panel,textvariable=step,font=('Segoe UI',11,'bold'),wraplength=400).pack(anchor='w')
+        ttk.Label(panel,textvariable=note,style='Warning.TLabel',wraplength=400).pack(anchor='w',pady=8)
+        controls=ttk.Frame(panel);controls.pack(fill='x')
+        again=ttk.Button(controls,text='Open it again');again.pack(side='left',padx=(0,8))
+        skip=ttk.Button(controls,text='Skip this page');skip.pack(side='left')
+        end=ttk.Button(controls,text='End search');end.pack(side='right')
         # Optional Brave search: hidden until asked for, because it needs an account and can cost money.
         extra=ttk.Frame(frame)
         line=ttk.Frame(extra);line.pack(fill='x')
@@ -341,52 +344,65 @@ def dialog(app,transport=None,*,due_only=False):
             batches=browser.groups(person,text,todo) if text else []
             if not agree(text,name,f'Search {len(todo)} sites with {len(batches)} or more {name} pages, one after another in your browser? Centurion reads a page only after you copy it, and only while this search is running.'):return
             state['steps']={'batches':batches,'at':0,'term':text,'engine':name,'page':1,'left':len(todo),'skipped':set()};every.configure(state='disabled')
-            guide.pack(fill='x',before=notice,pady=4);open_step();listen()
-        def open_step():
+            open_step()
+            if state['steps'] is not None:guide.deiconify();guide.lift();listen()
+        def tell(text):message.set(text);note.set(text)
+        def open_step(text='Waiting for you to copy the page.'):
             s=state['steps']
+            if s is None:return
             try:
                 v.require_external_actions()
                 if active_self(v,profile)!=person:raise ValueError('Profile changed')
                 if due:due.check(s['batches'][s['at']])
             except Exception:return finish('External actions were paused or your profile changed, so the search stopped.')
             state['number']=browser.clipboard_number();s['query']=browser.query(person,s['term'],s['batches'][s['at']])
-            step.set(f"Page {s['page']}, {len(pending())} sites left: click the browser page, press Ctrl+A (select all), then Ctrl+C (copy). Paste nothing. The next page opens by itself.")
+            step.set(f"Page {s['page']}, {len(pending())} sites left: click an empty part of the results page, not the search box. Press Ctrl+A, then Ctrl+C. The next page opens by itself.")
+            tell(text)
             import webbrowser
             webbrowser.open(browser.link(s['query'],s['engine']))
-        def advance():
+        def advance(text='Skipped. Waiting for you to copy this page.'):
             s=state['steps'];s['at']+=1;s['page']+=1
-            if s['at']<len(s['batches']):return open_step()
+            if s['at']<len(s['batches']):return open_step(text)
             # Sites a full results page left out are asked for again, as long as each round settles some.
             left=len(pending());todo=[known[i] for i in pending() if i not in s['skipped']]
             if todo and left<s['left']:
-                s.update(batches=browser.groups(person,s['term'],todo),at=0,left=left);return open_step()
-            finish('Search finished.');d.lift();d.focus_force()
+                s.update(batches=browser.groups(person,s['term'],todo),at=0,left=left);return open_step(text)
+            finish('Search finished.')
         def skip_step():
             s=state['steps'];s['skipped'].update(b.id for b in s['batches'][s['at']]);advance()
         def finish(text):
-            state['steps']=None;guide.pack_forget();every.configure(state='normal')
+            state['steps']=None;guide.withdraw();every.configure(state='normal')
             if state['listen'] is not None:d.after_cancel(state['listen']);state['listen']=None
             left=len(pending());every.configure(text=f'Search {left} more sites' if 0<left<len(searchable) else 'Search all sites')
             message.set(text+' '+summary()+(f' {left} sites still have no answer. Search them again, or select one and click Open site to look by hand.' if left else '')+' Tick the pages that are yours.')
+            # The browser covers this window, so bring it forward whatever ended the search.
+            d.attributes('-topmost',True);d.lift();d.attributes('-topmost',False);d.focus_force()
         def listen():
             state['listen']=None
             if state['steps'] is None:return
             if app.core.is_paused():return finish('External actions were paused, so the search stopped.')
             number=browser.clipboard_number()
             if number!=state['number']:
-                try:found=browser.page(browser.clipboard_html());state['number']=number;take(found)
-                except OSError:pass  # another program is using the clipboard: look again shortly
+                try:raw=browser.clipboard_html()
+                except OSError:tell('Another program is using the clipboard. Trying again...')
+                else:
+                    state['number']=number
+                    # One page that cannot be read must not end the listening without a word.
+                    try:take(raw)
+                    except Exception as error:tell(f'Centurion could not use that page ({type(error).__name__}). Copy it again, or click Skip this page.')
             if state['steps'] is not None:state['listen']=d.after(400,listen)
-        def take(found):
+        def take(raw):
             s=state['steps']
+            if raw is None:return tell('Only plain text was copied, usually from the search box. Click an empty part of the results page, then press Ctrl+A and Ctrl+C.')
+            found=browser.page(raw,s['query'],s['batches'][s['at']])
             if found is None or found['engine']!=s['engine'] or not browser.same(found['query'],s['query']):
-                return message.set('What you copied is not the search page Centurion opened, so it was ignored.')
+                return tell('That copy is not the search page Centurion opened, so it was not used. Click Open it again, then copy that page.')
             if due:
                 try:due.check(s['batches'][s['at']])
                 except Exception:return finish('Watch or permissions changed. Reopen due sites.')
             rows=browser.collect(person,s['batches'][s['at']],found)
             if browser.elsewhere(s['batches'][s['at']],found):return finish(f"{s['engine']} ignored the list of sites and showed other pages, so nothing on that page was used.")
-            if not rows and not found['items']:return message.set('No results could be read from that page. If it asks you to prove you are human, do that first. Then press Ctrl+A and Ctrl+C again.')
+            if not rows and not found['items']:return tell('The copy worked, but it has no results Centurion can read. If the page asks you to prove you are human, do that and copy it again. If it shows no results, click Skip this page.')
             from .autopilot import rank_import
             for i,row in rows.items():
                 rank_import(person,i,row)
@@ -394,13 +410,13 @@ def dialog(app,transport=None,*,due_only=False):
             if due and rows:
                 outcomes={i:'potential_match' if r['leads'] else 'no_results' for i,r in rows.items()}
                 report='\n'.join(known[i].domain+' — '+('possible page' if x=='potential_match' else 'no indexed results') for i,x in outcomes.items())
-                if messagebox.askyesno(TITLE,'Save these watch results and schedule the next review? This does not confirm a match or removal.\n\n'+report,parent=d):
+                if messagebox.askyesno(TITLE,'Save these watch results and schedule the next review? This does not confirm a match or removal.\n\n'+report,parent=guide):
                     try:
                         for i,outcome in outcomes.items():due.record(i,outcome)
                     except Exception:
                         render()
                         return finish('A watch changed. Reopen due sites to resume.')
-            render();message.set(summary());advance()
+            render();advance('Got it. That page was read. Waiting for you to copy this one.')
         def open_file():
             from tkinter import filedialog
             path=filedialog.askopenfilename(parent=d,title='Open results file',filetypes=[('Results files','*.json *.csv *.txt')])
@@ -516,8 +532,8 @@ def dialog(app,transport=None,*,due_only=False):
             if state['listen'] is not None:d.after_cancel(state['listen'])
             state['stop'].set()
             if state['poll'] is not None:d.after_cancel(state['poll'])
-        newest.configure(command=render);every.configure(command=search_all);skip.configure(command=skip_step);again.configure(command=open_step);onward.configure(command=go_on)
-        end.configure(command=lambda:finish('Search ended.'))
+        newest.configure(command=render);every.configure(command=search_all);skip.configure(command=skip_step);again.configure(command=lambda:open_step());onward.configure(command=go_on)
+        end.configure(command=lambda:finish('Search ended.'));guide.protocol('WM_DELETE_WINDOW',end.invoke)
         opener.configure(command=open_file);seek.configure(command=lambda:search_link(True));whole.configure(command=lambda:search_link(False))
         start.configure(command=begin);more.configure(command=paid);view.configure(command=open_page);mark.configure(command=toggle)
         save.configure(command=save_ticked);form.configure(command=open_form);add.configure(command=add_page)

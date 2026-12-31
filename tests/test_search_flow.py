@@ -63,6 +63,20 @@ class Pages(base.Base):
         rows=browser.collect(p,two,found);self.assertEqual(set(rows),{'spokeo'});self.assertEqual([x['result'] for x in rows['spokeo']['leads']],['likely','possible'])
         none=browser.page(duck(q,none=True));self.assertEqual({k:r['result'] for k,r in browser.collect(p,two,none).items()},{'spokeo':'none','radaris':'none'})
         blocked=browser.page(duck(q));self.assertEqual((blocked['items'],browser.collect(p,two,blocked)),([],{}))
+    def test_copies_without_the_full_address(self):
+        # Firefox writes only the site, or about:internet in a private window. Without this every copy was ignored.
+        p=self.v.get(self.pid);two=self.brokers('spokeo','radaris');q=browser.query(p,'Name: '+NAME,two);address=(browser.link(q,'DuckDuckGo')+'&ia=web').encode()
+        hit=duck(q,('https://www.spokeo.com/fictional','Spokeo',NAME,'Preview'));none=duck(q,none=True).replace(b'<h3>Introducing',b'<a href="https://duckduckgo.com/about">About</a><h3>Introducing')
+        for source in (b'SourceURL:https://duckduckgo.com',b'SourceURL:https://duckduckgo.com/',b'SourceURL:about:internet',b'SourceURL:about:blank',b''):
+            cut=lambda raw:raw.replace(b'SourceURL:'+address,source)
+            found=browser.page(cut(hit),q,two);self.assertEqual((found['engine'],found['query'],len(found['items'])),('DuckDuckGo',q,1),source)
+            self.assertEqual({r['result'] for r in browser.collect(p,two,browser.page(cut(none),q,two)).values()},{'none'})
+            self.assertIsNone(browser.page(cut(hit)))                                   # no search open
+            self.assertIsNone(browser.page(cut(hit),q,self.brokers('nuwber')))          # results of another search
+            self.assertIsNone(browser.page(cut(none),q,self.brokers('nuwber')))
+            self.assertIsNone(browser.page(cut(hit).replace(b'duckduckgo.com/?',b'example.invalid/?'),q,two))  # not a results page
+        self.assertIsNone(browser.page(hit.replace(address,b'https://mail.example.invalid/'),q,two))
+        self.assertEqual(browser.page(copied('https://duckduckgo.com/?q=other'),q,two)['query'],'other')
     def test_pages_from_other_sites_settle_nothing(self):
         p=self.v.get(self.pid);two=self.brokers('spokeo','radaris');bing=lambda u:'https://www.bing.com/ck/a?u=a1'+base64.urlsafe_b64encode(u.encode()).decode().rstrip('=')
         found=browser.page(copied('https://www.bing.com/search?q=x',*((bing(f'https://encyclopedia.example/{n}'),NAME,'Preview') for n in range(3))))
@@ -113,6 +127,24 @@ class Flow(base.Window):
             self.assertEqual([r['confidence'] for r in self.core.exposure_ledger(self.v).list(self.v)],['high_confidence'])
             self.button(d,'Next steps').invoke()
         self.assertIsNone(self.top(self_search.TITLE));self.assertIsNotNone(self.top(search_flow.TITLE))
+    def test_every_copy_is_answered_above_the_browser(self):
+        clip={'n':1,'raw':b''};opened=[]
+        with mock.patch.object(browser,'clipboard_number',side_effect=lambda:clip['n']),mock.patch.object(browser,'clipboard_html',side_effect=lambda:clip['raw']) as reads,\
+             mock.patch('webbrowser.open',side_effect=opened.append),mock.patch.object(self_search.messagebox,'askyesno',return_value=True):
+            self_search.dialog(self.app);d=self.top(self_search.TITLE);start=self.button(d,'Search all sites')
+            helper=next(w for w in d.winfo_children() if w.winfo_class()=='Toplevel');self.assertEqual(helper.state(),'withdrawn')
+            start.invoke();self.window.update();self.assertEqual(helper.state(),'normal');self.assertTrue(helper.attributes('-topmost'))
+            self.assertGreater(helper.winfo_rootx()+helper.winfo_width(),helper.winfo_screenwidth()*.9);self.assertLess(helper.winfo_rooty()+helper.winfo_height(),helper.winfo_screenheight())
+            def says(text):return any(text in str(w.cget('text')) for w in self.walk(helper) if isinstance(w,ttk.Label))
+            def copy(raw,text):
+                clip.update(n=clip['n']+1,raw=raw);self.pump(lambda:says(text));self.assertTrue(says(text))
+            copy(None,'Only plain text');copy(copied('https://duckduckgo.com/?q=else'),'not the search page');copy(copied(opened[0],text='Are you a robot?'),'no results Centurion can read')
+            with mock.patch.object(browser,'collect',side_effect=KeyError):copy(copied(opened[0],text='x'),'KeyError')
+            clip['raw']=None;reads.side_effect=OSError;clip['n']+=1;self.pump(lambda:says('Another program'));reads.side_effect=lambda:clip['raw']
+            self.pump(lambda:says('Only plain text'));self.assertEqual(len(opened),1)
+            copy(copied(opened[0],text='No results found for this'),'Got it');self.assertEqual(len(opened),2)
+            self.button(helper,'Open it again').invoke();self.assertEqual(opened[1],opened[2])
+            self.button(helper,'End search').invoke();self.window.update();self.assertEqual(helper.state(),'withdrawn');self.assertEqual(str(start.cget('state')),'normal')
     def test_pausing_ends_the_search_before_another_copy_is_read(self):
         clip={'n':1};opened=[]
         with mock.patch.object(browser,'clipboard_number',side_effect=lambda:clip['n']),mock.patch.object(browser,'clipboard_html',side_effect=AssertionError) as reads,\
