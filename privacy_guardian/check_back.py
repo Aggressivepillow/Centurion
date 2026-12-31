@@ -46,7 +46,10 @@ def looks(ledger):
 def _requests(core,v,profile,now):
     """This profile's requests in one shape, by (kind, key)."""
     from .mail_evidence import receipts
+    from .inbox_auto import pending_reviews
     verified=receipts(core.delivery)
+    reply_cases={item['request_id'] for item in pending_reviews(core.delivery,v)
+                 if item['profile_id']==profile}
     out={};replaced={};replies=reply_sort.notes(core.delivery)
     law=core.delivery.jurisdiction(profile);limit=timedelta(days=laws.JURISDICTIONS[law]['deadline_days'] if law else 45)
     def add(kind,key,pid,state,status,asked,updated,due):
@@ -58,6 +61,7 @@ def _requests(core,v,profile,now):
         if r['profile_id']!=profile or r['procedure_id'] not in EMAILS:continue
         add('email',r['id'],r['procedure_id'],r['state'],EMAIL.get(r['state'],NEEDS),r['created'],r['updated'],r['next_review'])
         out[('email',r['id'])]['sent_copy']=r['id'] in verified
+        out[('email',r['id'])]['unreviewed_reply']=r['id'] in reply_cases
         meaning=replies.get(r['id'])
         if meaning and meaning['current'] and meaning['kind']=='bounced' and r['state']=='manual_review':
             out[('email',r['id'])].update(failure=True,status='Delivery failed')
@@ -109,11 +113,14 @@ def _plan(row,now):
     ask=lambda text:step(text,stamp(now),ask=True)
     look='Open the page and say what you see.'
     if r.get('failure'):step('Delivery failed. Check the official privacy page before trying another route.',stamp(now))
+    elif r.get('unreviewed_reply'):step('Review the matched Gmail reply.',stamp(now))
     elif r.get('vendor') and listing==NO_PAGE:step('Third-party erasure claim. Confirm the sender with the company.',stamp(now))
     elif row.get('blocked') and listing==NOT_LOOKED:step('Automated check blocked. Inspect the original page manually.',stamp(now))
     elif row['hint'] and listing!=BACK:step('It may be back. '+look,stamp(now))
     elif listing==GONE:step('Nothing now. Look again on this date.' if _after(row['seen'],AGAIN)>stamp(now) else 'Make sure it is still gone. '+look,_after(row['seen'],AGAIN))
-    elif r['status']==UNCLEAR:step('Check your Gmail Sent folder and Email requests. Do not send it again.',stamp(now))
+    elif r['status']==UNCLEAR:
+        if r.get('sent_copy'):step('Centurion found the message in Gmail Sent. Review the delivery record.',stamp(now))
+        else:step('Look for this message in Gmail Sent before considering another request.',stamp(now))
     elif r['status']==NEEDS:step('Open Next steps to see what they asked for.',stamp(now))
     # A form request cannot be recorded again before its check-back date.
     elif listing==BACK and (not open_request or fresh and (late or r['kind']!='form')):ask('It came back. Ask them again.')
@@ -231,18 +238,21 @@ def dialog(app,v,profile,*,start=None):
     first=ttk.Frame(bar);first.pack(fill='x');second=ttk.Frame(bar);second.pack(fill='x',pady=(6,0))
     def button(parent,text,command,side='left'):
         b=ttk.Button(parent,text=text,command=command);b.pack(side=side,padx=(0,6) if side=='left' else 0);return b
+    needs_you=tk.BooleanVar(d, value=False)
     def refresh(text=''):
         chosen=app.selected(tree) or start;found.clear();found.update(rows(core,v,profile));tree.delete(*tree.get_children())
         for key,r in found.items():
+            if needs_you.get() and not r['now']:continue
             label={'url_confirmed':'Missing twice','url_missing':'Missing once'}.get(r.get('url_evidence'),r['listing'])
             tree.insert('','end',iid=key,values=(r['site'],label,'Follow-up approved' if r['approved'] else r['request']['status'],'Now' if r['now'] else day(r['due']),r['next']))
-        if chosen in found:tree.selection_set(chosen);tree.see(chosen)
-        elif found:tree.selection_set(next(iter(found)))
+        if chosen in found and tree.exists(chosen):tree.selection_set(chosen);tree.see(chosen)
+        elif tree.get_children():tree.selection_set(tree.get_children()[0])
         head.set(summary(found));note.set(text);select()
     def current():return found.get(app.selected(tree))
     def select(_event=None):
         r=current();on=lambda b,yes:b.configure(state='normal' if yes else 'disabled')
         on(track,r and r['request']['kind'] in ('email','form'))
+        on(reply,r and r['request'].get('unreviewed_reply'))
         on(find,r and r['request']['kind'] in ('email','form'))
         on(verify,r and r['exposure'] and (not r.get('blocked') or r['data'].get('verify_since')))
         verify.configure(text='Stop URL checks' if r and (r['data'] or {}).get('verify_since') else 'Verify URL')
@@ -383,6 +393,17 @@ def dialog(app,v,profile,*,start=None):
     unsure=button(first,'Could not tell',lambda:saw('unsure'))
     follow=button(second,'Read follow-up',follow_up);again=button(second,'Ask again',ask_again);asked=button(second,'I asked again',done)
     button(second,'Close',d.destroy,'right');button(second,'Next steps',next_steps);button(second,'Clear from Google',google)
+    third=ttk.Frame(bar);third.pack(fill='x',pady=(6,0))
+    ttk.Checkbutton(third,text='Needs you only',variable=needs_you,command=refresh).pack(side='left',padx=(0,6))
+    def recover_originals():
+        from .original_discovery_ui import show
+        d.destroy()
+        show(app,v,profile)
+    button(third,'Recover original listings',recover_originals)
+    def review_reply():
+        d.destroy()
+        app.automatic_inbox_handling()
+    reply=button(third,'Review replies',review_reply)
     tree.bind('<<TreeviewSelect>>',select);d.bind('<Escape>',lambda _:d.destroy())
     refresh();d.grab_set();d.focus_set()
     return d

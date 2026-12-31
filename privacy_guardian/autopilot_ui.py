@@ -197,6 +197,8 @@ def show(app,v):
         button(f,'Review saved pages',leave(app.check_back))
         button(f,'Enable URL checks',safely(lambda:enroll_pages(found)))
         note(find,'Centurion compares previews locally. Inspect each match before saving. In Check back, use Verify URL only for an exact page that permits visits.')
+        from .original_discovery_ui import show as recover_originals
+        button(line(find),'Recover original listings',leave(lambda:recover_originals(app,v,profile)))
         brokers=pilot.suggestions(core,v,profile,found)
         watched=core.discovery_watch(v).list(profile_id=profile) if (root/'exposures.vault').exists() else []
         due=sum(bool(r['due']) for r in watched)

@@ -149,7 +149,7 @@ def before_request(app,v,profile,method,procedure,parent):
     _,pages=originals(app.core,v,profile,method,procedure)
     return any(r['confidence']=='high_confidence' for r in pages)
 
-def dialog(app,url='',vault=None,profile=None,shown=None,*,allowed=None):
+def dialog(app,url='',vault=None,profile=None,shown=None,*,allowed=None,parent=None):
     """Add one listing. Asks for the vault once and picks the broker from the address.
 
     Search for me passes its address, open vault, profile and any details already known, and gets the window back. The owner still attests.
@@ -158,7 +158,8 @@ def dialog(app,url='',vault=None,profile=None,shown=None,*,allowed=None):
         profile=profile or own_profile(app,v,'Add a listing')
         if profile is None:return
         brokers=app.core.registry.list()
-        d=tk.Toplevel(app.w);d.title('Add a listing — local only');d.geometry('760x540');d.transient(app.w)
+        owner=parent or app.w
+        d=tk.Toplevel(owner);d.title('Add a listing — local only');d.geometry('760x540');d.transient(owner)
         frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True);frame.columnconfigure(1,weight=1)
         ttk.Label(frame,text='Add a page that shows your information',font=('Segoe UI',15,'bold')).grid(row=0,column=0,columnspan=2,sticky='w')
         ttk.Label(frame,text='Copy the address from your browser, then enter only what that page shows about you. Leave the rest blank and separate several with ;. '

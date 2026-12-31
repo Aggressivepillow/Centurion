@@ -89,6 +89,16 @@ class Verification(Setup):
         self.assertEqual(today.standing(self.rows(1),{},{}).get('removed',0),0)
         self.assertEqual(self.check(31*24,200)['possible_returns'],1)
         self.assertIsNone(self.rows(31)[self.i]['url_evidence'])
+    def test_new_completion_claim_brings_forward_next_probe(self):
+        self.allow()
+        self.assertEqual(self.check(0,200)['checked'],1)
+        self.assertEqual(self.check(1,200)['checked'],0)
+        request,=self.core.delivery.list()
+        self.core.delivery.review(request['id'],'completion_claimed',attested=True,
+                                  now=self.now+timedelta(hours=1),vault=self.v)
+        self.assertEqual(self.check(2,404)['url_missing'],1)
+        self.assertEqual(self.check(25,410)['checked'],0)
+        self.assertEqual(self.check(26,410)['url_confirmed'],1)
     def test_get_status_only_and_stale_route(self):
         self.allow()
         opener=MagicMock()

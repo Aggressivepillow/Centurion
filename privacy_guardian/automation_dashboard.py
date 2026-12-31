@@ -52,6 +52,8 @@ def ran(root,*,now=None,vault=None):
             elif state=='ok' and st.get('problem'):result='Stopped: '+('Gmail sign-in' if st['problem']=='sign_in' else 'mail server connection')+' failed ('+str(st.get('sent',0))+' sent)'
             elif state=='ok':
                 parts=[str(st[k])+' '+label for k,label in COUNTS if type(st.get(k)) is int and st.get(k)]
+                if st.get('more') is True:parts.append('mail remains. Use Catch up now')
+                if st.get('unreadable') or st.get('skipped_headers'):parts.append('check unreadable mail in Gmail')
                 result='OK'+(': '+', '.join(parts) if parts else ': nothing to do')
             else:result='Did not run (paused, signed out or key expired)'
         late=bool(on and (when is None or now-when>STALE))
