@@ -5,7 +5,7 @@ from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.batch_review import prepare
 from privacy_guardian.auto_send import DESTINATIONS
 from privacy_guardian.vault import Vault,generate_key
-from privacy_guardian.expanded_routes import CHECKED,EMAILS,ASSISTED,FORM_REVIEWED,MANUAL_FORMS,NO_EMAIL,NOT_RETRIED,PEOPLE_SEARCH,RECHECKED,UNCONFIRMED,ADDED,SHARES
+from privacy_guardian.expanded_routes import CHECKED,EMAILS,ASSISTED,FORM_REVIEWED,MANUAL_FORMS,NO_EMAIL,NOT_RETRIED,PEOPLE_SEARCH,RECHECKED,UNCONFIRMED,ADDED,MOVED,SHARES
 
 class Planning(unittest.TestCase):
     def test_manual_routes(self):
@@ -70,7 +70,7 @@ class Planning(unittest.TestCase):
         for pid,(_,url,_) in REGISTRY_FORMS.items():
             host=urlsplit(url).hostname;domain=routed[pid]
             self.assertTrue(host==domain or host.endswith('.'+domain),pid)
-            self.assertIn(PROCEDURES[pid]['reviewed'],(CHECKED,RECHECKED,ADDED))
+            self.assertIn(PROCEDURES[pid]['reviewed'],(CHECKED,RECHECKED,ADDED,MOVED))
             self.assertIn(REGISTRY_NOTES[pid],PROCEDURES[pid]['note'])
             self.assertIn(SHARES,PROCEDURES[pid]['note'])
         self.assertEqual(PLANNING_ROUTES['tracers.com'],('form','enformion-privacy'))
@@ -116,7 +116,7 @@ class Planning(unittest.TestCase):
             for domain in extra:
                 c.exposure_ledger(v).add(v,i,brokers[domain],'https://'+domain+'/example',attrs,attested=True)
             args=c.root,v,c.registry,c.delivery,c.operations
-            rows=prepare(*args,today=date(2026,12,24))['items']
+            rows=prepare(*args,today=date(2026,12,31))['items']
             self.assertEqual(len(rows),293)
             for row in rows:
                 pid=row['procedure_id'];preview=row['preview']
@@ -124,5 +124,5 @@ class Planning(unittest.TestCase):
                 else:self.assertEqual(preview['form'],{**ASSISTED,**MANUAL_FORMS}[pid][1])
             self.assertEqual(prepare(*args,today=date(2027,4,1))['items'],[])
             c.set_paused(True,confirmed=True)
-            self.assertEqual(prepare(*args,today=date(2026,12,24))['items'],[])
+            self.assertEqual(prepare(*args,today=date(2026,12,31))['items'],[])
             self.assertFalse(c.delivery.list())

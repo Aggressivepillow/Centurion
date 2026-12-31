@@ -290,12 +290,15 @@ for pid,name,url,scope,note in (
     ('decisionlinks-optout','DecisionLinks','https://www.decisionlinks.com/legal-pages/opt-out','marketing data deletion','It accepts residents of any US state. It requires your name and postal address.'),
     ('datapartners-deletion','Data Partners','https://www.datapartners.com/delete-my-information-request/','marketing data deletion','It requires your name, email and state.'),
     ('idatabasesolutions-optout','Innovative Database Solutions','https://idatabasesolutions.com/personal-information-request-all-other-states/','marketing sale opt-out and deletion, outside California','It keeps a list of people to leave out of its mailings. It requires your name, email and postal address.'),
-    ('nfocus-optout','NFocus Consulting','https://www.n-focus.com/do-not-sell-or-share-my-personal-information/','marketing sale opt-out where state law applies','It requires your name, email, phone number and postal address.'),
+    ('nfocus-optout','NFocus Consulting','https://www.n-focus.com/consumer-privacy-request/','marketing sale opt-out or deletion where state law applies','One form covers every request, so tick the opt-out and deletion boxes. It requires your name, email and postal address. The phone number is optional.'),
     ('everleads-removal','Everleads','https://everleads.com/do-not-sell','marketing data deletion and sale opt-out','It requires only your name. Your postal address or email is optional and helps it find you.'),
 ):
     REGISTRY_FORMS[pid]=(name,url,scope)
     REGISTRY_NOTES[pid]=note
     FORM_REVIEWED[pid]=RECHECKED
+# NFocus replaced its separate request pages with one form, read on MOVED.
+MOVED='2026-12-31'
+FORM_REVIEWED['nfocus-optout']=MOVED
 # Read on ADDED. These were not picked from the registry, so a company may hold nothing about you.
 ADDED='2026-12-24'
 for pid,name,url,scope,note in (

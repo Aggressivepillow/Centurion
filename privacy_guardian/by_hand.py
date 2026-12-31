@@ -47,7 +47,7 @@ ASKS|={k:tuple(v.split()) for k,v in {
     'i360-optout':'name email state','targetsmart-optout':_FULL,'statara-deletion':_FULL+' phone','giantpartners-optout':_FULL,'claritas-optout':_FULL+' phone',
     'merkle-optout':_FULL,'resonate-optout':'name email state','webbula-optout':_FULL,'wealthfeed-optout':_FULL,'m1data-optout':'name','xcelerated-optout':_FULL+' phone',
     'telephonelists-optout':_FULL+' phone','decisionlinks-optout':'name street city state zip','datapartners-deletion':'name email state',
-    'idatabasesolutions-optout':_FULL,'nfocus-optout':_FULL+' phone','everleads-removal':'name',
+    'idatabasesolutions-optout':_FULL,'nfocus-optout':_FULL,'everleads-removal':'name',
     'thatsthem-optout':_FULL+' phone','spokeo-optout':'page email','freepeopledirectory-optout':'page','coloradoresidentdirectory-optout':'page',
     'callersmart-optout':'email phone','rooftopdigital-optout':'name email state','healthwisedata-optout':'name email',
     'homeownersmarketingservices-removal':_FULL,'4legalleads-removal':'name phone email','heartbeat-optout':'name email',
