@@ -303,6 +303,9 @@ def fit(window):
         if isinstance(table,ttk.Treeview):_fit_columns(table)
 
 def center(window,width,height):
+    if getattr(window,'corner',False):
+        # Room is left below, because its text can grow by a few lines.
+        screen=usable(window);return window.geometry(f'+{max(0,screen[0]-width-24)}+{max(0,screen[1]-height-80)}')
     try:owner=window.nametowidget(window.transient()) if window.transient() else window.master.winfo_toplevel()
     except (KeyError,tk.TclError,AttributeError):return
     if not owner.winfo_viewable():return

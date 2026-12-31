@@ -4,7 +4,8 @@
 Home, Exposure review and Jump to (Ctrl+K). The normal ways to use it are free and need no account.
 
 1. Click **Search all sites**. It opens one results page at a time in your own browser, each covering up to 16 sites. On each
-   page press Ctrl+A, then Ctrl+C. Centurion reads what you copied and opens the next page. A page shows only the first few
+   page click an empty part of the results, not the search box, then press Ctrl+A and Ctrl+C. A small **Centurion search** window
+   stays above the browser. It says what happened to each copy and has **Open it again**, **Skip this page** and **End search**. Centurion reads what you copied and opens the next page. A page shows only the first few
    results, so Centurion asks again for the sites it left out, and comes back to the front when it is finished. An uncommon name
    takes the fewest pages.
    If the search engine asks you to prove you are human, do that yourself first, or click **Skip this page**.
@@ -108,7 +109,9 @@ address all of them are included, last.
 - A ready-made search sends the chosen name, phone, email or address to the search engine and may stay in your browser history.
   Centurion shows exactly what will be sent and asks once per search and engine. Searches are blocked while paused.
 - Copied pages are read only while a search you started is running. Centurion checks whether something new was copied, then uses
-  it only if it is the results page it opened. Anything else is ignored and not kept. Text, files and pictures are never read.
+  it only if it is the results page it opened. Anything else is not used or kept, and the small window says so. Some browsers leave the
+  page address out of a copy or shorten it to the site. Firefox 162 always does, by its source code on December 31, 2026. Such a copy is used only
+  if it links to DuckDuckGo and shows results from the sites that were asked for, or says nothing was found and names those sites. Text, files and pictures are never read.
   Pausing external actions also ends the search. The copied pages show your name, and Windows clipboard history (Win+V) may keep them: clear it there when you finish.
 - Results stay in memory and are gone when the window closes. Only pages you save are kept, plus the
   hashes described under [Searching again each month](#searching-again-each-month).
@@ -127,4 +130,6 @@ and [request reference](https://api-dashboard.search.brave.com/api-reference/web
 Tests use fictional people, made-up files and fake answers. The DuckDuckGo test page follows the layout seen on December 22, 2026.
 On that day one real results page for a common name, copied from Edge, was also read correctly by hand.
 On December 23, 2026 Chrome's own Select all and Copy were run on two DuckDuckGo pages saved as simplified text and links, and Centurion
-read both copies correctly. A full run on live pages has not been done yet.
+read both copies correctly. On December 31, 2026 the owner's first live run
+opened its pages, but copying them did nothing visible. In Firefox every copy was ignored for the reason above, but which browser was used is not known. The search window was hidden behind the browser,
+so its messages could not be seen. A full run on live pages that reads the copies has not been done yet.

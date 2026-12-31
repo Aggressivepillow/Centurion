@@ -4,6 +4,8 @@ This repository is set up so that Claude, ChatGPT (Codex), Grok or another assis
 GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md](ROADMAP.md).
 
 ## Current state (update this section when it changes)
+- [Search all sites](self-search.md): in the owner's first live run, copied pages did nothing visible. A small window above the browser now answers
+  every copy, and copies without the full page address are accepted when they match the open search. Not yet confirmed on the owner's PC.
 - [Opt-out checklist](opt-out-checklist.md): six more by-hand forms, eight unconfirmed leads and a **Do first** order, from a comparison with a public list. Fictional data only.
 - [Email breach check](breach-assistance.md#email-breach-check-inside-centurion) asks XposedOrNot about one address at a time. Off by default. Fictional data only.
 - December 31, 2026: every main screen was opened with fictional data to remove rough spots. The main Home button was hidden when a review
