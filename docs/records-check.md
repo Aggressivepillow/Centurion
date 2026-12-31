@@ -22,7 +22,8 @@ something needs follow-up. A check marked **Follow up** repeats what to do next 
 | A website or domain you own | crt.sh, Shodan, Censys | Free, some need an account |
 
 - Only these fixed addresses are opened, with no profile data in them. What you type there goes to that site.
-- Centurion does not search, read the pages or see results. **Nothing new** is your own answer, not proof.
+- Centurion does not search, read the pages or see results. The one exception is **Check inside Centurion** for email breaches,
+  which is off until you turn it on and sends the address to an outside service. See [email breach check](breach-assistance.md#email-breach-check-inside-centurion). **Nothing new** is your own answer, not proof.
 - Official records usually cannot be deleted with an opt-out. Leaked data cannot be recalled.
 - Pause external actions blocks opening pages. Recording an answer still works.
 - To add a state's direct court or voter page, use its official site only and add it to `STATE_LINKS` in `records_check.py`.
