@@ -67,7 +67,9 @@ class JobLauncherTests(unittest.TestCase):
         launch_job(Path('x.ps1'), 'Schedule', 'AutoSend', popen=lambda args, **kw: calls.append(args),
                    system_root='C:/Windows', confirmed=True)
         self.assertEqual(calls[-1][-2:], ['-Confirmed', '-PauseAtEnd'])
-        for action, job in (('Task', 'AutoSend'), ('Task', 'Inbox'), ('Schedule', 'Other'), ('Update', 'AutoSend')):
+        launch_job(Path('x.ps1'), 'Schedule', 'Daily', popen=lambda args, **kw: calls.append(args), system_root='C:/Windows', confirmed=True)
+        self.assertEqual(calls[-1][-4:], ['-Job', 'Daily', '-Confirmed', '-PauseAtEnd'])
+        for action, job in (('Unschedule', 'Daily'), ('Task', 'AutoSend'), ('Task', 'Inbox'), ('Schedule', 'Other'), ('Update', 'AutoSend')):
             with self.assertRaises(ValueError):
                 launch_job(Path('x.ps1'), action, job, popen=lambda *a, **k: self.fail())
 
@@ -111,7 +113,11 @@ class OneFolderScriptContractTests(unittest.TestCase):
         self.assertIn("if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }", self.ps)
 
     def test_scheduled_send_needs_typed_consent_and_follows_current_build(self):
-        self.assertIn("[ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery', 'Backup')][string]$Job", self.ps)
+        self.assertIn("[ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery', 'Backup', 'Daily')][string]$Job", self.ps)
+        # Daily registers only these three, after one agreement, and is never something to run or remove.
+        self.assertIn("$DailyJobs = @('AutoSend', 'Inbox', 'Recheck')", self.ps)
+        self.assertEqual(self.ps.count("if (-not $Job -or $Job -eq 'Daily') { throw 'Choose one job.' }"), 2)
+        self.assertIn("(Read-Host 'Type REGISTER to turn on these daily runs') -cne 'REGISTER'", self.ps)
         self.assertIn("Flags = @('--inbox-auto-once')", self.ps)
         self.assertIn("'PrivacyGuardian-InboxAuto'", self.ps)
         self.assertIn("$AtGiven = $PSBoundParameters.ContainsKey('At')", self.ps)

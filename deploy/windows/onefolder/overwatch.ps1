@@ -21,8 +21,8 @@ data lives in a separate data directory and is never read or changed by this scr
 [CmdletBinding()]
 param(
     [ValidateSet('Start', 'Update', 'Rollback', 'Check', 'Schedule', 'Unschedule', 'Task', 'Install', 'Uninstall')][string]$Action = 'Start',
-    # Scheduled jobs that run the active build unattended (Schedule/Unschedule/Task).
-    [ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery', 'Backup')][string]$Job,
+    # Scheduled jobs that run the active build unattended (Schedule/Unschedule/Task). Daily is for Schedule only.
+    [ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery', 'Backup', 'Daily')][string]$Job,
     [ValidatePattern('^([01][0-9]|2[0-3]):[0-5][0-9]$')][string]$At = '10:15',
     [switch]$Yes,
     # Test hooks for CI: update from a local release ZIP with an explicit digest instead of GitHub.
@@ -397,33 +397,57 @@ $Jobs = @{
                     Description = 'Centurion: monthly per-listing re-check after removal requests (Phase 4); notifies only; pause external actions to stop' }
 }
 
+# The jobs the app's Automate everything button turns on together.
+$DailyJobs = @('AutoSend', 'Inbox', 'Recheck')
+
+function Get-JobTime([string]$Name) {
+    # Keep a time the owner chose earlier.
+    $task = Get-ScheduledTask -TaskName $Jobs[$Name].Task -TaskPath '\' -ErrorAction SilentlyContinue
+    if ($task) {
+        try { return ([datetime](@($task.Triggers)[0].StartBoundary)).ToString('HH:mm') } catch { Say "Using the default time for $Name." }
+    }
+    if ($Jobs[$Name].ContainsKey('DefaultAt')) { return $Jobs[$Name]['DefaultAt'] }
+    return '10:15'
+}
+
 function Invoke-Schedule {
     if (-not $Job) { throw 'Choose a job.' }
+    if ($Job -eq 'Daily') {
+        foreach ($name in $DailyJobs) { Say $Jobs[$name].Warning }
+        if (-not $Yes -and -not $Confirmed -and (Read-Host 'Type REGISTER to turn on these daily runs') -cne 'REGISTER') { Say 'Not registered.'; return }
+        foreach ($name in $DailyJobs) { Register-DailyJob $name (Get-JobTime $name) }
+        return
+    }
     $j = $Jobs[$Job]
     if (-not $script:AtGiven -and $j.ContainsKey('DefaultAt')) { $At = $j['DefaultAt'] }
     Say $j.Warning
     if (-not $Yes -and -not $Confirmed -and (Read-Host "Type $($j.Confirm) to turn on the daily run at $At") -cne $j.Confirm) { Say 'Not registered.'; return }
+    Register-DailyJob $Job $At
+}
+
+function Register-DailyJob([string]$Name, [string]$Time) {
+    $j = $Jobs[$Name]
     $root = $OwRoot.Replace("'", "''")
-    $command = "`$c=(Get-Content -LiteralPath '$root\current.txt' -Raw).Trim(); if (`$c -notmatch '^[0-9a-f]{12}$') { exit 1 }; & ('$root\versions\'+`$c+'\tools\overwatch.ps1') -Action Task -Job $Job; exit `$LASTEXITCODE"
+    $command = "`$c=(Get-Content -LiteralPath '$root\current.txt' -Raw).Trim(); if (`$c -notmatch '^[0-9a-f]{12}$') { exit 1 }; & ('$root\versions\'+`$c+'\tools\overwatch.ps1') -Action Task -Job $Name; exit `$LASTEXITCODE"
     $shell = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
     $action = New-ScheduledTaskAction -Execute $shell -Argument ('-NoProfile -NonInteractive -WindowStyle Hidden -ExecutionPolicy Bypass -Command "' + $command + '"') -WorkingDirectory $OwRoot
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
-    $trigger = New-ScheduledTaskTrigger -Daily -At $At
+    $trigger = New-ScheduledTaskTrigger -Daily -At $Time
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
     $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -StartWhenAvailable
     Register-ScheduledTask -TaskName $j.Task -Action $action -Trigger @($trigger) -Principal $principal -Settings $settings -Description $j.Description -Force | Out-Null
-    Say "Turned on: $($j.Task) runs daily at $At while you are signed in. Turn it off with the same window's Unschedule action or Task Scheduler."
+    Say "Turned on: $($j.Task) runs daily at $Time while you are signed in. Turn it off with the same window's Unschedule action or Task Scheduler."
 }
 
 function Invoke-Unschedule {
-    if (-not $Job) { throw 'Choose a job.' }
+    if (-not $Job -or $Job -eq 'Daily') { throw 'Choose one job.' }
     $name = $Jobs[$Job].Task
     if (Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false; Say "Turned off $name." }
     else { Say "$name was not registered." }
 }
 
 function Invoke-Task {
-    if (-not $Job) { throw 'Choose a job.' }
+    if (-not $Job -or $Job -eq 'Daily') { throw 'Choose one job.' }
     if ((Read-Id 'current.txt') -cne (Split-Path -Leaf $VersionDir)) { throw 'Scheduled run is not using the active build.' }
     $r = Read-Release $VersionDir
     [void](Assert-Payload $VersionDir $r)

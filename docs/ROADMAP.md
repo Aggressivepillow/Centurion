@@ -191,4 +191,8 @@ January 1, 2027: the owner asked for a simpler app. Home shows one next step wit
 January 1, 2027: a polish pass over every page and window: headings everywhere, sorting and searching in lists, Esc to close, and plainer
 wording ([desktop-layout.md](desktop-layout.md)). Awaiting owner test.
 
+January 1, 2027: the owner asked to automate as much as possible. **Automate everything** turns on the daily jobs with one agreement, late companies get
+one follow-up without a separate approval, emails can be approved on one page, and forms open one after another ([hands-off.md](hands-off.md)).
+Off by default. Awaiting owner test.
+
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.

@@ -91,6 +91,9 @@ def gather(app,v,profile):
             from .autopilot import diagnostics
             if not any(task=='AutoSend' for task,_ in diagnostics(core.root,mode)):
                 jobs=[job for job in jobs if job[0]!='send' and 'daily run' not in job[1]]
+    if mode=='Custom' and not paused and gmail and (emails or manual or found):
+        # Offered until the owner has chosen any mode, and always last.
+        jobs.append(('automate','Let Centurion send, read answers and check back by itself.','Automate everything'))
     return jobs,standing(found,emails,manual)
 
 def draw(canvas,counts):
@@ -113,6 +116,7 @@ def act(app,v,profile,key,d):
     """Run one job. Returns False when the job takes over and this window should close."""
     from . import auto_email_setup,by_hand,check_back,search_flow
     child=None
+    if key=='automate':d.destroy();app.automate_everything();return False
     if key=='pilot':d.destroy();app.autopilot();return False
     if key=='search':d.destroy();app.search_for_me();return False
     if key=='setup':d.destroy();app.automatic_email_setup();return False

@@ -10,6 +10,8 @@ which the one-folder release includes.
 3. You check them, choose anything else it asks, do any human check and send the form. Then click OK, which closes that window.
 4. Click **I sent it** only if the site accepted it. Filling a form records nothing.
 
+**Fill in N, one after another** does this for up to 10 forms after one yes. See [Automate everything](hands-off.md#forms-one-after-another).
+
 It never clicks, ticks, uploads, solves a human check or sends. A page that asks for a password or code gets nothing. Pause external
 actions stops it.
 

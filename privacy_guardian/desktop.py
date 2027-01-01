@@ -1656,6 +1656,10 @@ class App:
         from .autopilot_ui import show
         if not self.core.vaultfile.exists():return self.automatic_email_setup()
         self.with_vault(lambda v:show(self,v))
+    def automate_everything(self):
+        from .hands_off import show
+        if not self.core.vaultfile.exists():return self.automatic_email_setup()
+        self.with_vault(lambda v:show(self,v))
     def todays_work(self):
         from .today import show
         show(self)

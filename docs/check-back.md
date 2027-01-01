@@ -29,6 +29,8 @@ approve it. The daily run or Send all now sends it, within the same limits as ot
 Each request gets one follow-up. The approval is dropped if anything about the request changes, a reply is waiting in Inbox queue,
 or you record every page there as gone.
 
+With [automatic follow-ups](hands-off.md#automatic-follow-ups) on, the daily run sends this email itself and the row needs nothing from you for 7 days.
+
 **Ask again** opens the opt-out page Centurion already knows, for forms, returned pages and companies that ignored the follow-up. Send it
 yourself, then click **I asked again** to start a new wait.
 

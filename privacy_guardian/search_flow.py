@@ -136,6 +136,7 @@ def dialog(app,v,profile):
     mails=app.tree(frame,[('Send',80),('Site',300),('Email address',300),('Status',220)]);mails.configure(height=4)
     row=ttk.Frame(frame);row.pack(fill='x',pady=4)
     read=ttk.Button(row,text='Read and include',state='disabled');read.pack(side='left',padx=(0,4))
+    every=ttk.Button(row,text='Read all on one page',state='disabled');every.pack(side='left',padx=4)
     approve=ttk.Button(row,text='Approve included',state='disabled');approve.pack(side='left',padx=4)
     setup=ttk.Button(row,text='Setup checklist');setup.pack(side='left',padx=4)
     ttk.Label(row,textvariable=note,wraplength=480).pack(side='left',padx=8)
@@ -150,6 +151,7 @@ def dialog(app,v,profile):
     pasted=ttk.Button(bar,text='Sort a reply');pasted.pack(side='left',padx=4)
     others=ttk.Button(bar,text='Companies without a search page');others.pack(side='left',padx=4)
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
+    def ready():return [p for p in messages if emails[p]['status']==TODO]
     def refresh():
         emails.clear();manual.clear();messages.clear()
         a,b=steps(app,v,profile);emails.update(a);manual.update(b);problem=''
@@ -166,6 +168,7 @@ def dialog(app,v,profile):
         message.set(progress(emails,manual));each.configure(state='normal' if by_hand.waiting(manual) else 'disabled')
         waiting=sum(r['status']=='Approved, not sent yet' for r in emails.values())
         note.set(problem or (f'{waiting} approved. Setup checklist sends them.' if waiting else 'None of your saved sites accept email.' if not emails else ''))
+        every.configure(state='normal' if len(ready())>1 else 'disabled')
         approve.configure(state='normal' if included else 'disabled',text=f'Approve included ({len(included)})' if included else 'Approve included')
         select()
     def select(_event=None):
@@ -185,10 +188,37 @@ def dialog(app,v,profile):
     def approve_included():
         if not included or not messagebox.askyesno(TITLE,f'Approve {len(included)} email(s)?\n\n'+'\n'.join(', '.join(emails[p]['sites'])+': '+emails[p]['address'] for p in included)
             +'\n\nEach is sent once, exactly as you read it, from your saved Gmail within 30 days. Changing your profile or mailbox cancels it.',parent=d):return
-        try:result=auto_send.grant_initial(app.core.root,v,app.core.delivery,store(),profile,dict(included),confirmed=True)
+        grant(included)
+    def grant(digests):
+        try:result=auto_send.grant_initial(app.core.root,v,app.core.delivery,store(),profile,dict(digests),confirmed=True)
         except Exception:
             included.clear();refresh();return note.set('Not approved. Something changed, so read the emails again.')
         included.clear();app.refresh_mode();refresh();note.set(f"{result['approved']} approved. Setup checklist sends them.")
+    def read_all():
+        chosen={p:messages[p]['digest'] for p in ready()}
+        if not chosen:return
+        w=tk.Toplevel(d);w.title('Read all emails');w.geometry('800x620');w.minsize(640,420);w.transient(d)
+        area=ttk.Frame(w,padding=14);area.pack(fill='both',expand=True)
+        ttk.Label(area,text=f'{len(chosen)} emails, exactly as they will be sent',font=('Segoe UI',13,'bold')).pack(anchor='w')
+        ttk.Label(area,text='Each is sent once from your saved Gmail within 30 days. To leave one out, close this and use Read and include.',wraplength=740).pack(anchor='w',pady=(2,8))
+        foot=ttk.Frame(area);foot.pack(side='bottom',fill='x',pady=(10,0))
+        scroll=ttk.Scrollbar(area);scroll.pack(side='right',fill='y')
+        box=tk.Text(area,wrap='word',yscrollcommand=scroll.set);box.pack(fill='both',expand=True);scroll.configure(command=box.yview)
+        for n,p in enumerate(chosen,1):
+            m=messages[p]['message']
+            box.insert('end',f"{n} of {len(chosen)}: {', '.join(emails[p]['sites'])}\nTo: {m['To']}\nFrom: {m['From']}\nSubject: {m['Subject']}\n\n{m.get_content()}\n{'─'*40}\n")
+        box.configure(state='disabled')
+        # The button wakes up at the end of the text, so nobody approves an email they have not scrolled past.
+        yes=ttk.Button(foot,text=f'Approve all {len(chosen)}',style='Primary.TButton',state='disabled');yes.pack(side='left')
+        ttk.Label(foot,text='Scroll to the end to approve.',style='Muted.TLabel').pack(side='left',padx=8)
+        ttk.Button(foot,text='Close',command=w.destroy).pack(side='right')
+        def moved(first,last):
+            scroll.set(first,last)
+            if float(last)>=.999:yes.configure(state='normal')
+        box.configure(yscrollcommand=moved)
+        yes.configure(command=lambda:(w.destroy(),d.grab_set(),grant(chosen)))
+        w.bind('<Escape>',lambda _:w.destroy());w.bind('<Destroy>',lambda e:d.grab_set() if e.widget is w and d.winfo_exists() else None)
+        w.grab_set();w.focus_set()
     def open_link():
         key=app.selected(hand);r=manual.get(key)
         if not r or not r['link']:return
@@ -220,7 +250,7 @@ def dialog(app,v,profile):
     def leave(action):d.destroy();action()
     def no_search():
         if messagebox.askyesno(TITLE,NO_SEARCH+'\n\nReview those emails one by one now?',parent=d):leave(app.automatic_email_requests)
-    read.configure(command=read_email);approve.configure(command=approve_included);setup.configure(command=lambda:leave(app.automatic_email_setup))
+    read.configure(command=read_email);every.configure(command=read_all);approve.configure(command=approve_included);setup.configure(command=lambda:leave(app.automatic_email_setup))
     each.configure(command=one_by_one);visit.configure(command=open_link);mark.configure(command=record);absent.configure(command=not_there);pasted.configure(command=sort_reply);others.configure(command=no_search)
     for tree in (mails,hand):tree.bind('<<TreeviewSelect>>',select)
     d.bind('<Escape>',lambda _:d.destroy());refresh();d.grab_set();d.focus_set()

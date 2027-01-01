@@ -25,6 +25,7 @@ approval for (profile, procedure) and goes through the same send path and duplic
 
 A follow-up approval (kind 'followup') pins the exact message and the request as it stood. If anything about the request
 changes first, such as a recorded reply, the approval is dropped. Follow-ups share the same daily limits.
+With automatic follow-ups on (auto_followup), the scheduled run writes such an approval itself, marked 'auto'. Only that run may use it.
 """
 import hashlib
 import hmac
@@ -206,7 +207,7 @@ def preview_followup(root,vault,registry,delivery,operations,store,request_id,*,
     _,msg=_followup_message(root,vault,registry,delivery,operations,store,request_id,today)
     return msg,message_digest(msg)
 
-def grant_followup(root,vault,registry,delivery,operations,store,request_id,expected_digest,*,confirmed=False,mailbox_reviewed=False,today=None,now=None):
+def grant_followup(root,vault,registry,delivery,operations,store,request_id,expected_digest,*,confirmed=False,mailbox_reviewed=False,today=None,now=None,auto=False):
     if confirmed is not True or mailbox_reviewed is not True:raise ValueError('Check the mailbox and approve the exact message first')
     row,msg=_followup_message(root,vault,registry,delivery,operations,store,request_id,today)
     digest=message_digest(msg)
@@ -214,7 +215,7 @@ def grant_followup(root,vault,registry,delivery,operations,store,request_id,expe
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     approvals=[a for a in _read(root,vault.key) if a.get('request_id')!=request_id]
     approvals.append({'kind':'followup','exposure_id':None,'request_id':request_id,'request_updated':row['updated'],'profile_id':row['profile_id'],
-                      'procedure_id':row['procedure_id'],'digest':digest,'granted':now.isoformat(),'expires':(now+LIFETIME).isoformat()})
+                      'procedure_id':row['procedure_id'],'digest':digest,'granted':now.isoformat(),'expires':(now+LIFETIME).isoformat(),**({'auto':True} if auto else {})})
     _write(root,vault.key,approvals)
     return {'approved':True,'expires':(now+LIFETIME).isoformat()}
 
@@ -252,7 +253,7 @@ def revoke(root,vault,exposure_id=None,*,confirmed=False):
 
 def pending(root,vault,*,now=None):
     now=now or datetime.now(timezone.utc)
-    return [a for a in _read(root,vault.key) if datetime.fromisoformat(a['expires'])>now and a['procedure_id'] in DESTINATIONS]
+    return [a for a in _read(root,vault.key) if datetime.fromisoformat(a['expires'])>now and a['procedure_id'] in DESTINATIONS and not a.get('auto')]
 
 def proven(delivery):
     """True once the mail server has accepted one real request to a company on this list."""
@@ -274,7 +275,7 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
     from .saved_send import send,SignInFailed
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     core=DesktopCore(root);store=OAuthStore(root,vault)
-    approvals=_read(root,vault.key)
+    approvals=[a for a in _read(root,vault.key) if scheduled or not a.get('auto')]
     remaining=[];result={'sent':0,'uncertain':0,'skipped':0,'expired':0}
     if type(limit) is not int or not 0<=limit<=MAX_PER_RUN:raise ValueError('Invalid send limit')
     rows=core.delivery.list();used={(r['profile_id'],r['procedure_id']) for r in rows}
@@ -347,14 +348,17 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
     root=Path(root).resolve();now=clock()
     status={'format':'PG-AUTO-SEND-STATUS-1','checked_at':now.isoformat(),'status':'unavailable'};text='';short='';more=''
     try:
-        if not (root/APPROVALS).is_file():
+        from . import auto_followup
+        if not (root/APPROVALS).is_file() and not (root/auto_followup.SETTINGS).is_file():
             status['status']='not_enabled'
         else:
             from .service_credentials import load
             from .vault import Vault
             vault=Vault(root/'identity.vault',load(root,now=now,backend=backend))
             pilot_guard(vault,"AutoSend")
-            status.update(run_with_vault(root,vault,refresh_google=refresh_google,transport=transport,now=now,scheduled=True),status='ok')
+            auto_followup.prepare(root,vault,now=now)
+            try:status.update(run_with_vault(root,vault,refresh_google=refresh_google,transport=transport,now=now,scheduled=True),status='ok')
+            finally:auto_followup.clear(root,vault)
             if status['sent'] or status['uncertain']:
                 text=('Automatic sending: '+str(status['sent'])+' pre-approved removal email(s) accepted by the mail server'+
                       (', '+str(status['uncertain'])+' uncertain (do not resend; check the tracker)' if status['uncertain'] else '')+

@@ -18,7 +18,9 @@ from .form_worksheet import FIELDS
 from .operations import PROCEDURES as FORMS
 
 TITLE='Do these one by one'
+BATCH=10  # forms filled in one after another before asking again
 LABELS={'name':'Name','email':'Email address','page':'Address of your page there','street':'Street address','city':'City','state':'State','zip':'ZIP code','phone':'Phone number'}
+ENTRY={'first':'First name','last':'Last name','name':'Full name',**{c:l for c,l in LABELS.items() if c not in ('name','page')}}  # names used by form_fill
 PLACE=('street','city','state','zip')
 _FULL='name email street city state zip'
 # Boxes each form marks as required, from the public pages read December 21 and 22, 2026 (docs/next-steps.md). Optional boxes,
@@ -170,7 +172,7 @@ def dialog(app,v,profile,*,start=None,closed=None):
     queue=waiting(flow.steps(app,v,profile)[1])
     if not queue:return None
     if start in queue:queue=queue[(at:=queue.index(start)):]+queue[:at]  # begin at the selected site, then come round to the rest
-    state={'at':0,'row':None,'extra':[],'place':0,'copied':None};opened=set();recorded=set()
+    state={'at':0,'row':None,'manual':{},'extra':[],'place':0,'copied':None};opened=set();recorded=set()
     d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('820x680');d.minsize(780,640);d.keep_height=True;d.transient(app.w)
     frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
     bar=ttk.Frame(frame);bar.pack(side='bottom',fill='x',pady=(10,0))
@@ -184,6 +186,7 @@ def dialog(app,v,profile,*,start=None,closed=None):
     links=ttk.Frame(frame);links.pack(anchor='w',pady=(0,4))
     visit=ttk.Button(links,text='Open the form');visit.pack(side='left')
     helper=ttk.Button(links,text='Fill it in for me');helper.pack(side='left',padx=6)
+    series=ttk.Button(links,text='Fill in all');series.pack(side='left')
     ttk.Label(frame,textvariable=note,style='Muted.TLabel',wraplength=770).pack(anchor='w',pady=(0,8))
     ttk.Label(frame,text='A picture puzzle or a code sent to you is normal: do it yourself and carry on. If a site wants a photo ID and you would rather not, click Skip for now.',
               style='Muted.TLabel',wraplength=770).pack(anchor='w',pady=(0,6))
@@ -238,13 +241,14 @@ def dialog(app,v,profile,*,start=None,closed=None):
         visit.configure(state='normal' if row and row['link'] else 'disabled',text='Open their privacy page' if row and (row.get('to') or row.get('bounce')) else 'Open the form' if not row or row['link'] else 'No link to open')
         absent.configure(state='normal' if key in opened else 'disabled')
         show_in_row(absent,bool(row and row.get('form')));show_in_row(helper,fillable(key,row))
+        n=len(batch()) if row else 0;series.configure(text=f'Fill in {n}, one after another');show_in_row(series,n>1)
         ready=bool(row) and (key in opened or not row['link'])  # purple marks the next click: open the form, then record it
         sent.configure(style='Primary.TButton' if ready else 'TButton');visit.configure(style='TButton' if ready else 'Primary.TButton')
         skip.configure(state='normal' if row else 'disabled')
         back.configure(state='normal' if any(k not in recorded for k in queue[:state['at']]) else 'disabled')
     def show(step=0):
         """Go to the next (or previous) row that is still to do."""
-        forget();state.update(row=None,extra=[],place=0);manual=flow.steps(app,v,profile)[1];open_rows=set(waiting(manual))
+        forget();state.update(row=None,extra=[],place=0);manual=state['manual']=flow.steps(app,v,profile)[1];open_rows=set(waiting(manual))
         recorded.update(k for k in queue if k not in open_rows)
         at=state['at']+step
         while 0<=at<len(queue) and queue[at] in recorded:at+=step or 1
@@ -276,7 +280,7 @@ def dialog(app,v,profile,*,start=None,closed=None):
         from . import form_fill
         key,row=queue[state['at']],state['row'];pid=form_id(key,row)
         if app.core.is_paused():return message.set('External actions are paused. Resume them on Removal plan first.')
-        labels={'first':'First name','last':'Last name','name':'Full name',**{c:l for c,l in LABELS.items() if c not in ('name','page')}}
+        labels=ENTRY
         need=set().union(*form_fill.wanted(form_fill.READY[pid]))
         values={c:state['cells'][l][0].get() for c,l in labels.items() if c in need and state['cells'].get(l,(None,False))[1]}
         missing=[LABELS[c] for c in form_fill.READY[pid] if c not in values]
@@ -298,6 +302,56 @@ def dialog(app,v,profile,*,start=None,closed=None):
         finally:
             if d.winfo_exists():buttons()
         message.set('If the site accepted the form, click '+row.get('button','I sent it')+'.' if done else 'Nothing was entered. Use Open the form instead, or click '+row.get('button','I sent it')+' if you sent it yourself.')
+    def batch():
+        """[(key, details to enter)] from here on, for checked forms the profile can fill completely."""
+        from . import form_fill
+        try:person=active_self(v,profile)
+        except Exception:return []
+        found=[]
+        for key in queue[state['at']:]:
+            row=state['manual'].get(key)
+            codes=form_fill.READY.get(form_id(key,row)) if row else None
+            if not codes or key in recorded or not fillable(key,row):continue
+            need=set().union(*form_fill.wanted(codes))
+            shown=dict(details(person,row,codes));values={c:shown[l][0] for c,l in ENTRY.items() if c in need and shown.get(l)}
+            if all(c in values for c in codes):found.append((key,values))
+        return found[:BATCH]
+    def fill_all():
+        """One agreement for the listed sites, then each form in turn. The owner still checks and sends every one."""
+        from . import form_fill
+        if app.core.is_paused():return message.set('External actions are paused. Resume them on Removal plan first.')
+        plan=batch()
+        if not plan:return
+        listed='\n'.join(', '.join(state['manual'][k]['sites'])+': '+', '.join(ENTRY[c].lower() for c in ENTRY if c in x) for k,x in plan)
+        every={c:x[c] for c in ENTRY for _,x in plan if c in x}
+        if not messagebox.askyesno('Fill in several forms','Open these one after another and enter your details?\n\n'+listed+'\n\n'+'\n'.join(f'{ENTRY[c]}: {t}' for c,t in every.items())+
+                                   '\n\nEach site gets only the details on its line, and may see them before you send. Centurion does not send a form, tick any boxes or do any human check. '
+                                   'Those are yours.',parent=d):return
+        forget();missed=[];done=0
+        for n,(key,values) in enumerate(plan,1):
+            state['at']=queue.index(key);show()
+            if state['at']>=len(queue) or queue[state['at']]!=key:continue  # recorded elsewhere meanwhile
+            row=state['row'];name=', '.join(row['sites']);answer=[]
+            def finish(problem):
+                opened.add(key)
+                answer.append(messagebox.askyesnocancel(f'{n} of {len(plan)}: {name}',(problem or 'The details are entered. Check each one in the browser, answer anything else it asks, do any human check, then send the form.')+
+                    '\n\nDid the site accept it?\nYes records it and opens the next form.\nNo leaves it for later and opens the next form.\nCancel stops here.\n\nAny answer closes that browser page.',parent=d))
+            def choose(what):
+                opened.add(key)
+                messagebox.showinfo(f'{n} of {len(plan)}: {name}','In the browser, '+what+'. Nothing has been entered yet.\n\nClick OK when its boxes show, and Centurion fills them in.',parent=d)
+            d.update_idletasks()
+            try:form_fill.session(v,profile,form_id(key,row),values,approved=True,finish=finish,choose=choose,channel='msedge' if sys.platform=='win32' else None)
+            except Exception:
+                # A yes still counts when only closing the browser failed.
+                if app.core.is_paused() and not answer:missed.append(name);break
+            if not d.winfo_exists():return
+            if answer and answer[-1]:
+                record()
+                if key in recorded:done+=1
+                else:missed.append(name)
+            else:missed.append(name)
+            if answer and answer[-1] is None:break
+        buttons();message.set(f'{done} recorded.'+(' Still to do: '+', '.join(missed)+'.' if missed else ''))
     def record(not_listed=False):
         key,row=queue[state['at']],state['row'];now=flow.steps(app,v,profile)[1].get(key)
         try:
@@ -310,7 +364,7 @@ def dialog(app,v,profile,*,start=None,closed=None):
         if event.widget is not d:return
         forget()
         if closed:closed()
-    visit.configure(command=open_form);helper.configure(command=fill_form);sent.configure(command=record);absent.configure(command=lambda:record(True))
+    visit.configure(command=open_form);helper.configure(command=fill_form);series.configure(command=fill_all);sent.configure(command=record);absent.configure(command=lambda:record(True))
     skip.configure(command=lambda:go(1));back.configure(command=lambda:go(-1));more.trace_add('write',add)
     d.bind('<Destroy>',gone,add='+');d.bind('<Escape>',lambda _:d.destroy())
     show();d.grab_set();d.focus_set()
