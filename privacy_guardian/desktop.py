@@ -2918,6 +2918,10 @@ class App:
                 self.update_watch.toggle(confirmed=True)
                 self.poll_updates()
         except Exception:pass  # An unreadable preference never authorizes a release check.
+        try:
+            from .standing import renew_key
+            renew_key(self.core.root,vault)  # only with that permission, and only an existing key near its end
+        except Exception:pass  # Home keeps warning and Renew key still works.
         try:fn(vault)
         except ProfileIssue as e:messagebox.showerror('Check your profile',str(e))
         except Exception as e:
@@ -3239,6 +3243,7 @@ def main():
     parser.add_argument('--auto-send-once',action='store_true')
     parser.add_argument('--inbox-auto-once',action='store_true')
     parser.add_argument('--recheck-once',action='store_true')
+    parser.add_argument('--auto-forms-once',action='store_true')
     parser.add_argument('--owner-ui-checks',type=Path,metavar='RESULTS_JSON',help='Run the automated owner checks (Q01-Q10, E01-E11, L01-L04) against a new temporary fictional vault and write results to a new file')
     parser.add_argument('--notify',action='store_true',help='With --review-once: show a local count-only reminder when items are due')
     parser.add_argument('--runtime-evidence',type=Path)
@@ -3294,7 +3299,7 @@ def main():
     if a.dpapi_smoke_test:
         from .service_review import smoke
         smoke();finish_ffi();return
-    if a.root is None and any((a.service_review_once,a.scheduled_discovery_once,a.auto_send_once,a.inbox_auto_once,a.recheck_once,a.scheduled_backup_once,a.review_once)):
+    if a.root is None and any((a.service_review_once,a.scheduled_discovery_once,a.auto_send_once,a.inbox_auto_once,a.recheck_once,a.auto_forms_once,a.scheduled_backup_once,a.review_once)):
         # Nobody is watching a scheduled run: a missing data folder must end it, not leave an error box waiting.
         try:a.root=data_root()
         except ValueError:raise SystemExit(2) from None
@@ -3318,6 +3323,10 @@ def main():
     if a.recheck_once:
         from .recheck import run_once as recheck_once
         if recheck_once(a.root or data_root())['status'] not in ('ok','held','not_enabled'):raise SystemExit(2)
+        return
+    if a.auto_forms_once:
+        from .auto_forms import run_once as auto_forms_once
+        if auto_forms_once(a.root or data_root())['status'] not in ('ok','held','not_enabled'):raise SystemExit(2)
         return
     if a.scheduled_backup_once:
         from .scheduled_backup import run_once as scheduled_backup

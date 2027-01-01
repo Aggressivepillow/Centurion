@@ -81,6 +81,38 @@ def enroll(root,passphrase,*,confirmed=False,now=None,backend=None):
         raise
     return {'enrolled':True,'expires':(now+LIFETIME).isoformat(),'scope':'local_review_only'}
 
+def renew(root,key,*,confirmed=False,now=None,backend=None):
+    """Give an existing credential for this same vault key a new 30 days once half its time is used. Never revives a revoked one,
+    or one from before a passphrase change. The caller holds the unlocked key and the owner's standing permission."""
+    if confirmed is not True:raise ValueError('Explicit renewal permission required')
+    root=_root(root);require_running(root)
+    backend=backend if backend is not None else select_backend()
+    now=utc(now);p=root/NAME;blob=_credential(p)
+    data=json.loads(backend.unprotect(blob,context(root)))
+    if not isinstance(data,dict) or data.get('format')!='PG-LOCAL-REVIEW-1':raise ValueError('Invalid credential')
+    current=digest(regular(root/'identity.key'))
+    if not hmac.compare_digest(str(data.get('key')),key.hex()) or not hmac.compare_digest(str(data.get('wrapped_digest')),current):raise ValueError('Vault key changed; reenroll')
+    if datetime.fromisoformat(data['expires'])-now>LIFETIME/2:return False
+    check_db(root/'identity.vault',key)
+    raw=json.dumps(dict(data,issued=now.isoformat(),expires=(now+LIFETIME).isoformat()),separators=(',',':')).encode()
+    fresh=backend.protect(raw,context(root));tmp=root/(NAME+'.new')
+    try:
+        if not isinstance(fresh,bytes) or not 1<=len(fresh)<=MAX_BYTES or not hmac.compare_digest(backend.unprotect(fresh,context(root)),raw):raise ValueError('Credential validation failed')
+        tmp.unlink(missing_ok=True)
+        with os.fdopen(os.open(tmp,os.O_WRONLY|os.O_CREAT|os.O_EXCL,0o600),'wb') as f:f.write(fresh);f.flush();os.fsync(f.fileno())
+        if not hmac.compare_digest(_credential(p),blob):raise ValueError('Credential changed or revoked')  # missing when revoked meanwhile
+        os.replace(tmp,p)
+    except Exception:
+        tmp.unlink(missing_ok=True)
+        if hasattr(backend,'delete') and isinstance(fresh,bytes):
+            try:backend.delete(fresh,context(root))
+            except Exception:pass
+        raise
+    if hasattr(backend,'delete'):
+        try:backend.delete(blob,context(root))
+        except Exception:pass
+    return True
+
 def load(root,*,now=None,backend=None):
     root=_root(root);require_running(root)
     backend=backend if backend is not None else select_backend()

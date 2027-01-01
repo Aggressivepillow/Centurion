@@ -1,12 +1,13 @@
 """Fill in the ordinary boxes of a reviewed opt-out form in a visible browser. The owner checks it, does any human check and
-sends it: nothing here clicks, ticks, uploads or submits.
+sends it, unless they turned on sending in Automate everything: then send() presses the one send button, once, when nothing else is asked.
+Nothing here ticks, chooses, uploads or touches a human check.
 
 A box is recognised by its own label on the page at that moment, never by position or a stored selector. If the page no longer
 has every box recorded for the form in READY, nothing at all is entered.
 """
 import re
 from .browser_assist import reviewed_url
-from .playwright_assist import same_page,validate_email,safe_field_form
+from .playwright_assist import same_page,validate_email,safe_field_form,challenge_present,SUBMIT_INFO,SUBMITTED,EMAIL_STEP,FAILURE
 
 # Forms whose boxes find() matched on the live site. Pages were read only: nothing was typed or sent. Add one only after the same check.
 # The boxes can be fewer than by_hand.ASKS when the site shows the rest later or asks for one of them twice.
@@ -31,6 +32,25 @@ READY={
 }
 # Forms that stay hidden until the owner picks something on the page. Centurion never clicks it: session() waits for the owner.
 CHOICE=dict.fromkeys((s+'-privacy' for s in _REMOVE_MINE),'pick Remove My Information')
+
+# Reviewed answers to a form's other questions, by exact wording: True is ticked, False is left empty, text is picked from a list.
+# They only say that the request is for the owner and asks to delete or stop selling. A legal certification is never ticked.
+_MINE={'i am submitting this request for myself.':True,'i am an authorized agent submitting this request on behalf of someone else.':False,
+       'access my personal information.':False,'delete my personal information.':True,'correct my personal information.':False,
+       'opt-out of the sale of my personal information.':True}
+ANSWERS={
+    **dict.fromkeys(('usrecords-request','uswarrants-request',*(s+'arrests-request' for s in _ARRESTS),'virginiaarrests-request'),_MINE),
+    'telephonelists-optout':{'i request to view the information that you have about me.':False,
+        'i request that any information about me will not be sold to anyone.':True,'i request that you delete any information about me.':True},
+    'idatabasesolutions-optout':{'i request to view the information that you have about me.':False,
+        'i request that any information about me will not be sold to anyone and that you permanently delete any information about me.':True},
+    'dataline-optout':{'view personal information dataline has about me subject to the california consumer protection act':False,
+        'delete my personal information':True,'“opt out” and do not sell my personal information':True,
+        'remove my personal information from your cross-contextual behavioral advertising activities':False,
+        'correct my personal information (we will delete your information if you request this)':False},
+    'agedsolarleads-assisted':{'country':'United States'},
+    'rooftopdigital-optout':{'relationship to the individual':'Customer','action requested':'Right to delete my personal information'},
+}
 
 NAMES={
     'first':'first|first name|consumer first name|your first name|legal first name|given name',
@@ -89,7 +109,7 @@ def wanted(codes):
     rest=set(codes)-{'name'}
     return [rest|{'first','last'},rest|{'name'}] if 'name' in codes else [rest]
 
-def find(page,url,codes):
+def find(page,url,codes,*,filled=False):
     """{code: element} for the one form that has every box, else ValueError. Reads only."""
     if not codes or not set(codes)<=set(NAMES)-{'first','last','again'}:raise ValueError(CHANGED)
     if not same_page(page.url,url):raise ValueError(CHANGED)
@@ -105,7 +125,7 @@ def find(page,url,codes):
         if shape and not any(len(v)>1 for c,v in boxes.items() if c in shape):matches.append({c:single[c] for c in shape|({'again'}&set(single) if 'email' in shape else set())})
     if len(matches)!=1:raise ValueError(CHANGED)
     result=matches[0]
-    if any(info['value'] and info['tag']!='SELECT' for _,info in result.values()):raise ValueError('The form already has something in it. Nothing was entered.')
+    if not filled and any(info['value'] and info['tag']!='SELECT' for _,info in result.values()):raise ValueError('The form already has something in it. Nothing was entered.')
     if not all(safe_field_form(_Box(el),url) for el,_ in result.values()):raise ValueError('The form does not send to the same site safely. Nothing was entered.')
     return {c:result[c][0] for c in NAMES if c in result}  # always the same order
 
@@ -157,16 +177,123 @@ def fill(page,url,codes,values,*,guard):
         else:el.fill(values[code],timeout=5000)
     return sorted(set(boxes)-{'again'})
 
+# Everything else a person could be asked in the same form. Any of it means the owner answers.
+OTHERS="""(el, mine) => {
+    const seen = e => { const b = e.getBoundingClientRect(), c = getComputedStyle(e); return b.width > 3 && b.height > 3 && b.right + scrollX > 0 && b.bottom + scrollY > 0 && c.visibility === 'visible' && Number(c.opacity) > 0; };
+    const text = e => Array.from(e.labels || []).map(l => l.textContent).join(' ') + ' ' + (e.getAttribute('aria-label') || '') + ' ' + (e.placeholder || '');
+    const must = e => e.required || e.getAttribute('aria-required') === 'true' || /\\*|\\brequired\\b/i.test(text(e));
+    // When the form marks its required boxes, an unmarked text box is optional.
+    const marks = mine.some(must);
+    const shown = e => seen(e) || Array.from(e.labels || []).some(seen);
+    return Array.from(el.form.elements).filter(e => !mine.includes(e) && !['BUTTON', 'FIELDSET', 'OUTPUT'].includes(e.tagName) &&
+        !['hidden', 'submit', 'button', 'image', 'reset'].includes((e.type || '').toLowerCase()) && (shown(e) || e.required)).filter(e => {
+            if (e.tagName === 'SELECT' || ['radio', 'checkbox', 'file', 'password'].includes((e.type || '').toLowerCase())) return true;
+            // A robot question is never optional, however it is labelled.
+            if (/captcha|robot|human|spam|\\d\\s*[-+x×*]\\s*\\d/i.test(text(e))) return true;
+            return must(e) || !marks && !/\\boptional\\b/i.test(text(e));
+        }).length;
+}"""
+BUTTON="""el => Array.from(el.form.elements).find(e => (e.tagName === 'BUTTON' && (e.getAttribute('type') || 'submit').toLowerCase() === 'submit') ||
+    (e.tagName === 'INPUT' && ['submit', 'image'].includes((e.type || '').toLowerCase())))"""
+ACCEPTED=re.compile(r"\b(?:request|form|submission|information|opt[- ]out)(?: request)? (?:was|has been|is) (?:successfully )?(?:received|submitted|sent)\b|"
+                    r"\bwe (?:have )?(?:successfully )?received your (?:[a-z-]+ ){0,3}(?:request|submission|information|form)\b|"
+                    r"\bthank(?:s| you) for (?:submitting|contacting us|your (?:request|submission))\b")
+WAIT_MS=15000
+
+# An invisible human check shows nothing until its script has run, or nothing at all when it is slow or blocked.
+HUMAN_SCRIPT=('script[src*="recaptcha/api"], script[src*="recaptcha/enterprise"], script[src*="hcaptcha.com"], '
+              'script[src*="challenges.cloudflare.com/turnstile"], input[name*="recaptcha"], .ginput_recaptchav3')
+
+def human_check(page):return challenge_present(page) or page.locator(HUMAN_SCRIPT).count()>0
+
+def obstacle(page,url,codes,pid=None):
+    """Why Centurion cannot send this form by itself, or None. Reads only, so it is asked before anything is entered."""
+    if human_check(page):return 'handed_over_challenge'
+    boxes=find(page,url,codes);one=next(iter(boxes.values()))
+    if one.evaluate(OTHERS,[*boxes.values(),*(el for el,_ in answers(one,pid))]):return 'handed_over_incomplete'
+    info=one.evaluate(SUBMIT_INFO)
+    return None if info and info['submits']==1 and info['shown']==1 else 'handed_over_no_single_submit'
+
+def _lines(page):return {' '.join(x.casefold().split()) for x in page.locator('body').inner_text(timeout=5000)[:200000].splitlines() if x.strip()}
+
+def send(page,url,boxes,*,guard,sending,pid=None):
+    """Press the one send button once. sending('sending') is called just before, and the outcome is returned."""
+    from urllib.parse import urlsplit
+    one=next(iter(boxes.values()));info=one.evaluate(SUBMIT_INFO)
+    if not same_page(page.url,url) or human_check(page):return 'handed_over_changed_page'
+    given=answers(one,pid)
+    if one.evaluate(OTHERS,[*boxes.values(),*(el for el,_ in given)]) or not all(_given(*g) for g in given) or not info or info['valid'] is not True:return 'handed_over_incomplete'
+    if info['submits']!=1 or info['shown']!=1:return 'handed_over_no_single_submit'
+    if not all(safe_field_form(_Box(el),url) for el in boxes.values()):return 'handed_over_changed_page'
+    button=one.evaluate_handle(BUTTON).as_element();before=_lines(page)
+    guard();sending('sending')
+    try:
+        button.click(timeout=10000)
+        text='';waited=0
+        while waited<WAIT_MS:
+            page.wait_for_timeout(1000);waited+=1000
+            try:
+                if challenge_present(page):return 'handed_over_challenge_after_click'
+                # Only what the page says now and did not say before counts as its answer.
+                text=' . '.join(sorted(_lines(page)-before))
+            except Exception:continue  # the next page is still loading
+            if ACCEPTED.search(text) or EMAIL_STEP.search(text) or FAILURE.search(text):break
+        if urlsplit(page.url).hostname!=urlsplit(url).hostname or FAILURE.search(text):return 'handed_over_unconfirmed'
+        try:still=one.is_visible() and bool(one.input_value())
+        except Exception:still=False  # the form is gone
+        if still:return 'handed_over_unconfirmed'
+    except Exception:return 'handed_over_unconfirmed'  # the request may already have left
+    if EMAIL_STEP.search(text):return 'submitted_check_email'
+    return 'submitted' if ACCEPTED.search(text) else 'handed_over_unconfirmed'
+
+UNCLEAR='Centurion pressed the send button, but the site did not clearly accept the form. Look at the page in the browser. Do not send it again if it seems to have worked.'
+
+def answers(one,pid):
+    """[(element, answer)] for the reviewed questions of this form, or [] unless every one is there exactly once. Reads only."""
+    known=ANSWERS.get(pid)
+    if not known:return []
+    found={}
+    for el in one.evaluate_handle('el => el.form').as_element().query_selector_all('input[type=checkbox], select'):
+        info=el.evaluate(DESCRIBE);text=' '.join(info['label'].replace('*',' ').casefold().split())
+        if text in known and info['visible'] and info['usable']:found.setdefault(text,[]).append((el,info))
+    if set(found)!=set(known) or any(len(v)!=1 for v in found.values()):return []
+    result=[]
+    for text,[(el,info)] in found.items():
+        answer=known[text]
+        if isinstance(answer,str)!=(info['tag']=='SELECT'):return []
+        if isinstance(answer,str):
+            picks=[v for v,t in info['options'] if v and ' '.join(t.split())==answer]
+            if len(picks)!=1:return []
+            answer=picks[0]
+        result.append((el,answer))
+    return result
+
+def answer(page,url,pid,boxes,*,guard):
+    """Give the reviewed answers after the details are in. Anything unexpected is left for the owner."""
+    one=next(iter(boxes.values()))
+    for el,value in answers(one,pid):
+        guard()
+        if not same_page(page.url,url):return
+        try:
+            if isinstance(value,str):el.select_option(value=value,timeout=5000)
+            elif value!=el.is_checked():el.set_checked(value,timeout=5000)
+        except Exception:return  # the check before sending sees that it is not answered
+
+def _given(el,value):return el.input_value()==value if isinstance(value,str) else el.is_checked()==value
+
 def available(pid):
     from .playwright_assist import available as browser
     return pid in READY and browser()
 
-def session(vault,profile_id,pid,values,*,approved=False,finish,choose=None,today=None,channel=None,playwright_factory=None):
+def session(vault,profile_id,pid,values,*,approved=False,finish,choose=None,sending=None,unattended=False,today=None,channel=None,playwright_factory=None):
     """Open the reviewed form, fill it and wait in finish(message) while the owner completes it. Records nothing.
-    For a form in CHOICE, choose(instruction) first waits while the owner picks it on the page."""
+    For a form in CHOICE, choose(instruction) first waits while the owner picks it on the page.
+    With sending, a form that asks nothing else is also sent: sending(outcome) hears 'sending' just before the click, then the result,
+    and finish is skipped when the site accepted it. unattended enters nothing in a form that cannot be sent."""
     from .exposure import active_self
     if approved is not True or not callable(finish):raise ValueError('Explicit approval required')
     if pid not in READY:raise ValueError('No checked form for this site')
+    if unattended and (pid in CHOICE or not callable(sending)):raise ValueError('This form needs the owner')
     if pid in CHOICE and not callable(choose):raise ValueError('This form needs a choice from you first')
     if channel not in (None,'msedge'):raise ValueError('Unsupported browser channel')
     vault.require_external_actions();url=reviewed_url(pid,today);profile=active_self(vault,profile_id);values=clean(values)
@@ -186,9 +313,20 @@ def session(vault,profile_id,pid,values,*,approved=False,finish,choose=None,toda
                 page=context.new_page();guard();page.goto(url,wait_until='domcontentloaded',timeout=30000)
                 page.wait_for_timeout(1500)  # many forms are drawn just after the page loads
                 if pid in CHOICE:choose(CHOICE[pid]);guard()
+                if unattended:
+                    try:stop=obstacle(page,url,READY[pid],pid)
+                    except ValueError:stop='handed_over_changed_page'
+                    if stop:sending(stop);return []
                 try:done=fill(page,url,READY[pid],values,guard=guard);problem=None
                 except ValueError as e:done=[];problem=str(e)
                 except Exception:done=[];problem='The page changed while it was being filled in. Check every box yourself.'
+                if done and pid in ANSWERS:
+                    try:answer(page,url,pid,find(page,url,READY[pid],filled=True),guard=guard)
+                    except ValueError:guard()  # the boxes changed: the owner, or the check before sending, sees it
+                if sending is not None and done:
+                    guard();outcome=send(page,url,find(page,url,READY[pid],filled=True),guard=guard,sending=sending,pid=pid);sending(outcome)
+                    if outcome in SUBMITTED:return done
+                    if outcome in ('handed_over_unconfirmed','handed_over_challenge_after_click'):problem=UNCLEAR
                 finish(problem)  # the visible browser stays open until the owner is done
                 return done
             finally:context.close()

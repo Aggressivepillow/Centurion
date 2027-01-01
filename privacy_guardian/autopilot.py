@@ -43,7 +43,7 @@ def coverage(found,checks):
         returns=sum(bool(r.get('hint')) for r in found.values()),
         failures=len(failures))
 
-TASKS=('AutoSend','Inbox','Recheck','Discovery','Backup')
+TASKS=('AutoSend','Inbox','Recheck','Discovery','Backup','Forms')
 def diagnostics(root,mode,*,now=None):
     now=now or datetime.now(timezone.utc)
     out=[]

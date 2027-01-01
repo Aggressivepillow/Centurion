@@ -25,7 +25,8 @@ approval for (profile, procedure) and goes through the same send path and duplic
 
 A follow-up approval (kind 'followup') pins the exact message and the request as it stood. If anything about the request
 changes first, such as a recorded reply, the approval is dropped. Follow-ups share the same daily limits.
-With automatic follow-ups on (auto_followup), the scheduled run writes such an approval itself, marked 'auto'. Only that run may use it.
+With automatic follow-ups (auto_followup) or automatic first emails (standing) on, the scheduled run writes such an approval itself,
+marked 'auto'. Only that run may use it, and what it did not use is removed.
 """
 import hashlib
 import hmac
@@ -172,7 +173,7 @@ def request_status(root,vault,delivery,profile_id,candidates):
         recorded[pid]=(DESTINATIONS[pid],'Sent '+min(sent)[:10] if sent else 'Recorded, check Email requests')
     return approved,recorded
 
-def grant_initial(root,vault,delivery,store,profile_id,digests,*,confirmed=False,today=None,now=None):
+def grant_initial(root,vault,delivery,store,profile_id,digests,*,confirmed=False,today=None,now=None,auto=False):
     """Grant single-use approvals for previewed initial requests; digests maps procedure id to digest."""
     if confirmed is not True:raise ValueError('Explicit standing approval required')
     if not isinstance(digests,dict) or not digests:raise ValueError('Select at least one previewed request')
@@ -183,7 +184,7 @@ def grant_initial(root,vault,delivery,store,profile_id,digests,*,confirmed=False
     approvals=[a for a in _read(root,vault.key) if not (a['profile_id']==profile_id and a['procedure_id'] in digests)]
     for pid,d in sorted(digests.items(),key=lambda x:list(DESTINATIONS).index(x[0])):
         approvals.append({'kind':'initial','exposure_id':None,'profile_id':profile_id,'procedure_id':pid,'digest':str(d),
-                          'granted':now.isoformat(),'expires':(now+LIFETIME).isoformat()})
+                          'granted':now.isoformat(),'expires':(now+LIFETIME).isoformat(),**({'auto':True} if auto else {})})
     _write(root,vault.key,approvals)
     return {'approved':len(digests),'expires':(now+LIFETIME).isoformat()}
 
@@ -348,19 +349,23 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
     root=Path(root).resolve();now=clock()
     status={'format':'PG-AUTO-SEND-STATUS-1','checked_at':now.isoformat(),'status':'unavailable'};text='';short='';more=''
     try:
-        from . import auto_followup
-        if not (root/APPROVALS).is_file() and not (root/auto_followup.SETTINGS).is_file():
+        from . import auto_followup,standing
+        if not any((root/f).is_file() for f in (APPROVALS,auto_followup.SETTINGS,standing.name('emails'),standing.name('key'))):
             status['status']='not_enabled'
         else:
             from .service_credentials import load
             from .vault import Vault
             vault=Vault(root/'identity.vault',load(root,now=now,backend=backend))
             pilot_guard(vault,"AutoSend")
-            auto_followup.prepare(root,vault,now=now)
-            try:status.update(run_with_vault(root,vault,refresh_google=refresh_google,transport=transport,now=now,scheduled=True),status='ok')
+            try:status['key_renewed']=standing.renew_key(root,vault,now=now,backend=backend)
+            except Exception:status['key_renewed']=False  # Home warns in the last 7 days
+            auto_followup.clear(root,vault)
+            try:
+                standing.prepare_emails(root,vault,now=now);auto_followup.prepare(root,vault,now=now)
+                status.update(run_with_vault(root,vault,refresh_google=refresh_google,transport=transport,now=now,scheduled=True),status='ok')
             finally:auto_followup.clear(root,vault)
             if status['sent'] or status['uncertain']:
-                text=('Automatic sending: '+str(status['sent'])+' pre-approved removal email(s) accepted by the mail server'+
+                text=('Automatic sending: '+str(status['sent'])+' removal email(s) accepted by the mail server'+
                       (', '+str(status['uncertain'])+' uncertain (do not resend; check the tracker)' if status['uncertain'] else '')+
                       '. Acceptance is not removal. Review Email requests.')
                 short=(str(status['sent'])+' removal email'+('' if status['sent']==1 else 's')+' sent today.'+

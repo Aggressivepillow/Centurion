@@ -36,7 +36,7 @@ def _fresh(value,today):return 0<=(today-date.fromisoformat(value)).days<=90
 @reading()
 def steps(app,v,profile,*,today=None):
     """Split saved pages into (emails, by hand). One row per company request, however many pages it covers."""
-    from . import auto_send
+    from . import auto_forms,auto_send
     today=today or date.today();emails={};manual={}
     sent={r['procedure_id']:r['state'] for r in app.core.delivery.list() if r['profile_id']==profile}
     try:approved={a['procedure_id'] for a in auto_send.pending(app.core.root,v) if a['profile_id']==profile}
@@ -67,6 +67,8 @@ def steps(app,v,profile,*,today=None):
         if broker.name not in row['sites']:row['sites'].append(broker.name)
         if data['url'] not in row['pages']:row['pages'].append(data['url'])
     _replies(app,profile,emails,manual,today)
+    for key,tried in auto_forms.attempts(app.core.delivery,profile).items():
+        if key in manual and manual[key]['status']==TODO and tried['outcome'] in auto_forms.NOTES:manual[key]['note']=(auto_forms.NOTES[tried['outcome']]+' '+manual[key]['note']).strip()
     for r in manual.values():r['first']=r['domain'] in DO_FIRST
     return dict(sorted(emails.items(),key=lambda x:first_rank(EMAILS[x[0]]['target']))),dict(sorted(manual.items(),key=lambda x:first_rank(x[1]['domain'])))
 
@@ -121,7 +123,7 @@ def open_row(app,v,profile,key,row):
         webbrowser.open(row['link'])
 
 def dialog(app,v,profile):
-    from . import auto_send,by_hand
+    from . import auto_send,by_hand,standing
     from .oauth_store import OAuthStore
     # Opened only when needed: the saved mailbox refuses to open while external actions are paused.
     store=lambda:OAuthStore(app.core.root,v)
@@ -152,6 +154,7 @@ def dialog(app,v,profile):
     others=ttk.Button(bar,text='Companies without a search page');others.pack(side='left',padx=4)
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4)
     def ready():return [p for p in messages if emails[p]['status']==TODO]
+    def by_itself():return standing.sends_first_emails(app.core.root,v)
     def refresh():
         emails.clear();manual.clear();messages.clear()
         a,b=steps(app,v,profile);emails.update(a);manual.update(b);problem=''
@@ -167,7 +170,7 @@ def dialog(app,v,profile):
             if tree.chosen and tree.exists(tree.chosen):tree.selection_set(tree.chosen)
         message.set(progress(emails,manual));each.configure(state='normal' if by_hand.waiting(manual) else 'disabled')
         waiting=sum(r['status']=='Approved, not sent yet' for r in emails.values())
-        note.set(problem or (f'{waiting} approved. Setup checklist sends them.' if waiting else 'None of your saved sites accept email.' if not emails else ''))
+        note.set(problem or ('The daily run sends these by itself, up to 3 a day.' if by_itself() and any(r['status']==TODO for r in emails.values()) else f'{waiting} approved. Setup checklist sends them.' if waiting else 'None of your saved sites accept email.' if not emails else ''))
         every.configure(state='normal' if len(ready())>1 else 'disabled')
         approve.configure(state='normal' if included else 'disabled',text=f'Approve included ({len(included)})' if included else 'Approve included')
         select()
