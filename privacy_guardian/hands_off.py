@@ -8,7 +8,7 @@ from tkinter import messagebox,ttk
 TITLE='Automate everything'
 NEEDED=('profile','running','gmail','key')
 TASKS=('PrivacyGuardian-AutoSend','PrivacyGuardian-InboxAuto','PrivacyGuardian-Recheck','PrivacyGuardian-AutoForms')
-YOURS=('Centurion still leaves these to you: saying which pages are about you, robot and ID checks, forms that ask you to tick or choose something, '
+YOURS=('Centurion still leaves these to you: saying which pages are about you, robot and ID checks, forms with a question it does not know, '
        'companies where you saved no page, and replies it cannot read.')
 
 def missing(root,v,core,*,backend=None):
