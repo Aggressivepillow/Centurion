@@ -98,7 +98,7 @@ Update and rollback take an exclusive local file lock. The lock file can remain 
 
 ## Remember desktop unlock on Windows
 
-On first interactive unlock of the default vault, Yes is the default choice in a separate confirmation. No keeps manual entry across launches. Change this anytime in Identity vault using **Remember on this PC** or **Forget saved unlock**. Forgetting removes the saved key for future operations. Close active sessions to clear existing views.
+On first interactive unlock of the default vault, Yes is the default choice in a separate confirmation. No keeps manual entry across launches. Change this anytime under Home > More tools > Show my details using **Remember on this PC** or **Forget saved unlock**. Forgetting removes the saved key for future operations. Close active sessions to clear existing views.
 
 Windows current-user DPAPI protects the vault key in %LOCALAPPDATA%/Centurion/desktop-unlock.bin outside the installation and backups. The passphrase is never saved by this feature. Stable paths allow access across upgrades and rollbacks to builds that support it. Anyone using the unlocked account or software running as that account may gain access, including to saved mail credentials. Use only on a trusted personal account. A copied credential may still work under the same account. Rotate the vault key if you suspect compromise.
 

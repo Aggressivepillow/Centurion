@@ -1,9 +1,19 @@
 # Home and identity vault
 
-Only the next step is highlighted on Home. A tool that needs your profile uses your only active one by itself; with more than
-one it asks you to choose. Before setup, tools offer to open the setup checklist.
+Home shows one next step in a card with one highlighted button: setup, a storage check, renewing the local review key, due
+reviews, resuming after a pause, searching, or **Do today's work** ([today's work](todays-work.md)), in that order. A paused new
+vault without saved listings continues the setup checklist. Until a first listing is saved the step is [Search for me](self-search.md).
+If external actions are paused while something else comes first, one line below the card says so.
 
-The **Do today's work** button walks through what needs you ([today's work](todays-work.md)). The opening page shows external-action status, due form reviews and due email reviews. It suggests setup, recovery, due reviews, searching or choosing a profile based on current records, with one highlighted button. Until a first listing is saved it offers [Search for me](self-search.md). The three counters appear only when external actions are paused or something is due. Profile tools and the profile table are behind **Show my details**. The Home buttons run left to right in the order they are used (Search for me, Next steps, Emails, Check back), and each everyday tab ends with a **Next** button to the tab on its right. **Update** is at the top of every page. Home shows **Install on this PC** in a release folder that is not installed yet. Counters refresh with the existing one-minute poll. [Search for me](self-search.md) gathers pages that seem to be about you. [Records and breaches](records-check.md) guides official and free lookups. Use Reports > Profile dashboard after selecting a profile to see its score. No personal details are required for the overview.
+Under the card are the everyday steps in the order they are used: Search for me, Next steps, Emails, Check back. Do today's work
+joins them when the card shows something more urgent. **More tools** holds Setup checklist, Autopilot, Activity,
+[Records and breaches](records-check.md) and **Show my details** (profile tools and table, letter law, backups). Ctrl+K finds all
+of them by name. Home shows **Install on this PC** in a release folder that is not installed yet.
+
+A tool that needs your profile uses your only active one by itself; with more than one it asks you to choose. Before setup,
+tools offer to open the setup checklist. Each everyday tab ends with a **Next** button to the tab on its right, and **Update** is
+at the top of every page. The line under the title lists forms and emails to follow up only when there are some, and refreshes
+every minute. Notification settings are in Maintenance. No personal details are required for the overview.
 
 When daily runs are on, Home warns during the last 7 days of the 30-day local review key, and again once it has ended and the runs have stopped. **Renew key** removes the old key and saves a new one after you confirm both steps and type your passphrase. The warning does not appear while external actions are paused.
 

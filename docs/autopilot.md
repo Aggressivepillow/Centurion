@@ -1,6 +1,6 @@
 # Autopilot on Windows
 
-Open **Home → Autopilot** or use **Setup checklist → Autopilot** after saving your own profile. With more than one self profile, select yours in Show my details first. The overview is for that person. The inbox, mode, approved mail queue, health and Windows jobs cover this vault.
+Open **Home → More tools → Autopilot** or use **Setup checklist → Autopilot** after saving your own profile. With more than one self profile, select yours in Show my details first. The overview is for that person. The inbox, mode, approved mail queue, health and Windows jobs cover this vault.
 
 ## Choose a mode
 

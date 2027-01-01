@@ -8,7 +8,7 @@ New selected-profile dashboard tab displays explicit local counts and denominato
 
 ## Selected person reports
 
-Select a profile in Identity vault and open Reports > Profile dashboard. The report stays local.
+Select a profile under Home > More tools > Show my details and open Reports > Profile dashboard. The report stays local.
 The open report rechecks permissions every 30 seconds and clears the display on a change.
 
 90-day activity uses six 15-day UTC intervals. Counts are events and can include repeated observations.

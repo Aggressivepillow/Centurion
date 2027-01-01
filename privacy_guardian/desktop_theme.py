@@ -30,6 +30,10 @@ def apply(root):
     style.configure('TLabel',background=p['bg'],foreground=p['text'])
     style.configure('Muted.TLabel',foreground=p['muted'])
     style.configure('Group.TLabel',foreground=p['muted'],font=('Segoe UI',9,'bold'))
+    style.configure('Card.TFrame',background=p['panel'],bordercolor=p['border'],borderwidth=1,relief='solid')
+    style.configure('Card.TLabel',background=p['panel'])
+    style.configure('CardNote.TLabel',background=p['panel'],foreground=p['muted'],font=('Segoe UI',9,'bold'))
+    style.configure('CardTitle.TLabel',background=p['panel'],font=('Segoe UI',15,'bold'))
     style.configure('Empty.TLabel',background=p['field'],foreground=p['muted'])
     for role in ('success','warning','danger'):
         style.configure(role.title()+'.TLabel',foreground=p[role])

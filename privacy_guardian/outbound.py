@@ -75,7 +75,7 @@ def subject(attrs,email_index=0):
     """The (name, email) a letter uses, or ProfileIssue."""
     emails=attrs.get('emails',[])
     if isinstance(emails,str):emails=[emails]
-    where=' To fix it, open Home / Identity vault, View / Edit Profile, '
+    where=' To fix it, open Home, More tools, Show my details, View / Edit Profile, '
     if type(email_index) is not int or not 0<=email_index<max(1,len(emails)):raise ValueError('Select profile email')
     if not emails:raise ProfileIssue('Your Centurion profile has no email address, and removal emails need one.'+where+'then add '+EMAIL_HELP+' under Email addresses.')
     try:email=address(emails[email_index])
@@ -99,7 +99,7 @@ def records_email(attrs,procedure_id,used):
     if procedure_id not in BY_EMAIL or not value or value.casefold()==used.casefold():return ''
     try:return address(value)
     except ValueError:
-        raise ProfileIssue('Email companies may know, in your Centurion profile, is not a valid single address. To fix it, open Home / Identity vault, View / Edit Profile, then change that entry to '+EMAIL_HELP+'.') from None
+        raise ProfileIssue('Email companies may know, in your Centurion profile, is not a valid single address. To fix it, open Home, More tools, Show my details, View / Edit Profile, then change that entry to '+EMAIL_HELP+'.') from None
 
 _STORED=object()
 _STATES=frozenset('AL AK AZ AR CA CO CT DE DC FL GA HI ID IL IN IA KS KY LA ME MD MA MI MN MS MO MT NE NV NH NJ NM NY NC ND OH OK OR PA PR RI SC SD TN TX UT VT VA WA WV WI WY'.split())

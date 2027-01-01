@@ -6,7 +6,7 @@ Exposure review, Removal plan, an empty Batch review queue and Jump to (Ctrl+K).
 1. Paste the page's HTTPS address. Centurion finds the site from the address, so no Broker directory selection is needed.
 2. Enter only what the page shows about you, confirm that you looked at it, and save.
 
-With one active self profile, that profile is used. With several, select one on Home / Identity vault first. Entries are
+With one active self profile, that profile is used. With several, select one on Home first. Entries are
 hidden unless **Show what I type** is ticked.
 
 The matching rules are unchanged. A confirmed match needs the name plus two other details that match the profile, and at

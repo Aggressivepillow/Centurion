@@ -117,8 +117,8 @@ def own_profile(app,v,title):
     if profile is None:
         app.navigate('profiles')
         if app.overview.hidden:app.overview.toggle_details()  # The profile table is where the choice is made.
-        app.show_info(title,'Add your own profile on Home / Identity vault first, then come back to '+title+'.' if not profiles
-              else 'Choose your own profile on Home / Identity vault first (Show names shows the names), then come back to '+title+'.')
+        app.show_info(title,'Add your own profile on Home first, then come back to '+title+'.' if not profiles
+              else 'Choose your own profile on Home first (Show names shows the names), then come back to '+title+'.')
     return profile
 
 def originals(core,v,profile,method,procedure):
