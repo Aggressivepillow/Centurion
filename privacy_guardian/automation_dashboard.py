@@ -126,12 +126,18 @@ def due(root,vault,core,*,now=None,days=14):
     from .desktop_layout import words
     from .removal import stamp
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc);horizon=stamp(now+timedelta(days=days));rows=[]
+    from .reply_sort import domain_of
+    names={b.domain:b.name for b in core.registry.list()}
+    def company(pid):
+        try:domain=domain_of(pid)
+        except KeyError:return pid
+        return names.get(domain) or EMAILS[pid]['target']
     for c in core.operations.status(now=now)['cases']:
         if c['due'] and c['due']<=horizon:
             rows.append((c['due'],FORMS.get(c['procedure_id'],{}).get('broker',c['procedure_id']),'Form request: '+words(c['state']),'Removal tracker'))
     for r in core.delivery.list():
         if r['next_review'] and r['next_review']<=horizon:
-            rows.append((r['next_review'],EMAILS.get(r['procedure_id'],{}).get('target',r['procedure_id']),'Email request: '+words(r['state']),'Email requests'))
+            rows.append((r['next_review'],company(r['procedure_id']),'Email request: '+words(r['state']),'Email requests'))
     if (Path(root)/'exposures.vault').is_file():
         brokers={b.id:b.name for b in core.registry.list()}
         for e in core.exposure_ledger(vault).list(vault,now):

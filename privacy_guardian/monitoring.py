@@ -57,5 +57,7 @@ def configure(app):
         try:save(app.core.root,{k:b.get() for k,b in boxes.items()})
         except OSError:return messagebox.showerror('Notifications','Could not save settings.',parent=w)
         w.destroy();app.refresh_due()
-    ttk.Button(w,text='Save',command=apply,style='Primary.TButton').pack(anchor='e',padx=12,pady=8)
+    bar=ttk.Frame(w);bar.pack(fill='x',padx=8,pady=8)
+    ttk.Button(bar,text='Save',command=apply,style='Primary.TButton').pack(side='left',padx=4)
+    ttk.Button(bar,text='Cancel',command=w.destroy).pack(side='right',padx=4)
     w.grab_set()

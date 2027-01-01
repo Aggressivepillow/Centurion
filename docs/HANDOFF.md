@@ -4,11 +4,12 @@ This repository is set up so that Claude, ChatGPT (Codex), Grok or another assis
 GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md](ROADMAP.md).
 
 ## Current state (replace this section when it changes, do not append to it)
-Reviewed January 1, 2027 against `main` at 8ff991f, the merge of PR #139.
+Reviewed January 1, 2027 against `main` at 54a67f9, the merge of PR #143.
 
-- **Code:** no open pull requests, and no branch on GitHub holds work that is missing from `main`. Only GitHub was checked. Before you start
+- **Code:** the polish pass over every page and window ([desktop-layout.md](desktop-layout.md)) was the only work not yet on `main`, in its
+  own pull request. Only GitHub was checked. Before you start
   on a PC, look for uncommitted or unpushed work in the local clone.
-- **Build:** each merge that changes the app publishes a Release, so the newest Release is the current build. It was `build-8ff991f57639`.
+- **Build:** each merge that changes the app publishes a Release, so the newest Release is the current build.
 - **Plan:** every roadmap phase and later addition is built. See [ROADMAP.md](ROADMAP.md) for the list with a document for each.
 - **Testing:** everything was tested with fictional data, fake servers and made-up pages. That is not proof of a real removal.
 - **Catalog:** 220 form procedures, 63 email procedures that can be used (22 of them for automatic sending) and letter wording for 20 places.

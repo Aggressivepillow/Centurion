@@ -125,11 +125,11 @@ def run(window,app_class):
             desktop.simpledialog.askstring=lambda *a,**kw:'first.example.invalid,second.example.invalid,FIRST.example.invalid'
             def bulk(dialog):
                 t=table(dialog);require(not values(t),'empty account list')
-                answers.append(False);button(dialog,'Bulk add').invoke()
+                answers.append(False);button(dialog,'Add several').invoke()
                 require(not values(t),'cancelled bulk intake')
-                answers.append(True);button(dialog,'Bulk add').invoke()
+                answers.append(True);button(dialog,'Add several').invoke()
                 require({r[0] for r in values(t)}=={'first.example.invalid','second.example.invalid'},'bulk preview and dedup')
-                button(dialog,'Bulk add').invoke()
+                button(dialog,'Add several').invoke()
                 require(len(values(t))==2,'duplicate preserved')
                 require(not errors,'bulk errors')
                 button(dialog,'Close').invoke()

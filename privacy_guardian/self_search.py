@@ -519,7 +519,7 @@ def dialog(app,transport=None,*,due_only=False):
             if not pid:return
             if state['poll'] is not None:return message.set('Stop the search first.')
             if ticked and not messagebox.askyesno(TITLE,'Leave this window without saving the ticked pages?',parent=d):return
-            d.destroy();app.navigate('requests');app.rt.selection_set(pid);app.rt.see(pid);app.rt.focus(pid)
+            d.destroy();app.navigate('requests');app.show_all_requests();app.rt.selection_set(pid);app.rt.see(pid);app.rt.focus(pid)
         def go_on():
             if state['poll'] is not None:return message.set('Stop the search first.')
             if ticked and not messagebox.askyesno(TITLE,'Leave this window without saving the ticked pages?',parent=d):return

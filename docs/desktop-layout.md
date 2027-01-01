@@ -18,7 +18,9 @@ On a very small display (for example 1366x768 at 125%) a few long cells are stil
 - `Table` shows fixed states such as `observed_present` as "Observed present" and stored UTC times in the PC's
   own time zone, without seconds. Names,
   addresses and other typed values are shown exactly as saved.
+- Reminder dates (`DAY_COLUMNS`) show the day only. Events keep their time.
 - `Choice` is a list with readable labels. Its variable keeps the stored code, so saved records do not change.
+  It is greyed out while it has nothing to choose from.
 - A button that needs a selected row says what to select instead of doing nothing.
 - Vault messages separate three cases: no vault yet, vault not unlocked, and a step that was stopped. They never include
   error details or personal data.
@@ -29,6 +31,15 @@ On a very small display (for example 1366x768 at 125%) a few long cells are stil
 - Headings line up with the cells below them. A scroll bar shows only when there is something to scroll (`hide_when_full`).
 - An empty table says why it is empty or what to click. Pass that text to `self.tree(..., empty)`, or call `say` later.
 - Tables show broker and company names, not internal codes.
+
+- Every window starts with a large heading. One without its own gets its title, up to the first " — " (`add_heading`).
+- Esc presses a window's Close or Cancel button (`escape_closes`). Profile editing is left out, so Esc cannot drop unsaved edits.
+- Click a column heading to sort, and again to reverse. Refreshing keeps the order, and empty cells stay last.
+- Double-click a saved listing, tracked company or Action inbox item to open it, with the same question as the button. Double-click a
+  profile to view it.
+- Broker directory and Removal tracker search as you type. Removal tracker can also show only the companies you started. Code that
+  jumps to a company there calls `show_all_requests` first, so a search never hides it.
+- Use colors from `desktop_theme.PALETTE`, never a fixed color in a screen.
 
 ## Fewer buttons
 - The five everyday pages follow the normal flow: Home, Exposure review, Removal plan, Email requests, Removal tracker.

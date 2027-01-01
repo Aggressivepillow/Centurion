@@ -15,6 +15,7 @@ PALETTE=dict(bg='#1E1F24',panel='#2A2C33',field='#25262D',raised='#333640',
              pressed='#9E84F2',hover='#373942',focus='#C8B4FF',
              success='#A9D6B7',warning='#F0CE94',danger='#F0A7B0')
 
+HEADING=('Segoe UI',15,'bold')
 ICON=Path(__file__).with_name('data')/'centurion.ico'
 
 def apply(root):
@@ -94,6 +95,7 @@ def apply(root):
                          ('highlightBackground',p['bg']),('highlightColor',p['focus']),('relief','flat'),('borderWidth',1)]:
         root.option_add('*Button.'+option,value)
     for option,size in (('padX',6),('padY',4)):root.option_add('*Text.'+option,px(size)[0])
+    root.option_add('*Canvas.background',p['bg'])
     root.option_add('*Text.font',('Segoe UI',10));root.option_add('*Listbox.font',('Segoe UI',10))
     for cls in ('Label','Button','Entry'):root.option_add('*'+cls+'.font',('Segoe UI',10))
     for cls in ('Text','Listbox','Entry'):
