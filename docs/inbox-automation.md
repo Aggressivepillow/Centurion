@@ -6,8 +6,9 @@ Added December 19, 2026 under the owner's "Build all 5 phases" decision (docs/RO
 
 ## What it does
 A daily scheduled run (`PrivacyGuardian-InboxAuto`, default 11:15) opens the enrolled Gmail mailbox **read-only**
-over IMAP and looks at the newest 30 messages. It scans matching replies oldest first within this window. Previously handled messages do not count
-toward the limit of 10 new replies per run. Replies outside the 30-message window need manual review.
+over IMAP. It checks up to 250 recent headers in Sent, then up to 250 in All Mail (Inbox if that is unavailable), oldest first,
+and remembers where it stopped so the next run continues from there. Each run handles at most 10 new replies. Previously handled
+messages do not count. See [Standalone review](autopilot.md#standalone-review) for the checkpoint and what it cannot read.
 
 1. **Correlate.** Only replies whose `In-Reply-To`/`References` name exactly one of our sent requests and whose
    `From` domain is that procedure's reviewed sender domain (`replies.correlate`). Everything else is ignored.

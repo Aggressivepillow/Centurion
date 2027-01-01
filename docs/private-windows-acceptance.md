@@ -1,5 +1,7 @@
 # Current synthetic acceptance baseline — December 18, 2026 UTC (dcc236e, remembered theme)
 
+> **Historical record.** The build named here is from December 2026 testing. Use the newest [Release](https://github.com/Aggressivepillow/Centurion/releases/latest) instead, see [one-folder updates](one-folder-updates.md).
+
 **Use this reference instead of 26dd0f0, 2ad251e, 33640e5, 016f9a1, 502fa30 and all older references.** Fictional data in a disposable Windows account or VM only; not approval to deploy real identity data. This build adds the remembered light/dark choice (PR #12, reported by the owner on 26dd0f0) on top of the automated owner checks; Q10 now also checks that light mode survives a restart. Owner instructions are in windows-test-quickstart.md.
 
 | Item | Reviewed value |
