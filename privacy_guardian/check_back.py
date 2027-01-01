@@ -130,6 +130,7 @@ def _plan(row,now):
         elif listing==STILL and fresh:ask('It is still there. Ask them again.')
         elif listing==UNSURE and fresh:step('Try again. '+look,_after(row['seen'],RETRY))
         else:step('Check it yourself. '+look,r['updated'])
+    elif not late and row.get('emailed')=='owner':step('They may have emailed a link to confirm. Look in your opt-out Gmail.',r['due'])
     elif not late:step('Nothing now. Wait for them until this date.',r['due'])
     elif row.get('auto') and not row['followed_up'] and listing!=BACK and r['kind']=='email' and r['pid'] in DESTINATIONS and _after(r['due'],GRACE)>stamp(now):
         step('Centurion sends the follow-up by itself.',_after(r['due'],GRACE))
@@ -149,7 +150,9 @@ def rows(core,v,profile,*,now=None):
     try:approved={a['request_id'] for a in auto_send.pending(core.root,v,now=now) if a.get('kind')=='followup'}
     except ValueError:approved=set()
     names={b.domain:b.name for b in core.registry.list()};out={};covered=set();auto=auto_followup.active(core.root,v,now)
-    def base(r,site):return {'site':site,'request':r,'exposure':None,'data':None,'listing':NO_PAGE,'seen':'','hint':False,'ask':False,'followup':False,
+    from . import confirm_links
+    emailed=confirm_links.notes(core.delivery,(now-confirm_links.WINDOW).isoformat())
+    def base(r,site):return {'emailed':emailed.get(r['pid']) if r['kind']=='form' else None,'site':site,'request':r,'exposure':None,'data':None,'listing':NO_PAGE,'seen':'','hint':False,'ask':False,'followup':False,
                              'approved':r['key'] in approved,'auto':auto,'followed_up':r['kind']=='email' and core.delivery.followup_used(r['key'])}
     if (core.root/'exposures.vault').is_file():
         brokers={b.id:b for b in core.registry.list()};seen=looks(core.delivery);hints=recheck._last(core.delivery);blocked=recheck.blocked(core.delivery)

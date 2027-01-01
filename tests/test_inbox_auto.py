@@ -7,7 +7,7 @@ from email import policy
 from email.message import EmailMessage
 from pathlib import Path
 from unittest import mock
-from privacy_guardian import inbox_auto
+from privacy_guardian import confirm_links,inbox_auto
 from privacy_guardian.controls import set_paused
 from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.google_oauth import SCOPES,TOKEN
@@ -49,6 +49,7 @@ class InboxAutoTests(unittest.TestCase):
         self.ref='<sent-apollo@example.invalid>'
         self.req=self.c.delivery.reserve(self.i,'apollo-privacy',message_id=self.ref)
         self.c.delivery.finish(self.req,'smtp_accepted')
+        confirm_links.disable(self.root)  # tests/test_confirm_links.py covers links that have no reviewed route
         self.opened=[];self.shown=[];self._enrolled=False
     def message(self,body,*,auth=GOOD_AUTH,sender='privacy@apollo.io',ref=None,extra_auth=None,html=None):
         m=EmailMessage()

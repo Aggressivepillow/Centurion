@@ -34,10 +34,28 @@ messages do not count. See [Standalone review](autopilot.md#standalone-review) f
    `confirmation_path` and the message holds exactly one link that `mail.MailPolicy.permits` (HTTPS, exact host,
    no user info, no `..`, no percent-encoded path, path under the reviewed prefix). One GET, redirects refused, no
    cookies, forms or attachments, at most 3 per run. **Today none of the reviewed procedures has a confirmation
-   route**, so every confirmation request is left for the owner until a route is reviewed from the broker's own
-   documentation and added to `outbound.PROCEDURES`.
+   route**, so the checks under [Confirmation links](#confirmation-links) decide.
 
 For a request for information or a refusal it also saves a fixed code, so [Next steps](reply-sort.md) shows what to do.
+
+## Confirmation links
+
+Added January 1, 2027. Code: `confirm_links.py`; tests: `tests/test_confirm_links.py`. The owner chose to have this on by default, so it works whenever
+automatic inbox handling is on and Autopilot is not Manual or Assisted. **Automate everything** has **Turn off** for it alone. Some companies ignore a
+request until the link they email is opened.
+
+It covers answers to requests Centurion emailed, and new emails from companies whose form was recorded as sent in the last 7 days. A link is opened only when:
+
+- Gmail's own check says the sender is genuine, and the sender's address is on that company's domain;
+- the message asks to confirm a request, and mentions no identity check, code, password, upload, payment or subscription;
+- exactly one link on the company's own site says confirm or verify, and that link says nothing like cancel, sign in or "not me".
+
+Anything else is left for the owner. Each message is tried once, recorded before the click, at most 3 a run. Centurion makes one request, follows at most
+3 redirects inside the same site, and sends no cookies or forms. Links through a mailing service, and pages that need a button pressed, still need the owner:
+[Check back](check-back.md) then says to look in Gmail. An opened link does not prove that the company confirmed anything, and no request changes status because of it.
+
+The optional `form_confirmations` table in `delivery.db` holds a keyed hash of the message, the form, the result and the time. Builds from before this one
+refuse a backup that contains it.
 
 ## Turning it on and off
 Removal plan > **Automatic inbox handling** shows what it has done (procedure, outcome, time). **Turn on** needs the
@@ -64,7 +82,7 @@ bodies, subjects, addresses or links. `inbox-auto-status.json` and the notificat
 
 Open the Automation dashboard for Inbox queue, Returning listings and Due follow-ups.
 Confirmation requests without a current reviewed destination stay in the local queue.
-A matching route must also pass the procedure freshness check. No live confirmation path is enabled.
+A matching reviewed route must also pass the procedure freshness check. No such route is enabled today.
 Review the original message independently. Marking a reply reviewed clears its reminder while keeping
 the original classification and duplicate guard. It cannot mark a request complete or open a link.
 While the app stays open, the reminder bell repeats each new local day for pending form or email reviews.

@@ -196,6 +196,7 @@ January 1, 2027: the owner asked to automate as much as possible. **Automate eve
 one follow-up without a separate approval, emails can be approved on one page, and forms open one after another ([hands-off.md](hands-off.md)).
 Off by default. Awaiting owner test. Later that day the owner also approved sending first emails, sending checked forms and renewing the access key without
 a click each time, for saved pages only ([hands-off.md](hands-off.md#first-emails-forms-and-the-access-key)). Off by default. Awaiting owner test. One button then finishes setup after
-Gmail, and forms the owner sends are recorded when the site says it accepted them. Awaiting owner test.
+Gmail, and forms the owner sends are recorded when the site says it accepted them. Confirmation links from verified companies are opened by default
+([inbox-automation.md](inbox-automation.md#confirmation-links)). Awaiting owner test.
 
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.

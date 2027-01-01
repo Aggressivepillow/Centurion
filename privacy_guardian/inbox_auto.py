@@ -8,9 +8,9 @@ What a scheduled run does, read-only on the enrolled Gmail mailbox:
 - Reads the plain-text body (bounded, quoted text ignored) and, for an unambiguous category, records it in the
   tracker: acknowledged, broker-claimed completion, or manual review (information requested / possible denial).
   Ambiguous, unclassified, renewal and follow-up replies go to the owner. A broker claim is never proof of removal.
-- Opens a confirmation link only when the procedure has a reviewed confirmation host and path and the message
-  contains exactly one link matching it (mail.MailPolicy). One GET, no redirects, no cookies, no forms, no
-  attachments. Today no reviewed procedure has a confirmation route, so every confirmation goes to the owner.
+- Opens a confirmation link when the procedure has a reviewed confirmation host and path and the message contains exactly
+  one link matching it (mail.MailPolicy), with one GET and no redirects. No reviewed procedure has such a route today. For
+  the others, and for forms sent this week, confirm_links applies its own stricter checks unless the owner switched it off.
 - Caps: MAX_MESSAGES handled and MAX_LINKS opened per run. Pause external actions stops it before each step.
 - Stores only a keyed hash per handled message, the category and the action taken. No bodies, addresses,
   subjects or links are stored or logged. Status files and notifications carry counts only.
@@ -45,7 +45,7 @@ LABELS={'recorded_acknowledged':'Broker acknowledged (recorded)','recorded_compl
         'owner_provider':'Provider reports erasure. Check the original request.',
         'recorded_manual_review':'Broker needs something from you','link_opened':'Confirmation link opened',
         'owner_unauthenticated':'Could not confirm sender: check it yourself','owner_confirmation':'Confirmation needed. Verify the original message independently',
-        'owner_unclear':'Unclear reply: read it yourself','owner_state':'Reply needs your review','owner_link':'Link not opened: check it yourself'}
+        'owner_unclear':'Unclear reply: read it yourself','owner_state':'Reply needs your review','owner_link':'Link did not clearly work: check it yourself'}
 
 def _key(vault_key,info):
     return HKDF(algorithm=hashes.SHA256(),length=32,salt=None,info=info).derive(vault_key)
@@ -187,7 +187,12 @@ def _handle(root,vault,ledger,raw,request_id,links_left,opener,now,guard):
         return category,True,'owner_unclear',0
     if category=='confirmation_requested':
         host,path=procedure.get('confirmation_host'),procedure.get('confirmation_path')
-        if not host or not path:return category,True,'owner_confirmation',0
+        if not host or not path:
+            from . import confirm_links
+            url=confirm_links.choose(message,procedure['sender_domain']) if confirm_links.allowed(root) else None
+            if not url or links_left<1 or vault.pilot() in ('Assisted','Manual'):return category,True,'owner_confirmation',0
+            require_running(root);guard();active_self(vault,row['profile_id'])
+            return category,True,('link_opened' if confirm_links.follow(url,procedure['sender_domain']) else 'owner_link'),1
         from .outbound import procedure as reviewed_procedure
         try:reviewed_procedure(row['procedure_id'],now.date())
         except ValueError:return category,True,'owner_link',0
@@ -280,6 +285,11 @@ def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=ope
                 db.execute('INSERT OR IGNORE INTO inbox_findings VALUES (?,?,?,?,?,?)',(key,c['request_id'],category,int(auth),action,now.isoformat()))
         guard()
         progress.finish(result,stop)
+        from . import confirm_links
+        if not manual and confirm_links.allowed(root) and vault.pilot() not in ('Assisted','Manual'):
+            from .desktop_core import DesktopCore
+            found=confirm_links.run(root,vault,DesktopCore(root),connection,now=now,left=MAX_LINKS-attempts,guard=guard)
+            result['links_opened']+=found['opened'];result['needs_owner']+=found['owner']
     return result
 
 from .autopilot import guard as pilot_guard,Held
