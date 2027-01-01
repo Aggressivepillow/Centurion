@@ -35,7 +35,8 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 ### Decisions that still apply
 - Dark mode only, and no code signing.
 - Add profile is for the owner only, and the adult consent screens were removed. See [own profile only](own-profile-only.md). Autopilot's Family tab keeps local reports only.
-- The owner declined a paid search account, so the Brave search stays optional and its pass in Search for me is hidden.
+- The owner does not want to pay for searching. On January 1, 2027 they chose Brave's free credit ($0 prepaid, no auto-reload) so
+  [Search all sites can run by itself](self-search.md#search-by-itself). Keep the 400 a month limit and the way to copy pages without an account.
 - This repository is public: do not record which companies the owner has contacted, their replies or the owner's progress here.
 
 ### Rules learned the hard way

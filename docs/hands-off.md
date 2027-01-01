@@ -39,7 +39,7 @@ The owner checks it, does any human check and sends it, then answers one questio
 The rules in [form filling](form-fill.md) are unchanged.
 
 ## Still the owner's
-Searching and saying which pages are theirs, approving each first email, human checks, ID requests, sending forms, unclear replies, and renewing the access
+Starting a search and saying which pages are theirs, approving each first email, human checks, ID requests, sending forms, unclear replies, and renewing the access
 key every 30 days. These follow AGENTS.md or the sites' own rules.
 
 Tests use fictional people, a fake mail server and a fake browser. No real follow-up or form has been sent by this feature.

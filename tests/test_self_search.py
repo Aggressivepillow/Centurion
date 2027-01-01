@@ -12,6 +12,7 @@ from unittest import mock
 from privacy_guardian import desktop,search_import,self_search
 from privacy_guardian.desktop import App
 from privacy_guardian.desktop_core import DesktopCore
+from privacy_guardian import search_key
 from privacy_guardian.search_api import MAX_MONTHLY,SearchBudget,SearchRefused
 from privacy_guardian.self_search import judge,places,read,run,site_state,sites
 
@@ -167,7 +168,7 @@ class Window(Base):
         rows=[r for r in sites(self.core.registry) if r[0].id in ('spokeo','radaris')]
         with mock.patch.object(self_search,'sites',return_value=rows):
             self_search.dialog(self.app,transport=fake);d=self.top(self_search.TITLE);start=self.button(d,'Start search')
-            self.assertFalse(start.winfo_ismapped());self.button(d,'Paid option').invoke()
+            self.assertFalse(start.winfo_ismapped());self.button(d,'Search by itself').invoke()
             tree=next(w for w in self.walk(d) if isinstance(w,ttk.Treeview));entry=next(w for w in self.walk(d) if type(w) is ttk.Entry)
             start.invoke();entry.insert(0,'fake-key');start.invoke()
             self.assertEqual({tree.item(x,'values')[1] for x in tree.get_children()},{'Not checked'})
@@ -175,15 +176,53 @@ class Window(Base):
             self.pump(lambda:tree.item(tree.get_children()[1],'values')[1]=='Nothing found' and str(start.cget('state'))=='normal')
         first=tree.get_children()[0];self.assertEqual(tree.item(first,'values')[1:3],('Likely you','Spokeo'))
         tree.selection_set(first);self.window.update()
-        self.assertEqual(str(self.button(d,'Tick as mine').cget('state')),'disabled')  # the search did not say what the page shows
+        self.assertEqual(str(self.button(d,'Tick as mine').cget('state')),'normal')  # the preview shows the owner's name, as on a copied page
         self.button(d,'Add a listing').invoke()
         child=self.top('Add a listing — local only');entries=[w for w in self.walk(child) if type(w) is ttk.Entry]
         self.assertEqual(entries[0].get(),'https://www.spokeo.com/fictional')
-        for e,k in zip(entries[1:4],('legal_name','emails','phones')):e.insert(0,PERSON[k])
+        for e,k in zip(entries[1:4],('legal_name','emails','phones')):
+            if not e.get():e.insert(0,PERSON[k])
         self.button(child,'Save listing').invoke();self.assertTrue(child.winfo_exists())  # still needs the owner's own look
         self.button(child,'about me').invoke();self.button(child,'Save listing').invoke();self.window.update()
         self.assertIn('Saved as a confirmed match',self.info[-1]);self.assertEqual(tree.item(first,'values')[1],'Already saved')
 
+    def only(self,*ids):
+        p=mock.patch.object(self_search,'sites',return_value=[r for r in sites(self.core.registry) if r[0].id in ids]);p.start();self.addCleanup(p.stop)
+    def test_an_accepted_key_is_kept_and_then_one_click_searches(self):
+        self.only('spokeo','radaris');used=[]
+        def fake(payload,key):used.append((key,payload['q']));return answer()
+        self_search.dialog(self.app,transport=fake);d=self.top(self_search.TITLE);every=self.button(d,'Search all sites')
+        d.update();self.assertFalse(self.button(d,'Copy pages myself').winfo_ismapped())
+        self.button(d,'Search by itself').invoke();next(w for w in self.walk(d) if type(w) is ttk.Entry).insert(0,'fake-key')
+        self.button(d,'Send my name').invoke();self.button(d,'Start search').invoke();self.pump(lambda:str(every.cget('state'))=='normal' and len(used)==2)
+        self.assertEqual(search_key.load(self.core.root,self.v),'fake-key');d.update();self.assertTrue(self.button(d,'Copy pages myself').winfo_ismapped());self.assertFalse(self.button(d,'Start search').winfo_ismapped())
+        for f in self.core.root.iterdir():
+            if f.is_file():self.assertNotIn(b'fake-key',f.read_bytes(),f.name)
+        d.destroy();self_search.dialog(self.app,transport=fake);d=self.top(self_search.TITLE);every=self.button(d,'Search all sites')
+        with mock.patch.object(self_search.messagebox,'askyesno',return_value=False) as ask:every.invoke()
+        self.assertIn('$0',ask.call_args[0][1]);self.assertEqual(len(used),2)  # nothing is sent without a yes
+        with mock.patch.object(self_search.messagebox,'askyesno',return_value=True),mock.patch('webbrowser.open',side_effect=AssertionError):
+            every.invoke();self.pump(lambda:str(every.cget('state'))=='normal' and len(used)==4)
+        self.assertEqual({k for k,_ in used},{'fake-key'})
+        with mock.patch.object(self_search.messagebox,'askyesno',return_value=True):self.button(d,'Forget my key').invoke()
+        self.assertIsNone(search_key.load(self.core.root,self.v));self.assertFalse((self.core.root/search_key.NAME).exists())
+        d.update();self.assertTrue(self.button(d,'Start search').winfo_ismapped());self.assertFalse(self.button(d,'Copy pages myself').winfo_ismapped())
+    def test_a_refused_or_unwanted_key_is_not_kept(self):
+        self.only('spokeo')
+        def refuse(p,k):raise SearchRefused('no')
+        for transport,untick in ((refuse,False),(lambda p,k:answer(),True)):
+            self_search.dialog(self.app,transport=transport);d=self.top(self_search.TITLE);every=self.button(d,'Search all sites');seen=[]
+            self.button(d,'Search by itself').invoke();next(w for w in self.walk(d) if type(w) is ttk.Entry).insert(0,'fake-key');self.button(d,'Send my name').invoke()
+            if untick:self.button(d,'Keep my key').invoke()
+            self.button(d,'Start search').invoke();self.assertEqual(str(every.cget('state')),'disabled');self.pump(lambda:str(every.cget('state'))=='normal')
+            self.assertFalse((self.core.root/search_key.NAME).exists());d.destroy()
+    def test_saved_key_searches_nothing_when_paused_or_used_up(self):
+        search_key.save(self.core.root,self.v,'fake-key',confirmed=True);self.only('spokeo')
+        self_search.dialog(self.app,transport=lambda p,k:self.fail());d=self.top(self_search.TITLE);every=self.button(d,'Search all sites')
+        with mock.patch.object(self_search.messagebox,'askyesno',side_effect=AssertionError):
+            with mock.patch.object(SearchBudget,'remaining',return_value=0):every.invoke()
+            self.core.set_paused(True,confirmed=True);every.invoke()
+        self.assertEqual(str(every.cget('state')),'normal')
     def test_closing_the_window_stops_the_search(self):
         # The first search is held until the window is closed, so the count does not depend on how busy the PC is.
         import threading
@@ -261,6 +300,19 @@ class Window(Base):
             self.button(d,'Search selected site').invoke();web.assert_not_called()
             tree.selection_set('spokeo');self.button(d,'Search selected site').invoke();tree.selection_set('radaris');self.button(d,'Search selected site').invoke()
         self.assertEqual((web.call_count,ask.call_count),(2,1));self.assertIn('site%3Aradaris.com',web.call_args[0][0])
+
+class SavedKey(Base):
+    def test_only_this_vault_opens_it(self):
+        from privacy_guardian.vault import generate_key
+        root=self.core.root;self.assertIsNone(search_key.load(root,self.v))
+        with self.assertRaises(ValueError):search_key.save(root,self.v,'fake-key')
+        for bad in ('','two words','é','x'*513,None):
+            with self.assertRaises(ValueError):search_key.save(root,self.v,bad,confirmed=True)
+        search_key.save(root,self.v,'fake-key',confirmed=True);search_key.save(root,self.v,'newer-key',confirmed=True);self.assertEqual(search_key.load(root,self.v),'newer-key')
+        class Other:key=generate_key()
+        self.assertIsNone(search_key.load(root,Other))
+        path=root/search_key.NAME;raw=path.read_bytes();path.write_bytes(raw[:-1]+bytes([raw[-1]^1]));self.assertIsNone(search_key.load(root,self.v))
+        path.write_bytes(b'x'*5000);self.assertIsNone(search_key.load(root,self.v));search_key.forget(root);search_key.forget(root)
 
 class Files(Base):
     def load(self,name,text):
