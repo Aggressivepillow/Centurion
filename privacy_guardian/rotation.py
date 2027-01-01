@@ -12,7 +12,7 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 from .vault import _open,_seal,_aad,CHECK_AAD
 from .exposure import aad,observation_data
 from .local_keys import create,unlock
-from .backup_set import regular,snapshot,check_db,digest
+from .backup_set import SCREENSHOTS,check_screenshots,regular,snapshot,check_db,digest
 from .local_storage import connect_local
 
 def derive(key,info):
@@ -82,6 +82,7 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,inclu
     old=unlock(regular(root/'identity.key'),old_passphrase)
     names=['identity.key','identity.vault']
     if (root/'exposures.vault').exists() or (root/'exposures.vault').is_symlink():names.append('exposures.vault')
+    if (root/SCREENSHOTS).exists() or (root/SCREENSHOTS).is_symlink():names.append(SCREENSHOTS)
     ledger_names=[]
     if include_operations:
         from .migration_inventory import validate_ledger,logical_digest,write_inventory,verify
@@ -92,7 +93,7 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,inclu
     def source_state():
         if not include_operations:require_rotation_safe(root)
         if any((root/(ATTEMPTS+s)).exists() or (root/(ATTEMPTS+s)).is_symlink() for s in ('-wal','-shm','-journal')):raise ValueError('Resolve attempt history sidecars')
-        for optional in ('exposures.vault',*(['search-budget.db',ATTEMPTS] if include_operations else [])):
+        for optional in ('exposures.vault',SCREENSHOTS,*(['search-budget.db',ATTEMPTS] if include_operations else [])):
             if ((root/optional).exists() or (root/optional).is_symlink())!=(optional in names):raise ValueError('Source membership changed')
         result={n:digest(root/n) for n in names}
         for n in names[1:]:
@@ -103,6 +104,7 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,inclu
     before=source_state()
     check_db(root/'identity.vault',old)
     if 'exposures.vault' in names:check_db(root/'exposures.vault',old,True)
+    if SCREENSHOTS in names:check_screenshots(root/SCREENSHOTS,old)
     dest.mkdir(mode=0o700,exist_ok=False)
     try:
         # Marker first: any interrupted staging is inspection-only, not an active store.
@@ -114,6 +116,10 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,inclu
         if 'exposures.vault' in names:
             snapshot(root/'exposures.vault',dest/'exposures.vault')
             result.update(exposures(dest/'exposures.vault',old,new))
+        if SCREENSHOTS in names:
+            from .page_screenshots import rekey as rekey_screenshots
+            snapshot(root/SCREENSHOTS,dest/SCREENSHOTS)
+            result['screenshots']=rekey_screenshots(dest/SCREENSHOTS,old,new)
         for n in ledger_names:
             expected=logical_digest(root/n)
             snapshot(root/n,dest/n)
@@ -126,6 +132,7 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,inclu
         if not hmac.compare_digest(unlock(dest/'identity.key',new_passphrase),new):raise ValueError('New wrapped key mismatch')
         check_db(dest/'identity.vault',new)
         if 'exposures.vault' in names:check_db(dest/'exposures.vault',new,True)
+        if SCREENSHOTS in names:check_screenshots(dest/SCREENSHOTS,new)
         info={'mode':'rotated_inspection_copy','data_key_rotated_in_copy':True,'source_replaced':False,
                 'oauth_copied':False,'operational_ledgers_copied':include_operations,'counts':result}
         if include_operations:

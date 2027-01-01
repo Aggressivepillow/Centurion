@@ -5,13 +5,13 @@ import json
 import os
 from pathlib import Path
 from contextlib import closing
-from .backup_set import digest,read_db,check_db,regular
+from .backup_set import SCREENSHOTS,check_screenshots,digest,read_db,check_db,regular
 from .local_keys import unlock
 from .rotation import derive
 from .laws import JURISDICTIONS
 
 REQUIRED={'identity.key','identity.vault','registry.db','operations.db','delivery.db'}
-OPTIONAL={'exposures.vault','search-budget.db','verification-attempts.db'}
+OPTIONAL={'exposures.vault',SCREENSHOTS,'search-budget.db','verification-attempts.db'}
 MARKER='RECOVERY_REVIEW_REQUIRED'
 MANIFEST='migration-manifest.json'
 TABLES={
@@ -84,5 +84,6 @@ def verify(root,passphrase):
         if not hmac.compare_digest(digest(root/n),data['files'][n]):raise ValueError('Migration file changed')
     check_db(root/'identity.vault',key)
     if 'exposures.vault' in names:check_db(root/'exposures.vault',key,True)
+    if SCREENSHOTS in names:check_screenshots(root/SCREENSHOTS,key)
     counts={n:validate_ledger(root/n) for n in sorted(names&set(TABLES))}
     return {'mode':'inspection_only','inventory_authenticated':True,'files':sorted(names),'ledger_counts':counts,'activation_authorized':False}

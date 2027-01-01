@@ -1,11 +1,12 @@
 # Fill it in for me
 
-Added December 31, 2026. Code: `privacy_guardian/form_fill.py`; tests: `tests/test_form_fill.py` and `tests_browser/test_form_fill.py`.
+Added December 31, 2026 with 20 forms; 55 more added January 1, 2027. Code: `privacy_guardian/form_fill.py`; tests: `tests/test_form_fill.py` and `tests_browser/test_form_fill.py`.
 Open **Do these one by one** from [Next steps](next-steps.md). The button shows only for the forms below and needs the browser edition,
 which the one-folder release includes.
 
 1. Centurion lists the site and the exact details it would enter. Nothing opens until you say yes.
 2. It opens the reviewed form in a temporary Edge window and fills in those boxes. The site may see them before you send the form.
+   Sites marked *pick first* keep their boxes hidden: Centurion asks you to pick **Remove My Information** there, waits for OK, then fills.
 3. You check them, choose anything else it asks, do any human check and send the form. Then click OK, which closes that window.
 4. Click **I sent it** only if the site accepted it. Filling a form records nothing.
 
@@ -16,8 +17,12 @@ actions stops it.
 
 | Boxes filled | Sites |
 |---|---|
-| Name, email, address, phone | Data Axle, Aged Solar Leads, Statara, Xcelerated |
-| Name, email, address | Dataline, Innovative Database Solutions, LeadPost, IDM, Webbula, SimioCloud, NFocus, OnPoint Data Strategy, USRecords, USWarrants |
+| Name, email, address, phone | Data Axle, Aged Solar Leads, Statara, Xcelerated, EVS7 (telephonelists) |
+| Name, email, address | Dataline, Innovative Database Solutions, LeadPost, IDM, Webbula, SimioCloud, NFocus, OnPoint Data Strategy, USRecords, USWarrants, and the 35 state *arrests.org* sites other than Virginia |
+| Name, email, city, state, ZIP (*pick first*) | BackgroundCheckers, CheckSecrets, MugshotLook, PeopleSearch123, PeopleSearcher, PeopleSearchUSA, PersonSearchers, PrivateRecords, PrivateReports, PublicSearcher, SealedRecords, SecretInfo, TruthRecord, WeInform |
+| Name and address | L2 Data, VirginiaArrests (it asks for the email twice, so type that yourself) |
+| Name, email, state | Rooftop Digital |
+| Name, email | Heartbeat.ai, Homeowners Marketing Services (type the address yourself: one box holds all of it) |
 | Name, city, state, ZIP | QuickPublicRecords, SearchPublicRecords, Public Info Services, Public Data Check, KidsLiveSafe |
 | Name, street, city, state | Tracerfy |
 
@@ -28,19 +33,26 @@ a detail in the wrong box. The page must have one form with every expected box e
 A label that disagrees with the page's autofill hint, a hidden trap box or a missing state choice stops it before anything is entered.
 Each box is read again just before it is filled.
 
-All 20 were matched on the live sites on December 31, 2026. The pages were only read: no detail was typed and nothing was sent, so how
-each site reacts to a filled form is untested.
+The first 20 were matched on the live sites on December 31, 2026 and the other 55 on January 1, 2027. The pages were only read: no detail
+was typed and nothing was sent, so how each site reacts to a filled form is untested. On the 14 *pick first* sites the check also picked
+**Remove My Information** to show the boxes. Those forms require a birth date, which Centurion never enters.
+
+EVS7's own state list is broken: two-word states appear as only "New", "North" and so on. For those states nothing is entered.
 
 ## Checked and left out
 
-- **Turned the check away:** ThatsThem, Absolute People Search, MyLife, CallerSmart, CourtRec, PropertyRec, CheckPeople. FastBackgroundCheck could not be opened
+- **Turned the check away:** ThatsThem, Absolute People Search, MyLife, CallerSmart, CourtRec, PropertyRec, CheckPeople,
+  4LegalLeads, TargetSmart. FastBackgroundCheck could not be opened
   from the machine that ran the check.
-- **Sent by page script, so the address it goes to cannot be checked:** People Data Labs, GladIKnow, Sync.ME, Speedeon, Audience Acuity.
-- **Sent to another company's address:** Postie.
-- **Boxes unclear, repeated or shown after a choice:** Focus USA, AGR Marketing, Giant Partners, Homeowners Marketing Services,
-  Enformion, PeopleSearcher.
+- **Sent by page script, so the address it goes to cannot be checked:** People Data Labs, GladIKnow, Sync.ME, Speedeon, Audience Acuity, 5x5 Data,
+  DealMachine, Milestone Marketing, Realeflow, WealthFeed, Decision Links, Address Clearing House, Datonics.
+- **Sent to another company's address, or the form is another company's:** Postie, Faraday, Data Partners, True Blue Analytics, Merkle, Resonate.
+- **Asks for an emailed code on the same page:** HealthWise Data.
+- **No form on the page when it was read:** Alliant, Claritas, i360, RRD, Tunnl, Deep Root, Giant Partners. Some load it from other companies the check could not reach.
+- **Boxes unclear, repeated or shown after a choice:** Focus USA, Enformion, Moving Leads.
+- **The send address cannot be read by the shared safety check:** AGR Marketing.
 
 The People Data Labs result also means the older email prefill and One-click opt-out refuse that form as it is today.
 
-To add a form, run `find` on its live page, read only, then add it to `READY` and to the table above. The *arrests.org* request portals
-resemble the USRecords one but have not been checked.
+To add a form, run `find` on its live page, read only, then add it to `READY` and to the table above. Add it to `CHOICE` too if its boxes
+show only after the owner picks something. About 100 listed forms have not been checked this way.

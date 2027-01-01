@@ -25,6 +25,7 @@ Reviewed January 1, 2027 against `main` at 8ff991f, the merge of PR #139.
 
 ### Known problems and limits
 - People Data Labs changed its form, so the older email prefill and One-click opt-out refuse it. See [form-fill.md](form-fill.md#checked-and-left-out).
+- Fill it in for me covers 75 of the 220 forms. None has been tried with real details, and about 100 forms have not been checked for it.
 - No reviewed broker confirmation-link route exists, so Phase 2 leaves every confirmation to the owner. Add one only from a broker's own documentation.
 - The local review key for scheduled jobs expires every 30 days, and Home warns in the last 7. Google OAuth clients in "Testing" expire sign-ins
   after 7 days. An [app password](gmail-app-password.md) avoids the second. The owner renews both.
@@ -39,7 +40,8 @@ Reviewed January 1, 2027 against `main` at 8ff991f, the merge of PR #139.
 
 ### Rules learned the hard way
 - Never let a test use the owner's clipboard. A browser started from a private window station still writes to the real one. In tests replace
-  `by_hand.copy`, `by_hand.clear` and `search_browser.clipboard_html`.
+  `by_hand.copy`, `by_hand.clear`, `search_browser.clipboard_html` and `page_screenshots.copied`. The one real clipboard test runs only on a
+  GitHub Windows runner.
 - In a row that `flow_rows` has laid out, show or hide a control with `desktop_theme.show_in_row`, never `pack`. Breaking this caused the
   `TclError` crash in Do these one by one (PR #138).
 - The PostgreSQL lab can hit Docker Hub rate limits. Use `windows-exact-acceptance.yml` for artifact checks.
@@ -52,7 +54,7 @@ Reviewed January 1, 2027 against `main` at 8ff991f, the merge of PR #139.
 | Modes and scheduled work | [autopilot.md](autopilot.md), [auto-send.md](auto-send.md), [inbox-automation.md](inbox-automation.md), [monthly-rechecks.md](monthly-rechecks.md) |
 | Finding listings | [self-search.md](self-search.md), [first-listing.md](first-listing.md), [opt-out-checklist.md](opt-out-checklist.md) |
 | Requests and forms | [next-steps.md](next-steps.md), [form-fill.md](form-fill.md), [registry-companies.md](registry-companies.md), [coverage-expansion.md](coverage-expansion.md) |
-| Replies and results | [reply-sort.md](reply-sort.md), [check-back.md](check-back.md), [removal-evidence.md](removal-evidence.md), [google-cleanup.md](google-cleanup.md) |
+| Replies and results | [reply-sort.md](reply-sort.md), [check-back.md](check-back.md), [removal-evidence.md](removal-evidence.md), [google-cleanup.md](google-cleanup.md), [page-screenshots.md](page-screenshots.md) |
 | Other tools | [records-check.md](records-check.md), [breach-assistance.md](breach-assistance.md), [photo-check.md](photo-check.md), [account-cleanup.md](account-cleanup.md), [account-tools.md](account-tools.md) |
 | Security review | [authorization-audit.md](authorization-audit.md), [speed-and-stability.md](speed-and-stability.md) |
 

@@ -1632,6 +1632,9 @@ class App:
     def check_back(self):
         from .check_back import show
         show(self)
+    def page_screenshots(self):
+        from .page_screenshots import show
+        show(self)
     def google_cleanup(self):
         from .google_cleanup import show
         show(self)

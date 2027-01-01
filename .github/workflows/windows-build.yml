@@ -77,7 +77,7 @@ jobs:
       - name: Desktop layout and keyboard checks on a real Windows desktop
         shell: pwsh
         run: |
-          python -m unittest tests.test_desktop_layout_accessibility tests.test_batch_review_ui -v
+          python -m unittest tests.test_desktop_layout_accessibility tests.test_batch_review_ui tests.test_page_screenshots -v
           if ($LASTEXITCODE -ne 0) { throw 'Layout and keyboard checks failed' }
       - name: Automated owner checks (Q01-Q10, E01-E11, L01-L04) in the packaged executable
         shell: pwsh

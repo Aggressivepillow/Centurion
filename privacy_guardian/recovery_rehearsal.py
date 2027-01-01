@@ -3,7 +3,7 @@ import json
 import hmac
 from contextlib import closing
 from pathlib import Path
-from .backup_set import read_db,check_db,regular
+from .backup_set import SCREENSHOTS,check_screenshots,read_db,check_db,regular
 from .local_keys import unlock
 from .migration_inventory import verify,logical_digest,TABLES
 from .cutover import fingerprint
@@ -58,6 +58,9 @@ def compare(source,destination,old_passphrase,new_passphrase,*,confirmed=False):
     if a!=b:raise ValueError('Identity data differs')
     x=exposure_rows(source,old);y=exposure_rows(dest,new)
     if x!=y:raise ValueError('Exposure or review history differs')
+    if SCREENSHOTS in before:
+        x['screenshots']=check_screenshots(source/SCREENSHOTS,old)
+        if x['screenshots']!=check_screenshots(dest/SCREENSHOTS,new):raise ValueError('Screenshots differ')
     checked=[]
     for name in sorted(set(before)&set(TABLES)):
         if name=='verification-attempts.db':

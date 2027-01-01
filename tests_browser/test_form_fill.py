@@ -35,7 +35,7 @@ class FormFillTests(unittest.TestCase):
         self.p=self.v.put({'legal_name':'Fictional Person','emails':'form@example.invalid'},'self');self.url=reviewed_url(PID)
         patch=mock.patch.dict(form_fill.READY,{PID:CODES});patch.start();self.addCleanup(patch.stop)
         self.problem='not called';self.seen=None
-    def go(self,site,values=VALUES):
+    def go(self,site,values=VALUES,choose=None):
         make=factory(site);pages=[];test=self
         class Watching(make):
             def __enter__(self):
@@ -47,7 +47,7 @@ class FormFillTests(unittest.TestCase):
                     b.new_context=context;return b
                 p.chromium.launch=wrapped;return p
         def finish(problem):test.problem=problem;test.seen=pages[0].evaluate(READ)
-        return form_fill.session(self.v,self.p,PID,values,approved=True,finish=finish,playwright_factory=Watching)
+        return form_fill.session(self.v,self.p,PID,values,approved=True,finish=finish,choose=choose and (lambda what:choose(pages[0],what)),playwright_factory=Watching)
     def nothing(self,site,values=VALUES):
         self.assertEqual(self.go(site,values),[]);self.assertTrue(self.problem)
         self.assertFalse([v for k,v in self.seen.items() if v and k!='kept'],self.seen);self.assertEqual(site.sent,[])
@@ -77,6 +77,21 @@ class FormFillTests(unittest.TestCase):
     def test_boxes_swapped_while_filling_stop_it(self):
         swap="<script>document.querySelector('[name=a]').addEventListener('input',()=>{document.querySelector('[for=l]').textContent='Password hint'})</script>"
         s=Site(self.url,after=swap);self.assertEqual(self.go(s),[]);self.assertIn('changed',self.problem);self.assertEqual(self.seen['b'],'')
+    def test_boxes_behind_a_choice_wait_for_the_owner(self):
+        hidden=Site(self.url,after='''<script>const f=document.forms[1];f.style.display='none';document.body.insertAdjacentHTML('beforeend','<button id="pick">Remove</button>');
+            document.getElementById('pick').onclick=()=>{f.style.display=''}</script>''');asked=[]
+        def pick(page,what):
+            asked.append(what);self.assertFalse(any(v for k,v in page.evaluate(READ).items()));page.click('#pick')
+        with mock.patch.dict(form_fill.CHOICE,{PID:'pick Remove'}):
+            self.assertEqual(self.go(hidden,choose=pick),sorted(VALUES));self.assertEqual(asked,['pick Remove']);self.assertEqual(hidden.sent,[])
+            self.assertEqual(self.go(hidden,choose=lambda *a:None),[]);self.assertTrue(self.problem)
+            with self.assertRaises(ValueError):self.go(hidden)
+    def test_pausing_during_the_choice_enters_nothing(self):
+        from privacy_guardian.controls import set_paused
+        self.problem='not called';site=Site(self.url)
+        with mock.patch.dict(form_fill.CHOICE,{PID:'pick Remove'}):
+            with self.assertRaises(Exception):self.go(site,choose=lambda *a:set_paused(self.core.root,True,confirmed=True))
+        self.assertEqual(self.problem,'not called');self.assertEqual(site.sent,[])
     def test_pause_and_approval(self):
         from privacy_guardian.controls import set_paused
         with self.assertRaises(ValueError):form_fill.session(self.v,self.p,PID,VALUES,finish=print)

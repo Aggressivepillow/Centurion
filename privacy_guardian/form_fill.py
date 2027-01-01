@@ -8,18 +8,29 @@ import re
 from .browser_assist import reviewed_url
 from .playwright_assist import same_page,validate_email,safe_field_form
 
-# Forms whose boxes find() matched on the live site, and the day that was done. Pages were read only: nothing was typed or sent.
-# Add one only after the same check. The boxes can be fewer than by_hand.ASKS when the site shows the rest later.
-CHECKED='2026-12-31'
+# Forms whose boxes find() matched on the live site. Pages were read only: nothing was typed or sent. Add one only after the same check.
+# The boxes can be fewer than by_hand.ASKS when the site shows the rest later or asks for one of them twice.
+CHECKED='2027-01-01'  # the newest check; docs/form-fill.md says which forms were checked when
 _FULL=('name','email','street','city','state','zip')
+_ARRESTS=('alabama alaska arkansas california colorado fl georgia hawaii illinois iowa kansas kentucky louisiana maine michigan minnesota missouri '
+          'montana ms nebraska nevada nh nj nm ny pennsylvania ri sc tennessee texas utah washington wisconsin wv wyoming').split()
+_REMOVE_MINE=('backgroundcheckers checksecrets mugshotlook peoplesearch123 peoplesearcher peoplesearchusa personsearchers privaterecords '
+              'privatereports publicsearcher sealedrecords secretinfo truthrecord weinform').split()
 READY={
     'data-axle-privacy':(*_FULL,'phone'),'tracerfy-privacy':('name','street','city','state'),
     **dict.fromkeys(('quickpublicrecords-assisted','searchpublicrecords-privacy','publicinfoservices-deletion','publicdatacheck-assisted',
                      'kidslivesafe-privacy'),('name','city','state','zip')),
     **dict.fromkeys(('dataline-optout','idatabasesolutions-optout','leadpost-privacy','idm-optout','webbula-optout','simiocloud-optout',
                      'nfocus-optout','usrecords-request','uswarrants-request','onpointdatastrategy-assisted'),_FULL),
-    **dict.fromkeys(('agedsolarleads-assisted','statara-deletion','xcelerated-optout'),(*_FULL,'phone')),
+    **dict.fromkeys(('agedsolarleads-assisted','statara-deletion','xcelerated-optout','telephonelists-optout'),(*_FULL,'phone')),
+    **dict.fromkeys((s+'arrests-request' for s in _ARRESTS),_FULL),
+    **dict.fromkeys(('virginiaarrests-request','l2data-optout'),('name','street','city','state','zip')),
+    **dict.fromkeys((s+'-privacy' for s in _REMOVE_MINE),('name','email','city','state','zip')),
+    **dict.fromkeys(('heartbeat-optout','homeownersmarketingservices-removal'),('name','email')),
+    'rooftopdigital-optout':('name','email','state'),
 }
+# Forms that stay hidden until the owner picks something on the page. Centurion never clicks it: session() waits for the owner.
+CHOICE=dict.fromkeys((s+'-privacy' for s in _REMOVE_MINE),'pick Remove My Information')
 
 NAMES={
     'first':'first|first name|consumer first name|your first name|legal first name|given name',
@@ -29,7 +40,7 @@ NAMES={
     'again':'confirm email|confirm email address|confirm your email',  # filled with the same address when the form has it
     'street':'address|street|street address|address line 1|street address line 1|mailing address|home address|address 1|your address|your street address',
     'city':'city|city town|town city|your city',
-    'state':'state|state province|state region|state of residence|state province region|your state|us state',
+    'state':'state|state province|state region|state or region|state of residence|state province region|your state|us state',
     'zip':'zip|zip code|zipcode|postal code|zip postal code|zip code postal code|postal zip code|5 digit zip code|zip postal|your zip code',
     'phone':'phone|phone number|telephone|telephone number|your phone number|mobile phone|mobile number|cell phone|your phone',
 }
@@ -150,11 +161,13 @@ def available(pid):
     from .playwright_assist import available as browser
     return pid in READY and browser()
 
-def session(vault,profile_id,pid,values,*,approved=False,finish,today=None,channel=None,playwright_factory=None):
-    """Open the reviewed form, fill it and wait in finish(message) while the owner completes it. Records nothing."""
+def session(vault,profile_id,pid,values,*,approved=False,finish,choose=None,today=None,channel=None,playwright_factory=None):
+    """Open the reviewed form, fill it and wait in finish(message) while the owner completes it. Records nothing.
+    For a form in CHOICE, choose(instruction) first waits while the owner picks it on the page."""
     from .exposure import active_self
     if approved is not True or not callable(finish):raise ValueError('Explicit approval required')
     if pid not in READY:raise ValueError('No checked form for this site')
+    if pid in CHOICE and not callable(choose):raise ValueError('This form needs a choice from you first')
     if channel not in (None,'msedge'):raise ValueError('Unsupported browser channel')
     vault.require_external_actions();url=reviewed_url(pid,today);profile=active_self(vault,profile_id);values=clean(values)
     def guard():
@@ -172,6 +185,7 @@ def session(vault,profile_id,pid,values,*,approved=False,finish,today=None,chann
             try:
                 page=context.new_page();guard();page.goto(url,wait_until='domcontentloaded',timeout=30000)
                 page.wait_for_timeout(1500)  # many forms are drawn just after the page loads
+                if pid in CHOICE:choose(CHOICE[pid]);guard()
                 try:done=fill(page,url,READY[pid],values,guard=guard);problem=None
                 except ValueError as e:done=[];problem=str(e)
                 except Exception:done=[];problem='The page changed while it was being filled in. Check every box yourself.'

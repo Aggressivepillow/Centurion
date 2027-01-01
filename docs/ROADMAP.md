@@ -179,10 +179,11 @@ Awaiting owner test. Tested with fictional data only.
 |#132, #133|Main Home button restored, dead ends removed, **Update** at the top of every page|privacy-home.md|
 |#134|Optional email breach check, off by default|breach-assistance.md|
 |#135|Missing people-search sites and a **Do first** order|opt-out-checklist.md|
-|#136|**Fill it in for me** on 20 forms|form-fill.md|
+|#136|**Fill it in for me** on 20 forms, and on 55 more from January 1, 2027|form-fill.md|
 |#137|Search all sites answers every copy|self-search.md|
 |#138|Crash fixed in Do these one by one|next-steps.md|
 |#139|Recover original listings from broker lookups and Gmail, and **Needs you only** in Check back|autopilot.md|
+|January 1, 2027|**Before and after screenshots** of a listing, encrypted on the PC|page-screenshots.md|
 
 January 1, 2027: the owner asked for a simpler app. Home shows one next step with one button, and rarely used tools moved under More tools
 ([privacy-home.md](privacy-home.md)). No tool was removed. Awaiting owner test.

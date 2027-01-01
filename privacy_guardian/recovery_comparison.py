@@ -1,7 +1,7 @@
 """Conservative, read-only comparison of an authenticated backup with surviving current data."""
 from pathlib import Path
 from .backup_set import (REQUIRED,NAMES,OPERATIONAL_REQUIRED,OPERATIONAL_OPTIONAL,
-                         ATTEMPTS,stable_members,verify_backup,regular,check_db)
+                         ATTEMPTS,SCREENSHOTS,check_screenshots,stable_members,verify_backup,regular,check_db)
 from .local_keys import unlock
 from .local_storage import checked_directory
 from .migration_inventory import logical_digest
@@ -30,6 +30,7 @@ def compare_recovery(backup,current,backup_passphrase,current_passphrase):
     key=unlock(regular(current/'identity.key'),current_passphrase)
     check_db(current/'identity.vault',key)
     if 'exposures.vault' in names:check_db(current/'exposures.vault',key,True)
+    if SCREENSHOTS in names:check_screenshots(current/SCREENSHOTS,key)
     if ATTEMPTS in names:
         from .verification_attempts import validate_snapshot
         validate_snapshot(current/ATTEMPTS)

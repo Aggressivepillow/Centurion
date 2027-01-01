@@ -325,7 +325,8 @@ def dialog(app,v,profile,*,start=None):
         if not messagebox.askyesno(TITLE,'Open your saved page in your normal browser? The site can see the visit.\n\n'+r['data']['url'],parent=d):return
         from .listing_verification import open_original
         try:open_original(core.root,v,core.registry,core.delivery,r['exposure'],confirmed=True)
-        except Exception:note.set('The page was not opened. Try again.')
+        except Exception:return note.set('The page was not opened. Try again.')
+        note.set('To keep a picture as proof, press Windows+Shift+S on the page, then click Screenshots.')
     def saw(result):
         r=current()
         if not r or not r['exposure']:return
@@ -335,7 +336,7 @@ def dialog(app,v,profile,*,start=None):
         if not messagebox.askyesno(TITLE,question,parent=d):return
         try:record_look(core,v,r['exposure'],result,expected=r['data'],attested=True)
         except Exception:return refresh('Not saved. This page changed meanwhile, so check it again.')
-        refresh('Saved. '+r['site']+': '+found[r['exposure']]['next'])
+        refresh('Saved. '+r['site']+': '+found[r['exposure']]['next']+(' Click Screenshots to keep an after picture.' if result=='gone' else ''))
     def follow_up():
         r=current()
         if not r:return
@@ -386,6 +387,9 @@ def dialog(app,v,profile,*,start=None):
     def google():
         from . import google_cleanup
         d.destroy();google_cleanup.dialog(app,v,profile)
+    def screenshots():
+        from . import page_screenshots
+        r=current();d.destroy();page_screenshots.dialog(app,v,profile,start=r['exposure'] if r else None)
     find=button(first,'Find page',find_page)
     track=button(first,'Track page',track_page)
     verify=button(first,'Verify URL',verify_page)
@@ -400,6 +404,7 @@ def dialog(app,v,profile,*,start=None):
         d.destroy()
         show(app,v,profile)
     button(third,'Recover original listings',recover_originals)
+    button(third,'Screenshots',screenshots)
     def review_reply():
         d.destroy()
         app.automatic_inbox_handling()
