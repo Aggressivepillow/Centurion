@@ -1,19 +1,40 @@
 # Automate everything
 
-Added January 1, 2027 at the owner's request to automate as much as possible. Code: `hands_off.py`, `auto_followup.py`, and parts of
-`search_flow.py` and `by_hand.py`; tests: `tests/test_hands_off.py`. Everything here is off until the owner turns it on.
+Added January 1, 2027 at the owner's request to automate as much as possible. Code: `hands_off.py`, `standing.py`, `auto_forms.py`,
+`auto_followup.py`, and parts of `search_flow.py`, `form_fill.py` and `by_hand.py`; tests: `tests/test_hands_off.py`, `tests_browser/test_form_fill.py`. Everything here is off until the owner turns it on.
 
 ## One button for the daily jobs
-Open **Home > More tools > Automate everything**, Autopilot, **Do today's work** or Ctrl+K. It lists what runs by itself as On or Off.
+Open **Home > More tools > Automate everything**, Autopilot, **Do today's work** or Ctrl+K. It lists what runs by itself as On or Off,
+with **Turn off** beside each permission.
 **Turn on everything** shows one agreement, then:
 
-- sets Autopilot to Automatic, and turns on inbox handling, monthly re-checks, automatic follow-ups and count-only Windows pop-ups;
-- registers the email, inbox and re-check jobs with Windows in one window (`overwatch.ps1 -Action Schedule -Job Daily`). A time chosen
+- sets Autopilot to Automatic, and turns on inbox handling, monthly re-checks, automatic follow-ups, first emails, form sending,
+  key renewal and count-only Windows pop-ups;
+- registers the email, inbox, re-check and form (3:15 PM) jobs with Windows in one window (`overwatch.ps1 -Action Schedule -Job Daily`). A time chosen
   earlier is kept. It does not set up discovery or backups, which need a search key or a folder first.
 
 It stays unavailable until the profile, Gmail and daily access key steps in [Setup checklist](auto-email-setup.md) are done and external
 actions are running. The one agreement replaces the typed phrases `HANDLE INBOX` and `RECHECK MONTHLY` and the typed `REGISTER` on this route only.
-**Stop everything** holds all scheduled jobs (Autopilot Manual). Emails already approved stay approved. **Pause external actions** still overrides all of it.
+**Stop everything** holds all scheduled jobs (Autopilot Manual) and withdraws every permission below. Emails approved one by one stay approved. **Pause external actions** still overrides all of it.
+
+Someone who turned everything on before first emails, forms and key renewal were added must press it again: the new permissions stay off until then.
+
+## First emails, forms and the access key
+The owner asked for these on January 1, 2027. Each is a standing permission in `standing-<kind>.json`, authenticated with a key derived from
+the vault key, so an edited or copied file counts as off.
+
+- **First emails.** The daily email run approves and sends the initial request by itself, only to companies on the
+  [automatic list](auto-send.md) where the owner saved a page as theirs. The usual checks and the shared limit of 3 a day apply, after the
+  owner's own approvals. Approvals it did not use are removed at the end of the run.
+- **Forms.** The form run opens up to 5 [checked forms](form-fill.md) a day in a visible Edge window, only for saved pages, and sends each
+  once. It stops **before entering anything** at a human check (also an invisible one), a sign-in, a legal statement, or any question without a
+  reviewed answer. The attempt is saved before the click, so a crash or an unclear answer is never followed by a second request; Next
+  steps then says to look for an email first. It counts as sent only when the site says so. With the permission on, **Fill it in for me** and
+  **Fill in N** also send such forms, and wait for the owner at the others.
+- **Access key.** In its last 15 days the daily email run extends the existing key by 30 days. It never creates one: after it was revoked or
+  has ended, the owner makes a new one. While this is on, programs in the owner's Windows account can keep reading the vault, which the agreement says.
+
+Form attempts are kept in a new table of the delivery file. Builds from before this one refuse a backup that contains it.
 
 ## Automatic follow-ups
 One status follow-up to a company that is late, without the owner reading that one first. This is a standing approval per route: the
@@ -35,11 +56,11 @@ digest-pinned approvals as before. It covers only companies where a page was sav
 
 ## Forms one after another
 **Do these one by one > Fill in N, one after another** lists up to 10 checked forms and every detail each would get, and asks once. Each form then opens filled in.
-The owner checks it, does any human check and sends it, then answers one question: Yes records it and opens the next, No leaves it, Cancel stops.
+With the forms permission on, Centurion sends the ones that ask nothing else. For the rest the owner checks it, does any human check and sends it, then answers one question: Yes records it and opens the next, No leaves it, Cancel stops.
 The rules in [form filling](form-fill.md) are unchanged.
 
 ## Still the owner's
-Starting a search and saying which pages are theirs, approving each first email, human checks, ID requests, sending forms, unclear replies, and renewing the access
-key every 30 days. These follow AGENTS.md or the sites' own rules.
+Starting a search, saying which pages are theirs, human checks, ID requests, legal certifications, forms with other questions, and unclear replies. These follow AGENTS.md or
+the sites' own rules.
 
-Tests use fictional people, a fake mail server and a fake browser. No real follow-up or form has been sent by this feature.
+Tests use fictional people, a fake mail server and a fake browser. No real first email, follow-up or form has been sent by this feature, and no real key has been renewed.

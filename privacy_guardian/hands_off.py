@@ -7,9 +7,9 @@ from tkinter import messagebox,ttk
 
 TITLE='Automate everything'
 NEEDED=('profile','running','gmail','key')
-TASKS=('PrivacyGuardian-AutoSend','PrivacyGuardian-InboxAuto','PrivacyGuardian-Recheck')
-YOURS=('Centurion still leaves these to you: saying which pages are about you, approving each first email, human checks and ID requests on forms, '
-       'replies it cannot read, and renewing the daily access key every 30 days.')
+TASKS=('PrivacyGuardian-AutoSend','PrivacyGuardian-InboxAuto','PrivacyGuardian-Recheck','PrivacyGuardian-AutoForms')
+YOURS=('Centurion still leaves these to you: saying which pages are about you, robot and ID checks, forms with a question it does not know, '
+       'companies where you saved no page, and replies it cannot read.')
 
 def missing(root,v,core,*,backend=None):
     """Setup steps that have to be finished first, in order."""
@@ -17,44 +17,57 @@ def missing(root,v,core,*,backend=None):
     return [r for r in steps(root,v,core,backend=backend,task='on') if r['key'] in NEEDED and r['state']!='done']
 
 def status(root,v,*,state=None):
-    """[(what runs by itself, on)]. Reads local settings and asks Windows about the three tasks."""
-    from . import auto_followup,inbox_auto,monitoring,recheck
+    """[(what runs by itself, on, switch)]. switch names the permission its Turn off button withdraws, if it has one."""
+    from . import auto_followup,inbox_auto,monitoring,recheck,standing
     from .auto_email_setup import task_state
     from .autopilot import permitted
     mode=v.pilot();tasks=[(state or task_state)(n)=='on' for n in TASKS]
     def on(job,task,setting=True):return bool(permitted(mode,job) and tasks[task] and setting)
-    return [('Send the emails you approved, up to 3 a day',on('AutoSend',0)),
-            ('Send one polite follow-up when a company has not answered in time',on('AutoSend',0,auto_followup.enabled(root,v) and inbox_auto.enabled(root,v))),
-            ('Read answers in your Gmail and update each request',on('Inbox',1,inbox_auto.enabled(root,v))),
-            ('Check monthly whether pages you were removed from are back',on('Recheck',2,recheck.enabled(root,v))),
-            ('Tell you with a Windows pop-up when something needs you',monitoring.settings(root)['popups'])]
+    given={k:standing.allowed(root,v,k) for k in standing.KINDS};follow=auto_followup.enabled(root,v)
+    def switch(name,is_set):return name if is_set else None
+    return [('Send removal emails to companies where you saved a page, up to 3 a day',on('AutoSend',0,given['emails']),switch('emails',given['emails'])),
+            ('Send one polite follow-up when a company has not answered in time',on('AutoSend',0,follow and inbox_auto.enabled(root,v)),switch('followup',follow)),
+            ('Fill in and send opt-out forms for pages you saved, up to 5 a day',on('Forms',3,given['forms']),switch('forms',given['forms'])),
+            ('Read answers in your Gmail and update each request',on('Inbox',1,inbox_auto.enabled(root,v)),None),
+            ('Check monthly whether pages you were removed from are back',on('Recheck',2,recheck.enabled(root,v)),None),
+            ('Renew the daily access key before it ends',on('AutoSend',0,given['key']),switch('key',given['key'])),
+            ('Tell you with a Windows pop-up when something needs you',monitoring.settings(root)['popups'],None)]
 
 def agreement(approved):
     from .auto_followup import WORDING
     return ('Turn on all of these for your own profiles?\n\n'
-            '• Once a day Centurion SENDS REAL EMAILS from your Gmail: at most 3, only removal requests you approved'+(f' ({approved} approved now)' if approved else '')+
-            ', plus one follow-up to a company on the automatic list that is late.\n'
-            '• You will not see each follow-up first. It gives the same name, email and city as the first request, and says: “'+WORDING+'”\n'
-            '• Once a day it reads answers in that Gmail without changing them, and opens only confirmation links on a reviewed company address.\n'
-            '• Once a month it checks each page you asked to be removed.\n'
+            '• EMAILS: once a day Centurion SENDS REAL EMAILS from your Gmail, at most 3'+(f'. {approved} already approved go first' if approved else '')+'. It asks companies on the automatic list to '
+            'remove you, only where you saved a page as yours. You will not see each email first. It gives your name, an email address and, for people-search sites, your city and state.\n'
+            '• FOLLOW-UPS: one per late company, with the same details: “'+WORDING+'”\n'
+            '• FORMS: once a day it SENDS OPT-OUT FORMS, at most 5, only where you saved a page as yours. Each gets only what the form asks: name, and if asked email, address and phone. '
+            'A browser window opens while it works. On some forms it also answers that the request is for you and asks to delete or stop selling. It stops at robot checks, legal statements and anything else it does not know, and never sends a form twice.\n'
+            '• ANSWERS: it reads answers in that Gmail without changing them, and opens only confirmation links on a reviewed company address.\n'
+            '• CHECKS: once a month it checks each page you asked to be removed.\n'
+            '• ACCESS KEY: it renews itself, so programs in your Windows account could read your details until you turn this off or revoke the key, not just for 30 days.\n'
             '• Windows pop-ups show counts only.\n\n'
-            'This runs while you are signed in to Windows. Pause external actions stops it at any time.')
+            'Sent emails and forms cannot be taken back. Pause external actions stops all of it at any time.')
 
 def turn_on(root,v,*,confirmed=False):
-    from . import auto_followup,inbox_auto,monitoring,recheck
+    from . import auto_followup,inbox_auto,monitoring,recheck,standing
     if confirmed is not True:raise ValueError('Explicit owner consent required')
     v.require_external_actions()
     inbox_auto.enable(root,v,confirmed=True);recheck.enable(root,v,confirmed=True);auto_followup.enable(root,v,confirmed=True)
+    for kind in standing.KINDS:standing.allow(root,v,kind,confirmed=True)
     monitoring.save(root,dict(monitoring.settings(root),popups=True))
     v.pilot('Automatic',confirmed=True)  # last, so nothing is released by a half-finished change
 
+def withdraw(root,switch):
+    from . import auto_followup,standing
+    if switch=='followup':auto_followup.disable(root)
+    else:standing.withdraw(root,switch)
+
 def turn_off(root,v):
-    """Hold every scheduled job. Approvals and settings stay, except the standing permission for follow-ups."""
-    from . import auto_followup
-    v.pilot('Manual',confirmed=True);auto_followup.disable(root)
+    """Hold every scheduled job and withdraw the standing permissions. Emails the owner approved one by one stay approved."""
+    from . import auto_followup,standing
+    v.pilot('Manual',confirmed=True);auto_followup.disable(root);standing.withdraw(root)
 
 def show(app,v):
-    from . import auto_followup,auto_send
+    from . import auto_send
     from .one_folder import DAILY,launch_job,updater_script
     root=app.core.root
     if not v.active_self_ids():return app.automatic_email_setup()
@@ -68,19 +81,18 @@ def show(app,v):
     bar=ttk.Frame(frame);bar.pack(fill='x',pady=(12,0))
     start=ttk.Button(bar,text='Turn on everything',style='Primary.TButton');start.pack(side='left')
     setup=ttk.Button(bar,text='Setup checklist',command=lambda:(d.destroy(),app.automatic_email_setup()));setup.pack(side='left',padx=6)
-    follow=ttk.Button(bar,text='Stop automatic follow-ups');follow.pack(side='left')
     stop=ttk.Button(bar,text='Stop everything');stop.pack(side='left',padx=6)
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right')
     def refresh(text=''):
         for w in body.winfo_children():w.destroy()
         rows=status(root,v)
-        for i,(what,on) in enumerate(rows):
+        for i,(what,on,switch) in enumerate(rows):
             ttk.Label(body,text='On' if on else 'Off',width=5,style='Success.TLabel' if on else 'Muted.TLabel').grid(row=i,column=0,sticky='w',pady=3)
             ttk.Label(body,text=what,wraplength=560,justify='left').grid(row=i,column=1,sticky='w',pady=3)
+            if switch:ttk.Button(body,text='Turn off',command=lambda s=switch:quiet(s)).grid(row=i,column=2,sticky='e',padx=(12,0))
         todo=missing(root,v,app.core)
         note.set(text or ('Finish this first in Setup checklist: '+', '.join(r['title'] for r in todo)+'.' if todo else ''))
-        start.configure(state='disabled' if todo or all(on for _,on in rows) else 'normal')
-        follow.configure(state='normal' if auto_followup.enabled(root,v) else 'disabled')
+        start.configure(state='disabled' if todo or all(on for _,on,_ in rows) else 'normal')
         stop.configure(state='disabled' if v.pilot()=='Manual' else 'normal')
     def go():
         script=updater_script()
@@ -91,12 +103,12 @@ def show(app,v):
         try:launch_job(script,'Schedule',DAILY,confirmed=True)
         except Exception:return refresh('The settings are on, but the Windows scheduler window did not open. Click Turn on everything again.')
         app.refresh_mode();refresh('A window is registering the daily runs with Windows. When it closes, click Refresh.')
-    def quiet():
-        auto_followup.disable(root);refresh('Automatic follow-ups are off. Check back shows each late company again.')
+    def quiet(switch):
+        withdraw(root,switch);refresh('Turned off. Centurion asks you about these again.')
     def halt():
         if not messagebox.askyesno(TITLE,'Hold all scheduled emails, mail reading and page checks? Emails you approved stay approved but are not sent by the daily run.',parent=d):return
         turn_off(root,v);app.refresh_mode();refresh('Everything scheduled is held. A step already in progress may finish.')
     again=ttk.Button(bar,text='Refresh',command=refresh);again.pack(side='right',padx=6)
-    start.configure(command=go);follow.configure(command=quiet);stop.configure(command=halt)
+    start.configure(command=go);stop.configure(command=halt)
     d.bind('<Escape>',lambda _:d.destroy());refresh();d.grab_set();d.focus_set()
     return d

@@ -31,9 +31,9 @@ def launch_install(script,popen=subprocess.Popen,system_root=None):
     return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action','Install','-Confirmed','-PauseAtEnd'],
                  creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True,cwd=os.environ.get('SystemRoot'))
 
-JOBS=('AutoSend','Inbox','Recheck','Discovery','Backup')
+JOBS=('AutoSend','Inbox','Recheck','Discovery','Backup','Forms')
 
-# Registers the email, inbox and re-check jobs together in one window.
+# Registers the email, inbox, re-check and form jobs together in one window.
 DAILY='Daily'
 
 def launch_job(script,action,job,popen=subprocess.Popen,system_root=None,confirmed=False):

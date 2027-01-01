@@ -38,6 +38,8 @@ production-ready or "done" for real use.
 - Scheduled features notify or remind and do not submit externally, **except** the owner-approved automation
   phases in docs/ROADMAP.md (Dec 19, 2026). Even those submit only to reviewed broker routes, after a per-message or
   per-route approval in the app, and the owner tests each phase on their PC before the next one starts.
+  On January 1, 2027 the owner also approved standing permissions, each given in the app and withdrawable there, for first emails, sending
+  checked forms and renewing the access key (docs/hands-off.md). They cover only pages the owner saved as theirs.
 - Do not mark failing gates green, skip or disable tests, or ignore container/dependency audit findings.
 - Stacked PRs: retarget them to `main` before merging, or the stacked changes can miss `main`.
 - The owner chose dark mode only and light mode was removed: do not add it back. Do not add code signing

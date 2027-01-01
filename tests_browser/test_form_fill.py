@@ -28,6 +28,15 @@ class Site:
         if r.url.rstrip('/')==self.url.rstrip('/') and r.method=='GET':return route.fulfill(status=200,content_type='text/html',body=self.body)
         self.sent.append((r.method,r.url));return route.abort()
 
+class Answering(Site):
+    """Takes the form and shows one answer page."""
+    def __init__(self,url,answer,**kw):super().__init__(url,**kw);self.answer=answer;self.posts=[]
+    def __call__(self,route):
+        r=route.request
+        if r.method=='POST' and r.url.split('#')[0].endswith('/send'):
+            self.posts.append(r.post_data or '');return route.fulfill(status=200,content_type='text/html',body='<!doctype html><html><body>'+self.answer+'</body></html>')
+        return super().__call__(route)
+
 class FormFillTests(unittest.TestCase):
     def setUp(self):
         t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
@@ -92,6 +101,56 @@ class FormFillTests(unittest.TestCase):
         with mock.patch.dict(form_fill.CHOICE,{PID:'pick Remove'}):
             with self.assertRaises(Exception):self.go(site,choose=lambda *a:set_paused(self.core.root,True,confirmed=True))
         self.assertEqual(self.problem,'not called');self.assertEqual(site.sent,[])
+    def send(self,site,unattended=True):
+        heard=[];self.problem='not called'
+        done=form_fill.session(self.v,self.p,PID,VALUES,approved=True,finish=lambda p:setattr(self,'problem',p),sending=heard.append,unattended=unattended,playwright_factory=factory(site))
+        return heard,done
+    def test_sends_once_when_nothing_else_is_asked(self):
+        plain='<button>Send</button>'
+        for after,outcome in {'<p>Thank you. Your request was received.</p>':'submitted','<p>Check your email to confirm your request</p>':'submitted_check_email','<p>Error, try again. Your request was received.</p>':'handed_over_unconfirmed',
+                '<p>Thanks for contacting us! We will be in touch with you shortly.</p>':'submitted','<p>Hello</p>':'handed_over_unconfirmed','<div class="g-recaptcha"></div>':'handed_over_challenge_after_click'}.items():
+            with self.subTest(after),mock.patch.object(form_fill,'WAIT_MS',2000):
+                s=Answering(self.url,after,extra=plain);heard,_=self.send(s);self.assertEqual(heard,['sending',outcome]);self.assertEqual(len(s.posts),1)
+                self.assertIn('Sampletown',s.posts[0]);self.assertEqual(self.problem,'not called' if outcome.startswith('submitted') else form_fill.UNCLEAR)
+    def test_answer_shown_without_leaving_the_page(self):
+        script="<script>document.forms[1].onsubmit=e=>{e.preventDefault();e.target.outerHTML='<div>Your form has been submitted</div>'}</script>"
+        heard,_=self.send(Site(self.url,extra='<button>Send</button>',after=script));self.assertEqual(heard,['sending','submitted'])
+    def test_words_already_on_the_page_are_not_an_answer(self):
+        script="<p>Your request was received</p><script>document.forms[1].onsubmit=e=>{e.preventDefault();e.target.remove()}</script>"
+        with mock.patch.object(form_fill,'WAIT_MS',2000):heard,_=self.send(Site(self.url,extra='<button>Send</button>',after=script))
+        self.assertEqual(heard,['sending','handed_over_unconfirmed'])
+    def test_anything_else_to_answer_enters_nothing(self):
+        seen=[]
+        for extra in (EXTRA,'<div class="h-captcha"></div><button>Send</button>','<label><input type="checkbox" name="n"> News</label><button>Send</button>','<select name="t"><option>Delete</option></select><button>Send</button>',
+                      '<label>Reason (required) <input name="r"></label><button>Send</button>','<button>Send</button><button>Other</button>','<input type="hidden" name="h"><label>Birth date * <input name="dob"></label><button>Send</button>'):
+            with self.subTest(extra):
+                watch="<script>document.addEventListener('input',()=>fetch('/typed'))</script>"
+                s=Site(self.url,extra=extra,after=watch);heard,done=self.send(s);self.assertEqual((len(heard),done,s.sent),(1,[],[]));self.assertTrue(heard[0].startswith('handed_over'))
+    def test_reviewed_answers_are_given_and_the_form_goes(self):
+        tick=lambda n,t:f'<label><input type="checkbox" name="{n}" value="1"> {t}</label>'
+        ok=tick('del','Delete  my information *')+tick('agent','I am an agent')+'<label>Country <select name="land"><option value="">Choose</option><option value="7">United States</option></select></label>'
+        known={'delete my information':True,'i am an agent':False,'country':'United States'}
+        with mock.patch.dict(form_fill.ANSWERS,{PID:known}):
+            s=Answering(self.url,'Your request has been received.',extra=ok+'<button>Send</button>');self.assertEqual(self.send(s)[0],['sending','submitted'])
+            self.assertIn('del=1',s.posts[0]);self.assertIn('land=7',s.posts[0]);self.assertNotIn('agent',s.posts[0])
+            for extra in (ok+tick('cert','I certify this under penalty of perjury'),ok+'<label>14 + 3 = <input name="sum"></label>',
+                          ok+'<label>Custom Captcha <input name="sum"></label>',ok+tick('two','Delete my information'),
+                          ok.replace('I am an agent','I am not an agent'),ok.replace('United States','Canada')):
+                with self.subTest(extra[-60:]):
+                    s=Answering(self.url,'ok',extra=extra+'<button>Send</button>');self.assertEqual(self.send(s),(['handed_over_incomplete'],[]));self.assertEqual(s.posts,[])
+    def test_an_invisible_human_check_stops_it_before_anything_is_entered(self):
+        for check in ('<script src="https://www.google.com/recaptcha/api.js?render=fixture"></script>','<input type="hidden" name="_wpcf7_recaptcha_response">'):
+            with self.subTest(check):
+                s=Site(self.url,extra='<button>Send</button>'+check);self.assertEqual(self.send(s),(['handed_over_challenge'],[]));self.assertFalse([x for x in s.sent if x[0]=='POST'])
+    def test_an_unmarked_box_on_a_form_that_marks_nothing_stops_it(self):
+        boxes={**BOXES,'first':'<label>First Name <input name="a"></label>','last':'<label for="l">Last Name</label><input id="l" name="b">'}
+        s=Site(self.url,boxes,extra='<label>Reason <input name="r"></label><button>Send</button>');self.assertEqual(self.send(s),(['handed_over_incomplete'],[]))
+    def test_optional_box_and_trap_do_not_stop_it(self):
+        boxes={**BOXES,'email':'<input type="email" name="c" placeholder="Email Address" required>'}
+        extra='<label>Middle name <input name="m"></label><div style="position:absolute;left:-9999px"><label>Website <input name="w"></label></div><button>Send</button>'
+        s=Answering(self.url,'<p>Your request has been submitted</p>',boxes=boxes,extra=extra);self.assertEqual(self.send(s)[0],['sending','submitted'])
+    def test_with_the_owner_there_a_form_that_asks_more_is_filled_and_handed_over(self):
+        s=Site(self.url);heard,done=self.send(s,unattended=False);self.assertEqual(heard,['handed_over_incomplete']);self.assertEqual(done,sorted(VALUES));self.assertIsNone(self.problem);self.assertEqual(s.sent,[])
     def test_pause_and_approval(self):
         from privacy_guardian.controls import set_paused
         with self.assertRaises(ValueError):form_fill.session(self.v,self.p,PID,VALUES,finish=print)

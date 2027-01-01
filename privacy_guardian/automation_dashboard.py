@@ -14,7 +14,8 @@ JOBS=(('Automatic email requests','auto-send-approvals.json','auto-send-status.j
       ('Inbox handling','inbox-auto.json','inbox-auto-status.json','reads broker replies'),
       ('Monthly re-checks','recheck.json','recheck-status.json','checks whether listings came back'),
       ('Scheduled discovery','scheduled-discovery.vault','scheduled-discovery-status.json','looks for new listings'),
-      ('Scheduled backup','scheduled-backup.json','scheduled-backup-status.json','backs up your encrypted data'))
+      ('Scheduled backup','scheduled-backup.json','scheduled-backup-status.json','backs up your encrypted data'),
+      ('Opt-out forms','standing-forms.json','auto-forms-status.json','sends checked forms'))
 COUNTS=(('sent','sent'),('uncertain','uncertain'),('recorded','replies recorded'),('needs_owner','need you'),
         ('links_opened','links opened'),('checked','checked'),('may_be_back','may be back'),('still_gone','missing pages'),('possible_returns','possible returns'),
         ('searches','searches'),('new_candidates','new possible listings'),('failed','failed'))
