@@ -6,7 +6,7 @@ import tkinter as tk
 from tkinter import messagebox,ttk
 
 TITLE='Automate everything'
-NEEDED=('profile','running','gmail','key')
+NEEDED=('profile','running','gmail')
 TASKS=('PrivacyGuardian-AutoSend','PrivacyGuardian-InboxAuto','PrivacyGuardian-Recheck','PrivacyGuardian-AutoForms')
 YOURS=('Centurion still leaves these to you: saying which pages are about you, robot and ID checks, forms with a question it does not know, '
        'companies where you saved no page, and replies it cannot read.')
@@ -16,9 +16,9 @@ def missing(root,v,core,*,backend=None):
     from .auto_email_setup import steps
     return [r for r in steps(root,v,core,backend=backend,task='on') if r['key'] in NEEDED and r['state']!='done']
 
-def status(root,v,*,state=None):
+def status(root,v,*,state=None,backend=None):
     """[(what runs by itself, on, switch)]. switch names the permission its Turn off button withdraws, if it has one."""
-    from . import auto_followup,inbox_auto,monitoring,recheck,standing
+    from . import auto_followup,inbox_auto,monitoring,recheck,service_credentials,standing
     from .auto_email_setup import task_state
     from .autopilot import permitted
     mode=v.pilot();tasks=[(state or task_state)(n)=='on' for n in TASKS]
@@ -30,7 +30,7 @@ def status(root,v,*,state=None):
             ('Fill in and send opt-out forms for pages you saved, up to 5 a day',on('Forms',3,given['forms']),switch('forms',given['forms'])),
             ('Read answers in your Gmail and update each request',on('Inbox',1,inbox_auto.enabled(root,v)),None),
             ('Check monthly whether pages you were removed from are back',on('Recheck',2,recheck.enabled(root,v)),None),
-            ('Renew the daily access key before it ends',on('AutoSend',0,given['key']),switch('key',given['key'])),
+            ('Keep the access key for the daily runs working',on('AutoSend',0,given['key'] and service_credentials.status(root,backend=backend)['valid']),switch('key',given['key'])),
             ('Tell you with a Windows pop-up when something needs you',monitoring.settings(root)['popups'],None)]
 
 def agreement(approved):
@@ -43,14 +43,15 @@ def agreement(approved):
             'A browser window opens while it works. On some forms it also answers that the request is for you and asks to delete or stop selling. It stops at robot checks, legal statements and anything else it does not know, and never sends a form twice.\n'
             '• ANSWERS: it reads answers in that Gmail without changing them, and opens only confirmation links on a reviewed company address.\n'
             '• CHECKS: once a month it checks each page you asked to be removed.\n'
-            '• ACCESS KEY: it renews itself, so programs in your Windows account could read your details until you turn this off or revoke the key, not just for 30 days.\n'
+            '• ACCESS KEY: it saves a key so these runs work without your passphrase, and renews it. Programs in your Windows account could use it to read your details, including your Gmail sign-in, until you revoke it or up to 30 days after you turn this off. Only do this on your own computer.\n'
             '• Windows pop-ups show counts only.\n\n'
             'Sent emails and forms cannot be taken back. Pause external actions stops all of it at any time.')
 
-def turn_on(root,v,*,confirmed=False):
-    from . import auto_followup,inbox_auto,monitoring,recheck,standing
+def turn_on(root,v,*,confirmed=False,backend=None):
+    from . import auto_followup,inbox_auto,monitoring,recheck,service_credentials,standing
     if confirmed is not True:raise ValueError('Explicit owner consent required')
     v.require_external_actions()
+    service_credentials.enroll_unlocked(root,v.key,confirmed=True,backend=backend)
     inbox_auto.enable(root,v,confirmed=True);recheck.enable(root,v,confirmed=True);auto_followup.enable(root,v,confirmed=True)
     for kind in standing.KINDS:standing.allow(root,v,kind,confirmed=True)
     monitoring.save(root,dict(monitoring.settings(root),popups=True))

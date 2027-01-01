@@ -3,6 +3,7 @@ import subprocess
 import sys
 import unittest
 from unittest import mock
+import tkinter as tk
 from tkinter import ttk
 from privacy_guardian import by_hand,search_flow,ui_audit
 from privacy_guardian.operations import PROCEDURES
@@ -149,23 +150,37 @@ class Steps(flow.Flow):
         self.save('nuwber',NUWBER);_,d=self.start();self.button(d,'Open the form').invoke()
         search_flow.mark_sent(self.app,self.v,self.pid,NUWBER,search_flow.steps(self.app,self.v,self.pid)[1][NUWBER])
         self.button(d,'I sent it').invoke();self.assertIn('Not recorded',self.shown(d))
-    def filling(self,answer=True,**change):
+    def filling(self,answer=True,sent=False,**change):
         """Open one form with Fill it in for me available and press it. Returns the dialog, the question and the browser stand-in."""
         from privacy_guardian import form_fill
         self.save('mylife','https://www.mylife.com/fictional');session=mock.Mock(**{'side_effect':lambda *a,finish,**k:finish(None) or ['last'],**change})
         with mock.patch.dict(form_fill.READY,{'mylife-deletion':('name','state')},clear=True),mock.patch('privacy_guardian.playwright_assist.available',return_value=True),\
-             mock.patch.object(form_fill,'session',session),mock.patch.object(by_hand,'messagebox') as box:
-            box.askyesno.return_value=answer;_,d=self.start();self.button(d,'Fill it in for me').invoke();self.window.update()
+             mock.patch.object(form_fill,'session',session),mock.patch.object(by_hand,'attend',return_value=sent) as attend,mock.patch.object(by_hand,'messagebox') as box:
+            box.askyesno.return_value=answer;box.attend=attend;_,d=self.start();self.button(d,'Fill it in for me').invoke();self.window.update()
         return d,box,session
     def test_filling_shows_the_details_first_and_leaves_sending_to_the_owner(self):
         d,box,session=self.filling();asked=box.askyesno.call_args.args[1];values=session.call_args.args[3]
         self.assertEqual(set(values),{'first','last','name','state'});self.assertTrue(all(v in asked for v in values.values()));self.assertNotIn('City',asked)
         self.assertIn('Centurion does not send it',asked);self.assertEqual(str(self.button(d,'I sent it').cget('state')),'normal')
         self.assertEqual(set(self.statuses().values()),{search_flow.TODO})  # filling is not sending
+    def test_an_accepted_form_is_recorded_without_another_click(self):
+        self.filling(sent=True);self.assertEqual(set(self.statuses().values()),{search_flow.SENT})
+    def test_the_waiting_window_ends_when_the_site_accepts_or_the_owner_answers(self):
+        answers=(('The site accepted it',True),('Not yet',False),('Stop here',None));seen=[]
+        def watch():seen.append(1);return len(seen)==3
+        self.assertIs(by_hand.attend(self.window,'Fictional','Text',answers,watch),True);self.assertEqual(len(seen),3)
+        def press(text,action=None):
+            def go():
+                w=next(x for x in self.window.winfo_children() if isinstance(x,tk.Toplevel))
+                action(w) if action else self.button(w,text).invoke()
+            return go
+        for text,want in (('Not yet',False),('Stop here',None)):
+            self.window.after(30,press(text));self.assertIs(by_hand.attend(self.window,'Fictional','Text',answers,lambda:False),want)
+        self.window.after(30,press('',lambda w:w.destroy()));self.assertIsNone(by_hand.attend(self.window,'Fictional','Text',answers,lambda:False))
     def test_a_form_behind_a_choice_asks_the_owner_to_pick_first(self):
         def session(*a,finish,choose,**k):choose('pick Remove My Information');finish(None);return ['last']
         _,box,_=self.filling(side_effect=session)
-        first,last=(c.args[1] for c in box.showinfo.call_args_list);self.assertIn('pick Remove My Information',first);self.assertIn('Nothing has been entered yet',first);self.assertIn('entered',last)
+        first,last=(c.args[2] for c in box.attend.call_args_list);self.assertIn('pick Remove My Information',first);self.assertIn('Nothing has been entered yet',first);self.assertIn('entered',last)
     def test_filling_needs_a_yes_and_no_pause(self):
         self.core.set_paused(True,confirmed=True);d,box,session=self.filling();box.askyesno.assert_not_called();session.assert_not_called();self.assertIn('paused',self.shown(d))
         d.destroy();self.core.set_paused(False,confirmed=True)

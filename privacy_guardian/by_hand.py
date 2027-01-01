@@ -170,6 +170,33 @@ def clear(widget,marker):
         if widget.clipboard_get()==marker:widget.clipboard_clear()
     except tk.TclError:pass
 
+def attend(parent,title,text,answers,watch):
+    """A small window above the browser while the owner works there. Returns their answer, or True as soon as watch() does.
+    Closing it gives the last answer."""
+    w=tk.Toplevel(parent);w.title(title);w.transient(parent);w.resizable(False,False);given=[]
+    frame=ttk.Frame(w,padding=16);frame.pack(fill='both',expand=True)
+    ttk.Label(frame,text=text,wraplength=420,justify='left').pack(anchor='w',pady=(6,12))
+    bar=ttk.Frame(frame);bar.pack(anchor='w')
+    for n,(label,value) in enumerate(answers):
+        ttk.Button(bar,text=label,command=lambda x=value:given.append(x),**({} if n else {'style':'Primary.TButton'})).pack(side='left',padx=(0,6))
+    w.protocol('WM_DELETE_WINDOW',lambda:given.append(answers[-1][1]));w.attributes('-topmost',True)
+    try:
+        w.update_idletasks();w.grab_set()
+        while not given and w.winfo_exists():
+            w.update()
+            if not given and w.winfo_exists() and watch():given.append(True)
+    except tk.TclError:pass  # Centurion is closing
+    finally:
+        try:
+            if w.winfo_exists():w.destroy()
+            if parent.winfo_exists():parent.grab_set()
+        except tk.TclError:pass
+    return given[0] if given else answers[-1][1]
+
+YOUR_TURN='The details are entered. Check each one in the browser, answer anything else it asks, do any human check, then send the form.'
+WATCHING='\n\nIf the site clearly says it accepted the form, Centurion notices, records it and closes the page. Otherwise tell it here. Any button closes that page.'
+PICK='. Nothing has been entered yet.\n\nCenturion fills in the boxes as soon as they show. Click Continue if nothing happens.'
+
 def waiting(manual):
     """Rows still to do whose link may be opened today."""
     from .search_flow import TODO
@@ -314,20 +341,21 @@ def dialog(app,v,profile,*,start=None,closed=None):
         if missing:return message.set('Not in your profile: '+', '.join(missing)+'. Add it first, or open the form and fill it in yourself.')
         listed='\n'.join(f'{labels[c]}: {values[c]}' for c in labels if c in values);sends,heard=auto_send(key)
         if not messagebox.askyesno('Fill it in for me','Open '+row['link']+' and enter these details?\n\n'+listed+'\n\nThe site may see them before the form is sent. '+told(sends),parent=d):return
-        def finish(problem):
+        answer=[]
+        def finish(problem,watch=None):
             opened.add(key)
-            messagebox.showinfo('Your turn',(problem or 'The details are entered. Check each one in the browser, answer anything else it asks, do any human check, then send the form.')+
-                                '\n\nClick OK only when you have finished there. That closes the browser.',parent=d)
-        def choose(what):
+            answer.append(attend(d,'Your turn',(problem or YOUR_TURN)+WATCHING,(('The site accepted it',True),('Not yet',False)),watch))
+        def choose(what,ready=None):
             opened.add(key)
-            messagebox.showinfo('One step first','In the browser, '+what+'. Nothing has been entered yet.\n\nClick OK when its boxes show, and Centurion fills them in.',parent=d)
+            attend(d,'One step first','In the browser, '+what+PICK,(('Continue',True),),ready)
         forget();d.update_idletasks()
         try:done=form_fill.session(v,profile,pid,values,approved=True,finish=finish,choose=choose,channel='msedge' if sys.platform=='win32' else None,**sends)
         except ValueError as e:return message.set(str(e))
         except Exception:return message.set('The browser could not open this form. Use Open the form instead.')
         finally:
             if d.winfo_exists():buttons()
-        if accepted(heard):return record()
+        if not d.winfo_exists():return
+        if accepted(heard) or answer and answer[-1]:return record()
         message.set('If the site accepted the form, click '+row.get('button','I sent it')+'.' if done else 'Nothing was entered. Use Open the form instead, or click '+row.get('button','I sent it')+' if you sent it yourself.')
     def batch():
         """[(key, details to enter)] from here on, for checked forms the profile can fill completely."""
@@ -355,13 +383,12 @@ def dialog(app,v,profile,*,start=None,closed=None):
             state['at']=queue.index(key);show()
             if state['at']>=len(queue) or queue[state['at']]!=key:continue  # recorded elsewhere meanwhile
             row=state['row'];name=', '.join(row['sites']);answer=[]
-            def finish(problem):
+            def finish(problem,watch=None):
                 opened.add(key)
-                answer.append(messagebox.askyesnocancel(f'{n} of {len(plan)}: {name}',(problem or 'The details are entered. Check each one in the browser, answer anything else it asks, do any human check, then send the form.')+
-                    '\n\nDid the site accept it?\nYes records it and opens the next form.\nNo leaves it for later and opens the next form.\nCancel stops here.\n\nAny answer closes that browser page.',parent=d))
-            def choose(what):
+                answer.append(attend(d,f'{n} of {len(plan)}: {name}',(problem or YOUR_TURN)+WATCHING,(('The site accepted it',True),('Not yet, next one',False),('Stop here',None)),watch))
+            def choose(what,ready=None):
                 opened.add(key)
-                messagebox.showinfo(f'{n} of {len(plan)}: {name}','In the browser, '+what+'. Nothing has been entered yet.\n\nClick OK when its boxes show, and Centurion fills them in.',parent=d)
+                attend(d,f'{n} of {len(plan)}: {name}','In the browser, '+what+PICK,(('Continue',True),),ready)
             sends,heard=auto_send(key);d.update_idletasks()
             try:form_fill.session(v,profile,form_id(key,row),values,approved=True,finish=finish,choose=choose,channel='msedge' if sys.platform=='win32' else None,**sends)
             except Exception:

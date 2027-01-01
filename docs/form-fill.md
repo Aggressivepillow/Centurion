@@ -6,9 +6,10 @@ which the one-folder release includes.
 
 1. Centurion lists the site and the exact details it would enter. Nothing opens until you say yes.
 2. It opens the reviewed form in a temporary Edge window and fills in those boxes. The site may see them before you send the form.
-   Sites marked *pick first* keep their boxes hidden: Centurion asks you to pick **Remove My Information** there, waits for OK, then fills.
-3. You check them, choose anything else it asks, do any human check and send the form. Then click OK, which closes that window.
-4. Click **I sent it** only if the site accepted it. Filling a form records nothing.
+   Sites marked *pick first* keep their boxes hidden: pick **Remove My Information** there, and Centurion fills the boxes as soon as they show.
+3. You check them, choose anything else it asks, do any human check and send the form.
+4. When the site clearly says it accepted the form, Centurion records it and closes the page. If it does not notice, click **The site accepted it**
+   in the small window, or **Not yet**. Filling a form records nothing. It only reads the page for this, and an unclear or error message never counts.
 
 **Fill in N, one after another** does this for up to 10 forms after one yes. See [Automate everything](hands-off.md#forms-one-after-another).
 

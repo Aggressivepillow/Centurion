@@ -43,7 +43,7 @@ class FormFillTests(unittest.TestCase):
         core=DesktopCore(Path(t.name).resolve());self.core=core;self.v=core.initialize_vault('synthetic-form-fill-passphrase')
         self.p=self.v.put({'legal_name':'Fictional Person','emails':'form@example.invalid'},'self');self.url=reviewed_url(PID)
         patch=mock.patch.dict(form_fill.READY,{PID:CODES});patch.start();self.addCleanup(patch.stop)
-        self.problem='not called';self.seen=None
+        self.problem='not called';self.seen=None;self.shows=[]
     def go(self,site,values=VALUES,choose=None):
         make=factory(site);pages=[];test=self
         class Watching(make):
@@ -55,8 +55,8 @@ class FormFillTests(unittest.TestCase):
                         c=new(**k);c.on('page',pages.append);return c
                     b.new_context=context;return b
                 p.chromium.launch=wrapped;return p
-        def finish(problem):test.problem=problem;test.seen=pages[0].evaluate(READ)
-        return form_fill.session(self.v,self.p,PID,values,approved=True,finish=finish,choose=choose and (lambda what:choose(pages[0],what)),playwright_factory=Watching)
+        def finish(problem,accepted):test.problem=problem;test.seen=pages[0].evaluate(READ)
+        return form_fill.session(self.v,self.p,PID,values,approved=True,finish=finish,choose=choose and (lambda what,ready:(choose(pages[0],what),test.shows.append(ready()))),playwright_factory=Watching)
     def nothing(self,site,values=VALUES):
         self.assertEqual(self.go(site,values),[]);self.assertTrue(self.problem)
         self.assertFalse([v for k,v in self.seen.items() if v and k!='kept'],self.seen);self.assertEqual(site.sent,[])
@@ -92,8 +92,8 @@ class FormFillTests(unittest.TestCase):
         def pick(page,what):
             asked.append(what);self.assertFalse(any(v for k,v in page.evaluate(READ).items()));page.click('#pick')
         with mock.patch.dict(form_fill.CHOICE,{PID:'pick Remove'}):
-            self.assertEqual(self.go(hidden,choose=pick),sorted(VALUES));self.assertEqual(asked,['pick Remove']);self.assertEqual(hidden.sent,[])
-            self.assertEqual(self.go(hidden,choose=lambda *a:None),[]);self.assertTrue(self.problem)
+            self.assertEqual(self.go(hidden,choose=pick),sorted(VALUES));self.assertEqual((asked,self.shows),(['pick Remove'],[True]));self.assertEqual(hidden.sent,[])
+            self.assertEqual(self.go(hidden,choose=lambda *a:None),[]);self.assertTrue(self.problem);self.assertEqual(self.shows,[True,False])
             with self.assertRaises(ValueError):self.go(hidden)
     def test_pausing_during_the_choice_enters_nothing(self):
         from privacy_guardian.controls import set_paused
@@ -103,7 +103,7 @@ class FormFillTests(unittest.TestCase):
         self.assertEqual(self.problem,'not called');self.assertEqual(site.sent,[])
     def send(self,site,unattended=True):
         heard=[];self.problem='not called'
-        done=form_fill.session(self.v,self.p,PID,VALUES,approved=True,finish=lambda p:setattr(self,'problem',p),sending=heard.append,unattended=unattended,playwright_factory=factory(site))
+        done=form_fill.session(self.v,self.p,PID,VALUES,approved=True,finish=lambda p,_:setattr(self,'problem',p),sending=heard.append,unattended=unattended,playwright_factory=factory(site))
         return heard,done
     def test_sends_once_when_nothing_else_is_asked(self):
         plain='<button>Send</button>'
@@ -142,6 +142,16 @@ class FormFillTests(unittest.TestCase):
         for check in ('<script src="https://www.google.com/recaptcha/api.js?render=fixture"></script>','<input type="hidden" name="_wpcf7_recaptcha_response">'):
             with self.subTest(check):
                 s=Site(self.url,extra='<button>Send</button>'+check);self.assertEqual(self.send(s),(['handed_over_challenge'],[]));self.assertFalse([x for x in s.sent if x[0]=='POST'])
+    def test_centurion_notices_when_the_site_accepts_what_the_owner_sent(self):
+        for answer,want in {'Your request has been received.':True,'Something went wrong. Your request has been received.':False,'Hello':False}.items():
+            with self.subTest(answer):
+                heard=[];site=Answering(self.url,answer,extra='<button>Send</button>');pages=[];make=factory(site)
+                real=form_fill.watcher
+                def finish(problem,accepted):
+                    heard.append(accepted());pages[0].click('text=Send');heard.append(any(accepted() for _ in range(4)))
+                with mock.patch.object(form_fill,'watcher',lambda page,url,box:(pages.append(page),real(page,url,box))[1]):
+                    form_fill.session(self.v,self.p,PID,VALUES,approved=True,finish=finish,playwright_factory=make)
+                self.assertEqual(heard,[False,want])
     def test_an_unmarked_box_on_a_form_that_marks_nothing_stops_it(self):
         boxes={**BOXES,'first':'<label>First Name <input name="a"></label>','last':'<label for="l">Last Name</label><input id="l" name="b">'}
         s=Site(self.url,boxes,extra='<label>Reason <input name="r"></label><button>Send</button>');self.assertEqual(self.send(s),(['handed_over_incomplete'],[]))

@@ -64,7 +64,7 @@ def run_with_vault(root,vault,*,now=None,today=None,session=None,guard=lambda:No
                 state['outcome']={'sending':'sending','handed_over_unconfirmed':'unconfirmed','handed_over_challenge_after_click':'unconfirmed'}.get(outcome,'sent' if outcome in SUBMITTED else 'owner')
                 state['raw']=outcome
                 mark(core.delivery,pid,person,state['outcome'],now)
-            try:(session or form_fill.session)(vault,profile,key,values,approved=True,finish=lambda problem:None,sending=sending,unattended=True,today=today,
+            try:(session or form_fill.session)(vault,profile,key,values,approved=True,finish=lambda *_:None,sending=sending,unattended=True,today=today,
                                                channel='msedge' if sys.platform=='win32' else None)
             except Exception:
                 vault.require_external_actions()  # paused meanwhile: stop the whole run
