@@ -34,7 +34,8 @@ ASKS={k:tuple(v.split()) for k,v in {
     'publicinfoservices-deletion':'name city state zip email','quickpublicrecords-assisted':'name city state zip email','rocketreach-removal':'email','signalhire-assisted':'email page',
     'simiocloud-optout':_FULL,'socialcatfish-optout':'name email page','statsocial-optout':'email state','swordfish-removal':'name email','syncme-remove-info':'name email phone',
     'truecaller-unlisting':'phone','ufind-removal':'page','uplead-deletion':'name email','whitepages-suppression':'page','wiza-directory':'name email page',
-    'usrecords-request':_FULL,'uswarrants-request':_FULL}.items()}
+    'usrecords-request':_FULL,'uswarrants-request':_FULL,
+    'bigdbm-assisted':_FULL+' phone','deepsync-optout':_FULL}.items()}  # the last two mark no box; these are what each asks for to find a person
 ASKS|={p:tuple(_FULL.split()) for p in FORMS if p.endswith('arrests-request')}
 ASKS|={p+'-optout':('name','street','city','state','phone') for p in ('courtrec','publicrecordsinfo','publicrecordsus','propertyrec','propertyrecord','propertyrecs')}
 # Registry companies (docs/registry-companies.md), read December 22 and 23, 2026. Three are not listed here: two show their boxes one page

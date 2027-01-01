@@ -11,7 +11,7 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 - **Build:** each merge that changes the app publishes a Release, so the newest Release is the current build.
 - **Plan:** every roadmap phase and later addition is built. See [ROADMAP.md](ROADMAP.md) for the list with a document for each.
 - **Testing:** everything was tested with fictional data, fake servers and made-up pages. That is not proof of a real removal.
-- **Catalog:** 220 form procedures, 63 email procedures that can be used (22 of them for automatic sending) and letter wording for 20 places.
+- **Catalog:** 220 form procedures, 63 email procedures that can be used (32 of them for automatic sending) and letter wording for 20 places.
   `outbound.PROCEDURES` holds 68, because the five in `expanded_routes.NO_EMAIL` no longer take email. Count from the code before quoting.
 
 - **Screens:** Home has one highlighted next step, and everything else on it is a plain button or under More tools. Keep it that way: see
@@ -25,7 +25,7 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 
 ### Known problems and limits
 - People Data Labs changed its form, so the older email prefill and One-click opt-out refuse it. See [form-fill.md](form-fill.md#checked-and-left-out).
-- Fill it in for me covers 75 of the 220 forms. None has been tried with real details, and about 100 forms have not been checked for it.
+- Fill it in for me covers 85 of the 220 forms. None has been tried with real details. Nearly every other form was checked and left out.
 - No reviewed broker confirmation-link route exists, so Phase 2 leaves every confirmation to the owner. Add one only from a broker's own documentation.
 - The local review key for scheduled jobs expires every 30 days, and Home warns in the last 7. Google OAuth clients in "Testing" expire sign-ins
   after 7 days. An [app password](gmail-app-password.md) avoids the second. The owner renews both.

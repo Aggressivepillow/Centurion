@@ -21,12 +21,13 @@ READY={
     **dict.fromkeys(('quickpublicrecords-assisted','searchpublicrecords-privacy','publicinfoservices-deletion','publicdatacheck-assisted',
                      'kidslivesafe-privacy'),('name','city','state','zip')),
     **dict.fromkeys(('dataline-optout','idatabasesolutions-optout','leadpost-privacy','idm-optout','webbula-optout','simiocloud-optout',
-                     'nfocus-optout','usrecords-request','uswarrants-request','onpointdatastrategy-assisted'),_FULL),
-    **dict.fromkeys(('agedsolarleads-assisted','statara-deletion','xcelerated-optout','telephonelists-optout'),(*_FULL,'phone')),
+                     'nfocus-optout','usrecords-request','uswarrants-request','onpointdatastrategy-assisted','deepsync-optout'),_FULL),
+    **dict.fromkeys(('agedsolarleads-assisted','statara-deletion','xcelerated-optout','telephonelists-optout','bigdbm-assisted'),(*_FULL,'phone')),
     **dict.fromkeys((s+'arrests-request' for s in _ARRESTS),_FULL),
     **dict.fromkeys(('virginiaarrests-request','l2data-optout'),('name','street','city','state','zip')),
     **dict.fromkeys((s+'-privacy' for s in _REMOVE_MINE),('name','email','city','state','zip')),
-    **dict.fromkeys(('heartbeat-optout','homeownersmarketingservices-removal'),('name','email')),
+    **dict.fromkeys(('heartbeat-optout','homeownersmarketingservices-removal','swordfish-removal','wiza-directory','findem-privacy','aeroleads-removal'),('name','email')),
+    **dict.fromkeys(('atdata-optout','contactout-removal','statsocial-optout'),('email',)),'m1data-optout':('name',),
     'rooftopdigital-optout':('name','email','state'),
 }
 # Forms that stay hidden until the owner picks something on the page. Centurion never clicks it: session() waits for the owner.
@@ -36,7 +37,7 @@ NAMES={
     'first':'first|first name|consumer first name|your first name|legal first name|given name',
     'last':'last|last name|consumer last name|your last name|legal last name|surname|family name',
     'name':'name|full name|your name|your full name|full legal name|legal name|first and last name',
-    'email':'email|e mail|email address|e mail address|your email|your email address|enter email|consumer email email',
+    'email':'email|e mail|email address|e mail address|your email|your email address|enter email|enter your email|consumer email email',
     'again':'confirm email|confirm email address|confirm your email',  # filled with the same address when the form has it
     'street':'address|street|street address|address line 1|street address line 1|mailing address|home address|address 1|your address|your street address',
     'city':'city|city town|town city|your city',

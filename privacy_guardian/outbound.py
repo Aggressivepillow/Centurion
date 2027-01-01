@@ -90,7 +90,9 @@ def subject(attrs,email_index=0):
 # These companies look people up by email. Letters to them, and only them, may name the saved records email.
 BY_EMAIL=frozenset(('apollo-privacy','privacy-aidentified-com','privacy-aviato-co','privacy-circana-com','privacy-clay-com',
                     'privacy-cognism-com','privacy-convergemarketing-com','privacy-persistent-id','privacy-realsourcedata-com',
-                    'privacy-siteimpact-com','privacy-snov-io','privacy-usmarketinggrp-com'))
+                    'privacy-siteimpact-com','privacy-snov-io','privacy-usmarketinggrp-com',
+                    'privacy-trestleiq-com','privacy-affinity-co','privacy-enigma-com','privacy-outwardmedia-com','privacy-ventiveiq-com',
+                    'privacy-semcasting-com','privacy-grayhairsoftware-com','privacy-anteriad-com','privacy-evorra-com','privacy-steppingblocks-com'))
 
 def records_email(attrs,procedure_id,used):
     """The address a company may already hold, for the companies in BY_EMAIL, or ''. Never used to send or receive."""
