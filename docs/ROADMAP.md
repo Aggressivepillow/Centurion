@@ -183,5 +183,6 @@ Awaiting owner test. Tested with fictional data only.
 |#137|Search all sites answers every copy|self-search.md|
 |#138|Crash fixed in Do these one by one|next-steps.md|
 |#139|Recover original listings from broker lookups and Gmail, and **Needs you only** in Check back|autopilot.md|
+|January 1, 2027|**Before and after screenshots** of a listing, encrypted on the PC|page-screenshots.md|
 
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.

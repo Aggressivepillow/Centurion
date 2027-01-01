@@ -202,7 +202,7 @@ def dialog(app,url='',vault=None,profile=None,shown=None,*,allowed=None,parent=N
             if app.plan_tree.exists(saved):app.plan_tree.selection_set(saved);app.plan_tree.see(saved)
             if confidence=='high_confidence':text='Saved as a confirmed match. The What to do next column shows what comes next. Nothing has been sent.'
             else:text='Saved, but not yet a confirmed match, so no request is prepared. '+reason+' To update it, add the same address again.'
-            app.show_info('Add a listing',text)
+            app.show_info('Add a listing',text+' For proof later, take a before picture now: Jump to (Ctrl+K), Before and after screenshots.')
         bar=ttk.Frame(frame);bar.grid(row=12,column=0,columnspan=2,sticky='e',pady=8)
         ttk.Button(bar,text='Save listing',command=save,style='Primary.TButton').pack(side='left',padx=4)
         ttk.Button(bar,text='Cancel',command=d.destroy).pack(side='left',padx=4)

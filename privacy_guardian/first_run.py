@@ -4,7 +4,7 @@ from .controls import present,RECOVERY,PENDING,RETIRED
 from .name_variants import clean
 
 # These stores or checkpoints may outlive a lost identity pair. Do not re-key them.
-RESIDUAL=('exposures.vault','oauth.vault','service-credential.vault','verification-attempts.db','identity.key.rewrap-lock')
+RESIDUAL=('exposures.vault','screenshots.vault','oauth.vault','service-credential.vault','verification-attempts.db','identity.key.rewrap-lock')
 
 def status(core):
     try:
@@ -17,7 +17,7 @@ def status(core):
     if key is None and vault is None:
         try:
             if any(present(core.root,n) for n in RESIDUAL):return 'recovery_required'
-            for name in ('identity.vault','exposures.vault','oauth.vault','verification-attempts.db'):
+            for name in ('identity.vault','exposures.vault','screenshots.vault','oauth.vault','verification-attempts.db'):
                 if any(present(core.root,name+s) for s in ('-journal','-wal','-shm')):
                     return 'recovery_required'
             # The constructor creates empty operational databases; only actual

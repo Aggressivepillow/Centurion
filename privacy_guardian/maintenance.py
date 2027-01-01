@@ -6,7 +6,7 @@ import json
 import uuid
 from pathlib import Path
 from contextlib import closing
-from .backup_set import check_db,read_db,regular
+from .backup_set import SCREENSHOTS,check_db,check_screenshots,read_db,regular
 from .local_keys import change_passphrase,unlock
 from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES,NO_EMAIL
@@ -16,7 +16,7 @@ from .vault import Vault
 from .controls import migration_blocked,present,RETIRED,PENDING,RECOVERY
 
 EMAILS={pid:p for pid,p in PROCEDURES.items() if pid not in NO_EMAIL}
-DATABASES=('identity.vault','exposures.vault','oauth.vault','registry.db','operations.db','delivery.db','search-budget.db','service-runs.db')
+DATABASES=('identity.vault','exposures.vault','screenshots.vault','oauth.vault','registry.db','operations.db','delivery.db','search-budget.db','service-runs.db')
 def health(root,today=None):
     root=Path(root);today=today or date.today()
     checks={}
@@ -48,6 +48,7 @@ def validate_encrypted(root,key):
     root=Path(root)
     check_db(root/'identity.vault',key)
     if present(root,'exposures.vault'):check_db(root/'exposures.vault',key,True)
+    if present(root,SCREENSHOTS):check_screenshots(root/SCREENSHOTS,key)
     if present(root,'oauth.vault'):
         # Read-only authentication, including while external operations are paused.
         from .rotation import derive

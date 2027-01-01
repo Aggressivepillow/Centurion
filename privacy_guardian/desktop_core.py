@@ -36,7 +36,7 @@ class DesktopCore:
         self.root=Path(root) if root else data_root()
         self.root.mkdir(mode=0o700,parents=True,exist_ok=True)
         checked_directory(self.root)
-        for name in ('identity.key','identity.vault','exposures.vault','oauth.vault','registry.db','operations.db','delivery.db','search-budget.db','service-credential.vault'):
+        for name in ('identity.key','identity.vault','exposures.vault','screenshots.vault','oauth.vault','registry.db','operations.db','delivery.db','search-budget.db','service-credential.vault'):
             checked_file(self.root/name,missing_ok=True)
         self.registry=Registry(self.root/'registry.db')
         self.registry.seed()

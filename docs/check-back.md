@@ -35,6 +35,8 @@ yourself, then click **I asked again** to start a new wait.
 **Clear from Google** lists the pages you saw as gone and opens Google's tool to drop them from its results. See
 [Clear from Google](google-cleanup.md).
 
+**Screenshots** keeps a before and an after picture of the selected page. See [Before and after screenshots](page-screenshots.md).
+
 **Limits.** Reviewed forms share one status with Removal tracker, which does not separate profiles. Follow-ups to companies outside the
 automatic list stay one at a time on Email requests. Home counts due requests from the trackers, so it can still count one whose page
 you recorded as gone.
