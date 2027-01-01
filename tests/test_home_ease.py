@@ -71,6 +71,27 @@ class Home(unittest.TestCase):
             with mock.patch('privacy_guardian.desktop.messagebox.askyesno',return_value=True):home.next.invoke()
             self.assertFalse(core.is_paused());self.assertEqual(home.next.cget('text'),"Do today's work")
 
+    def test_update_is_first_on_home_and_says_what_happens_next(self):
+        import gc
+        import tkinter as tk
+        from unittest import mock
+        from privacy_guardian.desktop import App
+        try:window=tk.Tk()
+        except tk.TclError:self.skipTest('Tk display unavailable')
+        self.addCleanup(gc.collect);self.addCleanup(window.destroy)
+        with tempfile.TemporaryDirectory() as t:
+            app=App(window,DesktopCore(t));home=app.overview;script=Path('versions','123456789abc','tools','overwatch.ps1')
+            self.assertIs(app.profiles.pack_slaves()[0],home.update_card)
+            title=lambda:home.update_title.cget('text')
+            for status,shown in (('Different build published (build-x).','A new version is ready'),('Running the published build.','Centurion is up to date')):
+                with mock.patch.object(app.update_watch,'poll',return_value=status):app.poll_updates()
+                self.assertEqual(title(),shown)
+            with mock.patch('privacy_guardian.one_folder.updater_script',return_value=script),mock.patch('privacy_guardian.one_folder.launch_update') as launch,\
+                 mock.patch('privacy_guardian.desktop.messagebox.askyesno',side_effect=(False,True)):
+                home.update_now.invoke();launch.assert_not_called()
+                home.update_now.invoke();launch.assert_called_once_with(script)
+            self.assertEqual(title(),'Updating in another window')
+
     def test_a_paused_new_vault_continues_setup(self):
         from privacy_guardian.controls import RECOVERY
         with tempfile.TemporaryDirectory() as t:

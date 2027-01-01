@@ -48,6 +48,9 @@ def apply(root):
     style.configure('Primary.TButton',background=p['selected'],foreground=p['selected_text'],font=('Segoe UI',10,'bold'))
     style.map('Primary.TButton',background=[('disabled',p['bg']),('pressed',p['pressed']),('active',p['selected_hover'])],
               foreground=[('disabled',p['disabled']),('pressed',p['selected_text']),('active',p['selected_text'])])
+    # Update on Home: its own color, so it is easy to find and not mistaken for the next step.
+    style.configure('Update.TButton',background=p['success'],foreground=p['selected_text'],font=('Segoe UI',12,'bold'),padding=px(18,9))
+    style.map('Update.TButton',background=[('pressed',p['success']),('active',_blend(p['success'],'#ffffff',.3))],foreground=[('pressed',p['selected_text']),('active',p['selected_text'])])
     style.configure('Nav.TButton',padding=px(8,9),font=('Segoe UI',11,'bold'),anchor='center')
     style.configure('ActiveNav.TButton',background=p['selected'],foreground=p['selected_text'],
                     padding=px(8,9),font=('Segoe UI',11,'bold'),anchor='center')

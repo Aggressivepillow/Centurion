@@ -68,7 +68,15 @@ def snapshot(core,manual,email,alert=None):
 class Overview:
     def __init__(self,app):
         from .one_folder import updater_script
-        self.app=app
+        self.app=app;script=updater_script()
+        # First on the page and in its own color: the small Update at the top of the window was easy to miss.
+        self.update_card=box=ttk.Frame(app.profiles,style='Card.TFrame',padding=12);box.pack(fill='x',padx=4,pady=(0,12))
+        line=ttk.Frame(box,style='Card.TFrame',borderwidth=0);line.pack(fill='x')
+        words=ttk.Frame(line,style='Card.TFrame',borderwidth=0);words.pack(side='left')
+        self.update_title=ttk.Label(words,text='Update Centurion',style='CardTitle.TLabel');self.update_title.pack(anchor='w')
+        self.update_text=ttk.Label(words,style='Card.TLabel',wraplength=560,justify='left',
+            text='Get the newest version with one click.'+(' You have build '+script.parent.parent.name+'.' if script else ''));self.update_text.pack(anchor='w')
+        self.update_now=ttk.Button(line,text='Update now',style='Update.TButton',command=app.check_for_updates);self.update_now.pack(side='right')
         # One card with one button. Everything else on Home is a quieter way to go somewhere by name.
         self.card=card=ttk.Frame(app.profiles,style='Card.TFrame',padding=16);card.pack(fill='x',padx=4,pady=(0,12))
         ttk.Label(card,text='YOUR NEXT STEP',style='CardNote.TLabel').pack(anchor='w')
@@ -83,7 +91,7 @@ class Overview:
         for n,(text,command) in enumerate((('Search for me',app.search_for_me),('Next steps',app.next_steps),('Emails',app.emails),('Check back',app.check_back))):
             if n:ttk.Label(row,text='→',style='Muted.TLabel').pack(side='left')
             ttk.Button(row,text=text,command=command).pack(side='left',padx=4)
-        if installable(updater_script()):
+        if installable(script):
             ttk.Button(row,text='Install on this PC',command=app.install_on_this_pc).pack(side='left',padx=4)
         self.more=More(row,(('Setup and automatic runs',(('Setup checklist',app.automatic_email_setup),('Automate everything',lambda:app.automate_everything()),('Autopilot',lambda:app.autopilot()),('Activity',app.automation_dashboard))),
                             ('You',(('Show my details',self.toggle_details),('Records and breaches',app.records_check)))))
@@ -105,6 +113,9 @@ class Overview:
         self.hidden=[(w,w.pack_info()) for w in slaves[slaves.index(self.profile_tools[0]):]]
         for w,_ in self.hidden:w.pack_forget()
         self.details.configure(text='Show my details')
+
+    def update_status(self,title,text):
+        self.update_title.configure(text=title);self.update_text.configure(text=text);self.app.schedule_fit()
 
     def toggle_details(self):
         if self.hidden:

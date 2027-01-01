@@ -1,6 +1,9 @@
 # Home and identity vault
 
-Home shows one next step in a card with one highlighted button: setup, a storage check, renewing the local review key, due
+**Update Centurion** is the first thing on Home, with a green **Update now** button. It says when a new version is ready if daily
+update checks are on, and what to do while an update runs. It uses the same updater as the small Update button on every page.
+
+Below it, Home shows one next step in a card with one highlighted button: setup, a storage check, renewing the local review key, due
 reviews, resuming after a pause, searching, or **Do today's work** ([today's work](todays-work.md)), in that order. A paused new
 vault without saved listings continues the setup checklist. Until a first listing is saved the step is [Search for me](self-search.md).
 If external actions are paused while something else comes first, one line below the card says so.
