@@ -2,6 +2,7 @@
 from datetime import datetime,timezone,timedelta,date
 from urllib.parse import urlsplit
 from .local_storage import reading
+from .desktop_layout import words
 from . import consent_overview,representative_cases
 from .provider_history import consent_state,history
 from .outbound import PROCEDURES
@@ -55,7 +56,7 @@ def progress(core,vault,profile_id,*,now=None):
     if mode not in ('self','local_only'):raise ValueError('Current permission required')
     brokers=[];events=[];omitted=0;listings=[]
     def add(domain,kind,state,due):
-        brokers.append((due or '',domain,kind,state.replace('_',' ')))
+        brokers.append((due or '',domain,kind,words(state)))
     if mode=='self':
         timeline=snapshot(core.root,vault,core.registry,core.delivery,profile_id,days=90,now=now)
         omitted=timeline['display_omitted']

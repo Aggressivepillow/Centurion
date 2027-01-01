@@ -89,7 +89,7 @@ class Overview:
                             ('You',(('Show my details',self.toggle_details),('Records and breaches',app.records_check)))))
         self.details=next(b for b in self.more.tools if b.cget('text')=='Show my details')
         self.tools_end=ttk.Label(app.profiles,text='Search for me finds pages about you. Next steps asks those sites to remove you. '
-                  'Emails shows what was sent. Check back says when to look again.',wraplength=930,justify='left',style='Muted.TLabel')
+                  'Emails shows what was sent. Check back says when to look.',wraplength=930,justify='left',style='Muted.TLabel')
         self.tools_end.pack(anchor='w',padx=4,pady=(0,10))
         self.profile_tools=[];self.hidden=[]
 
@@ -139,7 +139,7 @@ class Overview:
             if page == 'delivery':
                 self.app.refresh_delivery()
             else:
-                self.app.refresh_requests()
+                self.app.show_all_requests()
             self.app.navigate(page)
 
         for index, (count, title, detail, page) in enumerate(attention(manual, email), 2):

@@ -12,7 +12,7 @@ from tkinter.font import Font
 WORDS={'reserved':'Send not confirmed','followup_reserved':'Follow-up not confirmed','delivery_uncertain':'Delivery uncertain',
        'smtp_accepted':'Accepted by mail server','followup_smtp_accepted':'Follow-up accepted by mail server','self':'Own profile','explicit_subject_consent':'Adult with consent',
        'mapped':'Documented route','unmapped':'No documented route','google':'Google','bing':'Bing','gmail':'Gmail','outlook':'Outlook',
-       'listing_url':'Listing URL','captcha':'CAPTCHA',
+       'listing_url':'Listing URL','operator_attested':'You recorded it','local_delivery_metadata':'Email record','legacy_last_result':'Older record','captcha':'CAPTCHA',
        # What Removal plan suggests next.
        'review_email_request':'Review and send the email','review_official_form':'Fill in the web form','review_existing_email':'Check the email you sent',
        'review_existing_manual_tracker':'Check the form you sent','research_procedure':'Look for a way to opt out','revalidate_procedure':'Opt-out steps need a fresh check',
@@ -23,6 +23,8 @@ STATE_COLUMNS=frozenset(('State','Status','Confidence','Outcome','Scope','Review
     'What to do next','Exposure state','Case state','Reported status','Reported state','Reported listing check','Registry','Event type',
     'Source','Route','Watch state','Last outcome','Last search outcome','Pattern','Review pattern','Review type','Type','Tracker','Route review',
     'History permission','Case permission','Follow-up','Current status','Activity','Metric','Priority reason','Enrollment'))
+# Reminder dates, where the time of day means nothing.
+DAY_COLUMNS=frozenset(('Check again','Check back','Due on','Next check','Review date','Check on','Look again'))
 STAMP=re.compile(r'(\d{4}-\d\d-\d\d)T(\d\d:\d\d)(:\d\d(\.\d+)?)?(Z|\+00:00)?')
 
 def words(value):
@@ -38,6 +40,24 @@ def when(value):
     if not match:return value
     try:return datetime.fromisoformat(match.group(1)+'T'+match.group(2)).replace(tzinfo=timezone.utc).astimezone().strftime('%Y-%m-%d %H:%M')
     except (ValueError,OverflowError,OSError):return match.group(1)+' '+match.group(2)
+
+def count(n,one,many=None):
+    return str(n)+' '+(one if n==1 else many or one+'s')
+
+def without_codes(data):
+    """The same record without internal IDs, for showing to a person."""
+    if isinstance(data,dict):return {k:without_codes(v) for k,v in data.items() if k!='id' and not k.endswith('_id')}
+    return [without_codes(v) for v in data] if isinstance(data,(list,tuple)) else data
+
+def day(value):
+    """The date of a stored timestamp in this PC's time zone; anything else unchanged."""
+    return when(value)[:10] if isinstance(value,str) and STAMP.fullmatch(value) else value
+
+def sort_key(value):
+    """Numbers by size, then text and ISO dates by alphabet, and empty cells last."""
+    text=str(value).strip()
+    if text in ('','—'):return (2,0,'')
+    return (0,float(text),'') if re.fullmatch(r'-?\d+(\.\d+)?',text) else (1,0,text.casefold())
 
 def readable(data,indent=''):
     """Nested local results as 'Label: value' lines instead of raw JSON."""
@@ -61,15 +81,31 @@ def _plain(value):
     return words(value) if isinstance(value,str) and (value in WORDS or '_' in value) else str(value)
 
 class Table(ttk.Treeview):
-    """Treeview that shows fixed states and times in plain form, and says so when it has no rows."""
+    """Treeview that shows fixed states and times in plain form, sorts by a clicked heading, and says so when it has no rows."""
     def __init__(self,master,empty='Nothing here yet.',**kw):
         super().__init__(master,**kw)
+        self.titles={};self.order=None;self.sorting=None
         self.note=ttk.Label(self,text=empty,style='Empty.TLabel',justify='center')
         self.bind('<Configure>',lambda event:self._show_note(),add='+')
+        self.bind('<Destroy>',lambda event:self.sorting and self.after_cancel(self.sorting),add='+')
     def heading(self,column,option=None,**kw):
         # Headings line up with the left-aligned cells below them.
-        if kw.get('text') and 'anchor' not in kw:kw['anchor']='w'
+        if kw.get('text'):
+            kw.setdefault('anchor','w');self.titles[column]=kw['text']
+            if 'command' not in kw:kw['command']=lambda c=column:self.sort(c)
         return super().heading(column,option,**kw)
+    def sort(self,column):
+        """Order the rows by one column. The same heading again turns the order around."""
+        self.order=(column,self.order is not None and self.order[0]==column and not self.order[1])
+        for name,title in self.titles.items():super().heading(name,text=title+((' ▼' if self.order[1] else ' ▲') if name==column else ''))
+        self._sort()
+    def _sort(self):
+        self.sorting=None
+        column,backwards=self.order
+        rows=[(sort_key(self.set(i,column)),i) for i in self.get_children()]
+        full=sorted((r for r in rows if r[0][0]<2),key=lambda r:r[0],reverse=backwards)
+        # Empty cells stay at the end in both directions.
+        for n,(_,i) in enumerate(full+[r for r in rows if r[0][0]==2]):self.move(i,'',n)
     def say(self,text):
         """Change what an empty table says."""
         self.note.configure(text=text);self._show_note()
@@ -81,9 +117,12 @@ class Table(ttk.Treeview):
     def insert(self,parent,index,iid=None,**kw):
         if kw.get('values'):
             names=self['columns']
-            kw['values']=tuple(words(when(v)) if isinstance(v,str) and v and i<len(names) and names[i] in STATE_COLUMNS else when(v)
+            title=lambda i:self.titles.get(names[i],names[i]) if i<len(names) else ''
+            kw['values']=tuple(day(v) if title(i) in DAY_COLUMNS else words(when(v)) if isinstance(v,str) and v and title(i) in STATE_COLUMNS else when(v)
                                for i,v in enumerate(kw['values']))
         self.note.place_forget()
+        # A refreshed list keeps the order the owner clicked.
+        if self.order and self.sorting is None:self.sorting=self.after_idle(self._sort)
         return super().insert(parent,index,iid,**kw)
 
 def hide_when_full(table,bar):
@@ -107,6 +146,8 @@ class Choice(ttk.Combobox):
     def label(self,value):return self.names.get(value) or (words(value) if value else '')
     def set_values(self,values):
         self.codes={self.label(v):v for v in values}
+        # Nothing to choose from yet, so the list does not invite a click.
+        self.configure(state='readonly' if self.codes else 'disabled')
         self['values']=tuple(self.codes);self._changed()
     def _picked(self,*_):
         value=self.codes.get(self.shown.get(),self.shown.get())
@@ -190,8 +231,32 @@ def even_margins(window):
         inner=[c.pack_info() for c in row.pack_slaves()] if isinstance(row,ttk.Frame) else []
         # Buttons in a row bring four pixels of their own.
         spaced=any(str(i['side'])=='left' and _pads(i['padx'],1)[0]>=2 for i in inner)
-        edge=8 if spaced else 12
+        edge=12 if spaced else 16
         if max(_pads(info['padx'],1))<=12:row.pack_configure(padx=edge)
+    # The last row does not touch the bottom edge either.
+    last=window.pack_slaves()[-1:]
+    if last and str(last[0].pack_info()['side']) in ('top','left','right') and not (isinstance(last[0],ttk.Frame) and last[0].cget('padding')):
+        pady=_pads(last[0].pack_info()['pady'],1);last[0].pack_configure(pady=(pady[0],max(pady[-1],12)))
+
+def add_heading(window):
+    """Every window says what it is in large text. One that does not bring its own heading gets its title."""
+    from . import desktop_theme
+    rows=window.pack_slaves()
+    if not rows or not isinstance(rows[0],ttk.Widget) or getattr(window,'no_heading',False):return
+    for label in _descendants(window):
+        if isinstance(label,ttk.Label) and Font(root=window,font=str(label.cget('font')) or ttk.Style(window).lookup(label.cget('style') or 'TLabel','font')).actual('size')>=13:return
+    title=window.title().split(' — ')[0].strip()
+    if title:ttk.Label(window,text=title,font=desktop_theme.HEADING).pack(anchor='w',padx=12,pady=(14,2),before=rows[0])
+
+CLOSERS=('Close','Cancel','Cancel search')
+def escape_closes(window):
+    """Esc presses the window's own Close or Cancel button, unless the window already handles the key."""
+    if window.bind('<Escape>') or not isinstance(next(iter(window.winfo_children()),None),ttk.Widget):return
+    def close(event):
+        button=next((b for b in _descendants(window) if isinstance(b,ttk.Button) and str(b.cget('text')) in CLOSERS),None)
+        if button is not None and event.widget.winfo_toplevel() is window:button.invoke()
+        return 'break'
+    window.bind('<Escape>',close)
 
 # --- wrapping and window size --------------------------------------------------------------------
 
@@ -270,6 +335,7 @@ def fit(window):
     f=factor(window);screen=usable(window)
     natural=(window.winfo_width(),window.winfo_height())==(window.winfo_reqwidth(),window.winfo_reqheight())
     size=(window.winfo_width(),window.winfo_height()) if natural else (int(window.winfo_width()*f),int(window.winfo_height()*f))
+    add_heading(window);escape_closes(window)
     for label in _descendants(window):
         # Prompts from the standard library put any amount of text on one line.
         if type(label) is tk.Label and not int(str(label.cget('wraplength') or 0)) and label.winfo_reqwidth()>560*f:label.configure(wraplength=int(560*f))

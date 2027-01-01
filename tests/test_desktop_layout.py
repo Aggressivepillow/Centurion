@@ -1,7 +1,11 @@
 """Shared window sizing, wrapping and plain-language values. Fictional data only; needs a Tk display."""
+import subprocess
+import sys
 import tempfile
+import time
 import tkinter as tk
 import unittest
+from pathlib import Path
 from datetime import datetime,timezone
 from tkinter import ttk
 from unittest import mock
@@ -29,6 +33,29 @@ class WordTests(unittest.TestCase):
         text=layout.readable({'mail_state':'delivery_uncertain','counts':{'due':2},'empty':[],'paused':False,'steps':[{'step':'one','done':True}]})
         self.assertEqual(text,'Mail state: Delivery uncertain\nCounts:\n    Due: 2\nEmpty: none\nPaused: No\nSteps:\n    Step: one, Done: Yes')
 
+ESCAPE_CHECK="""
+import tkinter as tk
+from tkinter import ttk
+from privacy_guardian import desktop_layout as layout
+def same(a,b):
+    if a!=b:raise SystemExit(f'{a!r} is not {b!r}')
+def settle():
+    for _ in range(4):w.update_idletasks();w.update()
+w=tk.Tk();layout.install(w);errors=[];w.report_callback_exception=lambda *a:errors.append(a[1])
+for own in (False,True):
+    closed=[];d=tk.Toplevel(w);d.title('Some list \u2014 local only')
+    if own:ttk.Label(d,text='Its own heading',font=('Segoe UI',15,'bold')).pack()
+    entry=ttk.Entry(d);entry.pack()
+    ttk.Button(d,text='Close',command=lambda:(closed.append(1),d.destroy())).pack();settle()
+    same([x.cget('text') for x in d.pack_slaves() if isinstance(x,ttk.Label)],['Its own heading'] if own else ['Some list'])
+    entry.focus_force();w.update();entry.event_generate('<Escape>');w.update()
+    same((closed,d.winfo_exists()),([1],0))
+# Without a Close or Cancel button, for example with unsaved edits, the key does nothing.
+d=tk.Toplevel(w);ttk.Button(d,text='Close / cancel',command=d.destroy).pack();settle()
+d.focus_force();w.update();d.event_generate('<Escape>');w.update();same((d.winfo_exists(),errors),(1,[]))
+print('checked')
+"""
+
 class WindowTests(unittest.TestCase):
     def setUp(self):
         try:self.w=tk.Tk()
@@ -50,6 +77,32 @@ class WindowTests(unittest.TestCase):
         table=layout.Table(self.w,columns=('Legal name','State','Due UTC'))
         row=table.insert('','end',values=('sample_name','observed_present','2026-12-22T11:24:00+00:00'))
         self.assertEqual(table.item(row,'values'),('sample_name','Observed present',LOCAL))
+
+    def test_heading_sorts_rows_and_a_refresh_keeps_the_order(self):
+        table=layout.Table(self.w,columns=('Name','Count','Check again'),show='headings')
+        for c in table['columns']:table.heading(c,text=c)
+        def fill():
+            table.delete(*table.get_children())
+            for name,n,at in (('b','10','2026-12-22T11:24:00+00:00'),('C','9','—'),('a','2','2026-11-02T11:24:00+00:00')):table.insert('','end',iid=name,values=(name,n,at))
+        fill();self.assertEqual(table.set('b','Check again'),LOCAL[:10])
+        table.sort('Count');self.assertEqual(table.get_children(),('a','C','b'))
+        table.sort('Count');self.assertEqual((table.get_children(),table.heading('Count','text')),(('b','C','a'),'Count ▼'))
+        table.sort('Name');fill();self.w.update();self.assertEqual(table.get_children(),('a','b','C'))
+        # A row without a date stays last in both directions.
+        for order in (('a','b','C'),('b','a','C')):table.sort('Check again');self.assertEqual(table.get_children(),order)
+        fill();table.destroy();self.w.update()
+
+    def test_window_gets_a_heading_and_escape_presses_close(self):
+        # Tk 8.6 can crash in focus -force once an earlier root was destroyed in the same process, so this runs in a new one.
+        result=subprocess.run([sys.executable,'-c',ESCAPE_CHECK],capture_output=True,text=True,timeout=60,cwd=Path(__file__).resolve().parents[1])
+        self.assertEqual((result.returncode,result.stdout.split()),(0,['checked']),result.stderr)
+
+    def test_empty_choice_cannot_be_opened(self):
+        box=layout.Choice(self.w,tk.StringVar(self.w));self.assertEqual(str(box.cget('state')),'disabled')
+        box.set_values(('present',));self.assertEqual(str(box.cget('state')),'readonly')
+
+    def test_internal_codes_are_left_out_of_details(self):
+        self.assertEqual(layout.without_codes({'broker_id':'x','state':'open','requests':[{'id':'y','state':'sent'}]}),{'state':'open','requests':[{'state':'sent'}]})
 
     def test_empty_table_says_so_until_it_has_rows(self):
         table=layout.Table(self.w,'No replies yet.',columns=('a',),show='headings');table.heading('a',text='A');table.pack()
@@ -137,6 +190,23 @@ class SimplePageTests(unittest.TestCase):
 
     def settle(self):
         for _ in range(4):self.w.update_idletasks();self.w.update()
+
+    def test_removal_tracker_search_and_started_only(self):
+        app=self.app;total=len(app.rt.get_children());name=app.procedure_rows['zoominfo-assisted']['broker']
+        app.request_query.set(name.lower());app.show_requests()
+        self.assertIn('zoominfo-assisted',app.rt.get_children());self.assertLess(len(app.rt.get_children()),total)
+        app.request_query.set('no such company');app.show_requests();self.assertEqual(app.request_count.get(),f'0 of {total} companies')
+        app.request_query.set('');app.only_started.set(True);app.show_requests();self.assertEqual(app.rt.get_children(),())
+        app.core.operations.start('zoominfo-assisted');app.refresh_requests();self.assertEqual(app.rt.get_children(),('zoominfo-assisted',))
+        # Another window that jumps to a company must always find it here.
+        app.show_all_requests();self.assertEqual(len(app.rt.get_children()),total)
+
+    def test_lists_follow_what_is_typed(self):
+        self.app.query.set('spokeo')
+        for _ in range(40):
+            self.w.update();time.sleep(.02)
+            if len(self.app.bt.get_children())<50:break
+        self.assertTrue(0<len(self.app.bt.get_children())<50)
 
     def test_everyday_pages_first_and_others_on_request(self):
         shown=lambda:{k for k,b in self.app.nav_buttons.items() if b.winfo_manager()}

@@ -142,6 +142,7 @@ class DashboardUiTests(unittest.TestCase):
         self.assertEqual(len(d),1)
         trees=[w for w in walk(d[0]) if isinstance(w,ttk.Treeview)]
         self.assertEqual(len(trees),3)
-        self.assertEqual(trees[1].item(trees[1].get_children()[0],'values')[0],'Nothing right now')
+        window.update()
+        self.assertEqual((trees[1].get_children(),trees[1].note.cget('text'),trees[1].note.winfo_manager()),((),'Nothing right now.','place'))
 
 if __name__=='__main__':unittest.main()

@@ -2,6 +2,7 @@
 import tkinter as tk
 from tkinter import messagebox,ttk,simpledialog
 from . import autopilot as pilot
+from .desktop_layout import words
 
 TITLE='Autopilot'
 
@@ -143,13 +144,13 @@ def show(app,v):
         title.configure(text='Autopilot   /   '+mode+('   •   External actions paused' if core.is_paused() else ''))
         note(home,today.headline(standing).replace(' removed,',' seen gone,'),True)
         bar=tk.Canvas(home,width=675,height=16,highlightthickness=0);bar.pack(fill='x')
-        today.draw(bar,standing)
+        bar.bind('<Configure>',lambda e:today.draw(e.widget,standing))
         legend=line(home)
         for k,label,color in today.PARTS:
             tk.Label(legend,bg=color,width=1).pack(side='left')
             ttk.Label(legend,text=label+'  '+str(standing.get(k,0))).pack(side='left',padx=(4,10))
         on=recheck.enabled(root,v) and mode!='Manual' and not core.is_paused()
-        note(home,'{covered} of {requests} requests have saved pages. {pages} pages saved, {blocked} blocked, {returns} possible returns.'.format(**counts))
+        note(home,'{covered} of {requests} requests have saved pages. Pages: {pages} saved, {blocked} blocked, {returns} possible returns.'.format(**counts))
         note(home,('URL checks enabled' if on else 'URL checks off or held')+'  •  '+str(counts['checking'])+' pages eligible for exact checks, '+
              str(counts['verified'])+' missing twice. '+('No saved original means no independent check.' if counts['covered']<counts['requests'] else 'A missing page does not prove database deletion.'))
         note(home,'What needs you'+('  •  '+str(counts['failures'])+' failed deliveries' if counts['failures'] else ''),True)
@@ -189,7 +190,7 @@ def show(app,v):
         note(modes,'Daily jobs across this vault')
         for task,r in zip(pilot.TASKS,ran(root,vault=v)):
             held=task!='Backup' and not pilot.permitted(mode,task)
-            note(modes,r['job']+'  •  '+('Held by mode' if held else 'Enabled' if r['on'] else 'Off')+'  •  Last result — '+r['result'])
+            note(modes,r['job']+': '+('held by this mode' if held else 'on' if r['on'] else 'off')+('.' if r['result']=='Off' else '. Last result: '+r['result']))
         note(find,'Start with a free search or add pages you already know',True)
         f=line(find)
         button(f,'Search for me',leave(app.search_for_me),True)
@@ -204,7 +205,7 @@ def show(app,v):
         due=sum(bool(r['due']) for r in watched)
         note(find,'Recurring searches   •   '+str(len(watched))+' watched sites, '+str(due)+' due',True)
         note(find,'Choose up to 25 sites. Free checks use your browser. Copy each results page for up to five due sites per session. The optional Brave API searches due sites automatically with your own key and a spending limit. No indexed match does not prove removal.')
-        sites=tk.Listbox(find,selectmode='multiple',exportselection=False,height=7,bg='#202835',fg='#eeeeee',selectbackground='#215887')
+        sites=tk.Listbox(find,selectmode='multiple',exportselection=False,height=7)
         for b in brokers:sites.insert('end',b.name+'  •  '+b.domain)
         sites.pack(fill='x',pady=4)
         f=line(find)
@@ -306,7 +307,7 @@ def household(page,d,v,safely,refresh):
         table=ttk.Treeview(area,columns=('site','state','date'),show='headings',height=5)
         for k,title in [('site','Site'),('state','Reported status'),('date','Review on')]:
             table.heading(k,text=title)
-        for r in records:table.insert('','end',values=(r['domain'],r['state'].removeprefix('subject_reported_').replace('_',' '),str(cases.case_due(r))))
+        for r in records:table.insert('','end',values=(r['domain'],words(r['state'].removeprefix('subject_reported_')),str(cases.case_due(r))))
         table.pack(fill='x')
         f=line(area)
         domains=sorted(set(cases.eligible())|{r['domain'] for r in records})

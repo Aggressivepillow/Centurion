@@ -167,7 +167,7 @@ def dialog(app):
     ttk.Label(frame,textvariable=name,wraplength=840).pack(anchor='w',pady=4)
     tree=app.tree(frame,[('Photo',230),('Hidden detail',220),('Value',350)])
     ttk.Label(frame,textvariable=message,style='Warning.TLabel',wraplength=840).pack(anchor='w',pady=6)
-    pick=ttk.Button(bar,text='Choose photos');pick.pack(side='left',padx=4)
+    pick=ttk.Button(bar,text='Choose photos',style='Primary.TButton');pick.pack(side='left',padx=4)
     strip=ttk.Button(bar,text='Save clean copies',state='disabled');strip.pack(side='left',padx=4)
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right',padx=4);bar.lift()
     def choose():

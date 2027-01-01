@@ -6,6 +6,7 @@ from . import inbox_auto
 from .outbound import PROCEDURES
 from .operations import PROCEDURES as FORMS
 from .removal import stamp
+from .desktop_layout import words
 
 GROUPS=('All','Confirmation','Delivery','Reply','Follow-up','Recheck')
 
@@ -24,16 +25,16 @@ def items(core,vault,now=None):
         if r['profile_id'] not in active:continue
         state=r['state']
         kind='Delivery' if state in ('delivery_uncertain','reserved','followup_reserved','manual_review') else 'Follow-up'
-        reason='Check delivery before retrying' if kind=='Delivery' else state.replace('_',' ')
+        reason='Check delivery before retrying' if kind=='Delivery' else 'Check that the listing is gone' if state=='completion_claimed' else words(state)+'. Look for a reply.'
         rows.append((kind,r['next_review'] or r['updated'],email(r['procedure_id']),reason,'delivery',r['id']))
     for r in core.operations.status(now=now)['cases']:
         issue=r['state'] in ('manual_review','recurrence')
         if not issue and not (r['due'] and r['due']<=stamp(now)):continue
         pid=r['procedure_id']
         rows.append(('Delivery' if issue else 'Follow-up',r['due'] or r['updated'],FORMS[pid]['broker'],
-                     'Unassigned form / '+r['state'].replace('_',' '),'requests',pid))
+                     'Web form: '+words(r['state']),'requests',pid))
     for r in all_followup_rows(core.root,vault,core.registry,core.delivery,now=now):
-        if r['is_due']:rows.append(('Recheck',r['due'],r['broker'],r['reason'].replace('_',' '),'verify',r['id']))
+        if r['is_due']:rows.append(('Recheck',r['due'],r['broker'],words(r['reason']),'verify',r['id']))
     if active!=set(vault.active_self_ids()):raise ValueError('Profile access changed')
     return sorted(rows,key=lambda r:(GROUPS.index(r[0]),r[1],r[2]))
 
@@ -52,7 +53,7 @@ def panel(app,vault):
         for row in rows:
             if group.get() in ('All',row[0]):
                 records[table.insert('','end',values=(row[0],row[1],*row[2:4]))]=row
-        note.set(f'{len(records)} of {len(rows)} actions. Select one and click Open selected.')
+        note.set(f'{len(records)} of {len(rows)} shown. Double-click one to open it.' if records else 'Nothing to open.')
     def open_item():
         row=records.get(app.selected(table))
         if not row:return
@@ -65,7 +66,7 @@ def panel(app,vault):
         if action=='verify':return app.verify_original_listing(key)
         app.navigate(action)
         if action=='delivery':app.refresh_delivery();tree=app.dt
-        else:app.refresh_requests();tree=app.rt
+        else:app.show_all_requests();tree=app.rt
         if tree.exists(key):
             tree.selection_set(key);tree.see(key);tree.focus(key)
             if action=='requests':app.update_actions()
@@ -80,9 +81,9 @@ def panel(app,vault):
         if e.widget is w and timer is not None:w.after_cancel(timer)
     timer=None;active=set(vault.active_self_ids())
     group.bind('<<ComboboxSelected>>',refresh)
-    table.bind('<Return>',lambda e:open_item())
+    app.on_open(table,open_item)
     for title,fn in [('Open selected',open_item),('Refresh',refresh),('Close',w.destroy)]:
-        ttk.Button(bar,text=title,command=fn).pack(side='right' if title=='Close' else 'left',padx=4)
+        ttk.Button(bar,text=title,command=fn,style='Primary.TButton' if fn is open_item else 'TButton').pack(side='right' if title=='Close' else 'left',padx=4)
     w.bind('<Destroy>',cancel,add='+')
     refresh();guard()
     if w.winfo_exists():w.grab_set();app.w.wait_window(w)
