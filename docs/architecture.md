@@ -1,5 +1,8 @@
 # Architecture and delivery gates
 
+This is the original plan, kept for background. The app that exists today is the Windows Tk desktop with an encrypted vault, reviewed
+broker routes and Gmail sending. See [HANDOFF.md](HANDOFF.md) for its current state.
+
 ## Approved working scope
 Personal and consenting family profiles; self-hosted Ubuntu; browser dashboard and eventual Windows client; no mandatory paid APIs; optional local AI; private source repository recommended; possible future commercialization. Working name: Centurion.
 
@@ -21,4 +24,6 @@ Personal and consenting family profiles; self-hosted Ubuntu; browser dashboard a
 Never store real profile data, credentials, raw mailbox contents, screenshots or exports in GitHub or CI. Do not routinely collect SSNs or identity documents. Consent and minimum disclosure per subject and recipient. No shared broker dataset imported at this stage. Commercial dataset licensing must be reviewed before distribution.
 
 ## Prototype limits
+These describe the first web prototype, not the Windows desktop.
+
 SQLite and server-rendered HTML intentionally reduce dependencies at this stage. The demo is single-process oriented; no auth, encrypted vault, distributed worker, broker adapters, email, or external monitoring. All events are synthetic and must not be represented as completed removals. The API/dashboard is read-only and restricted to loopback by launch instructions, not by built-in authentication.

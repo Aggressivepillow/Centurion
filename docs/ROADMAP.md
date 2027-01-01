@@ -44,8 +44,8 @@ The baseline through phase 11 is build 5e2f4130ee33. The following changes shipp
 Update this table in the same PR that changes a phase.
 
 ## Phase 1: automatic email requests (done in code, owner testing)
-Removal plan > Automatic email requests shows the exact initial email for each approved company (Traackr, Apollo and
-ZoomInfo, plus 22 the owner approved December 21, 2026, see docs/auto-send.md) that has not been sent for the chosen self profile. The owner types `SEND AUTOMATICALLY` to grant
+Removal plan > Automatic email requests shows the exact initial email for each of the 22 approved companies
+(listed in docs/auto-send.md) that has not been sent for the chosen self profile. The owner types `SEND AUTOMATICALLY` to grant
 one digest-pinned, single-use, 30-day approval per message. A scheduled task (`overwatch.ps1 -Action Schedule -Job
 AutoSend`) sends at most 3 per run from the owner's enrolled Gmail. Code: `privacy_guardian/auto_send.py`
 (`grant_initial`, `initial_candidates`), `desktop.py` dialog, `deploy/windows/onefolder/overwatch.ps1`.
@@ -148,6 +148,10 @@ Merged and published, awaiting owner test. Tested with fictional data only.
 |#100|Same look and plainer wording in every window|desktop-layout.md|
 |#101|Faster large lists and no freezing during internet steps|speed-and-stability.md|
 |#106|Likeliest accounts first and more deletion links in Find my accounts|account-tools.md|
+|#102–#105|Fixes from a full run with fictional data, Search all sites with fewer pages, better reply sorting|self-search.md, reply-sort.md|
+|#108, #109|Emails button, and first run as one checklist|auto-email-setup.md|
+|#110, #112|Centurion icon|one-folder-updates.md|
+|#111|Install on this PC, with data under Documents|install.md|
 
 ## December 24 additions
 
@@ -157,9 +161,27 @@ Awaiting owner test. Tested with fictional data only.
 |---|---|
 | Clear removed pages from Google | google-cleanup.md |
 | Monthly search that marks only new listings | self-search.md |
+| Gmail app password (#121) | gmail-app-password.md |
+| Fixes to installing, scheduled jobs and the data move (#113–#119) | install.md |
 
-December 24: **Do today's work**, optional Windows pop-ups and an optional monthly report ([todays-work.md](todays-work.md)). Awaiting owner test.
+December 27: **Do today's work**, optional Windows pop-ups and an optional monthly report ([todays-work.md](todays-work.md)). Awaiting owner test.
 
-December 31: optional **Email breach check**, off by default ([breach-assistance.md](breach-assistance.md#email-breach-check-inside-centurion)). Awaiting owner test.
+## December 27 to 31 additions
+
+Awaiting owner test. Tested with fictional data only.
+
+| PR | Scope | Document |
+|---|---|---|
+|#122|16 more by-hand forms with a sharing warning|registry-companies.md|
+|#124–#126|Sent receipts, indirect mail and original pages tracked separately|removal-evidence.md|
+|#127–#130|Autopilot modes, discovery of reviewed email domains, standalone review and Gmail catch-up|autopilot.md|
+|#131|NFocus form moved, and failing pages named in the weekly route check|health-check.md|
+|#132, #133|Main Home button restored, dead ends removed, **Update** at the top of every page|privacy-home.md|
+|#134|Optional email breach check, off by default|breach-assistance.md|
+|#135|Missing people-search sites and a **Do first** order|opt-out-checklist.md|
+|#136|**Fill it in for me** on 20 forms|form-fill.md|
+|#137|Search all sites answers every copy|self-search.md|
+|#138|Crash fixed in Do these one by one|next-steps.md|
+|#139|Recover original listings from broker lookups and Gmail, and **Needs you only** in Check back|autopilot.md|
 
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.
