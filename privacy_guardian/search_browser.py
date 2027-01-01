@@ -128,6 +128,13 @@ def shown(profile,item):
         if facts[key] and len(found)==1:result[field]=[found[0]]
     return result
 
+def previewed(profile,broker,items):
+    """Leads that also say which of the owner's details the preview showed, so they can be ticked after a look at the page."""
+    from .self_search import read
+    leads=read(profile,broker,items)
+    for lead in leads:lead['shown']=shown(profile,next(x for x in items if isinstance(x,dict) and x.get('url')==lead['url']))
+    return leads
+
 def elsewhere(brokers,found):
     """True when results are only from sites that were not asked for: the engine ignored the list of sites."""
     hosts=[urlsplit(x['url']).hostname or '' for x in found['items']]
@@ -138,12 +145,9 @@ def collect(profile,brokers,found):
 
     A site missing from a page with results may be on a later page, so only a page that says nothing was found settles it.
     """
-    from .self_search import read
     rows={}
     for b in brokers:
-        leads=read(profile,b,found['items'])
-        for lead in leads:
-            lead['shown']=shown(profile,next(x for x in found['items'] if x['url']==lead['url']))
+        leads=previewed(profile,b,found['items'])
         if leads:rows[b.id]={'broker_id':b.id,'result':leads[0]['result'],'leads':leads}
         elif found['nothing'] and not found['items']:rows[b.id]={'broker_id':b.id,'result':'none','leads':[]}
     return rows

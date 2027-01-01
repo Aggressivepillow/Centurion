@@ -184,6 +184,7 @@ Awaiting owner test. Tested with fictional data only.
 |#138|Crash fixed in Do these one by one|next-steps.md|
 |#139|Recover original listings from broker lookups and Gmail, and **Needs you only** in Check back|autopilot.md|
 |January 1, 2027|**Before and after screenshots** of a listing, encrypted on the PC|page-screenshots.md|
+|January 1, 2027|**Search by itself** with the owner's free Brave key, in place of copying results pages|self-search.md|
 
 January 1, 2027: the owner asked for a simpler app. Home shows one next step with one button, and rarely used tools moved under More tools
 ([privacy-home.md](privacy-home.md)). No tool was removed. Awaiting owner test.

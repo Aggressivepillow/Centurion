@@ -1,9 +1,10 @@
 # Search for me
 
 **Search for me** collects pages that seem to be about you, so requests go only where there is something to remove. It is on
-Home, Exposure review and Jump to (Ctrl+K). The normal ways to use it are free and need no account.
+Home, Exposure review and Jump to (Ctrl+K). With a free Brave account it [searches by itself](#search-by-itself). Without one you copy the
+results pages, which needs no account.
 
-1. Click **Search all sites**. It opens one results page at a time in your own browser, each covering up to 16 sites. On each
+1. Click **Search all sites**. With a saved Brave key it searches every site by itself and you can skip to step 2. Otherwise it opens one results page at a time in your own browser, each covering up to 16 sites. On each
    page click an empty part of the results, not the search box, then press Ctrl+A and Ctrl+C. A small **Centurion search** window
    stays above the browser. It says what happened to each copy and has **Open it again**, **Skip this page** and **End search**. Centurion reads what you copied and opens the next page. A page shows only the first few
    results, so Centurion asks again for the sites it left out, and comes back to the front when it is finished. An uncommon name
@@ -20,8 +21,9 @@ Sites on a page you skipped, or that a repeat search still could not settle, sta
 **Open site** to look by hand. **Search selected site** and **Search whole web** open a single search without reading it back.
 **Open results file** loads findings made outside Centurion, for example by an assistant you asked to search.
 
-Why you copy the pages: search engines and people-search sites do not let programs search them automatically, and the free
-search services that do would receive your name. Centurion therefore only prepares the search address.
+Why you copy the pages: search engines and people-search sites do not let programs search them automatically. Centurion only prepares the
+search address. On January 1, 2027 DuckDuckGo showed results to a normal browser and an error to an openly automated one on the same address.
+Hiding the automation would break the project's rules, so a version that read its pages by itself was dropped. Do not build it again.
 
 Saving uses the same [matching rules](first-listing.md) as Add a listing. A page with too few matching details shows **Saved,
 held**. Select it to see what it still needs.
@@ -37,7 +39,7 @@ Home says **Monthly search due** 30 days after your last search. Run **Search al
 site did not show is marked **New** and listed first, for 30 days or until you save it. Tick **Only new** to see just those.
 
 The first search of a site is its starting point, so nothing is marked then. **New** does not prove the page is new on the site,
-because a results page shows only a few pages. Nothing runs by itself: a search happens only when you start it and copy the pages.
+because a results page shows only a few pages. No search starts by itself: it happens only when you click Search all sites.
 
 `delivery.db` holds `search_sites` (site and search dates) and `search_seen` (a keyed hash of each result address and when it first
 appeared). No address, title or name.
@@ -116,16 +118,29 @@ address all of them are included, last.
 - Results stay in memory and are gone when the window closes. Only pages you save are kept, plus the
   hashes described under [Searching again each month](#searching-again-each-month).
 
-## Paid option (hidden, off by default)
+## Search by itself
 
-**Paid option** shows an automatic pass through the owner's own Brave Search API key. The owner chose not to use it, so it is
-never needed. It sends the name and one site per query, plus city and state only if ticked. The key is not saved. It shares the
-limit of 100 searches per UTC month with the other Brave searches, waits 2 seconds between sites inside one run instead of 60,
-and stops when Brave refuses the key or fails three times in a row. That limit is not a billing limit. Clicking Stop or closing
-the window also ends the pass, and a search that was still being prepared is not sent.
+The owner chose this on January 1, 2027. **Search by itself** shows the setup:
+
+1. **Open Brave**, create an account and pick the Search plan, prepaid, with the prepaid amount at $0 and auto-reload off. Brave's
+   [help page](https://api-dashboard.search.brave.com/documentation/resources/help-feedback) says $5 of searches a month are free (about 1,000), that
+   the service then pauses instead of charging, and that the card check is a refunded hold of $0 or $1. A postpaid plan can cost money.
+2. Create an API key there, paste it, tick the agreement and click **Start search**.
+
+Once Brave accepts the key it is kept, unless you untick that. From then on **Search all sites** asks once and searches every site, one search
+per site, about 7 minutes for all of them. Results, ticking and saving work as above. **Copy pages myself** is still there, and **Forget my key** removes it.
+
+- Each search sends your legal name and one site, plus your city and state only if ticked. Brave keeps searches for
+  [up to 90 days](https://api-dashboard.search.brave.com/privacy-policy).
+- Centurion stops at 400 searches per UTC month, shared with the other Brave searches: two full passes. That is its own count, not a billing limit.
+- It waits 2 seconds between sites, and stops when Brave refuses the key or fails three times in a row. Stop, closing the window and Pause external
+  actions end it, and a search that was still being prepared is not sent.
+- The key is in `search-key.vault` in the data folder, sealed with a key derived from the vault key. It opens only while Centurion is unlocked, is not in
+  backups, and has to be pasted again after the vault key changes.
+- **Search due sites** in Autopilot still uses copied pages.
 
 Brave's [pricing](https://api-dashboard.search.brave.com/documentation/pricing), [terms](https://api-dashboard.search.brave.com/terms-of-service)
-and [request reference](https://api-dashboard.search.brave.com/api-reference/web/search/post) were reviewed December 21, 2026.
+and [request reference](https://api-dashboard.search.brave.com/api-reference/web/search/post) were reviewed December 21, 2026, and its help, privacy and terms pages again on January 1, 2027. No real Brave search has been made yet.
 
 Tests use fictional people, made-up files and fake answers. The DuckDuckGo test page follows the layout seen on December 22, 2026.
 On that day one real results page for a common name, copied from Edge, was also read correctly by hand.

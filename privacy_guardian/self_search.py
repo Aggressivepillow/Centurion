@@ -1,7 +1,8 @@
 """Search for me: one owner-started pass over the sites that publish pages about people.
 
 Free ways: grouped searches in the owner's browser that the owner copies back (search_browser), or a results file made
-outside Centurion (search_import). The optional Brave Search API pass asks once per site. Centurion never contacts broker sites here, nothing is submitted, and
+outside Centurion (search_import). With the owner's own Brave Search API key the pass runs by itself, one search per site.
+Centurion never contacts broker sites here, nothing is submitted, and
 results stay in memory until the window closes. A result is a lead, not proof, and no result is not proof of absence.
 """
 import re
@@ -15,6 +16,7 @@ from urllib.parse import urlsplit
 from .address_variants import parse
 from .discovery import normalize,values
 from .exposure import ExposureLedger,active_self,listing_url
+from .desktop_theme import show_in_row
 from .local_storage import reading
 from . import search_api
 from .search_api import MAX_MONTHLY,RUN_GAP,SearchBudget,SearchRefused,search
@@ -120,6 +122,7 @@ def run(root,vault,registry,profile_id,key,broker_ids,*,confirmed=False,billing_
     allowed={b.id:b for b,_ in sites(registry,today=clock().date())}
     if not broker_ids or len(set(broker_ids))!=len(broker_ids) or any(i not in allowed for i in broker_ids):raise ValueError('Choose sites from the search list')
     vault.require_external_actions();profile=active_self(vault,profile_id)
+    from .search_browser import previewed
     stop=stop or Event();emit=emit or (lambda row:None);ended='';failures=0;asked=0
     def send(payload,secret):
         # Preparing a search takes a moment. If the owner stops or closes the window meanwhile, the name is not sent.
@@ -141,7 +144,7 @@ def run(root,vault,registry,profile_id,key,broker_ids,*,confirmed=False,billing_
         asked+=1
         try:
             leads=search(root,vault,profile_id,allowed[i],key,confirmed=True,billing_confirmed=True,transport=send,
-                         now=clock(),gap=RUN_GAP,place=place,inspect=read)['leads']
+                         now=clock(),gap=RUN_GAP,place=place,inspect=previewed)['leads']
             failures=0
             emit({'broker_id':i,'result':leads[0]['result'] if leads else 'none','leads':leads})
         except Exception as error:
@@ -153,12 +156,12 @@ def run(root,vault,registry,profile_id,key,broker_ids,*,confirmed=False,billing_
     return ended or 'complete'
 
 ENDINGS={'complete':'Finished.',
-         'stopped':'Stopped. Click Start search to check the remaining sites.',
+         'stopped':'Stopped. Start again to check the remaining sites.',
          'limit':f'Centurion’s limit of {MAX_MONTHLY} searches a month is used up. The remaining sites can be checked next month.',
-         'refused':'Brave refused the search. Check your key, your plan and your spending limit, then try again.',
+         'refused':'Brave refused the search. Your free searches for this month may be used up, or the key is wrong. Check both on the Brave website.',
          'unavailable':'Brave could not be reached several times in a row, so the search stopped. Try again later.',
          'changed':'External actions were paused or your profile changed, so the search stopped.'}
-HELP=('Click Search all sites and copy each results page it opens. Tick a page only if it is about you (Open page shows it), save them, then click Next steps. '
+HELP=('Click Search all sites. Centurion then searches by itself if you saved a Brave key, or asks you to copy each results page. Tick a page only if it is about you (Open page shows it), save them, then click Next steps. '
       '"Nothing found" only means the search showed no page. The site may still list you.')
 
 @reading()
@@ -167,6 +170,12 @@ def saved_urls(app,v,profile):
     if not (app.core.root/'exposures.vault').is_file():return {}
     ledger=app.core.exposure_ledger(v)
     return {d['url']:d['confidence']=='high_confidence' for d in (ledger.get(r['id']) for r in ledger.list(v)) if d['profile_id']==profile}
+
+SETUP=('Centurion can search every site by itself with a free Brave account. Brave gives $5 of searches a month, about 1,000. Centurion uses 400 at most.\n'
+       '1. Open Brave. Create an account and pick the Search plan, prepaid. Set the prepaid amount to $0 and leave auto-reload off. Brave says searches then pause instead of '
+       'costing money. It asks for a card and may place a hold of up to $1, which it refunds.\n'
+       '2. Create an API key there, paste it here and click Start search.')
+BRAVE='https://api-dashboard.search.brave.com/app/plans'
 
 class DueSearch:
     """A supervised public search over eligible due watches, five per session."""
@@ -199,7 +208,7 @@ class DueSearch:
 
 def dialog(app,transport=None,*,due_only=False):
     def show(v):
-        from . import search_browser as browser,search_import as files,search_memory
+        from . import search_browser as browser,search_import as files,search_key,search_memory
         from .first_listing import dialog as add_dialog,held_reason,offer_alias,own_profile
         from .planning import PLANNING_ROUTES
         profile=own_profile(app,v,TITLE)
@@ -214,7 +223,7 @@ def dialog(app,transport=None,*,due_only=False):
             known={i:b for i,(_,b) in due.tasks.items()}
             if not known:return app.show_info(TITLE,'No eligible watches are due. Manage watches shows upcoming dates and sites needing review.')
         searchable=set(known);status={i:None for i in known};leads={};ticked=set();agreed_terms=set()
-        state={'stop':Event(),'poll':None,'saved':saved_urls(app,v,profile),'steps':None,'listen':None,'number':None}
+        state={'stop':Event(),'poll':None,'saved':saved_urls(app,v,profile),'steps':None,'listen':None,'number':None,'key':None if due else search_key.load(app.core.root,v)}
         def search_terms():
             try:return files.terms(person)
             except ValueError:return {}
@@ -225,12 +234,13 @@ def dialog(app,transport=None,*,due_only=False):
         bar=ttk.Frame(frame);bar.pack(side='bottom',fill='x',pady=(8,0))
         head=ttk.Frame(frame);head.pack(fill='x')
         ttk.Label(head,text='Find sites that may list you',font=('Segoe UI',15,'bold')).pack(side='left')
-        more=ttk.Button(head,text='Paid option');more.pack(side='right',padx=4)
+        more=ttk.Button(head,text='Search by itself');more.pack(side='right',padx=4)
         ttk.Label(frame,text=HELP,wraplength=980).pack(anchor='w',pady=6)
         message=tk.StringVar(d);detail=tk.StringVar(d);key=tk.StringVar(d);agreed=tk.BooleanVar(d);near=tk.BooleanVar(d)
         opener=ttk.Button(head,text='Open results file');opener.pack(side='right',padx=4)
+        by_copy=ttk.Button(head,text='Copy pages myself');by_copy.pack(side='right',padx=4)  # shown once Search all sites works by itself
         if due:
-            opener.pack_forget();more.pack_forget()
+            opener.pack_forget();more.pack_forget();by_copy.pack_forget()
         only=tk.BooleanVar(d);newest=ttk.Checkbutton(head,text='Only new',variable=only);newest.pack(side='right',padx=8)
         top=ttk.Frame(frame);top.pack(fill='x',pady=2)
         every=ttk.Button(top,text='Search all sites',style='Primary.TButton');every.pack(side='left',padx=(0,12))
@@ -252,16 +262,22 @@ def dialog(app,transport=None,*,due_only=False):
         again=ttk.Button(controls,text='Open it again');again.pack(side='left',padx=(0,8))
         skip=ttk.Button(controls,text='Skip this page');skip.pack(side='left')
         end=ttk.Button(controls,text='End search');end.pack(side='right')
-        # Optional Brave search: hidden until asked for, because it needs an account and can cost money.
+        # Searching by itself needs the owner's own Brave account, so it is hidden until asked for.
         extra=ttk.Frame(frame)
-        line=ttk.Frame(extra);line.pack(fill='x')
-        ttk.Label(line,text='Brave Search API key (not saved)').pack(side='left')
+        steps=ttk.Frame(extra)  # shown until a key is saved
+        ttk.Label(steps,text=SETUP,wraplength=980,justify='left').pack(anchor='w',pady=(0,4))
+        line=ttk.Frame(steps);line.pack(fill='x')
+        site=ttk.Button(line,text='Open Brave');site.pack(side='left',padx=(0,12))
+        ttk.Label(line,text='Brave Search API key').pack(side='left')
         entry=ttk.Entry(line,textvariable=key,show='*',width=24);entry.pack(side='left',padx=8,fill='x',expand=True)
         start=ttk.Button(line,text='Start search');start.pack(side='left',padx=4)
-        halt=ttk.Button(line,text='Stop',state='disabled',command=lambda:(state['stop'].set(),message.set('Stopping after the current site...')));halt.pack(side='left',padx=4)
-        consent=ttk.Checkbutton(extra,text='Send my name and each site to Brave. I set a spending limit there.',variable=agreed);consent.pack(anchor='w',pady=2)
+        consent=ttk.Checkbutton(steps,text='Send my name and each site to Brave, which keeps searches up to 90 days. My prepaid amount is $0 and auto-reload is off.',variable=agreed);consent.pack(anchor='w',pady=2)
+        keep=tk.BooleanVar(d,True);remember_key=ttk.Checkbutton(steps,text='Keep my key on this PC, locked with my Centurion passphrase',variable=keep);remember_key.pack(anchor='w',pady=2)
         nearby=ttk.Checkbutton(extra,text='Also send my city and state, which helps if my name is common',variable=near)
         if area:nearby.pack(anchor='w',pady=2)
+        running=ttk.Frame(extra);running.pack(fill='x',pady=2)
+        halt=ttk.Button(running,text='Stop',state='disabled',command=lambda:(state['stop'].set(),message.set('Stopping after the current site...')));halt.pack(side='left',padx=(0,4))
+        drop=ttk.Button(running,text='Forget my key');drop.pack(side='left',padx=4)
         notice=ttk.Label(frame,textvariable=message,style='Warning.TLabel',wraplength=980);notice.pack(anchor='w',pady=4)
         tree=app.tree(frame,[('Mine',80),('Result',170),('Site',190),('Page',330),('Route',90)])
         ttk.Label(bar,textvariable=detail,wraplength=980).pack(anchor='w',pady=(0,6))
@@ -336,6 +352,9 @@ def dialog(app,transport=None,*,due_only=False):
             if active_self(v,profile)!=person:message.set('Your profile changed. Close this window and open it again.');return False
             return True
         def search_all():
+            if state['key']:return begin(state['key'])
+            copy_all()
+        def copy_all():
             todo=[known[i] for i in pending()]
             if not todo:return message.set('Every site has a result. Tick the pages that are yours, or close and reopen this window to start over.')
             text,name=term.get(),browser.GROUP_ENGINE
@@ -343,9 +362,12 @@ def dialog(app,transport=None,*,due_only=False):
             if state['number'] is None:return message.set('This works on Windows only. Use a results file or search one site at a time.')
             batches=browser.groups(person,text,todo) if text else []
             if not agree(text,name,f'Search {len(todo)} sites with {len(batches)} or more {name} pages, one after another in your browser? Centurion reads a page only after you copy it, and only while this search is running.'):return
-            state['steps']={'batches':batches,'at':0,'term':text,'engine':name,'page':1,'left':len(todo),'skipped':set()};every.configure(state='disabled')
+            state['steps']={'batches':batches,'at':0,'term':text,'engine':name,'page':1,'left':len(todo),'skipped':set()}
+            for w in (every,by_copy,start,more):w.configure(state='disabled')
             open_step()
             if state['steps'] is not None:guide.deiconify();guide.lift();listen()
+        def relabel():
+            left=len(pending());every.configure(text=f'Search {left} more sites' if 0<left<len(searchable) else 'Search all sites');return left
         def tell(text):message.set(text);note.set(text)
         def open_step(text='Waiting for you to copy the page.'):
             s=state['steps']
@@ -371,9 +393,10 @@ def dialog(app,transport=None,*,due_only=False):
         def skip_step():
             s=state['steps'];s['skipped'].update(b.id for b in s['batches'][s['at']]);advance()
         def finish(text):
-            state['steps']=None;guide.withdraw();every.configure(state='normal')
+            state['steps']=None;guide.withdraw()
+            for w in (every,by_copy,start,more):w.configure(state='normal')
             if state['listen'] is not None:d.after_cancel(state['listen']);state['listen']=None
-            left=len(pending());every.configure(text=f'Search {left} more sites' if 0<left<len(searchable) else 'Search all sites')
+            left=relabel()
             message.set(text+' '+summary()+(f' {left} sites still have no answer. Search them again, or select one and click Open site to look by hand.' if left else '')+' Tick the pages that are yours.')
             # The browser covers this window, so bring it forward whatever ended the search.
             d.attributes('-topmost',True);d.lift();d.attributes('-topmost',False);d.focus_force()
@@ -437,16 +460,36 @@ def dialog(app,transport=None,*,due_only=False):
             if not agree(term.get(),engine.get(),f'Open a {engine.get()} search in your browser?'):return
             import webbrowser
             webbrowser.open(files.link(person,term.get(),engine.get(),broker.domain if broker else None))
-        def busy(on):
-            start.configure(state='disabled' if on else 'normal');halt.configure(state='normal' if on else 'disabled')
-            for w in (entry,consent,nearby,opener,add,more):w.configure(state='disabled' if on else 'normal')
-        def begin():
-            secret=key.get().strip()
+        def key_state():
+            """Show the setup steps, or only the controls once a key is saved."""
+            saved=bool(state['key']);more.configure(text='Brave key' if saved else 'Search by itself')
+            show_in_row(by_copy,saved);show_in_row(drop,saved)
+            if saved:steps.pack_forget()
+            else:steps.pack(fill='x',before=nearby if area else running)
+        def open_brave():
             if app.core.is_paused():return message.set('External actions are paused. Use Resume external actions on Removal plan first.')
-            if not secret:return message.set('Paste your Brave Search API key, or use the free ways above.')
-            if not agreed.get():return message.set('Tick the first box to agree to what is sent.')
+            import webbrowser
+            webbrowser.open(BRAVE)
+        def forget_key():
+            if not messagebox.askyesno(TITLE,'Remove the saved Brave key from this PC? The key keeps working until you delete it on the Brave website.',parent=d):return
+            search_key.forget(app.core.root);state['key']=None;key_state();message.set('The key was removed. Search all sites asks you to copy pages again.')
+        def busy(on):
+            halt.configure(state='normal' if on else 'disabled')
+            for w in (start,every,by_copy,drop,entry,consent,remember_key,nearby,opener,add,more):w.configure(state='disabled' if on else 'normal')
+        def begin(saved=None):
+            secret=saved or key.get().strip()
+            if app.core.is_paused():return message.set('External actions are paused. Use Resume external actions on Removal plan first.')
+            if not search_key.valid(secret):return message.set('Paste the whole Brave Search API key, or use Search all sites and copy the pages.')
+            if not saved and not agreed.get():return message.set('Tick the first box to agree to what is sent.')
             todo=pending()
             if not todo:return message.set('Every site has a result. Close and reopen this window to start over.')
+            try:left=SearchBudget(app.core.root).remaining()
+            except Exception:left=0
+            if left<1:return message.set(ENDINGS['limit'])
+            if saved and not messagebox.askyesno(TITLE,f'Search {len(todo)} sites by itself? This takes about {max(1,round(len(todo)*RUN_GAP/50))} minutes.\n\nCenturion sends your legal name'+
+                    (' with your city and state' if near.get() and area else '')+f' and each site’s address to Brave, one search per site. {left} of {MAX_MONTHLY} searches are left this month.\n\n'
+                    'This uses your free Brave credit. Go on only if your prepaid amount there is still $0 and auto-reload is off.',parent=d):return
+            if not extra.winfo_manager():paid()
             events=SimpleQueue();state['stop']=Event();total=len(todo);done=[0]
             place=area[0] if area and near.get() else ''
             def work():
@@ -459,20 +502,27 @@ def dialog(app,transport=None,*,due_only=False):
                     try:event=events.get_nowait()
                     except Empty:break
                     if isinstance(event,str):ended=event;break
+                    if not saved and keep.get() and event['result']!='unchecked' and not state['key']:
+                        # Kept only once Brave has accepted it.
+                        try:search_key.save(app.core.root,v,secret,confirmed=True);state['key']=secret
+                        except Exception:keep.set(False)
                     remember(event['broker_id'],event);status[event['broker_id']]=event;done[0]+=1;changed=True
                 if changed:render()
                 if ended:
-                    busy(False);return message.set(ENDINGS[ended]+' '+summary())
+                    busy(False);relabel()
+                    if state['key']:key.set('');key_state()
+                    return message.set(ENDINGS[ended]+' '+summary()+(' Your key is saved, so Search all sites now works by itself.' if state['key'] and not saved else ''))
                 if changed:message.set(f'Checked {done[0]} of {total} sites. '+summary())
                 state['poll']=d.after(150,poll)
             busy(True);message.set(f'Checking {total} sites, about two to three seconds each...')
             Thread(target=work,daemon=True).start();poll()
         def paid():
             if extra.winfo_manager():return extra.pack_forget()
-            extra.pack(fill='x',before=notice,pady=4);extra.lift(top);entry.focus_set()
+            extra.pack(fill='x',before=notice,pady=4);extra.lift(top)
+            if not state['key']:entry.focus_set()
             try:left=SearchBudget(app.core.root).remaining()
             except Exception:left=0
-            message.set(f'Optional. Checks {len(pending())} sites through your own Brave account, which can cost money. {left} of {MAX_MONTHLY} searches left this month.')
+            message.set(f'{left} of {MAX_MONTHLY} searches left this month.')
         def open_page():
             chosen=app.selected(tree);lead=leads.get(chosen)
             if not chosen:return
@@ -532,13 +582,13 @@ def dialog(app,transport=None,*,due_only=False):
             if state['listen'] is not None:d.after_cancel(state['listen'])
             state['stop'].set()
             if state['poll'] is not None:d.after_cancel(state['poll'])
-        newest.configure(command=render);every.configure(command=search_all);skip.configure(command=skip_step);again.configure(command=lambda:open_step());onward.configure(command=go_on)
+        newest.configure(command=render);every.configure(command=search_all);by_copy.configure(command=copy_all);drop.configure(command=forget_key);site.configure(command=open_brave);skip.configure(command=skip_step);again.configure(command=lambda:open_step());onward.configure(command=go_on)
         end.configure(command=lambda:finish('Search ended.'));guide.protocol('WM_DELETE_WINDOW',end.invoke)
         opener.configure(command=open_file);seek.configure(command=lambda:search_link(True));whole.configure(command=lambda:search_link(False))
-        start.configure(command=begin);more.configure(command=paid);view.configure(command=open_page);mark.configure(command=toggle)
+        start.configure(command=lambda:begin());more.configure(command=paid);view.configure(command=open_page);mark.configure(command=toggle)
         save.configure(command=save_ticked);form.configure(command=open_form);add.configure(command=add_page)
         tree.bind('<<TreeviewSelect>>',select);tree.bind('<space>',toggle)
         d.bind('<Destroy>',closed,add='+');d.bind('<Escape>',lambda _:d.destroy())
-        render();message.set(f'{len(known)} due sites. Copy each results page and confirm outcomes. Skipped sites stay due.' if due else f'{len(rows)} sites publish pages about people. None are checked yet.')
+        key_state();render();message.set(f'{len(known)} due sites. Copy each results page and confirm outcomes. Skipped sites stay due.' if due else f'{len(rows)} sites publish pages about people. None are checked yet.')
         d.grab_set();every.focus_set()
     app.with_vault(show)

@@ -60,7 +60,7 @@ With the forms permission on, Centurion sends the ones that ask nothing else. Fo
 The rules in [form filling](form-fill.md) are unchanged.
 
 ## Still the owner's
-Saying which pages are theirs, human checks, ID requests, legal certifications, forms with other questions, and unclear replies. These follow AGENTS.md or
+Starting a search, saying which pages are theirs, human checks, ID requests, legal certifications, forms with other questions, and unclear replies. These follow AGENTS.md or
 the sites' own rules.
 
 Tests use fictional people, a fake mail server and a fake browser. No real first email, follow-up or form has been sent by this feature, and no real key has been renewed.

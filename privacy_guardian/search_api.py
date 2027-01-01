@@ -14,7 +14,7 @@ from .exposure import active_self,listing_url
 
 ENDPOINT='https://api.search.brave.com/res/v1/web/search'
 MAX_RESPONSE=512*1024
-MAX_MONTHLY=100
+MAX_MONTHLY=400  # owner-approved January 1, 2027: two full passes, well inside Brave's free monthly credit of about 1,000
 MIN_GAP=60
 RUN_GAP=2  # inside one owner-started Search for me run; the monthly cap still applies
 
