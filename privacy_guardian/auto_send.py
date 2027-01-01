@@ -49,7 +49,7 @@ MANUAL_PER_DAY=30
 MANUAL_PAUSE=20
 # Changing the general contact catalog cannot silently expand scheduled destinations.
 # Listed in sending order. The owner approved the people-search sites and marketing companies on December 21, 2026.
-# Every company here is on California's 2026 data broker registry, read December 22, 2026. ZoomInfo, Allant,
+# Every company here is on California's 2026 data broker registry, read December 22, 2026 and January 1, 2027. ZoomInfo, Allant,
 # SearchQuarry, Traackr and SimioCloud were removed that day, see docs/auto-send.md.
 DESTINATIONS={'privacy-beenverified-com':'privacy@beenverified.com',
               'privacy-peoplelooker-com':'privacy@peoplelooker.com',
@@ -72,7 +72,18 @@ DESTINATIONS={'privacy-beenverified-com':'privacy@beenverified.com',
               'privacy-realsourcedata-com':'privacy@realsourcedata.com',
               'privacy-siteimpact-com':'dataprivacy@siteimpact.com',
               'privacy-snov-io':'help@snov.io',
-              'privacy-usmarketinggrp-com':'privacy@usmarketinggrp.com'}
+              'privacy-usmarketinggrp-com':'privacy@usmarketinggrp.com',
+              # Added January 1, 2027 at the owner's request, after the same checks.
+              'privacy-trestleiq-com':'privacy@trestleiq.com',
+              'privacy-affinity-co':'support@affinity.co',
+              'privacy-enigma-com':'privacy@enigma.com',
+              'privacy-outwardmedia-com':'privacy@outwardmedia.com',
+              'privacy-ventiveiq-com':'privacy@ventiveiq.com',
+              'privacy-semcasting-com':'privacychoice@semcasting.com',
+              'privacy-grayhairsoftware-com':'privacy@grayhairsoftware.com',
+              'privacy-anteriad-com':'privacy@anteriad.com',
+              'privacy-evorra-com':'privacy@evorra.com',
+              'privacy-steppingblocks-com':'privacy@steppingblocks.com'}
 
 def _checked(pid,msg):
     if pid not in DESTINATIONS or msg.get_all('To',[])!=[DESTINATIONS[pid]] or 'Cc' in msg or 'Bcc' in msg:
