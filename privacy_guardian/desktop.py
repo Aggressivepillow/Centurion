@@ -2671,12 +2671,16 @@ class App:
     def poll_updates(self):
         status=self.update_watch.poll()
         if status:self.update_note.set('Daily checks on - '+status)
+        if status and status.startswith('Different build'):self.overview.update_status('A new version is ready','Click Update now to get it.')
+        elif status and status.startswith('Running the published'):self.overview.update_status('Centurion is up to date','You have the newest version.')
     def check_for_updates(self):
         from .one_folder import updater_script,launch_update
         script=updater_script()
         if script is None:return self.check_release_version()
         if not messagebox.askyesno('Check for updates','Get the newest Centurion now? A window opens, downloads it from the public GitHub Releases if there is one, tests it on made-up data and switches to it. Your details are not read or changed.\n\nWhen it finishes, close Centurion and open it again.'):return
-        try:launch_update(script);self.health_text.set('Updater opened in a separate window. When it finishes, close Centurion and start it again.')
+        try:
+            launch_update(script);self.health_text.set('Updater opened in a separate window. When it finishes, close Centurion and start it again.')
+            self.overview.update_status('Updating in another window','When that window says it is finished, close Centurion and open it again.')
         except Exception:messagebox.showerror('Check for updates','Could not open the updater. Run "Update Centurion.cmd" in the Centurion folder instead.')
     def check_release_version(self):
         if not messagebox.askyesno('Release check','Check the public GitHub release version? GitHub will receive your network metadata, but no vault data. Nothing will be downloaded or installed.'):return

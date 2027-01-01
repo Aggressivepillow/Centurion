@@ -82,7 +82,7 @@ branch packages and tests but never publishes.
 
 Download `Centurion-Windows-x64.zip` from the latest release on the repository's Releases page,
 extract it (for example to the Desktop) and double-click `Start Centurion.cmd`. Later updates:
-click **Update** at the top of the app. Builds from before December 24, 2026 have it only under More pages > Maintenance >
+click the green **Update now** on Home, or **Update** at the top of any page. Builds from before December 24, 2026 have it only under More pages > Maintenance >
 Check for updates. Double-clicking `Update Centurion.cmd` works with every build: right-click the Desktop shortcut and choose
 Open file location to find it.
 
