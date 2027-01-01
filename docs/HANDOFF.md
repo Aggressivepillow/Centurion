@@ -22,6 +22,7 @@ Reviewed January 1, 2027 against `main` at 8ff991f, the merge of PR #139.
 
 ### Known problems and limits
 - People Data Labs changed its form, so the older email prefill and One-click opt-out refuse it. See [form-fill.md](form-fill.md#checked-and-left-out).
+- Fill it in for me covers 75 of the 220 forms. None has been tried with real details, and about 100 forms have not been checked for it.
 - No reviewed broker confirmation-link route exists, so Phase 2 leaves every confirmation to the owner. Add one only from a broker's own documentation.
 - The local review key for scheduled jobs expires every 30 days, and Home warns in the last 7. Google OAuth clients in "Testing" expire sign-ins
   after 7 days. An [app password](gmail-app-password.md) avoids the second. The owner renews both.
