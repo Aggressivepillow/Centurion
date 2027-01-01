@@ -195,8 +195,9 @@ class EndToEndTests(unittest.TestCase):
 
     def test_send_all_sends_each_approved_email_once(self):
         s=self.server();self.grant();self.assertEqual(self.run_once(s)['sent'],3)
-        while self.pending():self.assertEqual(self.next(s)['sent'],1)
-        self.assertEqual(self.next(s)['sent'],0)
+        with mock.patch.object(auto_send,'MANUAL_PER_DAY',len(auto_send.DESTINATIONS)):  # there are more companies than one day allows
+            while self.pending():self.assertEqual(self.next(s)['sent'],1)
+            self.assertEqual(self.next(s)['sent'],0)
         self.assertEqual(sorted(s.recipients),sorted('<'+x+'>' for x in auto_send.DESTINATIONS.values()))
 
     def test_records_email_goes_only_to_companies_that_match_by_email(self):

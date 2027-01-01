@@ -53,9 +53,9 @@ class Planning(unittest.TestCase):
                            ('fastpeoplesearch.com','fastpeoplesearch-optout'),('usphonebook.com','usphonebook-optout'),('alabamaarrests.org','alabamaarrests-request')):
             self.assertEqual(PLANNING_ROUTES[domain],('form',pid))
         self.assertEqual(reviewed_url('absolutepeoplesearch-optout',date(2026,12,21)),'https://absolutepeoplesearch.com/public.php?funct=optout')
-        # Marketing additions were not approved for scheduled sending.
-        for pid in ('privacy-semcasting-com','privacy-ventiveiq-com','privacy-anteriad-com','privacy-crunchbase-com'):
-            self.assertIn(pid,EMAILS);self.assertNotIn(pid,DESTINATIONS)
+        # The owner approved checked marketing companies for scheduled sending on January 1, 2027. Crunchbase offers this to Texans only.
+        for pid in ('privacy-semcasting-com','privacy-ventiveiq-com','privacy-anteriad-com'):self.assertIn(pid,DESTINATIONS)
+        self.assertIn('privacy-crunchbase-com',EMAILS);self.assertNotIn('privacy-crunchbase-com',DESTINATIONS)
 
     def test_registry_companies_are_by_hand_only(self):
         from urllib.parse import urlsplit
@@ -104,7 +104,7 @@ class Planning(unittest.TestCase):
         extra=set(PLANNING_ROUTES)-set(ROUTES)
         self.assertEqual(len(extra),299)
         # Only the owner-approved subset may be scheduled, each pinned to its reviewed address.
-        self.assertEqual(len(set(EMAILS)&set(DESTINATIONS)),21)
+        self.assertEqual(len(set(EMAILS)&set(DESTINATIONS)),31)
         self.assertEqual(PEOPLE_SEARCH-set(DESTINATIONS),{'privacy-searchquarry-com'})  # not a registered broker
         self.assertEqual(ROUTES['zoominfo.com'],('form','zoominfo-assisted'))
         for pid in set(EMAILS)&set(DESTINATIONS):self.assertEqual(DESTINATIONS[pid],EMAILS[pid]['recipient'])
