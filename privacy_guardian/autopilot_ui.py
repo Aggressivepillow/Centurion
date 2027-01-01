@@ -176,6 +176,7 @@ def show(app,v):
         button(f,'Review requests',leave(app.next_steps))
         button(f,'Send approved',leave(send))
         button(f,'Page checks',leave(app.monthly_rechecks))
+        button(line(modes),'Automate everything',leave(app.automate_everything),True)
         note(modes,'Choose how much Centurion does for you',True)
         note(modes,'Custom keeps your existing individual settings. A mode never grants a new permission. Pause overrides all modes.')
         for name,text in pilot.MODES.items():

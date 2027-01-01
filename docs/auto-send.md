@@ -4,7 +4,7 @@ Added December 16, 2026 at the owner's explicit request. I advised against it, a
 
 **Set it up:** Home > More tools > Setup checklist lists every step, shows what is missing and opens the right screen for each one. See [Setup checklist](auto-email-setup.md).
 
-**What it sends:** only the initial removal email for an exposure whose Removal plan recommendation is "review_email_request" at one of the 22 companies listed under Who can be emailed. It also sends the one status follow-up you read and approved in [Check back](check-back.md). No recurrence renewals, web forms, verification links or replies.
+**What it sends:** only the initial removal email for an exposure whose Removal plan recommendation is "review_email_request" at one of the 22 companies listed under Who can be emailed. It also sends the one status follow-up you read and approved in [Check back](check-back.md). If you turned on [automatic follow-ups](hands-off.md#automatic-follow-ups), it writes that follow-up itself. No recurrence renewals, web forms, verification links or replies.
 
 **How you approve:** select the exposure in Removal plan and choose Standing approval (auto-send). The app shows the exact message (From, To, Subject and body) that would be sent. Approve it and type `SEND AUTOMATICALLY`. The approval:
 - pins a SHA-256 digest of From/To/Subject/body (the Message-ID is excluded);

@@ -85,7 +85,7 @@ class Overview:
             ttk.Button(row,text=text,command=command).pack(side='left',padx=4)
         if installable(updater_script()):
             ttk.Button(row,text='Install on this PC',command=app.install_on_this_pc).pack(side='left',padx=4)
-        self.more=More(row,(('Setup and automatic runs',(('Setup checklist',app.automatic_email_setup),('Autopilot',lambda:app.autopilot()),('Activity',app.automation_dashboard))),
+        self.more=More(row,(('Setup and automatic runs',(('Setup checklist',app.automatic_email_setup),('Automate everything',lambda:app.automate_everything()),('Autopilot',lambda:app.autopilot()),('Activity',app.automation_dashboard))),
                             ('You',(('Show my details',self.toggle_details),('Records and breaches',app.records_check)))))
         self.details=next(b for b in self.more.tools if b.cget('text')=='Show my details')
         self.tools_end=ttk.Label(app.profiles,text='Search for me finds pages about you. Next steps asks those sites to remove you. '

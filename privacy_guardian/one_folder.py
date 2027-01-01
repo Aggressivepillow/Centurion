@@ -33,11 +33,14 @@ def launch_install(script,popen=subprocess.Popen,system_root=None):
 
 JOBS=('AutoSend','Inbox','Recheck','Discovery','Backup')
 
+# Registers the email, inbox and re-check jobs together in one window.
+DAILY='Daily'
+
 def launch_job(script,action,job,popen=subprocess.Popen,system_root=None,confirmed=False):
     """Open the one-folder script in its own window to register or remove a scheduled job.
 
     confirmed=True only after the person agreed to the job's warning in the app."""
-    if action not in ('Schedule','Unschedule') or job not in JOBS:raise ValueError('Unsupported job')
+    if action not in ('Schedule','Unschedule') or job not in JOBS and (action,job)!=('Schedule',DAILY):raise ValueError('Unsupported job')
     shell=Path(system_root or os.environ.get('SystemRoot',r'C:\Windows'))/'System32'/'WindowsPowerShell'/'v1.0'/'powershell.exe'
     return popen([str(shell),'-NoProfile','-ExecutionPolicy','Bypass','-File',str(script),'-Action',action,'-Job',job,*(['-Confirmed'] if confirmed else []),'-PauseAtEnd'],
                  creationflags=getattr(subprocess,'CREATE_NEW_CONSOLE',0),close_fds=True)

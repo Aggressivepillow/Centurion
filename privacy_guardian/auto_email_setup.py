@@ -30,10 +30,10 @@ def _query(name):
                      creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
     return r.returncode,r.stdout
 
-def task_state(*,platform=None,query=_query):
+def task_state(name=TASK,*,platform=None,query=_query):
     """'on', 'off' (registered but disabled), 'missing' or 'unknown'. Only asks Windows; never changes a task."""
     if (platform or sys.platform)!='win32':return 'unknown'
-    try:code,raw=query(TASK)
+    try:code,raw=query(name)
     except (OSError,subprocess.SubprocessError):return 'unknown'
     if code:return 'missing'
     # schtasks declares UTF-16 but may write console bytes, so drop the declaration before parsing.

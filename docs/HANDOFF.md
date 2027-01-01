@@ -4,10 +4,9 @@ This repository is set up so that Claude, ChatGPT (Codex), Grok or another assis
 GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md](ROADMAP.md).
 
 ## Current state (replace this section when it changes, do not append to it)
-Reviewed January 1, 2027 against `main` at 54a67f9, the merge of PR #143.
+Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 
-- **Code:** the polish pass over every page and window ([desktop-layout.md](desktop-layout.md)) was the only work not yet on `main`, in its
-  own pull request. Only GitHub was checked. Before you start
+- **Code:** [Automate everything](hands-off.md) was the only work not yet on `main`, in its own pull request. Only GitHub was checked. Before you start
   on a PC, look for uncommitted or unpushed work in the local clone.
 - **Build:** each merge that changes the app publishes a Release, so the newest Release is the current build.
 - **Plan:** every roadmap phase and later addition is built. See [ROADMAP.md](ROADMAP.md) for the list with a document for each.
@@ -20,7 +19,7 @@ Reviewed January 1, 2027 against `main` at 54a67f9, the merge of PR #143.
 
 ### Next
 1. The owner tests the newest Release on their PC, in particular: Search all sites and Do these one by one (both fixed December 31), Gmail app
-   password setup, Fill it in for me, Install on this PC, and Recover original listings.
+   password setup, Automate everything, Fill it in for me, Install on this PC, and Recover original listings.
 2. Fix what that turns up, with a regression test for each defect.
 3. Otherwise continue with the longer-term ideas in the roadmap: more reviewed routes, form adapters and state letters.
 
@@ -52,7 +51,7 @@ Reviewed January 1, 2027 against `main` at 54a67f9, the merge of PR #143.
 |---|---|
 | Home and daily use | [privacy-home.md](privacy-home.md), [todays-work.md](todays-work.md) |
 | Setup, Gmail, installing and updating | [auto-email-setup.md](auto-email-setup.md), [gmail-app-password.md](gmail-app-password.md), [install.md](install.md), [one-folder-updates.md](one-folder-updates.md) |
-| Modes and scheduled work | [autopilot.md](autopilot.md), [auto-send.md](auto-send.md), [inbox-automation.md](inbox-automation.md), [monthly-rechecks.md](monthly-rechecks.md) |
+| Modes and scheduled work | [hands-off.md](hands-off.md), [autopilot.md](autopilot.md), [auto-send.md](auto-send.md), [inbox-automation.md](inbox-automation.md), [monthly-rechecks.md](monthly-rechecks.md) |
 | Finding listings | [self-search.md](self-search.md), [first-listing.md](first-listing.md), [opt-out-checklist.md](opt-out-checklist.md) |
 | Requests and forms | [next-steps.md](next-steps.md), [form-fill.md](form-fill.md), [registry-companies.md](registry-companies.md), [coverage-expansion.md](coverage-expansion.md) |
 | Replies and results | [reply-sort.md](reply-sort.md), [check-back.md](check-back.md), [removal-evidence.md](removal-evidence.md), [google-cleanup.md](google-cleanup.md), [page-screenshots.md](page-screenshots.md) |
