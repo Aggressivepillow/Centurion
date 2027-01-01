@@ -32,7 +32,9 @@ On a very small display (for example 1366x768 at 125%) a few long cells are stil
 
 ## Fewer buttons
 - The five everyday pages follow the normal flow: Home, Exposure review, Removal plan, Email requests, Removal tracker.
-  More pages shows Broker directory, Mailbox authorization, Privacy services, Reports and Maintenance.
+  More pages shows Broker directory, Mailbox authorization, Privacy services, Reports and Maintenance. That second row
+  closes again when you go back to an everyday page.
+- Home has one purple button, in the card at the top. Do not add a second way to highlight something there.
 - Each page shows its everyday buttons. Rarely used ones are grouped under More tools (`More` in `desktop_layout.py`),
   and Jump to (Ctrl+K) finds them by name.
 - Before adding a button, ask whether it serves search, tick, send, or the list to do by hand. If not, put it under

@@ -14,6 +14,9 @@ Reviewed January 1, 2027 against `main` at 8ff991f, the merge of PR #139.
 - **Catalog:** 220 form procedures, 63 email procedures that can be used (22 of them for automatic sending) and letter wording for 20 places.
   `outbound.PROCEDURES` holds 68, because the five in `expanded_routes.NO_EMAIL` no longer take email. Count from the code before quoting.
 
+- **Screens:** Home has one highlighted next step, and everything else on it is a plain button or under More tools. Keep it that way: see
+  [privacy-home.md](privacy-home.md) and [desktop-layout.md](desktop-layout.md).
+
 ### Next
 1. The owner tests the newest Release on their PC, in particular: Search all sites and Do these one by one (both fixed December 31), Gmail app
    password setup, Fill it in for me, Install on this PC, and Recover original listings.

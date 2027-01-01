@@ -31,10 +31,8 @@ class App:
         outer=ttk.Frame(window,padding=12);outer.pack(fill='both',expand=True)
         header=ttk.Frame(outer);header.pack(fill='x')
         ttk.Label(header,text='Centurion',font=('Segoe UI',22,'bold')).pack(side='left')
-        from .monitoring import configure
-        ttk.Button(header,text='Notifications',command=lambda:configure(self)).pack(side='right')
         # On every page, so an update never depends on finding Maintenance or scrolling Home.
-        self.update_button=ttk.Button(header,text='Update',command=self.check_for_updates);self.update_button.pack(side='right',padx=(0,4))
+        self.update_button=ttk.Button(header,text='Update',command=self.check_for_updates);self.update_button.pack(side='right')
         self.mode=tk.StringVar();self.refresh_mode()
         ttk.Label(outer,textvariable=self.mode,style='Muted.TLabel').pack(anchor='w',pady=(2,2))
         self.notice=tk.StringVar(value='Loading...')
@@ -63,7 +61,7 @@ class App:
         self.page_canvas.bind('<Configure>',self.fit_page,add='+');self.page_host.bind('<Configure>',self.fit_page,add='+')
         window.bind_all('<MouseWheel>',self.wheel_page,add='+')
         window.bind_all('<FocusIn>',self.reveal_focus,add='+')
-        entries=[('profiles','Home / Identity vault'),('exposures','Exposure review'),('planning','Removal plan'),('delivery','Email requests'),('requests','Removal tracker'),('brokers','Broker directory'),('mailauth','Mailbox authorization'),('privacy_services','Privacy services'),('reports','Reports'),('maintenance','Maintenance')]
+        entries=[('profiles','Home'),('exposures','Exposure review'),('planning','Removal plan'),('delivery','Email requests'),('requests','Removal tracker'),('brokers','Broker directory'),('mailauth','Mailbox authorization'),('privacy_services','Privacy services'),('reports','Reports'),('maintenance','Maintenance')]
         for i,(key,label) in enumerate(entries):
             button=ttk.Button(nav,text=label,style='Nav.TButton',command=lambda k=key:self.navigate(k))
             page=ttk.Frame(self.page_host,padding=8)
@@ -136,7 +134,8 @@ class App:
         page,label=self.pages[key]
         page.pack(fill='both',expand=True)
         self.nav_buttons[key].configure(style='ActiveNav.TButton')
-        if key not in EVERYDAY and not self.nav_open:self.toggle_pages(True)
+        # The second row of pages is there only while one of them is open, or until the next everyday page.
+        if self.nav_open!=(key not in EVERYDAY):self.toggle_pages(key not in EVERYDAY)
         self.page_title.set(label)
         self.active_page=key
         if hasattr(self,'page_canvas'):self.page_canvas.yview_moveto(0);self.page_host.update_idletasks();self.fit_page()
@@ -148,10 +147,12 @@ class App:
                 if self.page_canvas.winfo_exists():self.fit_page()
             self._fit_id=self.w.after_idle(run)
     def tools_toggled(self,more):
-        self.page_host.update_idletasks();self.fit_page()
-        total=self.page_host.winfo_reqheight();row=more.row
-        # Bring newly shown tools into view when the page is taller than the window.
-        if more.winfo_manager() and total>self.page_canvas.winfo_height():
+        if more.winfo_manager():self.scroll_to(more.row)
+        else:self.page_host.update_idletasks();self.fit_page()
+    def scroll_to(self,row):
+        """Bring newly shown tools into view when the page is taller than the window."""
+        self.page_host.update_idletasks();self.fit_page();total=self.page_host.winfo_reqheight()
+        if total>self.page_canvas.winfo_height():
             self.page_canvas.update_idletasks();self.page_canvas.yview_moveto((row.winfo_rooty()-self.page_host.winfo_rooty())/total)
     def fit_page(self,_event=None):
         canvas=self.page_canvas;need=self.page_host.winfo_reqheight();height=max(need,canvas.winfo_height())
@@ -745,8 +746,8 @@ class App:
         self.action=tk.StringVar()
         self.action_box=ttk.Combobox(bar,textvariable=self.action,state='readonly',width=36);self.action_box.pack(side='left',padx=4)
         ttk.Button(bar,text='Record actual action',command=self.record).pack(side='left',padx=4)
-        ttk.Button(bar,text='Refresh',command=self.refresh_requests).pack(side='left',padx=4)
-        More(bar,(('Help filling in a form',(('Supervised form prefill',self.prefill_selected_form),('Local form worksheet',self.show_form_worksheet))),))
+        More(bar,(('Help filling in a form',(('Supervised form prefill',self.prefill_selected_form),('Local form worksheet',self.show_form_worksheet))),
+                  ('This list',(('Refresh',self.refresh_requests),))))
         self.detail=tk.StringVar();ttk.Label(self.requests,textvariable=self.detail,wraplength=950).pack(anchor='w')
     def selected(self,tree):
         selection=tree.selection()
@@ -906,9 +907,9 @@ class App:
         Choice(bar,self.delivery_event,('smtp_accepted','acknowledged','completion_claimed','manual_review','recurrence'),width=26).pack(side='left',padx=4)
         ttk.Button(bar,text='Record reviewed event',command=self.record_delivery).pack(side='left',padx=4)
         ttk.Button(bar,text='Refresh',command=self.refresh_delivery).pack(side='left',padx=4)
-        ttk.Button(bar,text='View event history',command=self.delivery_history).pack(side='left',padx=4)
         send=button_row(self.delivery,(('Send new request with saved Gmail',lambda:self.saved_gmail_action('initial')),('Saved Gmail follow-up',lambda:self.saved_gmail_action('followup'))),main=True)
-        More(send,(('Returned listings',(('Saved Gmail renewal',lambda:self.saved_gmail_action('renewal')),('Renewal readiness',self.show_renewal_readiness))),
+        More(send,(('Selected request',(('View event history',self.delivery_history),)),
+                   ('Returned listings',(('Saved Gmail renewal',lambda:self.saved_gmail_action('renewal')),('Renewal readiness',self.show_renewal_readiness))),
                    ('Without a saved Gmail sign-in',(('Send reviewed email',self.send_email),('Review due follow-up',self.send_followup_email),
                                                      ('Review recurrence request',self.send_renewal_email),('Review inbox',self.review_replies)))))
         ttk.Label(self.delivery,text='You approve every email here before it is sent. One follow-up per due request, and nothing is resent automatically.',wraplength=950).pack(anchor='w',pady=4)
@@ -1052,7 +1053,7 @@ class App:
         except Exception:messagebox.showerror('Mailbox','Review failed. Check token, scope and provider settings. No case changes made.')
     def build_exposures(self):
         ttk.Label(self.exposures,text='Search for me gathers pages that may be about you and saves the ones you tick. Already found one? Click Add a listing and paste its address.',wraplength=900).pack(anchor='w')
-        button_row(self.exposures,(('Search for me',self.search_for_me),('Add a listing',self.add_listing),('Show saved listings',self.list_exposures),('Open listing',self.open_exposure),('History',self.exposure_history)),main=True)
+        button_row(self.exposures,(('Search for me',self.search_for_me),('Add a listing',self.add_listing),('Show saved listings',self.list_exposures),('Open listing',self.open_exposure)),main=True)
         self.xt=self.tree(self.exposures,[('Broker',230),('State',220),('Confidence',160),('Check again',230),('Due',80)],'Click Show saved listings to unlock and see them.')
         row=ttk.Frame(self.exposures);row.pack(fill='x',pady=8)
         self.observation=tk.StringVar(value='uncertain')
@@ -1062,7 +1063,7 @@ class App:
                     ('Direct broker discovery',self.direct_discovery),('Guided review session',self.guided_review_session),('Free discovery workbench',self.discovery_workbench))),
                   ('Reminders to search again',(('Watch selected broker',self.add_watch),('Bulk watches',self.add_watch_batch),('Recurring discovery watchlist',self.show_watchlist),
                     ('Discovery coverage',self.discovery_coverage),('Scheduled discovery (opt-in)',self.configure_scheduled_discovery),('All due reviews',self.show_review_queue))),
-                  ('Listing details',(('Assess listing excerpt',self.assess_listing_excerpt),('Custom URL removal',self.custom_url_removal)))))
+                  ('Listing details',(('History',self.exposure_history),('Assess listing excerpt',self.assess_listing_excerpt),('Custom URL removal',self.custom_url_removal)))))
         ttk.Label(self.exposures,text='A search result is not proof that a page is about you, and a missing one is not proof of removal. Record only pages you looked at yourself.',wraplength=920).pack(anchor='w')
     def custom_url_removal(self):
         profile=self.selected(self.pt)
@@ -1602,7 +1603,7 @@ class App:
     def exposure_selection(self):
         broker=self.selected(self.bt);profile=self.selected(self.pt)
         if not broker or not profile:
-            messagebox.showinfo('Selection','Select a broker in Broker Directory and an active self profile in Identity Vault first.')
+            messagebox.showinfo('Selection','Select a broker in Broker Directory and an active self profile on Home (More tools, Show my details) first.')
             return None
         return profile,broker
     def search_exposure(self,engine):
@@ -1697,18 +1698,20 @@ class App:
                 messagebox.showinfo('Observation history','\n'.join(when(r['at'])+' — '+words(r['outcome']) for r in rows[-20:]))
             self.with_vault(show)
     def build_mailauth(self):
-        ttk.Label(self.mailauth,text='Connect the mailbox Centurion may use. Setup checklist on Home does this for Gmail step by step. Emails are sent only for exact messages you approved.',wraplength=900).pack(anchor='w',pady=(0,8))
+        ttk.Label(self.mailauth,text='Connect the mailbox Centurion may use. Setup checklist (Home, More tools) does this for Gmail step by step. Emails are sent only for exact messages you approved.',wraplength=900).pack(anchor='w',pady=(0,8))
         self.oauth_provider=tk.StringVar(value='gmail')
         bar=ttk.Frame(self.mailauth);bar.pack(fill='x')
         Choice(bar,self.oauth_provider,('gmail','outlook'),width=18).pack(side='left',padx=4)
-        for label,fn in [('Show status',self.refresh_mailauth),('Enroll mailbox',self.enroll_mailbox),('Use Gmail app password',self.enroll_app_password),('Review saved inbox',self.review_saved_inbox),('Disconnect locally',self.disconnect_mailbox)]:
+        ttk.Button(bar,text='Use Gmail app password',command=self.enroll_app_password,style='Primary.TButton').pack(side='left',padx=4)
+        for label,fn in [('Show status',self.refresh_mailauth),('Disconnect locally',self.disconnect_mailbox)]:
             ttk.Button(bar,text=label,command=fn).pack(side='left',padx=4)
-        More(bar,(('Read replies',(('Inspect reply',self.inspect_saved_reply),('Review possible breach notices',self.review_breach_notices))),
+        More(bar,(('Connect with a sign-in file or Outlook',(('Enroll mailbox',self.enroll_mailbox),)),
+                  ('Read replies',(('Review saved inbox',self.review_saved_inbox),('Inspect reply',self.inspect_saved_reply),('Review possible breach notices',self.review_breach_notices))),
                   ('Watch while Centurion is open',(('Start local monitor',lambda:self.start_monitor(False)),('Start with mailbox',lambda:self.start_monitor(True)),('Stop monitor',self.stop_monitor)))))
         self.auth_status=tk.StringVar(value='Locked. Click Show status to unlock and see the connection.')
         ttk.Label(self.mailauth,textvariable=self.auth_status,wraplength=900).pack(anchor='w',pady=16)
-        ttk.Label(self.mailauth,text='Enroll mailbox needs a Google Desktop OAuth client JSON or a Microsoft public-client application ID; docs/oauth-cache.md in the repository explains both. Sign-in opens the provider in your browser, and Centurion waits until you finish or click Cancel. The permission the provider shows can be broader than what Centurion uses.',wraplength=900).pack(anchor='w')
-        ttk.Label(self.mailauth,text='Easier for Gmail, without the file: Use Gmail app password. It opens the whole mailbox, so use it only with a separate address made for opt-outs.',wraplength=900,style='Warning.TLabel').pack(anchor='w',pady=(8,0))
+        ttk.Label(self.mailauth,text='For Gmail, click Use Gmail app password. It opens the whole mailbox, so use it only with a separate address made for opt-outs.',wraplength=900,style='Warning.TLabel').pack(anchor='w',pady=(0,8))
+        ttk.Label(self.mailauth,text='Enroll mailbox, under More tools, is for Outlook or a Google sign-in file. It needs a Google Desktop OAuth client JSON or a Microsoft public-client application ID; docs/oauth-cache.md in the repository explains both. Sign-in opens the provider in your browser, and Centurion waits until you finish or click Cancel. The permission the provider shows can be broader than what Centurion uses.',wraplength=900).pack(anchor='w')
         ttk.Label(self.mailauth,text='Disconnect removes the sign-in saved on this PC. To end the permission itself, also remove Centurion in your Google or Microsoft account settings, or delete the app password in your Google account.',wraplength=900).pack(anchor='w',pady=12)
         self.monitor_status=tk.StringVar(value='Monitor stopped.')
         ttk.Label(self.mailauth,textvariable=self.monitor_status,wraplength=900).pack(anchor='w',pady=4)
@@ -2124,6 +2127,7 @@ class App:
             self.refresh_pause_status()
             self.plan_tree.delete(*self.plan_tree.get_children())
         except Exception:messagebox.showerror('External actions','The pause setting could not be changed. Check that the data folder is available and try again.')
+        else:self.refresh_due()
     def render_plan(self,v):
         rows=self.core.removal_plan(v)
         self.plan_tree.delete(*self.plan_tree.get_children())
@@ -2271,7 +2275,7 @@ class App:
             else:self.discovery_task('Schedule')
             return
         profile=profile or self.selected(self.pt)
-        if not profile:return messagebox.showinfo('Scheduled discovery','Select your own active self profile in Identity vault first.')
+        if not profile:return messagebox.showinfo('Scheduled discovery','Select your own active self profile on Home (More tools, Show my details) first.')
         if not messagebox.askyesno('Scheduled discovery — opt in','Unattended daily searches will send this profile\'s legal name and due broker domains to Brave Search, using an API key stored with Windows protection for 30 days. It needs the optional local review key. Results are only counted and shown as a reminder; nothing is recorded, contacted or submitted. Confirm you have a provider-side billing limit that prevents charges. Continue?'):return
         limit=simpledialog.askinteger('Scheduled discovery','Searches per daily run (1-5)?',initialvalue=3,minvalue=1,maxvalue=5,parent=self.w)
         if limit is None:return
@@ -2311,7 +2315,7 @@ class App:
             from .auto_email_setup import show as checklist
             if not ids:
                 if hub:return checklist(self,v)
-                return messagebox.showinfo('Automatic email requests','Add your own profile in Identity vault first.')
+                return messagebox.showinfo('Automatic email requests','Add your own profile on Home first: More tools, Show my details, Add profile.')
             pid=ids[0]
             if len(ids)>1:
                 n=simpledialog.askinteger('Automatic email requests','Which of your '+str(len(ids))+' self profiles (1-'+str(len(ids))+')?',parent=self.w,minvalue=1,maxvalue=len(ids))
@@ -2536,15 +2540,16 @@ class App:
         self.with_vault(self.render_plan)
     def build_maintenance(self):
         from .health_check import panel
+        from .monitoring import configure
         from .update_watch import Watch
         from .windows_tray import install
         self.update_watch=Watch(self.core.root)
         self.update_note=tk.StringVar(value='Daily update checks are off.')
-        bar=button_row(self.maintenance,(('Health check',lambda:panel(self)),('Check for updates',self.check_for_updates),('Install on this PC',self.install_on_this_pc),('Scheduled backups',self.configure_scheduled_backup),('Change vault passphrase',self.change_passphrase)))
+        bar=button_row(self.maintenance,(('Health check',lambda:panel(self)),('Check for updates',self.check_for_updates),('Install on this PC',self.install_on_this_pc),('Scheduled backups',self.configure_scheduled_backup),('Notifications',lambda:configure(self))))
         install(self,bar)
         More(bar,(('Scheduled jobs',(('Scheduled run history',self.show_run_history),('Scheduled monitor status',self.show_scheduled_status),('Run locked check now',self.run_locked_check),
                     ('Enroll OS local review key',self.enroll_service_key),('Revoke local review key',self.revoke_service_key),('Run authorized review',self.run_service_review),('Toggle daily update checks',self.toggle_updates))),
-                  ('Recovery and checks',(('Run local diagnostics',self.refresh_health),('Authenticate local databases',self.authenticate_databases),('Find recovery backup',self.find_backup),
+                  ('Recovery and checks',(('Change vault passphrase',self.change_passphrase),('Run local diagnostics',self.refresh_health),('Authenticate local databases',self.authenticate_databases),('Find recovery backup',self.find_backup),
                     ('Stage migration copy',self.stage_rotation),('Compare recovery copy',self.compare_recovery_copy),('Compare operational backup',self.compare_operational_backup)))))
         ttk.Label(self.maintenance,textvariable=self.update_note).pack(anchor='w')
         self.health_text=tk.StringVar(value='Health check shows whether anything needs your attention.')
@@ -3077,7 +3082,7 @@ class App:
         from .address_variants import suggestions
         addresses=suggestions(v.get(profile_id))
         if not addresses:
-            messagebox.showinfo('Address search','No supported saved addresses. Edit addresses in Identity Vault, or use name-only search.',parent=parent)
+            messagebox.showinfo('Address search','No supported saved addresses. Edit addresses on Home (More tools, Show my details), or use name-only search.',parent=parent)
             return None
         dialog=tk.Toplevel(parent);dialog.title('Separate address disclosure approval');dialog.geometry('800x480')
         ttk.Label(dialog,text='Optional: selected full address variants will be sent to '+words(engine)+' together with your selected names and broker domains. This may reveal your home address to the search provider and browser history. All are unchecked by default. No address is sent on cancellation.',wraplength=750).pack(anchor='w',padx=12,pady=10)
@@ -3156,7 +3161,9 @@ class App:
         due=self.core.due()
         outbound=self.core.outbound_due()
         self.overview.update(due,outbound);self.refresh_mode()
-        self.notice.set(('External actions are paused • ' if self.core.is_paused() else '')+f'Forms to follow up: {len(due)} • Emails to check: {len(outbound)}')
+        # Only what needs attention; two zeros on every page said nothing.
+        parts=['External actions are paused']*self.core.is_paused()+[f'{text}: {len(rows)}' for text,rows in (('Forms to follow up',due),('Emails to check',outbound)) if rows]
+        self.notice.set(' • '.join(parts) or 'Nothing is due for follow-up.')
         signature=tuple((x['procedure_id'],x['due']) for x in due)+tuple((x['id'],x['state'],x['next_review']) for x in outbound)
         from datetime import date
         if signature:signature=(date.today(),*signature)

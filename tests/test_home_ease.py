@@ -42,12 +42,41 @@ class Home(unittest.TestCase):
             app=App(window,DesktopCore(t));home=app.overview
             table=app.pt.master
             self.assertFalse(table.winfo_manager())
-            self.assertFalse(home.strip.winfo_manager())
-            self.assertFalse(home.checklist.winfo_manager())
+            self.assertFalse(home.paused.winfo_manager())
             home.details.invoke()
             self.assertTrue(table.winfo_manager())
             home.details.invoke()
             self.assertFalse(table.winfo_manager())
+
+    def test_one_highlighted_button_and_a_pause_is_said_once(self):
+        import gc
+        import tkinter as tk
+        from tkinter import ttk
+        from unittest import mock
+        from privacy_guardian.desktop import App
+        try:window=tk.Tk()
+        except tk.TclError:self.skipTest('Tk display unavailable')
+        self.addCleanup(gc.collect);self.addCleanup(window.destroy)
+        def primary(w):
+            return [x for c in w.winfo_children() for x in ([c] if isinstance(c,ttk.Button) and str(c.cget('style'))=='Primary.TButton' else primary(c))]
+        with tempfile.TemporaryDirectory() as t,mock.patch('privacy_guardian.privacy_home.saved_listings',return_value=1):
+            core=DesktopCore(t);core.initialize_vault('fictional-long-passphrase');core.set_paused(True,confirmed=True)
+            app=App(window,core);home=app.overview
+            self.assertEqual(primary(app.profiles),[home.next])
+            self.assertEqual((home.next.cget('text'),home.paused.winfo_manager()),('Resume',''))
+            # Due reviews come first, so the pause is said beside the other buttons instead.
+            home.update([],[{'state':'recurrence'}])
+            self.assertEqual((home.next.cget('text'),home.paused.winfo_manager()),('Needs attention','pack'))
+            home.update([],[])
+            with mock.patch('privacy_guardian.desktop.messagebox.askyesno',return_value=True):home.next.invoke()
+            self.assertFalse(core.is_paused());self.assertEqual(home.next.cget('text'),"Do today's work")
+
+    def test_a_paused_new_vault_continues_setup(self):
+        from privacy_guardian.controls import RECOVERY
+        with tempfile.TemporaryDirectory() as t:
+            core=DesktopCore(t);core.initialize_vault('fictional-long-passphrase');core.set_paused(True,confirmed=True)
+            self.assertEqual(snapshot(core,[],[])[-1],'setup')
+            (core.root/RECOVERY).touch();self.assertEqual(snapshot(core,[],[])[-1],'maintenance')
 
 class Flow(unittest.TestCase):
     def test_tabs_lead_left_to_right_and_back_home(self):

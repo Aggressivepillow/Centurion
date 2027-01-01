@@ -184,4 +184,7 @@ Awaiting owner test. Tested with fictional data only.
 |#138|Crash fixed in Do these one by one|next-steps.md|
 |#139|Recover original listings from broker lookups and Gmail, and **Needs you only** in Check back|autopilot.md|
 
+January 1, 2027: the owner asked for a simpler app. Home shows one next step with one button, and rarely used tools moved under More tools
+([privacy-home.md](privacy-home.md)). No tool was removed. Awaiting owner test.
+
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.

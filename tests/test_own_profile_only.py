@@ -57,7 +57,7 @@ class OwnProfileTests(unittest.TestCase):
         rows=[r for r in queue(self.core.root,self.v,later) if r['kind']=='adult_consent_review']
         self.assertTrue(rows)
         desk=Desk(self.core.root,self.v,self.core.registry,self.core.delivery,self.core.operations)
-        self.assertIn('revoke or delete it in Identity vault',desk.snapshot(rows[0]['kind'],rows[0]['id'],now=later)['label'])
+        self.assertIn('revoke or delete it on Home > Show my details',desk.snapshot(rows[0]['kind'],rows[0]['id'],now=later)['label'])
         self.v.revoke(i)
         self.assertFalse([r for r in queue(self.core.root,self.v,later) if r['kind'].startswith('adult_')])
 
