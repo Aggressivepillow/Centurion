@@ -20,6 +20,8 @@ first run on. Each shows Done, To do, Waiting or Check, one plain sentence, and 
 7. **Send a few each day.** Asks Windows Task Scheduler whether `PrivacyGuardian-AutoSend` is registered and enabled, and shows
    the last run. Turning it on asks once in the app, showing that real emails will be sent, and the window that opens does not ask to type it again. Turning it off opens the window directly.
 
+Once Gmail is connected, **Do the rest for me** covers steps 5 to 7 with one agreement, through [Automate everything](hands-off.md).
+
 **Emails** on Home opens the list of removal emails with their status: Approved with the date, Sent with the date,
 or Not included. If something above is still missing, it opens this checklist instead.
 

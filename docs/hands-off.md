@@ -13,8 +13,9 @@ with **Turn off** beside each permission.
 - registers the email, inbox, re-check and form (3:15 PM) jobs with Windows in one window (`overwatch.ps1 -Action Schedule -Job Daily`). A time chosen
   earlier is kept. It does not set up discovery or backups, which need a search key or a folder first.
 
-It stays unavailable until the profile, Gmail and daily access key steps in [Setup checklist](auto-email-setup.md) are done and external
-actions are running. The one agreement replaces the typed phrases `HANDLE INBOX` and `RECHECK MONTHLY` and the typed `REGISTER` on this route only.
+It stays unavailable until the profile and Gmail steps in [Setup checklist](auto-email-setup.md) are done and external
+actions are running. It makes the daily access key itself from the vault that is already open, so the passphrase is not asked again. A key that
+has ended is replaced and a working one is kept. The one agreement replaces the typed phrases `HANDLE INBOX` and `RECHECK MONTHLY` and the typed `REGISTER` on this route only.
 **Stop everything** holds all scheduled jobs (Autopilot Manual) and withdraws every permission below. Emails approved one by one stay approved. **Pause external actions** still overrides all of it.
 
 Someone who turned everything on before first emails, forms and key renewal were added must press it again: the new permissions stay off until then.
@@ -31,8 +32,8 @@ the vault key, so an edited or copied file counts as off.
   reviewed answer. The attempt is saved before the click, so a crash or an unclear answer is never followed by a second request; Next
   steps then says to look for an email first. It counts as sent only when the site says so. With the permission on, **Fill it in for me** and
   **Fill in N** also send such forms, and wait for the owner at the others.
-- **Access key.** In its last 15 days the daily email run extends the existing key by 30 days. It never creates one: after it was revoked or
-  has ended, the owner makes a new one. While this is on, programs in the owner's Windows account can keep reading the vault, which the agreement says.
+- **Access key.** In its last 15 days the daily email run extends the existing key by 30 days. The daily run never creates one: after it was revoked or
+  has ended, **Turn on everything** or the checklist makes a new one. While this is on, programs in the owner's Windows account can keep reading the vault, which the agreement says.
 
 Form attempts are kept in a new table of the delivery file. Builds from before this one refuse a backup that contains it.
 
@@ -56,7 +57,9 @@ digest-pinned approvals as before. It covers only companies where a page was sav
 
 ## Forms one after another
 **Do these one by one > Fill in N, one after another** lists up to 10 checked forms and every detail each would get, and asks once. Each form then opens filled in.
-With the forms permission on, Centurion sends the ones that ask nothing else. For the rest the owner checks it, does any human check and sends it, then answers one question: Yes records it and opens the next, No leaves it, Cancel stops.
+With the forms permission on, Centurion sends the ones that ask nothing else. For the rest the owner checks it, does any human check and sends it.
+A small window stays above the browser. When the site clearly says it accepted the form, Centurion records it and opens the next one without a click. Otherwise
+the owner clicks **The site accepted it**, **Not yet, next one** or **Stop here**.
 The rules in [form filling](form-fill.md) are unchanged.
 
 ## Still the owner's

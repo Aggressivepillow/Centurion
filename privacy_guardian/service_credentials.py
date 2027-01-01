@@ -54,10 +54,22 @@ def select_backend():
 def enroll(root,passphrase,*,confirmed=False,now=None,backend=None):
     if confirmed is not True:raise ValueError('Explicit service key enrollment required')
     root=_root(root);require_running(root)
+    wrapped=regular(root/'identity.key')
+    return _enroll(root,unlock(wrapped,passphrase),digest(wrapped),now,backend)
+
+def enroll_unlocked(root,key,*,confirmed=False,now=None,backend=None):
+    """The same credential from a vault the owner has already unlocked and agreed for. Replaces one that no longer works, never a working one."""
+    if confirmed is not True:raise ValueError('Explicit service key enrollment required')
+    root=_root(root);require_running(root)
+    if available(root):
+        if status(root,now=now,backend=backend)['valid']:return None
+        revoke(root,confirmed=True,backend=backend)
+    return _enroll(root,key,digest(regular(root/'identity.key')),now,backend)
+
+def _enroll(root,key,prior,now,backend):
+    wrapped=root/'identity.key'
     backend=backend if backend is not None else select_backend()
     now=utc(now)
-    wrapped=regular(root/'identity.key')
-    prior=digest(wrapped);key=unlock(wrapped,passphrase)
     check_db(root/'identity.vault',key)
     raw=json.dumps({'format':'PG-LOCAL-REVIEW-1','key':key.hex(),'wrapped_digest':prior,
                     'issued':now.isoformat(),'expires':(now+LIFETIME).isoformat()},separators=(',',':')).encode()

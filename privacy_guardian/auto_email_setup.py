@@ -302,7 +302,7 @@ def show(app,vault,note=''):
     d=tk.Toplevel(app.w);d.title('Setup checklist');d.transient(app.w)
     frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
     head=tk.StringVar(d);ttk.Label(frame,textvariable=head,font=('Segoe UI',14,'bold')).pack(anchor='w')
-    ttk.Label(frame,text='Click the highlighted button. Nothing is emailed until you have read and approved it. You can close this and come back.',wraplength=640,justify='left',style='Muted.TLabel').pack(anchor='w',pady=(2,10))
+    ttk.Label(frame,text='Click the highlighted button. Nothing is emailed until you approve it or agree to Automate everything. You can close this and come back.',wraplength=640,justify='left',style='Muted.TLabel').pack(anchor='w',pady=(2,10))
     body=ttk.Frame(frame);body.pack(fill='both',expand=True);body.columnconfigure(1,weight=1)
     hint=tk.StringVar(d,value=note);ttk.Label(frame,textvariable=hint,style='Warning.TLabel',wraplength=640).pack(anchor='w',pady=(8,0))
     def go(row):
@@ -324,6 +324,10 @@ def show(app,vault,note=''):
         from .google_oauth import downloaded_client
         have_file=any(r['key']=='gmail' and r['state']=='todo' and r['button']=='Connect Gmail' for r in rows) and downloaded_client() is not None
         first=next((r['key'] for r in rows if r['state'] in ('todo','check')),None)
+        states={r['key']:r['state'] for r in rows}
+        quick=all(states.get(k)=='done' for k in ('profile','running','gmail')) and (states.get('key')!='done' or states.get('daily')!='done')
+        # One agreement covers the steps that are left, so that is the highlighted way on.
+        if quick:first=None
         for i,r in enumerate(rows):
             style={'done':'Success.TLabel','blocked':'Muted.TLabel'}.get(r['state'],'Warning.TLabel')
             ttk.Label(body,text=LABELS[r['state']],style=style,width=8).grid(row=i,column=0,sticky='nw',pady=5)
@@ -346,6 +350,9 @@ def show(app,vault,note=''):
                 guided.pack(fill='x',pady=(4,0))
                 extra=ttk.Button(side,text='Get the Google file',command=lambda:(google_help(d),refresh()))
                 extra.pack(fill='x',pady=(4,0))
+        if quick:
+            ttk.Label(body,text='Gmail is connected. One agreement can turn on everything that is left.',wraplength=440,justify='left').grid(row=len(rows),column=1,sticky='w',pady=(10,5))
+            ttk.Button(body,text='Do the rest for me',style='Primary.TButton',command=lambda:(d.destroy(),app.automate_everything())).grid(row=len(rows),column=2,sticky='ne',padx=(12,0),pady=(10,5))
     bar=ttk.Frame(frame);bar.pack(fill='x',pady=(12,0))
     ttk.Button(bar,text='Refresh',command=lambda:(hint.set(''),refresh())).pack(side='left')
     def choose_mode():

@@ -137,30 +137,40 @@ class Forms(base.Setup):
         self.v.pilot('Automatic',confirmed=True);r=run();self.assertEqual((r['status'],r['sent'],r['check_email']),('ok',1,1));self.assertIn('link to confirm',shown[0]);self.assertNotIn('MyLife',shown[0])
 
 class TurnOn(base.Setup):
+    def setUp(self):super().setUp();p=mock.patch.object(keys,'select_backend',return_value=Fake);p.start();self.addCleanup(p.stop)
     def test_one_agreement_turns_on_each_job(self):
         root=self.core.root
         with self.assertRaises(ValueError):hands_off.turn_on(root,self.v)
         self.assertFalse(any(on for _,on,_ in hands_off.status(root,self.v,state=lambda n:'on')))
-        hands_off.turn_on(root,self.v,confirmed=True);self.assertTrue(all(on for _,on,_ in hands_off.status(root,self.v,state=lambda n:'on')))
+        self.assertFalse(keys.available(root));hands_off.turn_on(root,self.v,confirmed=True);self.assertEqual(keys.load(root),self.v.key);self.assertTrue(all(on for _,on,_ in hands_off.status(root,self.v,state=lambda n:'on')))
         self.assertEqual([on for _,on,_ in hands_off.status(root,self.v,state=lambda n:'missing')],[False]*6+[True])
         for switch in ('emails','followup','forms','key'):hands_off.withdraw(root,switch);self.assertNotIn(switch,[s for _,_,s in hands_off.status(root,self.v,state=lambda n:'on')])
         hands_off.turn_on(root,self.v,confirmed=True)
         hands_off.turn_off(root,self.v);self.assertEqual(self.v.pilot(),'Manual');self.assertFalse(auto_followup.enabled(root,self.v))
         self.assertFalse(any(standing.allowed(root,self.v,k) for k in standing.KINDS));self.assertFalse(any(on for _,on,_ in hands_off.status(root,self.v,state=lambda n:'on')[:6]))
+    def test_a_dead_key_is_replaced_and_a_working_one_kept(self):
+        root=self.core.root;now=keys.utc(None)
+        with self.assertRaises(ValueError):keys.enroll_unlocked(root,self.v.key)
+        keys.enroll(root,base.base.PASS,confirmed=True,now=now-timedelta(days=40));hands_off.turn_on(root,self.v,confirmed=True);self.assertTrue(keys.status(root)['valid'])
+        before=(root/keys.NAME).read_bytes();hands_off.turn_on(root,self.v,confirmed=True);self.assertEqual((root/keys.NAME).read_bytes(),before)
+        keys.revoke(root,confirmed=True);self.assertFalse(all(on for _,on,_ in hands_off.status(root,self.v,state=lambda n:'on')))
+        with self.assertRaises(Exception):keys.enroll_unlocked(root,b'0'*32,confirmed=True)
+        self.assertFalse(keys.available(root))
     def test_paused_changes_nothing(self):
         self.core.set_paused(True,confirmed=True)
         with self.assertRaises(ValueError):hands_off.turn_on(self.core.root,self.v,confirmed=True)
-        self.assertEqual(self.v.pilot(),'Custom');self.assertFalse(recheck.enabled(self.core.root,self.v));self.assertFalse(monitoring.settings(self.core.root)['popups'])
+        self.assertEqual(self.v.pilot(),'Custom');self.assertFalse(recheck.enabled(self.core.root,self.v));self.assertFalse(monitoring.settings(self.core.root)['popups']);self.assertFalse(keys.available(self.core.root))
     def test_agreement_says_what_is_sent(self):
         text=hands_off.agreement(4)
-        for part in ('SENDS REAL EMAILS','4 already approved','not see each email first','SENDS OPT-OUT FORMS','never sends a form twice','until you turn this off',auto_followup.WORDING,'Pause external actions'):self.assertIn(part,text)
+        for part in ('SENDS REAL EMAILS','4 already approved','not see each email first','SENDS OPT-OUT FORMS','never sends a form twice','until you revoke it',auto_followup.WORDING,'Pause external actions'):self.assertIn(part,text)
     def test_setup_comes_first(self):
-        self.assertEqual([r['key'] for r in hands_off.missing(self.core.root,self.v,self.core,backend=Fake)],['key'])
+        self.assertEqual([r['key'] for r in hands_off.missing(self.core.root,self.v,self.core,backend=Fake)],[])
+        self.core.set_paused(True,confirmed=True);self.assertIn('running',[r['key'] for r in hands_off.missing(self.core.root,self.v,self.core,backend=Fake)])
 
 class Windows(hand.Steps):
     def press(self,ready=(),answer=True,script='x.ps1'):
         job=mock.Mock()
-        with mock.patch.object(hands_off,'missing',return_value=list(ready)),mock.patch('privacy_guardian.auto_email_setup.task_state',return_value='missing'),\
+        with mock.patch.object(hands_off,'missing',return_value=list(ready)),mock.patch('privacy_guardian.auto_email_setup.task_state',return_value='missing'),mock.patch.object(keys,'select_backend',return_value=Fake),\
              mock.patch('privacy_guardian.one_folder.updater_script',return_value=script),mock.patch('privacy_guardian.one_folder.launch_job',job),mock.patch.object(hands_off,'messagebox') as box:
             box.askyesno.return_value=answer;d=hands_off.show(self.app,self.v);self.button(d,'Turn on everything').invoke();self.window.update()
         return d,box,job
@@ -190,9 +200,10 @@ class Windows(hand.Steps):
             if key not in names:names[key]=next(ids)
             return names[key]
         session=session or mock.Mock(side_effect=lambda *a,finish,**k:finish(None) or ['last'])
+        attend=mock.Mock(side_effect=answers)
         with mock.patch.dict(form_fill.READY,{'mylife-deletion':('name','state'),'uplead-deletion':('name','email')},clear=True),mock.patch.object(by_hand,'form_id',form),\
-             mock.patch('privacy_guardian.playwright_assist.available',return_value=True),mock.patch.object(form_fill,'session',session),mock.patch.object(by_hand,'messagebox') as box:
-            box.askyesno.return_value=True;box.askyesnocancel.side_effect=answers
+             mock.patch('privacy_guardian.playwright_assist.available',return_value=True),mock.patch.object(form_fill,'session',session),mock.patch.object(by_hand,'attend',attend),mock.patch.object(by_hand,'messagebox') as box:
+            box.askyesno.return_value=True;box.attend=attend
             _,d=self.start();self.button(d,'Fill in 2, one after another').invoke();self.window.update()
         return d,box,session
     def test_forms_in_a_row_ask_once_and_record_only_a_yes(self):
@@ -209,12 +220,12 @@ class Windows(hand.Steps):
             if sending:sending('sending');sending('submitted')
             else:finish(None)
             return ['last']
-        _,box,_=self.series([True],mock.Mock(side_effect=session));self.assertEqual(box.askyesnocancel.call_count,1);self.assertEqual(set(self.statuses().values()),{search_flow.SENT})
+        _,box,_=self.series([True],mock.Mock(side_effect=session));self.assertEqual(box.attend.call_count,1);self.assertEqual(set(self.statuses().values()),{search_flow.SENT})
         self.assertIn('asks nothing else',box.askyesno.call_args.args[1])
     def test_cancel_stops_the_row(self):
         _,_,session=self.series([None]);self.assertEqual(session.call_count,1);self.assertEqual(set(self.statuses().values()),{search_flow.TODO})
     def test_a_form_that_does_not_open_is_left_for_the_owner(self):
-        d,box,session=self.series([],mock.Mock(side_effect=ValueError('changed')));self.assertEqual(session.call_count,2);box.askyesnocancel.assert_not_called()
+        d,box,session=self.series([],mock.Mock(side_effect=ValueError('changed')));self.assertEqual(session.call_count,2);box.attend.assert_not_called()
         self.assertEqual(set(self.statuses().values()),{search_flow.TODO});self.assertIn('0 recorded. Still to do',self.shown(d))
 
 for _name in [n for n in vars(FollowUps) if n.startswith('test_')]:setattr(FirstEmails,_name,None)

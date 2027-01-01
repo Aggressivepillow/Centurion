@@ -1,11 +1,12 @@
 """Fill in the ordinary boxes of a reviewed opt-out form in a visible browser. The owner checks it, does any human check and
 sends it, unless they turned on sending in Automate everything: then send() presses the one send button, once, when nothing else is asked.
-Nothing here ticks, chooses, uploads or touches a human check.
+It gives only the reviewed answers in ANSWERS. It never uploads anything or touches a human check.
 
 A box is recognised by its own label on the page at that moment, never by position or a stored selector. If the page no longer
 has every box recorded for the form in READY, nothing at all is entered.
 """
 import re
+import time
 from .browser_assist import reviewed_url
 from .playwright_assist import same_page,validate_email,safe_field_form,challenge_present,SUBMIT_INFO,SUBMITTED,EMAIL_STEP,FAILURE
 
@@ -215,7 +216,7 @@ def obstacle(page,url,codes,pid=None):
     info=one.evaluate(SUBMIT_INFO)
     return None if info and info['submits']==1 and info['shown']==1 else 'handed_over_no_single_submit'
 
-def _lines(page):return {' '.join(x.casefold().split()) for x in page.locator('body').inner_text(timeout=5000)[:200000].splitlines() if x.strip()}
+def _lines(page,timeout=5000):return {' '.join(x.casefold().split()) for x in page.locator('body').inner_text(timeout=timeout)[:200000].splitlines() if x.strip()}
 
 def send(page,url,boxes,*,guard,sending,pid=None):
     """Press the one send button once. sending('sending') is called just before, and the outcome is returned."""
@@ -246,6 +247,32 @@ def send(page,url,boxes,*,guard,sending,pid=None):
     except Exception:return 'handed_over_unconfirmed'  # the request may already have left
     if EMAIL_STEP.search(text):return 'submitted_check_email'
     return 'submitted' if ACCEPTED.search(text) else 'handed_over_unconfirmed'
+
+def watcher(page,url,box):
+    """A function that waits a moment and says whether the site now accepts the form the owner sent. Reads only, and says no when in doubt."""
+    from urllib.parse import urlsplit
+    try:before=_lines(page) if box is not None else None
+    except Exception:before=None
+    def accepted():
+        try:page.wait_for_timeout(500)
+        except Exception:time.sleep(.2);return False  # the owner closed the page: only their own answer counts
+        if before is None:return False
+        try:
+            text=' . '.join(sorted(_lines(page,1000)-before))
+            if urlsplit(page.url).hostname!=urlsplit(url).hostname or FAILURE.search(text) or not (ACCEPTED.search(text) or EMAIL_STEP.search(text)):return False
+        except Exception:return False  # the next page is still loading
+        try:return not (box.is_visible() and box.input_value())
+        except Exception:return True  # the form is gone
+    return accepted
+
+def opener(page,url,codes):
+    """A function that waits a moment and says whether the boxes behind the owner's choice show now. Reads only."""
+    def ready():
+        try:page.wait_for_timeout(300)
+        except Exception:time.sleep(.2);return False
+        try:return bool(find(page,url,codes))
+        except Exception:return False
+    return ready
 
 UNCLEAR='Centurion pressed the send button, but the site did not clearly accept the form. Look at the page in the browser. Do not send it again if it seems to have worked.'
 
@@ -287,8 +314,9 @@ def available(pid):
     return pid in READY and browser()
 
 def session(vault,profile_id,pid,values,*,approved=False,finish,choose=None,sending=None,unattended=False,today=None,channel=None,playwright_factory=None):
-    """Open the reviewed form, fill it and wait in finish(message) while the owner completes it. Records nothing.
-    For a form in CHOICE, choose(instruction) first waits while the owner picks it on the page.
+    """Open the reviewed form, fill it and wait in finish(message, accepted) while the owner completes it. Records nothing.
+    accepted() is true once the site says it took the form. For a form in CHOICE, choose(instruction, ready) first waits while the
+    owner picks it on the page; ready() is true once the boxes show.
     With sending, a form that asks nothing else is also sent: sending(outcome) hears 'sending' just before the click, then the result,
     and finish is skipped when the site accepted it. unattended enters nothing in a form that cannot be sent."""
     from .exposure import active_self
@@ -313,7 +341,7 @@ def session(vault,profile_id,pid,values,*,approved=False,finish,choose=None,send
             try:
                 page=context.new_page();guard();page.goto(url,wait_until='domcontentloaded',timeout=30000)
                 page.wait_for_timeout(1500)  # many forms are drawn just after the page loads
-                if pid in CHOICE:choose(CHOICE[pid]);guard()
+                if pid in CHOICE:choose(CHOICE[pid],opener(page,url,READY[pid]));guard()
                 if unattended:
                     try:stop=obstacle(page,url,READY[pid],pid)
                     except ValueError:stop='handed_over_changed_page'
@@ -328,7 +356,9 @@ def session(vault,profile_id,pid,values,*,approved=False,finish,choose=None,send
                     guard();outcome=send(page,url,find(page,url,READY[pid],filled=True),guard=guard,sending=sending,pid=pid);sending(outcome)
                     if outcome in SUBMITTED:return done
                     if outcome in ('handed_over_unconfirmed','handed_over_challenge_after_click'):problem=UNCLEAR
-                finish(problem)  # the visible browser stays open until the owner is done
+                try:box=next(iter(find(page,url,READY[pid],filled=True).values())) if done else None
+                except Exception:box=None
+                finish(problem,watcher(page,url,box))  # the visible browser stays open until the owner is done
                 return done
             finally:context.close()
         finally:browser.close()
