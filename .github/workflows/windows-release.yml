@@ -191,10 +191,10 @@ jobs:
           if ($env:GITHUB_EVENT_NAME -ne 'pull_request' -and (Run @('-Action','Task','-Job','Recheck')) -ne 0) { throw 'Unattended Recheck run failed with nothing enabled' }
           if ((Run @('-Action','Unschedule','-Job','Recheck')) -ne 0) { throw 'Recheck unschedule failed' }
           if (Get-ScheduledTask -TaskName 'PrivacyGuardian-Recheck' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'Recheck task still registered' }
-          # Automate everything registers the three daily jobs together and keeps a time chosen earlier.
+          # Automate everything registers the four daily jobs together and keeps a time chosen earlier.
           if ((Run @('-Action','Schedule','-Job','Inbox','-At','18:30','-Yes')) -ne 0) { throw 'Inbox schedule at a chosen time failed' }
           if ((Run @('-Action','Schedule','-Job','Daily','-Confirmed')) -ne 0) { throw 'Daily schedule failed' }
-          foreach ($expected in @(@('AutoSend','AutoSend','T10:15'), @('InboxAuto','Inbox','T18:30'), @('Recheck','Recheck','T12:15'))) {
+          foreach ($expected in @(@('AutoSend','AutoSend','T10:15'), @('InboxAuto','Inbox','T18:30'), @('Recheck','Recheck','T12:15'), @('AutoForms','Forms','T15:15'))) {
             $task = Get-ScheduledTask -TaskName ('PrivacyGuardian-' + $expected[0]) -TaskPath '\'
             if ($task.Actions[0].Arguments -notmatch ('-Action Task -Job ' + $expected[1] + ';') -or $task.Triggers[0].StartBoundary -notmatch $expected[2]) { throw "Unexpected daily task: $($expected[0])" }
             if ((Run @('-Action','Unschedule','-Job',$expected[1])) -ne 0) { throw "Daily unschedule failed: $($expected[1])" }

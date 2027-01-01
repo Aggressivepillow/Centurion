@@ -107,6 +107,14 @@ def details(profile,row,wanted,place=0):
         else:result.append((LABELS[code],list(row.get('pages',())) if code=='page' else values(a,{'email':'emails','phone':'phones'}[code])))
     return result
 
+def entries(person,row,pid,place=0):
+    """{form_fill detail: text} for a checked form from the profile, or {} when something it needs is missing."""
+    from .form_fill import READY,wanted
+    codes=READY.get(pid)
+    if not codes:return {}
+    need=set().union(*wanted(codes));shown=dict(details(person,row,codes,place));found={c:shown[l][0] for c,l in ENTRY.items() if c in need and shown.get(l)}
+    return found if all(c in found for c in codes) else {}
+
 def _windows():
     import ctypes
     from ctypes import wintypes as w
@@ -276,6 +284,24 @@ def dialog(app,v,profile,*,start=None,closed=None):
     def fillable(key,row):
         from .form_fill import available
         return bool(row and row['link'] and not row.get('to') and not row.get('bounce')) and available(form_id(key,row))
+    def auto_send(key):
+        """What form_fill.session needs to press send itself, or nothing when the owner has not turned that on."""
+        from . import auto_forms,standing
+        from .autopilot import permitted
+        from .playwright_assist import SUBMITTED
+        if not (standing.allowed(app.core.root,v,'forms') and permitted(v.pilot(),'Forms')) or state['row']['kind']!='form':return {},[]
+        heard=[]
+        def sending(outcome):
+            heard.append(outcome)
+            kept='sent' if outcome in SUBMITTED else 'sending' if outcome=='sending' else 'unconfirmed' if outcome in ('handed_over_unconfirmed','handed_over_challenge_after_click') else None
+            if kept:auto_forms.mark(app.core.delivery,key,profile,kept)
+        return {'sending':sending},heard
+    def accepted(heard):
+        from .playwright_assist import SUBMITTED
+        return bool(heard) and heard[-1] in SUBMITTED
+    def told(sends):
+        return ('Centurion sends a form itself when it asks nothing else. It waits for you at robot checks and at questions it does not know.' if sends else
+                'Centurion does not send it, tick any boxes or do any human check. Those are yours.')
     def fill_form():
         """Show exactly what will be entered, then fill the form in a temporary browser for the owner to finish."""
         from . import form_fill
@@ -286,9 +312,8 @@ def dialog(app,v,profile,*,start=None,closed=None):
         values={c:state['cells'][l][0].get() for c,l in labels.items() if c in need and state['cells'].get(l,(None,False))[1]}
         missing=[LABELS[c] for c in form_fill.READY[pid] if c not in values]
         if missing:return message.set('Not in your profile: '+', '.join(missing)+'. Add it first, or open the form and fill it in yourself.')
-        listed='\n'.join(f'{labels[c]}: {values[c]}' for c in labels if c in values)
-        if not messagebox.askyesno('Fill it in for me','Open '+row['link']+' and enter these details?\n\n'+listed+'\n\nThe site may see them before you send the form. '
-                                   'Centurion does not send it, tick any boxes or do any human check. Those are yours.',parent=d):return
+        listed='\n'.join(f'{labels[c]}: {values[c]}' for c in labels if c in values);sends,heard=auto_send(key)
+        if not messagebox.askyesno('Fill it in for me','Open '+row['link']+' and enter these details?\n\n'+listed+'\n\nThe site may see them before the form is sent. '+told(sends),parent=d):return
         def finish(problem):
             opened.add(key)
             messagebox.showinfo('Your turn',(problem or 'The details are entered. Check each one in the browser, answer anything else it asks, do any human check, then send the form.')+
@@ -297,25 +322,23 @@ def dialog(app,v,profile,*,start=None,closed=None):
             opened.add(key)
             messagebox.showinfo('One step first','In the browser, '+what+'. Nothing has been entered yet.\n\nClick OK when its boxes show, and Centurion fills them in.',parent=d)
         forget();d.update_idletasks()
-        try:done=form_fill.session(v,profile,pid,values,approved=True,finish=finish,choose=choose,channel='msedge' if sys.platform=='win32' else None)
+        try:done=form_fill.session(v,profile,pid,values,approved=True,finish=finish,choose=choose,channel='msedge' if sys.platform=='win32' else None,**sends)
         except ValueError as e:return message.set(str(e))
         except Exception:return message.set('The browser could not open this form. Use Open the form instead.')
         finally:
             if d.winfo_exists():buttons()
+        if accepted(heard):return record()
         message.set('If the site accepted the form, click '+row.get('button','I sent it')+'.' if done else 'Nothing was entered. Use Open the form instead, or click '+row.get('button','I sent it')+' if you sent it yourself.')
     def batch():
         """[(key, details to enter)] from here on, for checked forms the profile can fill completely."""
-        from . import form_fill
         try:person=active_self(v,profile)
         except Exception:return []
         found=[]
         for key in queue[state['at']:]:
             row=state['manual'].get(key)
-            codes=form_fill.READY.get(form_id(key,row)) if row else None
-            if not codes or key in recorded or not fillable(key,row):continue
-            need=set().union(*form_fill.wanted(codes))
-            shown=dict(details(person,row,codes));values={c:shown[l][0] for c,l in ENTRY.items() if c in need and shown.get(l)}
-            if all(c in values for c in codes):found.append((key,values))
+            if not row or key in recorded or not fillable(key,row):continue
+            values=entries(person,row,form_id(key,row))
+            if values:found.append((key,values))
         return found[:BATCH]
     def fill_all():
         """One agreement for the listed sites, then each form in turn. The owner still checks and sends every one."""
@@ -326,8 +349,7 @@ def dialog(app,v,profile,*,start=None,closed=None):
         listed='\n'.join(', '.join(state['manual'][k]['sites'])+': '+', '.join(ENTRY[c].lower() for c in ENTRY if c in x) for k,x in plan)
         every={c:x[c] for c in ENTRY for _,x in plan if c in x}
         if not messagebox.askyesno('Fill in several forms','Open these one after another and enter your details?\n\n'+listed+'\n\n'+'\n'.join(f'{ENTRY[c]}: {t}' for c,t in every.items())+
-                                   '\n\nEach site gets only the details on its line, and may see them before you send. Centurion does not send a form, tick any boxes or do any human check. '
-                                   'Those are yours.',parent=d):return
+                                   '\n\nEach site gets only the details on its line, and may see them before the form is sent. '+told(auto_send(plan[0][0])[0]),parent=d):return
         forget();missed=[];done=0
         for n,(key,values) in enumerate(plan,1):
             state['at']=queue.index(key);show()
@@ -340,13 +362,13 @@ def dialog(app,v,profile,*,start=None,closed=None):
             def choose(what):
                 opened.add(key)
                 messagebox.showinfo(f'{n} of {len(plan)}: {name}','In the browser, '+what+'. Nothing has been entered yet.\n\nClick OK when its boxes show, and Centurion fills them in.',parent=d)
-            d.update_idletasks()
-            try:form_fill.session(v,profile,form_id(key,row),values,approved=True,finish=finish,choose=choose,channel='msedge' if sys.platform=='win32' else None)
+            sends,heard=auto_send(key);d.update_idletasks()
+            try:form_fill.session(v,profile,form_id(key,row),values,approved=True,finish=finish,choose=choose,channel='msedge' if sys.platform=='win32' else None,**sends)
             except Exception:
                 # A yes still counts when only closing the browser failed.
                 if app.core.is_paused() and not answer:missed.append(name);break
             if not d.winfo_exists():return
-            if answer and answer[-1]:
+            if accepted(heard) or answer and answer[-1]:
                 record()
                 if key in recorded:done+=1
                 else:missed.append(name)

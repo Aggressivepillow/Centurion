@@ -5,7 +5,7 @@ import unittest
 from datetime import timedelta
 from tkinter import ttk
 from unittest import mock
-from privacy_guardian import auto_followup,auto_send,by_hand,check_back,form_fill,hands_off,inbox_auto,monitoring,recheck,search_flow,today
+from privacy_guardian import auto_followup,auto_forms,auto_send,standing,service_credentials as keys,by_hand,check_back,form_fill,hands_off,inbox_auto,monitoring,recheck,search_flow,today
 from privacy_guardian.service_credentials import enroll
 from tests import test_by_hand as hand
 from tests import test_check_back as base
@@ -65,22 +65,95 @@ class FollowUps(base.Setup):
         r=self.rows()['email:'+i];self.assertFalse(r['now']);self.assertIn('by itself',r['next'])
         later=self.now+timedelta(days=8);self.inbox(hours=-190);self.assertTrue(check_back.rows(self.core,self.v,self.pid,now=later)['email:'+i]['now'])
 
+class FirstEmails(FollowUps):
+    def test_only_companies_with_a_saved_page_and_only_when_allowed(self):
+        self.page();self.assertEqual(self.daily()['status'],'not_enabled')
+        standing.allow(self.core.root,self.v,'emails',confirmed=True);r=self.daily();self.assertEqual((r['status'],r['sent']),('ok',1))
+        self.assertEqual([m['To'] for m in self.sent],[auto_send.DESTINATIONS[LOOKER]]);self.assertEqual(self.saved(),[]);self.assertEqual(self.daily()['sent'],0)
+    def test_held_page_gone_or_mode(self):
+        standing.allow(self.core.root,self.v,'emails',confirmed=True);i=self.page()
+        self.v.pilot('Assisted',confirmed=True);self.assertEqual(self.daily()['status'],'held')
+        self.v.pilot('Automatic',confirmed=True);self.look(i,'gone');self.assertEqual(self.daily()['sent'],0);self.assertEqual(self.sent,[])
+    def test_edited_permission_is_off(self):
+        with self.assertRaises(ValueError):standing.allow(self.core.root,self.v,'emails')
+        standing.allow(self.core.root,self.v,'key',confirmed=True)
+        (self.core.root/standing.name('emails')).write_bytes((self.core.root/standing.name('key')).read_bytes())
+        self.assertFalse(standing.allowed(self.core.root,self.v,'emails'));self.assertTrue(standing.allowed(self.core.root,self.v,'key'))
+
+class Key(base.Setup):
+    def setUp(self):super().setUp();keys.enroll(self.core.root,base.base.PASS,confirmed=True,now=self.now,backend=Fake)
+    def renew(self,days):return standing.renew_key(self.core.root,self.v,now=self.now+timedelta(days=days),backend=Fake)
+    def valid(self,days):return keys.status(self.core.root,now=self.now+timedelta(days=days),backend=Fake)['valid']
+    def test_only_with_permission_and_only_late(self):
+        self.assertFalse(self.renew(20));standing.allow(self.core.root,self.v,'key',confirmed=True);self.assertFalse(self.renew(5))
+        self.assertTrue(self.renew(20));self.assertTrue(self.valid(45));self.assertFalse(self.valid(51));self.assertEqual(keys.load(self.core.root,now=self.now+timedelta(days=45),backend=Fake),self.v.key)
+    def test_revoked_or_changed_is_never_revived(self):
+        standing.allow(self.core.root,self.v,'key',confirmed=True);keys.revoke(self.core.root,confirmed=True,backend=Fake);self.assertFalse(self.renew(20));self.assertFalse(keys.available(self.core.root))
+        keys.enroll(self.core.root,base.base.PASS,confirmed=True,now=self.now,backend=Fake)
+        with mock.patch.object(keys,'digest',return_value='0'*64),self.assertRaises(ValueError):self.renew(20)
+        self.assertTrue(self.valid(10));self.assertFalse(list(self.core.root.glob('*.new')))
+
+class Forms(base.Setup):
+    def go(self,*outcomes,error=None):
+        calls=[]
+        def session(vault,profile,pid,values,*,sending,finish,**kw):
+            calls.append((pid,values));self.assertTrue(kw['unattended'])
+            for o in outcomes:sending(o)
+            if error:raise error
+            return []
+        return auto_forms.run_with_vault(self.core.root,self.v,now=self.now,session=session),calls
+    def ready(self):
+        p=mock.patch.dict(form_fill.READY,{'mylife-deletion':('name','city','state','zip')},clear=True);p.start();self.addCleanup(p.stop)
+        self.page('mylife','https://www.mylife.com/fictional');standing.allow(self.core.root,self.v,'forms',confirmed=True)
+    def state(self):return {r['procedure_id']:r['outcome'] for r in auto_forms.attempts(self.core.delivery)}
+    def test_accepted_form_is_recorded_once(self):
+        self.ready();r,calls=self.go('sending','submitted');self.assertEqual((r['sent'],len(calls)),(1,1));self.assertEqual(set(calls[0][1]),{'first','last','name','city','state','zip'})
+        self.assertEqual({c['state'] for c in self.core.operations.status()['cases']},{'submitted'});self.assertEqual(self.go('sending','submitted')[1],[])
+        from privacy_guardian.migration_inventory import validate_ledger
+        validate_ledger(self.core.root/'delivery.db')
+    def test_unclear_or_interrupted_is_never_repeated(self):
+        for outcomes,error,kept in ((('sending','handed_over_unconfirmed'),None,'unconfirmed'),(('sending',),RuntimeError('closed'),'sending')):
+            with self.subTest(kept):
+                if not self.state():self.ready()
+                else:
+                    with self.core.delivery.connect() as db:db.execute('DELETE FROM form_attempts')
+                r,_=self.go(*outcomes,error=error);self.assertEqual((r['sent'],r['uncertain']),(0,1));self.assertEqual(self.state(),{'mylife-deletion':kept});self.assertEqual(self.go('sending')[1],[])
+                row=search_flow.steps(mock.Mock(core=self.core),self.v,self.pid)[1]['mylife-deletion'];self.assertEqual(row['status'],search_flow.TODO);self.assertIn('before sending it again',row['note'])
+    def test_human_check_goes_to_the_owner_and_a_dead_site_is_retried(self):
+        self.ready();r,_=self.go(error=OSError('offline'));self.assertEqual((r['failed'],self.state()),(1,{}))
+        r,_=self.go('handed_over_challenge');self.assertEqual((r['needs_owner'],self.state()),(1,{'mylife-deletion':'owner'}))
+    def test_cap_permission_and_pause(self):
+        self.ready()
+        for n in range(auto_forms.MAX_PER_DAY):auto_forms.mark(self.core.delivery,f'x{n}',self.pid,'owner',self.now)
+        self.assertEqual(self.go()[1],[])
+        with self.core.delivery.connect() as db:db.execute('DELETE FROM form_attempts')
+        standing.withdraw(self.core.root,'forms');self.assertEqual(self.go()[1],[])
+        standing.allow(self.core.root,self.v,'forms',confirmed=True);self.core.set_paused(True,confirmed=True)
+        with self.assertRaises(ValueError):self.go(error=OSError())
+    def test_run_once(self):
+        keys.enroll(self.core.root,base.base.PASS,confirmed=True,now=self.now,backend=Fake);shown=[]
+        run=lambda:auto_forms.run_once(self.core.root,backend=Fake,session=lambda *a,sending,**k:[sending('sending'),sending('submitted_check_email')],clock=lambda:self.now,show=shown.append)
+        self.assertEqual(run()['status'],'not_enabled');self.ready();self.v.pilot('Assisted',confirmed=True);self.assertEqual(run()['status'],'held')
+        self.v.pilot('Automatic',confirmed=True);r=run();self.assertEqual((r['status'],r['sent'],r['check_email']),('ok',1,1));self.assertIn('link to confirm',shown[0]);self.assertNotIn('MyLife',shown[0])
+
 class TurnOn(base.Setup):
     def test_one_agreement_turns_on_each_job(self):
         root=self.core.root
         with self.assertRaises(ValueError):hands_off.turn_on(root,self.v)
-        self.assertEqual([on for _,on in hands_off.status(root,self.v,state=lambda n:'on')],[True,False,False,False,False])
-        hands_off.turn_on(root,self.v,confirmed=True);self.assertTrue(all(on for _,on in hands_off.status(root,self.v,state=lambda n:'on')))
-        self.assertEqual([on for _,on in hands_off.status(root,self.v,state=lambda n:'missing')],[False]*4+[True])
+        self.assertFalse(any(on for _,on,_ in hands_off.status(root,self.v,state=lambda n:'on')))
+        hands_off.turn_on(root,self.v,confirmed=True);self.assertTrue(all(on for _,on,_ in hands_off.status(root,self.v,state=lambda n:'on')))
+        self.assertEqual([on for _,on,_ in hands_off.status(root,self.v,state=lambda n:'missing')],[False]*6+[True])
+        for switch in ('emails','followup','forms','key'):hands_off.withdraw(root,switch);self.assertNotIn(switch,[s for _,_,s in hands_off.status(root,self.v,state=lambda n:'on')])
+        hands_off.turn_on(root,self.v,confirmed=True)
         hands_off.turn_off(root,self.v);self.assertEqual(self.v.pilot(),'Manual');self.assertFalse(auto_followup.enabled(root,self.v))
-        self.assertFalse(any(on for _,on in hands_off.status(root,self.v,state=lambda n:'on')[:4]))
+        self.assertFalse(any(standing.allowed(root,self.v,k) for k in standing.KINDS));self.assertFalse(any(on for _,on,_ in hands_off.status(root,self.v,state=lambda n:'on')[:6]))
     def test_paused_changes_nothing(self):
         self.core.set_paused(True,confirmed=True)
         with self.assertRaises(ValueError):hands_off.turn_on(self.core.root,self.v,confirmed=True)
         self.assertEqual(self.v.pilot(),'Custom');self.assertFalse(recheck.enabled(self.core.root,self.v));self.assertFalse(monitoring.settings(self.core.root)['popups'])
     def test_agreement_says_what_is_sent(self):
         text=hands_off.agreement(4)
-        for part in ('SENDS REAL EMAILS','4 approved now','not see each follow-up first',auto_followup.WORDING,'Pause external actions'):self.assertIn(part,text)
+        for part in ('SENDS REAL EMAILS','4 already approved','not see each email first','SENDS OPT-OUT FORMS','never sends a form twice','until you turn this off',auto_followup.WORDING,'Pause external actions'):self.assertIn(part,text)
     def test_setup_comes_first(self):
         self.assertEqual([r['key'] for r in hands_off.missing(self.core.root,self.v,self.core,backend=Fake)],['key'])
 
@@ -125,16 +198,26 @@ class Windows(hand.Steps):
     def test_forms_in_a_row_ask_once_and_record_only_a_yes(self):
         d,box,session=self.series([True,False]);self.assertEqual(box.askyesno.call_count,1);self.assertEqual(session.call_count,2)
         self.assertEqual(sorted(self.statuses().values()),sorted([search_flow.SENT,search_flow.TODO]));self.assertIn('1 recorded. Still to do',self.shown(d))
-        asked=box.askyesno.call_args.args[1];self.assertIn('Centurion does not send a form',asked)
+        asked=box.askyesno.call_args.args[1];self.assertIn('Centurion does not send it',asked)
         for call in session.call_args_list:
             for value in call.args[3].values():self.assertIn(value,asked)
         self.assertEqual({tuple(sorted(c.args[3])) for c in session.call_args_list},{('first','last','name','state'),('email','first','last','name')})
+    def test_with_permission_accepted_forms_need_no_answer(self):
+        standing.allow(self.core.root,self.v,'forms',confirmed=True)
+        # Only the reviewed form is sent by itself. The other site has no reviewed form of its own, so it still asks.
+        def session(*a,finish,sending=None,**k):
+            if sending:sending('sending');sending('submitted')
+            else:finish(None)
+            return ['last']
+        _,box,_=self.series([True],mock.Mock(side_effect=session));self.assertEqual(box.askyesnocancel.call_count,1);self.assertEqual(set(self.statuses().values()),{search_flow.SENT})
+        self.assertIn('asks nothing else',box.askyesno.call_args.args[1])
     def test_cancel_stops_the_row(self):
         _,_,session=self.series([None]);self.assertEqual(session.call_count,1);self.assertEqual(set(self.statuses().values()),{search_flow.TODO})
     def test_a_form_that_does_not_open_is_left_for_the_owner(self):
         d,box,session=self.series([],mock.Mock(side_effect=ValueError('changed')));self.assertEqual(session.call_count,2);box.askyesnocancel.assert_not_called()
         self.assertEqual(set(self.statuses().values()),{search_flow.TODO});self.assertIn('0 recorded. Still to do',self.shown(d))
 
+for _name in [n for n in vars(FollowUps) if n.startswith('test_')]:setattr(FirstEmails,_name,None)
 for _name in [n for n in dir(hand.Steps) if n.startswith('test_') and n not in vars(Windows)]:setattr(Windows,_name,None)  # already run by their own module
 
 if __name__=='__main__':unittest.main()

@@ -6,7 +6,7 @@ GitHub alone. Rules are in [AGENTS.md](../AGENTS.md); the plan is in [ROADMAP.md
 ## Current state (replace this section when it changes, do not append to it)
 Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 
-- **Code:** [Automate everything](hands-off.md) was the only work not yet on `main`, in its own pull request. Only GitHub was checked. Before you start
+- **Code:** [Automate everything](hands-off.md) is on `main`. Its first emails, form sending and key renewal came in a later pull request the same day. Check open pull requests. Before you start
   on a PC, look for uncommitted or unpushed work in the local clone.
 - **Build:** each merge that changes the app publishes a Release, so the newest Release is the current build.
 - **Plan:** every roadmap phase and later addition is built. See [ROADMAP.md](ROADMAP.md) for the list with a document for each.
@@ -26,9 +26,10 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 ### Known problems and limits
 - People Data Labs changed its form, so the older email prefill and One-click opt-out refuse it. See [form-fill.md](form-fill.md#checked-and-left-out).
 - Fill it in for me covers 85 of the 220 forms. None has been tried with real details. Nearly every other form was checked and left out.
+- Of the 61 forms checked on January 1, 2027, 16 can be sent without the owner. The rest have a human check or another question.
 - No reviewed broker confirmation-link route exists, so Phase 2 leaves every confirmation to the owner. Add one only from a broker's own documentation.
 - The local review key for scheduled jobs expires every 30 days, and Home warns in the last 7. Google OAuth clients in "Testing" expire sign-ins
-  after 7 days. An [app password](gmail-app-password.md) avoids the second. The owner renews both.
+  after 7 days. An [app password](gmail-app-password.md) avoids the second. Automate everything can renew the first.
 - Iowa and Utah stay on the general letter wording because their deletion right does not reach data a broker collected elsewhere.
 - Not covered by any test here: the packaged update on a real PC, a real Gmail sign-in, a second Windows account and any real request.
 

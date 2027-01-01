@@ -12,7 +12,11 @@ which the one-folder release includes.
 
 **Fill in N, one after another** does this for up to 10 forms after one yes. See [Automate everything](hands-off.md#forms-one-after-another).
 
-It never clicks, ticks, uploads, solves a human check or sends. A page that asks for a password or code gets nothing. Pause external
+On some sites it also gives a reviewed answer, by exact wording, to questions such as *for myself*, *delete my information* or *opt out of sale*
+(`ANSWERS`). It never ticks a legal certification.
+
+It presses the send button only when the owner allowed that in [Automate everything](hands-off.md#first-emails-forms-and-the-access-key).
+Otherwise it never sends. It never uploads anything or solves a human check. A page that asks for a password or code gets nothing. Pause external
 actions stops it.
 
 ## Forms
@@ -42,6 +46,17 @@ was typed and nothing was sent, so how each site reacts to a filled form is unte
 **Remove My Information** to show the boxes. Those forms require a birth date, which Centurion never enters.
 
 EVS7's own state list is broken: two-word states appear as only "New", "North" and so on. For those states nothing is entered.
+
+## Which can be sent without the owner
+
+On January 1, 2027 the 61 forms that are not *pick first* were opened read only and put through the same check the form run uses. Nothing was typed or sent.
+
+- **16 passed:** Aged Solar Leads, Rooftop Digital and 14 state *arrests.org* sites (Arkansas, Hawaii, Illinois, Louisiana, Montana, New Hampshire, New Mexico,
+  Rhode Island, South Carolina, Tennessee, Washington, West Virginia, Wisconsin, Wyoming).
+- **35 have a human check**, some of them invisible. The owner sends those.
+- **10 ask something else**, such as a typed captcha, a sum or a legal certification.
+
+Sites change, so the check runs again each time. The 10 added later that day were not part of this count.
 
 ## Checked and left out
 

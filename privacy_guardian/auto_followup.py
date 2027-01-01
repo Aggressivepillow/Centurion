@@ -76,7 +76,6 @@ def prepare(root,vault,*,now=None,today=None):
     from .desktop_core import DesktopCore
     from .oauth_store import OAuthStore
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    clear(root,vault)
     if not active(root,vault,now):return 0
     vault.require_external_actions()
     core=DesktopCore(root);args=(root,vault,core.registry,core.delivery,core.operations,OAuthStore(root,vault));done=0

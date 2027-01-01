@@ -22,7 +22,7 @@ data lives in a separate data directory and is never read or changed by this scr
 param(
     [ValidateSet('Start', 'Update', 'Rollback', 'Check', 'Schedule', 'Unschedule', 'Task', 'Install', 'Uninstall')][string]$Action = 'Start',
     # Scheduled jobs that run the active build unattended (Schedule/Unschedule/Task). Daily is for Schedule only.
-    [ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery', 'Backup', 'Daily')][string]$Job,
+    [ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery', 'Backup', 'Forms', 'Daily')][string]$Job,
     [ValidatePattern('^([01][0-9]|2[0-3]):[0-5][0-9]$')][string]$At = '10:15',
     [switch]$Yes,
     # Test hooks for CI: update from a local release ZIP with an explicit digest instead of GitHub.
@@ -387,18 +387,21 @@ $Jobs = @{
                      Warning = 'Sends your enrolled name and broker domains to Brave Search (up to five due watches). Requires separate local review enrollment. Check your provider spending limit.'
                      Description = 'Centurion daily discovery for enrolled watches, notification only' }
     'AutoSend' = @{ Task = 'PrivacyGuardian-AutoSend'; Flags = @('--auto-send-once'); Confirm = 'REGISTER'
-                    Warning = 'This SENDS REAL EMAILS from your saved Gmail: the removal requests you approved in Centurion, at most 3 per day, each once. Pause external actions in the app to stop it at any time.'
+                    Warning = 'This SENDS REAL EMAILS from your saved Gmail: the removal requests you approved in Centurion, one by one or with Automate everything, at most 3 per day, each once. Pause external actions in the app to stop it at any time.'
                     Description = 'Centurion: daily send of owner-approved, single-use removal emails (Phase 1); pause external actions to stop' }
     'Inbox'    = @{ Task = 'PrivacyGuardian-InboxAuto'; Flags = @('--inbox-auto-once'); Confirm = 'REGISTER'; DefaultAt = '11:15'
                     Warning = 'This READS broker replies in your saved Gmail (read-only), records clear ones in the tracker and opens only reviewed confirmation links. Everything else is left for you. Pause external actions in the app to stop it at any time.'
                     Description = 'Centurion: daily read-only handling of broker replies (Phase 2); pause external actions to stop' }
+    'Forms'    = @{ Task = 'PrivacyGuardian-AutoForms'; Flags = @('--auto-forms-once'); Confirm = 'REGISTER'; DefaultAt = '15:15'
+                    Warning = 'This SENDS OPT-OUT FORMS with your details, at most 5 per day, only to sites where you saved a page as yours. A browser window opens while it works. It does nothing until you allow it in Automate everything. Pause external actions in the app to stop it at any time.'
+                    Description = 'Centurion: daily sending of checked opt-out forms the owner allowed; never answers human checks; pause external actions to stop' }
     'Recheck'  = @{ Task = 'PrivacyGuardian-Recheck'; Flags = @('--recheck-once'); Confirm = 'REGISTER'; DefaultAt = '12:15'
                     Warning = 'This checks, once a month per listing, whether broker pages you were removed from answer again (one status request each, at most 10 per day). It only notifies you. Pause external actions in the app to stop it at any time.'
                     Description = 'Centurion: monthly per-listing re-check after removal requests (Phase 4); notifies only; pause external actions to stop' }
 }
 
 # The jobs the app's Automate everything button turns on together.
-$DailyJobs = @('AutoSend', 'Inbox', 'Recheck')
+$DailyJobs = @('AutoSend', 'Inbox', 'Recheck', 'Forms')
 
 function Get-JobTime([string]$Name) {
     # Keep a time the owner chose earlier.

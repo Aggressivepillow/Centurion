@@ -76,6 +76,8 @@ def gather(app,v,profile):
         approved=approved,proven=approved and gmail and auto_send.proven(core.delivery),
         unapproved=sum(r['status']==search_flow.TODO for r in emails.values()),gmail=gmail,
         forms=len(by_hand.waiting(manual)),due=sum(r['now'] for r in found.values()))
+    from .standing import sends_first_emails
+    if sends_first_emails(core.root,v):jobs=[j for j in jobs if j[0]!='approve']
     mode=v.pilot()
     if mode in ('Manual','Assisted'):
         jobs=[('pilot','You have approved email waiting. Choose Send approved in Autopilot.','Open Autopilot')
