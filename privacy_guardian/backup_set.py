@@ -18,7 +18,8 @@ from .vault import _open,_aad,CHECK_AAD
 from .exposure import aad,observation_data
 
 ATTEMPTS='verification-attempts.db'
-NAMES={'identity.key','identity.vault','exposures.vault',ATTEMPTS}
+SCREENSHOTS='screenshots.vault'
+NAMES={'identity.key','identity.vault','exposures.vault',ATTEMPTS,SCREENSHOTS}
 REQUIRED={'identity.key','identity.vault'}
 OPERATIONAL_REQUIRED={'registry.db','operations.db','delivery.db'}
 OPERATIONAL_OPTIONAL={'search-budget.db'}
@@ -72,12 +73,15 @@ def check_db(path,key,exposure=False):
             if not row or _open(key,row[0],CHECK_AAD)!=b'vault-ready':raise ValueError('Identity key mismatch')
             for i,blob in db.execute('SELECT id,ciphertext FROM profiles'):
                 json.loads(_open(key,blob,_aad(i)))
+def check_screenshots(path,key):
+    from .page_screenshots import contents
+    return contents(path,key)
 def stable_members(root,names,*,check_optional=False,include_operations=False):
     """Require a quiescent source; digest comparisons are not a global lock."""
     root=Path(root)
     checked_directory(root)
     if check_optional:
-        for optional in ('exposures.vault',ATTEMPTS,*sorted(OPERATIONAL_OPTIONAL if include_operations else ())):
+        for optional in ('exposures.vault',ATTEMPTS,SCREENSHOTS,*sorted(OPERATIONAL_OPTIONAL if include_operations else ())):
             if ((root/optional).exists() or (root/optional).is_symlink())!=(optional in names):
                 raise ValueError('Backup source membership changed')
     for name in names|{ATTEMPTS}|(OPERATIONAL if include_operations else set()):
@@ -128,6 +132,7 @@ def _verify(root,get_key):
             raise ValueError('Backup manifest authentication failed')
     check_db(root/'identity.vault',key)
     if 'exposures.vault' in names:check_db(root/'exposures.vault',key,True)
+    if SCREENSHOTS in names:check_screenshots(root/SCREENSHOTS,key)
     if ATTEMPTS in names:
         from .verification_attempts import validate_snapshot
         validate_snapshot(root/ATTEMPTS)
@@ -156,12 +161,13 @@ def _create(root,destination,get_key,verify,include_operations):
         raise ValueError('Backup must be outside active data directory')
     names=set(REQUIRED)
     if include_operations:names.update(OPERATIONAL_REQUIRED)
-    for optional in ('exposures.vault',ATTEMPTS,*sorted(OPERATIONAL_OPTIONAL if include_operations else ())):
+    for optional in ('exposures.vault',ATTEMPTS,SCREENSHOTS,*sorted(OPERATIONAL_OPTIONAL if include_operations else ())):
         if (root/optional).exists() or (root/optional).is_symlink():names.add(optional)
     before=stable_members(root,names,check_optional=True,include_operations=include_operations)
     key=get_key(root)
     check_db(root/'identity.vault',key)
     if 'exposures.vault' in names:check_db(root/'exposures.vault',key,True)
+    if SCREENSHOTS in names:check_screenshots(root/SCREENSHOTS,key)
     if ATTEMPTS in names:
         from .verification_attempts import validate_snapshot
         validate_snapshot(root/ATTEMPTS)
@@ -207,6 +213,7 @@ def recover_inspection(backup,destination,passphrase):
         key=unlock(dest/'identity.key',passphrase)
         check_db(dest/'identity.vault',key)
         if 'exposures.vault' in info['files']:check_db(dest/'exposures.vault',key,True)
+        if SCREENSHOTS in info['files']:check_screenshots(dest/SCREENSHOTS,key)
         if ATTEMPTS in info['files']:
             from .verification_attempts import validate_snapshot
             validate_snapshot(dest/ATTEMPTS)

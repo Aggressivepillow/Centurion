@@ -123,6 +123,10 @@ def _png(raw):
     if raw[at:].strip(b'\0'):found['Extra data']='Data after the picture'
     return found,b''.join(kept)
 
+def clean_png(raw):
+    """A PNG held in memory without hidden details. Raises ValueError when damaged."""
+    return _png(raw)[1]
+
 def _process(path):
     path=Path(path)
     with path.open('rb') as f:raw=f.read(MAX_BYTES+1)

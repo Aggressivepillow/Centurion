@@ -156,6 +156,11 @@ def clipboard_number():
 
 def clipboard_html():
     """The copied page as browsers store it, or None. Raises OSError while another program holds the clipboard. Text, files and pictures on the clipboard are never read."""
+    raw=clipboard_data('HTML Format',MAX_HTML)
+    return raw.rstrip(b'\0') if raw else None
+
+def clipboard_data(kind,limit):
+    """One clipboard format, by Windows number or registered name, or None when absent or larger than limit."""
     if sys.platform!='win32':return None
     import ctypes
     from ctypes import wintypes as w
@@ -166,12 +171,12 @@ def clipboard_html():
     kernel.GlobalUnlock.argtypes=[w.HGLOBAL];kernel.GlobalSize.argtypes=[w.HGLOBAL];kernel.GlobalSize.restype=ctypes.c_size_t
     if not user.OpenClipboard(None):raise OSError('Clipboard busy')
     try:
-        handle=user.GetClipboardData(user.RegisterClipboardFormatW('HTML Format'))
+        handle=user.GetClipboardData(user.RegisterClipboardFormatW(kind) if isinstance(kind,str) else kind)
         if not handle:return None
         size=kernel.GlobalSize(handle)
-        if not 0<size<=MAX_HTML:return None
+        if not 0<size<=limit:return None
         data=kernel.GlobalLock(handle)
         if not data:return None
-        try:return ctypes.string_at(data,size).rstrip(b'\0')
+        try:return ctypes.string_at(data,size)
         finally:kernel.GlobalUnlock(handle)
     finally:user.CloseClipboard()
