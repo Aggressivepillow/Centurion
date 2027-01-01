@@ -152,7 +152,7 @@ class Steps(flow.Flow):
     def filling(self,answer=True,**change):
         """Open one form with Fill it in for me available and press it. Returns the dialog, the question and the browser stand-in."""
         from privacy_guardian import form_fill
-        self.save('mylife','https://www.mylife.com/fictional');session=mock.Mock(side_effect=lambda *a,finish,**k:finish(None) or ['last'],**change)
+        self.save('mylife','https://www.mylife.com/fictional');session=mock.Mock(**{'side_effect':lambda *a,finish,**k:finish(None) or ['last'],**change})
         with mock.patch.dict(form_fill.READY,{'mylife-deletion':('name','state')},clear=True),mock.patch('privacy_guardian.playwright_assist.available',return_value=True),\
              mock.patch.object(form_fill,'session',session),mock.patch.object(by_hand,'messagebox') as box:
             box.askyesno.return_value=answer;_,d=self.start();self.button(d,'Fill it in for me').invoke();self.window.update()
@@ -162,6 +162,10 @@ class Steps(flow.Flow):
         self.assertEqual(set(values),{'first','last','name','state'});self.assertTrue(all(v in asked for v in values.values()));self.assertNotIn('City',asked)
         self.assertIn('Centurion does not send it',asked);self.assertEqual(str(self.button(d,'I sent it').cget('state')),'normal')
         self.assertEqual(set(self.statuses().values()),{search_flow.TODO})  # filling is not sending
+    def test_a_form_behind_a_choice_asks_the_owner_to_pick_first(self):
+        def session(*a,finish,choose,**k):choose('pick Remove My Information');finish(None);return ['last']
+        _,box,_=self.filling(side_effect=session)
+        first,last=(c.args[1] for c in box.showinfo.call_args_list);self.assertIn('pick Remove My Information',first);self.assertIn('Nothing has been entered yet',first);self.assertIn('entered',last)
     def test_filling_needs_a_yes_and_no_pause(self):
         self.core.set_paused(True,confirmed=True);d,box,session=self.filling();box.askyesno.assert_not_called();session.assert_not_called();self.assertIn('paused',self.shown(d))
         d.destroy();self.core.set_paused(False,confirmed=True)

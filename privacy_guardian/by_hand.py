@@ -288,8 +288,11 @@ def dialog(app,v,profile,*,start=None,closed=None):
             opened.add(key)
             messagebox.showinfo('Your turn',(problem or 'The details are entered. Check each one in the browser, answer anything else it asks, do any human check, then send the form.')+
                                 '\n\nClick OK only when you have finished there. That closes the browser.',parent=d)
+        def choose(what):
+            opened.add(key)
+            messagebox.showinfo('One step first','In the browser, '+what+'. Nothing has been entered yet.\n\nClick OK when its boxes show, and Centurion fills them in.',parent=d)
         forget();d.update_idletasks()
-        try:done=form_fill.session(v,profile,pid,values,approved=True,finish=finish,channel='msedge' if sys.platform=='win32' else None)
+        try:done=form_fill.session(v,profile,pid,values,approved=True,finish=finish,choose=choose,channel='msedge' if sys.platform=='win32' else None)
         except ValueError as e:return message.set(str(e))
         except Exception:return message.set('The browser could not open this form. Use Open the form instead.')
         finally:
