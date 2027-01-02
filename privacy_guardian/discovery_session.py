@@ -44,13 +44,13 @@ class Session:
             raise ValueError('Watch changed or no longer due')
         if b not in routes(self.registry,today=now.date(),include_reviewed_email=data.get("reviewed_search") is True):raise ValueError('Broker route changed or expired')
         return b
-    def run_one(self,i,key,*,confirmed=False,billing_confirmed=False,now=None,transport=None):
+    def run_one(self,i,key,*,confirmed=False,billing_confirmed=False,now=None,transport=None,provider='brave'):
         if confirmed is not True or billing_confirmed is not True:raise ValueError('Explicit query and billing consent required')
         now=now or datetime.now(timezone.utc)
         b=self.guard(i,now)
         # Count failures as session attempts; no automatic retry or delay loop.
         self.attempted.add(i)
-        r=search(self.root,self.vault,self.profile_id,b,key,confirmed=True,billing_confirmed=True,transport=transport,now=now,rank=True)
+        r=search(self.root,self.vault,self.profile_id,b,key,confirmed=True,billing_confirmed=True,transport=transport,now=now,rank=True,provider=provider)
         self.guard(i,now,after=True)
         ledger=ExposureLedger(self.root/'exposures.vault',self.vault.key)
         known={}

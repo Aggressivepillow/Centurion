@@ -205,7 +205,7 @@ def show(app,v):
         watched=core.discovery_watch(v).list(profile_id=profile) if (root/'exposures.vault').exists() else []
         due=sum(bool(r['due']) for r in watched)
         note(find,'Recurring searches   •   '+str(len(watched))+' watched sites, '+str(due)+' due',True)
-        note(find,'Choose up to 25 sites. Free checks use your browser. Copy each results page for up to five due sites per session. The optional Brave API searches due sites automatically with your own key and a spending limit. No indexed match does not prove removal.')
+        note(find,'Choose up to 25 sites. Free browser checks use copied results. Daily API searches support a Tavily free key or a Brave key with a spending limit.')
         sites=tk.Listbox(find,selectmode='multiple',exportselection=False,height=7)
         for b in brokers:sites.insert('end',b.name+'  •  '+b.domain)
         sites.pack(fill='x',pady=4)

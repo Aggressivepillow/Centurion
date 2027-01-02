@@ -2317,13 +2317,21 @@ class App:
             return
         profile=profile or self.selected(self.pt)
         if not profile:return messagebox.showinfo('Scheduled discovery','Select your own active self profile on Home (More tools, Show my details) first.')
-        if not messagebox.askyesno('Scheduled discovery — opt in','Unattended daily searches will send this profile\'s legal name and due broker domains to Brave Search, using an API key stored with Windows protection for 30 days. It needs the optional local review key. Results are only counted and shown as a reminder; nothing is recorded, contacted or submitted. Confirm you have a provider-side billing limit that prevents charges. Continue?'):return
+        choice=messagebox.askyesnocancel('Choose a search provider',
+            'Yes: Tavily free API key.\nNo: Brave API key.\nCancel: Keep current discovery.',parent=self.w)
+        if choice is None:return
+        provider='tavily' if choice else 'brave'
+        from .search_api import PROVIDERS
+        label=PROVIDERS[provider]
+        billing=('Confirm that you are using Tavily’s free plan with no paid credits.'
+                 if choice else 'Confirm you have a provider-side billing limit that prevents charges.')
+        if not messagebox.askyesno('Scheduled discovery — opt in','Unattended daily searches will send your legal name and due broker domains to '+label+'. The API key is stored with Windows protection for 30 days. The optional local review key is required. Results are only counted for reminders. '+billing+' Continue?',parent=self.w):return
         limit=simpledialog.askinteger('Scheduled discovery','Searches per daily run (1-5)?',initialvalue=3,minvalue=1,maxvalue=5,parent=self.w)
         if limit is None:return
-        key=simpledialog.askstring('API key','Brave Search API key (stored protected for 30 days)',show='*',parent=self.w)
+        key=simpledialog.askstring('API key',label+' key (stored protected for 30 days)',show='*',parent=self.w)
         if not key:return
         def run(v):
-            sd.enroll(self.core.root,v,profile,key,limit=limit,confirmed=True,billing_confirmed=True)
+            sd.enroll(self.core.root,v,profile,key,limit=limit,confirmed=True,billing_confirmed=True,provider=provider)
             self.discovery_task('Schedule')
         self.with_vault(run)
     def grant_standing_approval(self):
