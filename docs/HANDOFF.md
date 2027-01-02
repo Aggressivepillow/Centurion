@@ -9,6 +9,7 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 - **Code:** [Automate everything](hands-off.md) is on `main`. Its first emails, form sending and key renewal came in a later pull request the same day. Check open pull requests. Before you start
   on a PC, look for uncommitted or unpushed work in the local clone.
 - **Build:** each merge that changes the app publishes a Release, so the newest Release is the current build.
+- **Backups:** since January 2, 2027 a backup can be put back into use, paused until the owner says what was emailed after it. See [restore-backup.md](restore-backup.md).
 - **Plan:** every roadmap phase and later addition is built. See [ROADMAP.md](ROADMAP.md) for the list with a document for each.
 - **Automation review:** on January 2, 2027 the daily jobs were reviewed for wrong, repeated, missed and hidden results. Regression tests are in `tests/test_automation_safety.py`.
 - **Testing:** everything was tested with fictional data, fake servers and made-up pages. That is not proof of a real removal.
@@ -55,7 +56,7 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 | Part | Document |
 |---|---|
 | Home and daily use | [privacy-home.md](privacy-home.md), [todays-work.md](todays-work.md) |
-| Setup, Gmail, installing and updating | [auto-email-setup.md](auto-email-setup.md), [gmail-app-password.md](gmail-app-password.md), [install.md](install.md), [one-folder-updates.md](one-folder-updates.md) |
+| Setup, Gmail, installing and updating | [auto-email-setup.md](auto-email-setup.md), [gmail-app-password.md](gmail-app-password.md), [install.md](install.md), [one-folder-updates.md](one-folder-updates.md), [restore-backup.md](restore-backup.md) |
 | Modes and scheduled work | [hands-off.md](hands-off.md), [options.md](options.md), [autopilot.md](autopilot.md), [auto-send.md](auto-send.md), [inbox-automation.md](inbox-automation.md), [monthly-rechecks.md](monthly-rechecks.md) |
 | Finding listings | [self-search.md](self-search.md), [first-listing.md](first-listing.md), [opt-out-checklist.md](opt-out-checklist.md) |
 | Requests and forms | [next-steps.md](next-steps.md), [form-fill.md](form-fill.md), [registry-companies.md](registry-companies.md), [broker-data-check.md](broker-data-check.md), [coverage-expansion.md](coverage-expansion.md) |

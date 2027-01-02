@@ -274,6 +274,18 @@ class DeliveryLedger:
             db.execute('DELETE FROM followup WHERE request_id=?',(request_id,))
             db.execute('DELETE FROM delivery_events WHERE id=?',(last['id'],))
             db.execute('UPDATE delivery SET state=?,updated=?,next_review=? WHERE id=?',(expected['state'],expected['updated'],expected['next_review'],request_id))
+    def record_earlier_followup(self,request_id,*,attested=False,now=None):
+        """After restoring a backup: the owner found this follow-up in their Sent folder, so its one use is spent."""
+        if attested is not True:raise ValueError('Explicit operator attestation required')
+        now=now or datetime.now(timezone.utc);t=stamp(now)
+        with self.connect() as db:
+            db.execute('BEGIN IMMEDIATE')
+            row=db.execute('SELECT state FROM delivery WHERE id=?',(request_id,)).fetchone()
+            if not row or row['state'] not in ('smtp_accepted','acknowledged') or db.execute('SELECT 1 FROM followup WHERE request_id=?',(request_id,)).fetchone():
+                raise ValueError('Request changed or follow-up already recorded')
+            db.execute('INSERT INTO followup VALUES (?,?,?,?,?)',(request_id,hashlib.sha256(b'restored:'+request_id.encode('ascii')).hexdigest(),row['state'],'smtp_accepted',t))
+            db.execute('UPDATE delivery SET updated=?,next_review=? WHERE id=?',(t,stamp(now+timedelta(days=14)),request_id))
+            db.execute('INSERT INTO delivery_events(request_id,state,occurred) VALUES (?,?,?)',(request_id,'followup_smtp_accepted',t))
     def followups_since(self,when):
         """Procedures of follow-ups reserved after this time, for the daily limit."""
         with self.connect() as db:
