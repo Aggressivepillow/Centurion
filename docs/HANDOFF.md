@@ -26,7 +26,7 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 ### Known problems and limits
 - People Data Labs changed its form, so the older email prefill and One-click opt-out refuse it. See [form-fill.md](form-fill.md#checked-and-left-out).
 - Fill it in for me covers 85 of the 220 forms. None has been tried with real details. Nearly every other form was checked and left out.
-- All 288 broker routes were checked again on January 2, 2027. 48 could not be confirmed that day, and the app says so beside each. See
+- All 288 broker routes were checked again on January 2, 2027. 39 could not be confirmed that day, and the app says so beside each. See
   [broker-data-check.md](broker-data-check.md).
 - Of the 61 forms checked on January 1, 2027, 16 can be sent without the owner. The rest have a human check or another question.
 - No reviewed broker confirmation-link route exists. Since January 1, 2027 `confirm_links.py` opens other confirmation links under strict checks. No real one has been opened.

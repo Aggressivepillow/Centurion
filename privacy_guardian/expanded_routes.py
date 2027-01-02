@@ -129,7 +129,6 @@ NOT_RETRIED=('whitepages-suppression','fastpeoplesearch-optout','usphonebook-opt
 # route, so none stays usable longer than before.
 AUDITED='2027-01-02'
 _REFUSED='the site refused the automated check'
-_UNREACHED='the computer running the check could not reach the site'
 _EMPTY='the page stayed empty'
 NOT_OPENED={
     **dict.fromkeys(('seamless-privacy','pdl-sale-optout','information-assisted','accurateappend-assisted','signalhire-assisted','idcrawl-assisted',
@@ -138,11 +137,8 @@ NOT_OPENED={
         'spokeo-optout','freepeopledirectory-optout','wyty-optout','callersmart-optout','4legalleads-removal','radaris-removal','unpan-optout',
         'thisnation-removal','unmask-optout','truepeoplesearchnet-removal','veripages-optout','truecaller-unlisting','privacy-beenverified-com',
         'publicrecordsinfo-optout','propertyrecord-optout'),_REFUSED),
-    **dict.fromkeys(('experian-consumer-privacy','privacy-realsourcedata-com'),_UNREACHED),
-    **dict.fromkeys(('peopleconnect-suppression','pdl-privacy','getcontact-visibility','lusha-contact-optout','realintent-optout',
-        'publicrecordsus-optout','propertyrecs-optout','privacy-clay-com'),_EMPTY),
-    **dict.fromkeys(('privacy-cognism-com','privacy-podscribe-com'),'only an older copy of the page could be read'),
-    **dict.fromkeys(('privacy-peoplelooker-com','privacy-ownerly-com'),'its policy still took requests by email, but hid the address from the check'),
+    **dict.fromkeys(('getcontact-visibility','lusha-contact-optout','realintent-optout',
+        'publicrecordsus-optout','propertyrecs-optout'),_EMPTY),
     'searchbug-optout':'the page kept redirecting',
 }
 # The page opened, but its form sits behind a link or a choice, or did not load.
@@ -151,7 +147,7 @@ FORM_UNSEEN=frozenset(('versium-optout','salesintel-optout','hireez-sale-optout'
     'giantpartners-optout','merkle-optout','infutor-optout','fullcontact-deletion','datapartners-deletion','skipsmasher-optout','faraday-optout',
     'usdatacorporation-optout','claritas-optout','resonate-optout','comscore-data-rights','liveramp-us-optout','wiland-privacy','epsilon-dms',
     'enformion-privacy','adstra-privacy','inmar-consumer-privacy','epsilon-privacy','lotame-privacy','acxiom-us-privacy','transunion-privacy',
-    'equifax-consumer-privacy','hunter-claim'))
+    'equifax-consumer-privacy','hunter-claim','experian-consumer-privacy','pdl-privacy','peopleconnect-suppression'))
 # What the company's own page asks for or limits, where Centurion's letter may not be enough.
 _DEVICE='It finds people by a phone or browser advertising ID, which the letter does not have, so it may find nothing.'
 EMAIL_NOTES={
@@ -389,7 +385,7 @@ for pid,name,url,scope,note in (
 # People-search sites found by comparing the catalog with a public opt-out checklist (docs/opt-out-checklist.md). Each page was
 # read on MOVED. By hand only, and only useful once a listing was found there.
 for pid,name,url,scope,note in (
-    ('radaris-removal','Radaris','https://radaris.com/control-privacy','one listing per request, by profile URL','It asks for the address of your page and your email, then sends a link and a code. Its other website names may still show you, so search again later.'),
+    ('radaris-removal','Radaris','https://radaris.com/control-privacy','one listing per request, by profile URL','It asks for the address of your page and your email, then sends a link and a code. A court moved radaris.com away from its owner in August 2026, and it was reported back online in November, so it may change again. Its other website names, such as radaris.net, may still show you, so search again later.'),
     ('unpan-optout','UNPAN','https://unpan.org/opt-out','one listing per request, by profile URL','This people-search site uses the name of a former United Nations program. It asks for the address of your page and your email.'),
     ('thisnation-removal','ThisNation','https://www.thisnation.com/remove-my-info/','one listing per request, by record URL','EveryJoe.com now leads here. Open the removal form from this page. It asks for the address of your record and your email, and removes it once you click the emailed link.'),
     ('unmask-optout','UnMask','https://unmask.com/opt-out/','public search listing suppression','It asks for your email and sends a link to the next step.'),

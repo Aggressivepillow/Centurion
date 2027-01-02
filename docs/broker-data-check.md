@@ -41,17 +41,22 @@ says so beside each one. None of the companies that need an advertising ID is on
   RocketReach, Lead411, PeopleWin, LocateFamily, Absolute People Search, CourtRec, PropertyRec, PropertyRecord, PublicRecords.info,
   TargetSmart, Retention.com, ThatsThem, Spokeo, Free People Directory, Wyty, CallerSmart, 4LegalLeads, Radaris, UNPAN, ThisNation, UnMask,
   TruePeopleSearch.net, Veripages, Truecaller, and the BeenVerified email page.
-- **Not reachable from the machine that ran the check:** Experian's portal, RealSource Data.
-- **Opened empty or kept redirecting:** PeopleConnect, People Data Labs (request center), Getcontact, Lusha, Real Intent, PublicRecords.us,
-  PropertyRecs, the Clay policy, Searchbug.
-- **Only an older copy, or the address was hidden:** Cognism, Podscribe, PeopleLooker, Ownerly.
+- **Opened empty or kept redirecting:** Getcontact, Lusha, Real Intent, PublicRecords.us,
+  PropertyRecs, Searchbug.
 - **Never confirmed since December 22 and 23, 2026:** the routes in `UNCONFIRMED`, such as FreePeopleSearch, FastPeopleSearch and Whitepages.
 
-For BeenVerified, Clay, Cognism, RealSource Data and Podscribe the registry gives the same address. PeopleLooker and Ownerly are registered under
-BeenVerified, which gives only its own address there.
+For BeenVerified the registry gives the same address. PeopleLooker and Ownerly are registered under BeenVerified; their own pages give theirs.
 
 A refused check does not mean the page is gone: many sites turn away automated visits. Open the page in a normal browser to see.
 
-On another 38 forms the page opened but the form itself did not show, because it is behind a link, a choice or another company's script. The app says to check
+On another 41 forms the page opened but the form itself did not show, because it is behind a link, a choice or another company's script. The app says to check
 what those ask for.
 The research leads in `research_handoff.py` stay marked as not confirmed.
+
+## Radaris
+
+A New Jersey court moved radaris.com and related domains to Atlas Data Privacy in August 2026
+([KrebsOnSecurity](https://krebsonsecurity.com/2026/09/data-broker-radaris-loses-domains-in-privacy-fight/)). One later
+[guide](https://delistmydata.com/learn/radaris-domain-seized-daniels-law) says radaris.com and its opt-out form were back from late November, which fits
+the form being read here on December 31. On January 2 the site answered but turned the check away. The route stays, with a note. radaris.net is
+[reported](https://www.pk-sharma.com/briefing/radaris-domain-seizure-daniels-law-radaris-net-still-live) as not part of the order.
