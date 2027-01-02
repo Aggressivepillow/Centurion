@@ -201,7 +201,7 @@ Gmail, and forms the owner sends are recorded when the site says it accepted the
 January 2, 2027: [Options](options.md) lets the owner pace the automatic runs, leave companies alone and turn on single steps. Awaiting owner test.
 
 January 2, 2027: the owner asked for research on similar programs and for what is missing. **Other places** covers specialty report files, home photos,
-caller ID, AI chatbots and public accounts by hand ([other-places.md](other-places.md)). Awaiting owner test.
+caller ID, AI chatbots and public accounts by hand ([other-places.md](other-places.md)). **File a complaint** writes up a request a company ignored or refused, for the owner to file ([complaints.md](complaints.md)). Awaiting owner test.
 
 January 2, 2027: the owner asked for accurate broker data. All 288 routes were checked again, two were corrected, and the app says which could not be
 confirmed ([broker-data-check.md](broker-data-check.md)).

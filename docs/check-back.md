@@ -37,6 +37,9 @@ yourself, then click **I asked again** to start a new wait.
 **Clear from Google** lists the pages you saw as gone and opens Google's tool to drop them from its results. See
 [Clear from Google](google-cleanup.md).
 
+**File a complaint** writes up a request a company ignored, refused or only claimed to finish, for you to file yourself. See
+[File a complaint](complaints.md).
+
 **Screenshots** keeps a before and an after picture of the selected page. See [Before and after screenshots](page-screenshots.md).
 
 **Limits.** Reviewed forms share one status with Removal tracker, which does not separate profiles. Follow-ups to companies outside the
