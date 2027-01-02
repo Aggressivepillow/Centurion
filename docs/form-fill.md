@@ -59,6 +59,8 @@ On January 1, 2027 the 61 forms that are not *pick first* were opened read only 
 
 Sites change, so the check runs again each time. The 10 added later that day were not part of this count.
 
+On January 2, 2027 all 85 forms were matched again on the live sites and the same 16 passed. See [broker data check](broker-data-check.md).
+
 ## Checked and left out
 
 - **Turned the check away:** ThatsThem, Absolute People Search, MyLife, CallerSmart, CourtRec, PropertyRec, CheckPeople,
