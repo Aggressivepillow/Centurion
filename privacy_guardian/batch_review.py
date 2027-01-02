@@ -16,6 +16,7 @@ from .controls import paused
 from .planning import plan
 from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES as EMAILS,BY_EMAIL
+from .expanded_routes import check_note
 
 READY=('review_email_request','review_official_form')
 EMAIL_FIELDS=('legal_name','one selected profile email')
@@ -61,7 +62,7 @@ def prepare(root,vault,registry,delivery,operations,*,today=None):
         if row['method']=='email':
             p=EMAILS[row['procedure_id']]
             preview={'route':'email','recipient':p['recipient'],'source':p['source'],'scope':p['scope'],
-                     'discloses':list(EMAIL_FIELDS)+([KNOWN_EMAIL] if row['procedure_id'] in BY_EMAIL else []),'reviewed':p['reviewed']}
+                     'discloses':list(EMAIL_FIELDS)+([KNOWN_EMAIL] if row['procedure_id'] in BY_EMAIL else []),'note':check_note(row['procedure_id']),'reviewed':p['reviewed']}
         else:
             p=FORMS[row['procedure_id']]
             preview={'route':'official_form','form':p.get('form'),'guide':p.get('guide'),'scope':p.get('scope'),
