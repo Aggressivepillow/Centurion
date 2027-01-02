@@ -113,10 +113,10 @@ class OneFolderScriptContractTests(unittest.TestCase):
         self.assertIn("if ($PauseAtEnd) { [void](Read-Host 'Press Enter to close this window') }", self.ps)
 
     def test_scheduled_send_needs_typed_consent_and_follows_current_build(self):
-        self.assertIn("[ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery', 'Backup', 'Forms', 'Daily')][string]$Job", self.ps)
-        # Daily registers only these three, after one agreement, and is never something to run or remove.
+        self.assertIn("[ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery', 'Backup', 'Forms', 'Daily', 'Times')][string]$Job", self.ps)
+        # Daily registers only these, after one agreement. Times moves the ones already registered. Neither is something to run or remove.
         self.assertIn("$DailyJobs = @('AutoSend', 'Inbox', 'Recheck', 'Forms')", self.ps)
-        self.assertEqual(self.ps.count("if (-not $Job -or $Job -eq 'Daily') { throw 'Choose one job.' }"), 2)
+        self.assertEqual(self.ps.count("if (-not $Job -or $Job -in 'Daily', 'Times') { throw 'Choose one job.' }"), 2)
         self.assertIn("(Read-Host 'Type REGISTER to turn on these daily runs') -cne 'REGISTER'", self.ps)
         self.assertIn("Flags = @('--inbox-auto-once')", self.ps)
         self.assertIn("'PrivacyGuardian-InboxAuto'", self.ps)

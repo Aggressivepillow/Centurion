@@ -198,6 +198,7 @@ Off by default. Awaiting owner test. Later that day the owner also approved send
 a click each time, for saved pages only ([hands-off.md](hands-off.md#first-emails-forms-and-the-access-key)). Off by default. Awaiting owner test. One button then finishes setup after
 Gmail, and forms the owner sends are recorded when the site says it accepted them. Confirmation links from verified companies are opened by default
 ([inbox-automation.md](inbox-automation.md#confirmation-links)). Awaiting owner test.
+January 2, 2027: [Options](options.md) lets the owner pace the automatic runs, leave companies alone and turn on single steps. Awaiting owner test.
 
 January 2, 2027: the owner asked for research on similar programs and for what is missing. **Other places** covers specialty report files, home photos,
 caller ID, AI chatbots and public accounts by hand ([other-places.md](other-places.md)). Awaiting owner test.

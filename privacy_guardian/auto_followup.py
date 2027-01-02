@@ -53,13 +53,16 @@ def due(core,vault,profile,now):
     """Late email requests nobody has answered. One the owner saw gone, or whose page is missing, is left alone."""
     from .auto_send import DESTINATIONS
     from .check_back import rows,LATE,GONE,BACK
-    groups={}
+    from . import options
+    from .removal import stamp
+    chosen=options.load(vault);waited=stamp(now-options.wait(chosen));groups={}
     for r in rows(core,vault,profile,now=now).values():
         if r['request']['kind']=='email':groups.setdefault(r['request']['key'],[]).append(r)
     found=[]
     for key,pages in groups.items():
         r=pages[0];q=r['request']
         if q['status']!=LATE or q['pid'] not in DESTINATIONS or r['followed_up'] or r['approved'] or q.get('unreviewed_reply') or q.get('failure'):continue
+        if q['due']>waited or options.skips(chosen,'email',q['pid']):continue
         if any(p['listing'] in (GONE,BACK) or p.get('url_evidence') for p in pages):continue
         found.append((q['due'],key))
     return [key for _,key in sorted(found)]
@@ -72,16 +75,16 @@ def clear(root,vault):
 
 def prepare(root,vault,*,now=None,today=None):
     """Write today's follow-up approvals just before the daily run. Returns how many."""
-    from . import auto_send
+    from . import auto_send,options
     from .desktop_core import DesktopCore
     from .oauth_store import OAuthStore
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     if not active(root,vault,now):return 0
     vault.require_external_actions()
-    core=DesktopCore(root);args=(root,vault,core.registry,core.delivery,core.operations,OAuthStore(root,vault));done=0
+    core=DesktopCore(root);args=(root,vault,core.registry,core.delivery,core.operations,OAuthStore(root,vault));done=0;cap=options.load(vault)['emails']
     for profile in sorted(vault.active_self_ids()):
         for request in due(core,vault,profile,now):
-            if done>=auto_send.MAX_PER_RUN:return done
+            if done>=cap:return done
             try:
                 _,digest=auto_send.preview_followup(*args,request,today=today)
                 auto_send.grant_followup(*args,request,digest,confirmed=True,mailbox_reviewed=True,today=today,now=now,auto=True)
