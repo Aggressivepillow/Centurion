@@ -30,7 +30,7 @@ CHANNELS=(
     ('privacy@grayhairsoftware.com', 'https://grayhairsoftware.com/privacy-policy/', 'personal information deletion where applicable'),
     ('privacy@intentiq.com', 'https://www.intentiq.com/opt-out/', 'advertising data deletion'),
     ('privacy@irys.us', 'https://irys.us/do-not-sell-ccpa', 'personal information deletion where applicable'),
-    ('privacy@ispot.tv', 'https://www.ispot.tv/hub/agreements/privacy/', 'personal information deletion where applicable'),
+    ('privacy+ispot@ispot.tv', 'https://www.ispot.tv/hub/agreements/privacy/', 'personal information deletion where applicable'),
     ('privacy@matchbookdata.com', 'https://www.matchbookdata.com/privacy-policy/', 'marketing opt-out'),
     ('privacy@media.net', 'https://www.media.net/privacy-policy/', 'personal information deletion where applicable'),
     ('privacy@medprosystems.com', 'https://www.medprosystems.com/privacy-policy/', 'deletion of information supplied directly'),
@@ -116,7 +116,6 @@ RECHECKED='2026-12-23'
 # Routes that could not be confirmed. Their earlier review date is kept, never moved forward.
 _HUMAN='the site asked for a human check, which Centurion does not get past'
 UNCONFIRMED={
-    'privacy-theorg-com': _HUMAN,
     **dict.fromkeys(('freepeoplesearch-assisted','zoominfo-assisted','usapeoplesearch-optout','searchpeoplefree-optout',
         'peoplesearchnow-optout','advancedbackgroundchecks-optout','spydialer-optout','fastpeoplesearch-optout',
         'usphonebook-optout','allpeople-removal','fastbackgroundcheck-optout'),_HUMAN),
@@ -125,10 +124,61 @@ UNCONFIRMED={
 # Not opened again on RECHECKED, when the others above were tried a second time with the same result.
 NOT_RETRIED=('whitepages-suppression','fastpeoplesearch-optout','usphonebook-optout')
 
+# Every route was tried once more on this date, read only, and each email address was compared with the one the company gave
+# California's 2026 data broker registry. Results and method: docs/broker-data-check.md. This moves no review date, even for a corrected
+# route, so none stays usable longer than before.
+AUDITED='2027-01-02'
+_REFUSED='the site refused the automated check'
+_EMPTY='the page stayed empty'
+NOT_OPENED={
+    **dict.fromkeys(('seamless-privacy','pdl-sale-optout','information-assisted','accurateappend-assisted','signalhire-assisted','idcrawl-assisted',
+        'mylife-deletion','checkpeople-suppression','rocketreach-removal','lead411-privacy','peoplewin-optout','locatefamily-removal',
+        'absolutepeoplesearch-optout','courtrec-optout','propertyrec-optout','targetsmart-optout','retention-optout','thatsthem-optout',
+        'spokeo-optout','freepeopledirectory-optout','wyty-optout','callersmart-optout','4legalleads-removal','radaris-removal','unpan-optout',
+        'thisnation-removal','unmask-optout','truepeoplesearchnet-removal','veripages-optout','truecaller-unlisting','privacy-beenverified-com',
+        'publicrecordsinfo-optout','propertyrecord-optout'),_REFUSED),
+    **dict.fromkeys(('getcontact-visibility','lusha-contact-optout','realintent-optout',
+        'publicrecordsus-optout','propertyrecs-optout'),_EMPTY),
+    'searchbug-optout':'the page kept redirecting',
+}
+# The page opened, but its form sits behind a link or a choice, or did not load.
+FORM_UNSEEN=frozenset(('versium-optout','salesintel-optout','hireez-sale-optout','leadiq-removal','clickagy-privacy','datasys-privacy','agrmarketing-optout',
+    'alliant-optout','rrd-optout','fourleaf-privacy','trueblueanalytics-optout','haines-optout','tunnl-removal','deeproot-removal','i360-optout',
+    'giantpartners-optout','merkle-optout','infutor-optout','fullcontact-deletion','datapartners-deletion','skipsmasher-optout','faraday-optout',
+    'usdatacorporation-optout','claritas-optout','resonate-optout','comscore-data-rights','liveramp-us-optout','wiland-privacy','epsilon-dms',
+    'enformion-privacy','adstra-privacy','inmar-consumer-privacy','epsilon-privacy','lotame-privacy','acxiom-us-privacy','transunion-privacy',
+    'equifax-consumer-privacy','hunter-claim','experian-consumer-privacy','pdl-privacy','peopleconnect-suppression'))
+# What the company's own page asks for or limits, where Centurion's letter may not be enough.
+_DEVICE='It finds people by a phone or browser advertising ID, which the letter does not have, so it may find nothing.'
+EMAIL_NOTES={
+    **dict.fromkeys(('privacy-pulsepoint-com','privacy-azira-com','privacy-outlogic-io','privacy-irys-us','privacy-unacast-com','privacy-venntel-com','privacy-matchbookdata-com'),_DEVICE),
+    'privacy-intentiq-com':'Its opt-outs are buttons on that page. Email is for location data, corrections and questions.',
+    'privacy-podscribe-com':'It asks for your IP address and browser details, which the letter does not have.',
+    'privacy-biscience-com':'It asks users of its products for a Panelist ID, which the letter does not have.',
+    'privacy-aidentified-com':'It also asks for your phone number, state, job title and company, to find your record. The letter does not give them, so it may ask.',
+    'privacy-ventiveiq-com':'It asks for your mailing address too, so it may write back for it.',
+    'privacy-usmarketinggrp-com':'It may ask for ID or three details it already holds before it acts.',
+    'privacy-carneydirect-com':'It also asks for your mailing address and phone number, which the letter does not give.',
+    'privacy-brooksim-com':'Its sample email also gives a full address and phone number, which the letter does not.',
+    'privacy-clearcompany-com':'It also asks for your phone number. Its policy describes California and Nevada rights only.',
+    'privacy-allantgroup-com':'It also asks for your address and phone number, and for a government ID before it deletes anything.',
+    'privacy-revenuebase-ai':'It asks for your work email and employer.',
+    'privacy-theorg-com':'It finds people by work email, so a personal address may not work.',
+    'privacy-enigma-com':'It asks you to write from the email address it holds for you.',
+    'privacy-getliminal-com':'It checks who you are on its web form, so an email alone may not finish the request.',
+    'privacy-adprime-com':'Its California section says it does not accept requests by email, although it gives this address.',
+    'privacy-ispot-tv':'Its policy describes California rights only.',
+    'privacy-crunchbase-com':'This address is for Texas residents.',
+}
+
 def check_note(pid):
-    """One plain sentence on whether the latest check reached this route."""
+    """Plain sentences on whether the latest check reached this route, and what to know before using it."""
     if pid in UNCONFIRMED:return 'Not confirmed on '+(CHECKED if pid in NOT_RETRIED else RECHECKED)+': '+UNCONFIRMED[pid]+'. Check the page yourself before using it.'
-    return 'The page opened on '+FORM_REVIEWED.get(pid,CHECKED)+'.'
+    email=pid in EMAILS;last=CHECKED if email else FORM_REVIEWED.get(pid,CHECKED)
+    if pid in NOT_OPENED:note='The page '+('was last read' if email else 'last opened')+' on '+last+'. Not confirmed on '+AUDITED+': '+NOT_OPENED[pid]+'. Check the page yourself before using it.'
+    else:note='The page '+('was read' if email else 'opened')+' on '+AUDITED+('.' if not email else ' and gives this address.')
+    if pid in FORM_UNSEEN:note+=' Its form was not read that day, so check what it asks for.'
+    return ' '.join(x for x in (note,EMAIL_NOTES.get(pid)) if x)
 
 # Fixed, first-party forms. The owner must review and submit each one.
 ASSISTED={
@@ -224,6 +274,13 @@ FORM_NOTES={
     'simiocloud-optout': 'It asks for your name, email and full postal address, and does not process requests sent by email.',
     'clickagy-privacy': 'Open it in every browser and device you use: each request covers only the browser it is made from.',
     **dict.fromkeys(('fastpeoplesearch-optout','usphonebook-optout'),STATE_LIMIT),
+    'hireez-sale-optout': 'Use the "opt-out form" link on the page. It describes this as a right of California residents.',
+    'coresignal-privacy': 'It also requires the address of your LinkedIn profile.',
+    'arounddeal-assisted': 'It also requires your company name, LinkedIn link and country.',
+    'wiland-privacy': 'Use the links "I want to opt out of marketing programs for myself" and "I want to delete personal information for myself".',
+    'melissa-privacy': 'It sends a code to your email, which you enter to send the request.',
+    'datasys-privacy': 'Pick a request on the page. The form opens on privacy.datasys.com.',
+    'porchgroupmedia-optout': 'It says removal takes no longer than 10 business days.',
     'mylife-deletion': 'It requires your name, state, city, ZIP code and birth year. Your email is optional and brings a confirmation.',
 }
 
@@ -244,7 +301,7 @@ REGISTRY_NOTES=dict.fromkeys(REGISTRY_FORMS,_LISTED)
 for pid,name,url,scope,note in (
     ('searchpublicrecords-privacy','SearchPublicRecords','https://www.searchpublicrecords.com/help-center/privacy-requests','public records profile suppression','Choose "Suppress My Public Records Profile". It also requires your age.'),
     ('kidslivesafe-privacy','KidsLiveSafe','https://www.kidslivesafe.com/help-center/privacy-requests','public records profile suppression','Choose "Suppress My Public Records Profile". It also requires your age.'),
-    ('enformion-privacy','Enformion','https://www.enformion.com/opt-out/','sale opt-out or personal information deletion','One request also covers Tracers.com and Endato.com. It asks for your name and email.'),
+    ('enformion-privacy','Enformion','https://www.enformion.com/opt-out/','sale opt-out or personal information deletion','One request also covers Tracers.com and Endato.com. Pick a form on the page first, such as "Right to Delete". It asks for your name and email.'),
     ('dealmachine-removal','DealMachine','https://privacyrequest.dealmachine.com/remove','property owner profile removal','It lists property owners. It asks for your name and email. The phone number is optional and brings a one-time code.'),
     ('tracerfy-privacy','Tracerfy','https://www.tracerfy.com/privacy-choices','sale opt-out or personal information deletion','It finds contact details for property owners. It asks for your name, street address, and a phone number or email.'),
     ('focus-usa-optout','Focus USA','https://www.focus-usa.com/your-privacy-choices/','marketing database opt-out','It requires your name, email and postal address.'),
@@ -257,7 +314,7 @@ for pid,name,url,scope,note in (
     ('postie-optout','Postie','https://optout.postie.com/','direct mail opt-out','It requires your name and postal address.'),
     ('dataline-optout','Dataline','https://datalinedata.com/do-not-sell-my-information/','marketing sale opt-out','It requires your name, email and postal address, and treats a deletion request as a do-not-sell request.'),
     ('milestonemarketing-optout','Milestone Marketing Solutions','https://www.milestonemarketingsolutions.com/do-not-sell-my-information','marketing sale opt-out','It requires your name and postal address.'),
-    ('alliant-optout','Alliant','https://alliantinsight.com/alliant-privacy-policy/','marketing sale and sharing opt-out','Use the "Do Not Sell Or Share My Personal Information" link at the bottom of the page. The form requires your name and email. The postal address is optional.'),
+    ('alliant-optout','Alliant','https://alliantinsight.com/alliant-privacy-policy/','marketing sale and sharing opt-out','Use the "Do Not Sell Or Share My Personal Information" link at the bottom of the page. The form requires your name and email. The postal address is optional. Its AnalyticsIQ business has a separate form, linked in the policy.'),
     ('rrd-optout','RRD (Valassis)','https://www.rrd.com/do-not-sell','marketing sale opt-out','Use the "web form" link on the page. The form requires your name and postal address. Email and phone are optional.'),
     ('faraday-optout','Faraday','https://faraday.ai/privacy-options','marketing sale opt-out or deletion','It requires your name and email. Leave the date of birth empty.'),
     ('realintent-optout','Real Intent','https://www.realintent.co/do-not-sell','sale opt-out where state law applies','Its form asks only for your email and describes this as a right of California residents.'),
@@ -313,7 +370,7 @@ for pid,name,url,scope,note in (
     ('skipsmasher-optout','Skip Smasher','https://www.skipsmasher.com/Consumers/','consumer opt-out, not criminal records','It sells public records to investigators. Click "Start". It asks for your state first and every address you want removed.'),
     ('callersmart-optout','CallerSmart','https://www.callersmart.com/opt-out','phone number listing removal','It needs a free account and a code sent to the phone number. Use it only if it lists your number.'),
     ('rooftopdigital-optout','Rooftop Digital','https://rooftopdigital.com/do-not-sell-my-information/','marketing data opt-out or deletion where state law applies','Click "Submit a Request". It requires your name, email, state and a request type.'),
-    ('healthwisedata-optout','HealthWise Data','https://healthwisedata.com/compliance-optout/','sale opt-out or personal information deletion where state law applies','It holds health marketing data on consumers. It requires your name and email. Your postal address is optional.'),
+    ('healthwisedata-optout','HealthWise Data','https://healthwisedata.com/compliance-optout/','sale opt-out or personal information deletion where state law applies','It holds health marketing data on consumers. It requires your name and email, and a code it sends to that email. Your postal address is optional.'),
     ('homeownersmarketingservices-removal','Homeowners Marketing Services','https://homeownersmarketingservices.com/list-removal-request-new/','mailing list removal','It lists property owners and removes only an exact name and address match.'),
     ('teamdms-optout','DMS (Direct Marketing Solutions)','https://teamdms.com/optout','marketing data opt-out or deletion','Choose what to remove, such as your mailing address, then fill in what it shows.'),
     ('4legalleads-removal','4LegalLeads','https://4legalleads.com/removal/','opt-out of sharing your details with third parties','It passes on details people gave when asking for a lawyer. It requires your name, phone number and email.'),
@@ -328,7 +385,7 @@ for pid,name,url,scope,note in (
 # People-search sites found by comparing the catalog with a public opt-out checklist (docs/opt-out-checklist.md). Each page was
 # read on MOVED. By hand only, and only useful once a listing was found there.
 for pid,name,url,scope,note in (
-    ('radaris-removal','Radaris','https://radaris.com/control-privacy','one listing per request, by profile URL','It asks for the address of your page and your email, then sends a link and a code. Its other website names may still show you, so search again later.'),
+    ('radaris-removal','Radaris','https://radaris.com/control-privacy','one listing per request, by profile URL','It asks for the address of your page and your email, then sends a link and a code. A court moved radaris.com away from its owner in August 2026, and it was reported back online in November, so it may change again. Its other website names, such as radaris.net, may still show you, so search again later.'),
     ('unpan-optout','UNPAN','https://unpan.org/opt-out','one listing per request, by profile URL','This people-search site uses the name of a former United Nations program. It asks for the address of your page and your email.'),
     ('thisnation-removal','ThisNation','https://www.thisnation.com/remove-my-info/','one listing per request, by record URL','EveryJoe.com now leads here. Open the removal form from this page. It asks for the address of your record and your email, and removes it once you click the emailed link.'),
     ('unmask-optout','UnMask','https://unmask.com/opt-out/','public search listing suppression','It asks for your email and sends a link to the next step.'),

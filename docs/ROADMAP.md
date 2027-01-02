@@ -200,4 +200,7 @@ Gmail, and forms the owner sends are recorded when the site says it accepted the
 ([inbox-automation.md](inbox-automation.md#confirmation-links)). Awaiting owner test.
 January 2, 2027: [Options](options.md) lets the owner pace the automatic runs, leave companies alone and turn on single steps. Awaiting owner test.
 
+January 2, 2027: the owner asked for accurate broker data. All 288 routes were checked again, two were corrected, and the app says which could not be
+confirmed ([broker-data-check.md](broker-data-check.md)).
+
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.
