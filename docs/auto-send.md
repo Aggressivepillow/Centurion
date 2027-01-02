@@ -48,7 +48,10 @@ The other 31 companies in the email catalog stay one at a time. Of those read on
 - Needs details the letter does not hold: Carney Direct (mailing address), RevenueBase and The Org (work email), Brooks (its own fixed wording and full address), Matchbook Data (device ID), Liminal (its web form).
 - Email route covers one state, profession or kind of account only: Crunchbase (Texas), ClearCompany, EverTrue and Redi-Data (California), MMS (medical lists), Experience.com (its own profiles).
 
-The rest are mostly advertising and location companies that match by device ID. Their pages were not read again.
+The rest are mostly advertising and location companies that match by device ID.
+
+On January 2, 2027 every company's address was checked again. [Broker data check](broker-data-check.md) lists the results and the companies
+on this list that may ask for more than the letter holds.
 
 **Email companies may know:** if removal emails go out from a new address, save your usual one under this name in View / Edit Profile. Only letters to the 22 companies that are not people-search or record-search sites name it: the 10 added January 1, 2027, and Apollo, Aidentified, Aviato, Circana, Clay, Cognism, Converge Marketing, Persistent ID, RealSource Data, Site Impact, Snov.io and US Marketing Group. It appears in each preview, is never the sender, and people-search sites never get it. An approval given before you add, change or remove it no longer matches those letters, so it is dropped and you review them again. A company may write to that address to check it is yours. The review list shows whether each company finds you by email or by name, city and state. Builds before December 22, 2026 can read a profile with this entry but cannot save edits to it.
 
