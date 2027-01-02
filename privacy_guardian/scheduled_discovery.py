@@ -47,10 +47,12 @@ def _write(path,data,binary=False):
         os.replace(name,path)
     finally:Path(name).unlink(missing_ok=True)
 
-def enroll(root,vault,profile_id,api_key,*,limit=3,confirmed=False,billing_confirmed=False,backend=None,now=None):
+def enroll(root,vault,profile_id,api_key,*,limit=3,confirmed=False,billing_confirmed=False,backend=None,now=None,provider='brave'):
     if confirmed is not True or billing_confirmed is not True:
         raise ValueError('Explicit unattended search and provider billing-limit confirmation required')
     if type(limit) is not int or not 1<=limit<=5:raise ValueError('Limit must be 1-5 searches per run')
+    from .search_api import PROVIDERS
+    if provider not in PROVIDERS:raise ValueError('Unsupported search provider')
     if not isinstance(api_key,str) or not 1<=len(api_key)<=512 or any(not 33<=ord(c)<=126 for c in api_key):
         raise ValueError('Valid API key required')
     from .exposure import active_self
@@ -58,7 +60,7 @@ def enroll(root,vault,profile_id,api_key,*,limit=3,confirmed=False,billing_confi
     if vault.path.parent.resolve()!=root:raise ValueError('Vault directory mismatch')
     active_self(vault,profile_id)
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
-    payload=json.dumps({'format':'PG-SCHEDULED-DISCOVERY-1','profile_id':profile_id,'api_key':api_key,'limit':limit,
+    payload=json.dumps({'format':'PG-SCHEDULED-DISCOVERY-1','profile_id':profile_id,'api_key':api_key,'limit':limit,'provider':provider,
                         'issued':now.isoformat(),'expires':(now+LIFETIME).isoformat()}).encode()
     _write(root/NAME,_backend(backend).protect(payload,context(root)),binary=True)
     return {'enrolled':True,'profile_id':profile_id,'limit':limit,'expires':(now+LIFETIME).isoformat()}
@@ -74,7 +76,11 @@ def _load(root,backend,now):
     if p.is_symlink() or not p.is_file():return None
     if p.stat().st_size>16384:raise ValueError('Invalid enrollment')
     data=json.loads(_backend(backend).unprotect(p.read_bytes(),context(root)))
-    if not isinstance(data,dict) or data.get('format')!='PG-SCHEDULED-DISCOVERY-1' or set(data)!={'format','profile_id','api_key','limit','issued','expires'}:
+    from .search_api import PROVIDERS
+    if not isinstance(data,dict) or data.get('format')!='PG-SCHEDULED-DISCOVERY-1':
+        raise ValueError('Invalid enrollment')
+    data.setdefault('provider','brave')
+    if set(data)!={'format','profile_id','api_key','limit','issued','expires','provider'} or data['provider'] not in PROVIDERS:
         raise ValueError('Invalid enrollment')
     issued=datetime.fromisoformat(data['issued']);expires=datetime.fromisoformat(data['expires'])
     if expires-issued!=LIFETIME or not issued<=now<expires:raise ValueError('Enrollment expired or clock changed')
@@ -104,7 +110,9 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
             vault=Vault(root/'identity.vault',load_key(root,now=started,backend=backend))
             pilot_guard(vault,"Discovery")
             session=Session(root,vault,Registry(root/'registry.db'),cfg['profile_id'],confirmed=True,limit=cfg['limit'],now=started)
+            from .search_api import SearchRefused
             new={};strong=0;returns=0
+            status['provider']=cfg['provider']
             try:
                 from .autopilot import rotate
                 from . import options
@@ -118,7 +126,11 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
                         raise ValueError('Discovery enrollment changed')
                     status['searches']+=1
                     try:
-                        r=session.run_one(item['id'],cfg['api_key'],confirmed=True,billing_confirmed=True,now=clock(),transport=transport)
+                        r=session.run_one(item['id'],cfg['api_key'],confirmed=True,billing_confirmed=True,now=clock(),transport=transport,provider=cfg['provider'])
+                    except SearchRefused:
+                        status['failed']+=1
+                        status['problem']='provider_refused'
+                        break
                     except Exception:
                         status['failed']+=1;continue
                     count=sum(1 for c in r['candidates'] if c['classification']=='new_unverified_candidate')

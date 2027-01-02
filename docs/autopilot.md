@@ -43,6 +43,8 @@ A free external public-index review can record a dated outcome with DiscoveryWat
 
 ## Standalone review
 
+**Daily search setup** accepts a Tavily Search API key or a Brave key. Tavily's free account includes 1,000 monthly credits without a payment card. Use the free plan and paste the key into the masked app field. Centurion shares your legal name and the reviewed broker domain with your selected provider. It uses Tavily Basic Search with generated answers and raw content disabled. Scheduled checks stop the batch on a provider quota or access refusal. Per-day caps, the shared 100-attempt monthly cap, and the 30-day renewal apply to both providers. Public browser search remains available.
+
 **Recover original listings** is available under Find listings and Check back. It shows reviewed routes for cases without a confirmed page. Open a supported broker lookup, perform the lookup in the browser and copy the displayed results. Centurion reads only the copied broker page and suggests links with a matching name. For private data or pages behind access checks, use the case follow-up.
 
 Gmail recovery looks at recent authenticated replies linked to an actual request. It reads at most 50 candidate replies and shows at most 25 clean links. Inspect candidates in the browser before using the normal identity checks to save a page. Review choices and copied content stay in memory. Scheduled URL verification still uses per-page permission. The **Needs you only** filter in Check back shows cases with a current action.

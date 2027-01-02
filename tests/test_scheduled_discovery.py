@@ -34,6 +34,30 @@ class ScheduledDiscoveryTests(unittest.TestCase):
         enroll_key(self.root,self.secret,confirmed=True,now=self.now,backend=Fake)
         enroll(self.root,self.v,self.i,'synthetic-api-key',limit=limit,confirmed=True,billing_confirmed=True,backend=Fake,now=self.now)
 
+    def test_tavily_limits_query_and_results_to_reviewed_broker(self):
+        self.full_enroll()
+        enroll(self.root,self.v,self.i,'fictional-key',limit=1,confirmed=True,billing_confirmed=True,
+               backend=Fake,now=self.now,provider='tavily')
+        def transport(payload,key):
+            self.assertEqual(key,'fictional-key')
+            self.assertEqual(payload['query'],'"Fictional Discovery Person"')
+            self.assertEqual(len(payload['include_domains']),1)
+            self.assertFalse(payload['include_answer'])
+            domain=payload['include_domains'][0]
+            return json.dumps({'results':[{'url':'https://'+domain+'/synthetic-page'},
+                                           {'url':'https://unrelated.invalid/synthetic-page'}]}).encode()
+        status=run_once(self.root,backend=Fake,transport=transport,clock=self.clock,sleep=self.sleep,show=self.shown.append)
+        self.assertEqual((status['provider'],status['searches'],status['new_candidates']),('tavily',1,1))
+
+    def test_provider_refusal_stops_the_batch(self):
+        from privacy_guardian.search_api import SearchRefused
+        self.full_enroll()
+        def transport(*args):
+            raise SearchRefused('synthetic quota response')
+        status=run_once(self.root,backend=Fake,transport=transport,clock=self.clock,sleep=self.sleep)
+        self.assertEqual((status['searches'],status['failed'],status['problem']),(1,1,'provider_refused'))
+        self.assertEqual(self.slept,[])
+
     def test_prior_absence_alert_does_not_record_presence(self):
         self.full_enroll()
         ledger=self.c.exposure_ledger(self.v)

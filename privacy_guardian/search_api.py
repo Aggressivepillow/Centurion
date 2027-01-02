@@ -13,6 +13,8 @@ from urllib.error import HTTPError,URLError
 from .exposure import active_self,listing_url
 
 ENDPOINT='https://api.search.brave.com/res/v1/web/search'
+TAVILY_ENDPOINT='https://api.tavily.com/search'
+PROVIDERS={'brave':'Brave Search API','tavily':'Tavily Search API'}
 MAX_RESPONSE=512*1024
 MAX_MONTHLY=400  # owner-approved January 1, 2027: two full passes, well inside Brave's free monthly credit of about 1,000
 MIN_GAP=60
@@ -25,11 +27,10 @@ class NoRedirect(HTTPRedirectHandler):
     def redirect_request(self,req,fp,code,msg,headers,newurl):
         return None
 
-def request_api(payload,key):
-    # Fixed provider endpoint, POST body, TLS verification, no environment proxy or redirects.
-    req=Request(ENDPOINT,data=json.dumps(payload).encode(),method='POST',headers={
-        'X-Subscription-Token':key,'Content-Type':'application/json','Accept':'application/json',
-        'User-Agent':'PrivacyGuardian/0.22 (optional self-search)'})
+def _post(endpoint,payload,auth):
+    req=Request(endpoint,data=json.dumps(payload).encode(),method='POST',headers={
+        **auth,'Content-Type':'application/json','Accept':'application/json',
+        'User-Agent':'Centurion (optional self-search)'})
     opener=build_opener(ProxyHandler({}),NoRedirect(),HTTPSHandler(context=ssl.create_default_context()))
     try:
         with opener.open(req,timeout=15) as response:
@@ -37,12 +38,18 @@ def request_api(payload,key):
                 raise ValueError('Unexpected provider response')
             raw=response.read(MAX_RESPONSE+1)
     except HTTPError as exc:
-        if exc.code in (400,401,402,403,422):raise SearchRefused('Search provider refused the request') from None
+        if exc.code in (400,401,402,403,422,429,432,433):raise SearchRefused('Search provider refused the request or reached its limit') from None
         raise ValueError('Search provider unavailable; no automatic retry') from None
     except (URLError,OSError) as exc:
         # Never propagate a URL, API key, request, or response body to UI/logs.
         raise ValueError('Search provider unavailable; no automatic retry') from None
     return raw
+
+def request_api(payload,key):
+    return _post(ENDPOINT,payload,{'X-Subscription-Token':key})
+
+def request_tavily(payload,key):
+    return _post(TAVILY_ENDPOINT,payload,{'Authorization':'Bearer '+key})
 
 class SearchBudget:
     def __init__(self,root,gap=MIN_GAP):
@@ -86,10 +93,11 @@ def signal_score(profile,item):
     if not r['name_match'] or r['conflicting_contacts']:return 0
     return 1+int(r['phone_match'])+int(r['email_match'])
 
-def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=False,transport=None,now=None,rank=False,gap=MIN_GAP,place='',inspect=None):
+def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=False,transport=None,now=None,rank=False,gap=MIN_GAP,place='',inspect=None,provider='brave'):
     # place and inspect belong to self_search: an owner-approved "City ST", and an in-memory result reader.
     if confirmed is not True or billing_confirmed is not True:
         raise ValueError('Explicit self-search consent and provider billing limit confirmation required')
+    if provider not in PROVIDERS:raise ValueError('Unsupported search provider')
     root=Path(root)
     if root.resolve()!=vault.path.parent.resolve():raise ValueError('Vault directory mismatch')
     vault.require_external_actions()
@@ -107,19 +115,29 @@ def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=
     payload={'q':f'site:{broker.domain} "{name}"'+(' '+place if place else ''),'count':10,'country':'US',
              'search_lang':'en','text_decorations':False,'safesearch':'strict','result_filter':['web'],
              'spellcheck':False,'operators':True,'operators_fallback':False}
+    if provider=='tavily':
+        payload={'query':f'"{name}"'+(' '+place if place else ''),'include_domains':[broker.domain],
+                 'search_depth':'basic','max_results':10,'include_answer':False,'include_raw_content':False,
+                 'auto_parameters':False,'safe_search':True}
     # Reserve even failed attempts; never retry automatically or persist the query or results.
     vault.require_external_actions()
     if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed')
     used=SearchBudget(root,gap).reserve(now)
     vault.require_external_actions()
     if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed before search')
-    raw=(transport or request_api)(payload,key)
+    raw=(transport or (request_tavily if provider=='tavily' else request_api))(payload,key)
     if not isinstance(raw,bytes) or len(raw)>MAX_RESPONSE:raise ValueError('Invalid provider response')
     vault.require_external_actions()
     if active_self(vault,profile_id)!=profile:raise ValueError('Profile changed during search')
     data=json.loads(raw)
     if not isinstance(data,dict):raise ValueError('Invalid provider response')
-    web=data.get('web',{})
+    if provider=='tavily':
+        items=data.get('results')
+        if not isinstance(items,list):raise ValueError('Invalid Tavily search results')
+        web={'results':[{'url':x.get('url'),'title':x.get('title'),'description':x.get('content')}
+                        for x in items[:20] if isinstance(x,dict)]}
+    else:
+        web=data.get('web',{})
     if not isinstance(web,dict) or not isinstance(web.get('results',[]),list):
         raise ValueError('Invalid search results')
     urls=[];scores={}
@@ -134,6 +152,6 @@ def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=
     leads=inspect(profile,broker,web.get('results',[])[:20]) if inspect else None
     # Keep only transient URLs and optional counts. Never retain result text.
     # No claim that the returned pages contain the profile's data.
-    return {'mode':'unverified_search_candidates','provider':'Brave Search API',
+    return {'mode':'unverified_search_candidates','provider':PROVIDERS[provider],
             **({'signals':scores} if rank else {}),**({'leads':leads} if inspect else {}),'urls':urls[:10],'monthly_attempts':used,'monthly_limit':MAX_MONTHLY,
             'exposure_verified':False,'removal_verified':False}
