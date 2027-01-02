@@ -67,6 +67,20 @@ checks. The runtime check accepts any newer Microsoft-signed version (that is wh
 Update patch it); only 14.52.37029.0 was measured in CI. The owner-local exact-pin qualification
 (prepare-owner-system-crt.ps1) is unchanged.
 
+## Folder depth
+
+Windows PowerShell cannot handle files whose full path passes 260 characters. Until January 2, 2027 the package held names
+up to 150 characters and the updater unpacked them in a long-named folder, so an update stopped with a path error when
+Centurion was in a folder path of about 58 characters or more, such as `Downloads\Centurion-Windows-x64\Centurion`. Now the
+build drops Playwright's unused developer templates and refuses a packaged path over 105 characters, which also lets older
+updaters finish, and the updater unpacks under a short name. A folder that is still too deep is refused before anything
+changes, with advice to move it. The release test runs from a folder 80 characters deep.
+
+## Jobs on battery
+
+Windows skips scheduled jobs on battery power unless told otherwise. Jobs are now registered to run on battery too. Each Start
+also corrects this folder's own jobs registered earlier, without changing their time or anything else.
+
 ## Release workflow
 
 `windows-release.yml` runs after each successful push-triggered `Optional Windows browser build` on main (or

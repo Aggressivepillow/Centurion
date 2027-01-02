@@ -10,6 +10,7 @@ from .exposure import active_self
 from .local_storage import reading
 from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES as EMAILS
+from .expanded_routes import EMAIL_NOTES
 from .planning import DO_FIRST,PLANNING_ROUTES,first_rank
 from .research_handoff import lead
 from .service_cases import ServiceCases
@@ -59,7 +60,7 @@ def steps(app,v,profile,*,today=None):
             row={'sites':[],'pages':[],'domain':broker.domain,'kind':'page','procedure':pid,'target':target,'ready':True,'status':CASE_STATES.get(case.get('state'),TODO),
                  'due':(case.get('next_review') or '')[:10] if case.get('state') in CASE_STATES else ''}
             if kind=='email':
-                row.update(to=EMAILS[pid]['recipient'],what='Email '+EMAILS[pid]['recipient']+' yourself',link=EMAILS[pid]['source'],note='The link is the company’s own privacy page. Check there that the address is still right.')
+                row.update(to=EMAILS[pid]['recipient'],what='Email '+EMAILS[pid]['recipient']+' yourself',link=EMAILS[pid]['source'],note='The link is the company’s own privacy page. Check there that the address is still right.'+' '*(pid in EMAIL_NOTES)+EMAIL_NOTES.get(pid,''))
             elif found and _fresh(found['research_date'],today):
                 row.update(what='Fill in the opt-out form (link not confirmed)',link=found['form'],note=found.get('tip','')+' '*('tip' in found)+'Centurion could not confirm this form on the site itself. Check that you are on the right site before entering anything.')
             else:row.update(what='Find the opt-out link on the page',link=data['url'],note='Centurion knows no opt-out page for this site. Look for "Do not sell" or "Privacy" at the bottom of the page.')

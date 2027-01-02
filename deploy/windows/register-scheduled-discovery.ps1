@@ -7,6 +7,6 @@ $action = New-ScheduledTaskAction -Execute $exe -Argument '--scheduled-discovery
 $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $daily = New-ScheduledTaskTrigger -Daily -At $At
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -StartWhenAvailable
+$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 10) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName 'PrivacyGuardian-ScheduledDiscovery' -Action $action -Trigger @($daily) -Principal $principal -Settings $settings -Description 'Optional daily notify-only self-discovery via the enrolled search API; no recording, broker contact or submissions'
 Write-Host 'Remove with Unregister-ScheduledTask -TaskName PrivacyGuardian-ScheduledDiscovery -Confirm:$true'
