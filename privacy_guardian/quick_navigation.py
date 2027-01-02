@@ -15,7 +15,7 @@ def picker(app):
     choices = {title:lambda k=key:app.navigate(k) for key,(_,title) in app.pages.items()}
     choices.update({"Review due tasks":app.show_review_queue,
                     "Batch review queue":app.batch_review_queue,"Add a listing":app.add_listing,
-                    "Do today's work":app.todays_work,"Search for me":app.search_for_me,"Next steps":app.next_steps,"Check back":app.check_back,"Clear from Google":app.google_cleanup,"Before and after screenshots":app.page_screenshots,"Records and breaches":app.records_check,
+                    "Do today's work":app.todays_work,"Search for me":app.search_for_me,"Next steps":app.next_steps,"Check back":app.check_back,"Clear from Google":app.google_cleanup,"Before and after screenshots":app.page_screenshots,"Records and breaches":app.records_check,"Other places":app.other_places,
                     "View / Edit Profile":app.view_profile,"Notifications":lambda:configure(app),
                     "Photo check":app.photo_check,
                     "Setup checklist":app.automatic_email_setup,

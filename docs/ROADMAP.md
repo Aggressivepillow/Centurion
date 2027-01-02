@@ -199,4 +199,7 @@ a click each time, for saved pages only ([hands-off.md](hands-off.md#first-email
 Gmail, and forms the owner sends are recorded when the site says it accepted them. Confirmation links from verified companies are opened by default
 ([inbox-automation.md](inbox-automation.md#confirmation-links)). Awaiting owner test.
 
+January 2, 2027: the owner asked for research on similar programs and for what is missing. **Other places** covers specialty report files, home photos,
+caller ID, AI chatbots and public accounts by hand ([other-places.md](other-places.md)). Awaiting owner test.
+
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.
