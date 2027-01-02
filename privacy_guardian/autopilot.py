@@ -1,6 +1,6 @@
 """Local coordination. A mode can restrict, never grant, an external permission."""
 from datetime import datetime,timezone
-from .automation_dashboard import JOBS,_status,_when,STALE
+from .automation_dashboard import JOBS,_status,_when,STALE,emails_standing
 
 MODES={
     'Automatic':'Run enabled searches and checks. Send only exact emails you approved. Allow reviewed inbox confirmations.',
@@ -48,8 +48,9 @@ def diagnostics(root,mode,*,now=None):
     now=now or datetime.now(timezone.utc)
     out=[]
     for (label,config,file,_),task in zip(JOBS,TASKS):
-        if not (root/config).is_file():continue
-        if task=='AutoSend' and (_status(root,config) or {}).get('approvals')==[]:continue
+        if task=='AutoSend' and emails_standing(root):pass
+        elif not (root/config).is_file():continue
+        elif task=='AutoSend' and (_status(root,config) or {}).get('approvals')==[]:continue
         if task!='Backup' and not permitted(mode,task):continue
         data=_status(root,file) or {}
         at=_when(data.get('checked_at') or data.get('finished_at') or data.get('completed_at'))

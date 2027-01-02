@@ -31,12 +31,17 @@ the vault key, so an edited or copied file counts as off.
 - **Forms.** The form run opens up to 5 [checked forms](form-fill.md) a day in a visible Edge window, only for saved pages, and sends each
   once. It stops **before entering anything** at a human check (also an invisible one), a sign-in, a legal statement, or any question without a
   reviewed answer. The attempt is saved before the click, so a crash or an unclear answer is never followed by a second request; Next
-  steps then says to look for an email first. It counts as sent only when the site says so. With the permission on, **Fill it in for me** and
+  steps then says to look for an email first. Such a form is left out of **Fill in N**, and **Fill it in for me** fills it but leaves sending to the owner. It counts as sent only when
+  the site says so, and a sentence such as "once your request has been received" does not count. A form that does not open waits behind the others and goes to the owner after three days. With the permission on, **Fill it in for me** and
   **Fill in N** also send such forms, and wait for the owner at the others.
 - **Access key.** In its last 15 days the daily email run extends the existing key by 30 days. The daily run never creates one: after it was revoked or
   has ended, **Turn on everything** or the checklist makes a new one. While this is on, programs in the owner's Windows account can keep reading the vault, which the agreement says.
 
 Form attempts are kept in a new table of the delivery file. Builds from before this one refuse a backup that contains it.
+
+## When a daily run stops working
+A run that has failed for a second day shows one pop-up for all jobs, then one a week, until it works again. A pause is not a failure. Emails and forms that could not be
+prepared, opened or recorded are counted in the pop-up of that run. Autopilot and Activity also watch the email run when only standing permissions feed it.
 
 ## Automatic follow-ups
 One status follow-up to a company that is late, without the owner reading that one first. This is a standing approval per route: the

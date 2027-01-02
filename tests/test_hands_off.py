@@ -120,7 +120,7 @@ class Forms(base.Setup):
                 r,_=self.go(*outcomes,error=error);self.assertEqual((r['sent'],r['uncertain']),(0,1));self.assertEqual(self.state(),{'mylife-deletion':kept});self.assertEqual(self.go('sending')[1],[])
                 row=search_flow.steps(mock.Mock(core=self.core),self.v,self.pid)[1]['mylife-deletion'];self.assertEqual(row['status'],search_flow.TODO);self.assertIn('before sending it again',row['note'])
     def test_human_check_goes_to_the_owner_and_a_dead_site_is_retried(self):
-        self.ready();r,_=self.go(error=OSError('offline'));self.assertEqual((r['failed'],self.state()),(1,{}))
+        self.ready();r,_=self.go(error=OSError('offline'));self.assertEqual((r['failed'],self.state()),(1,{'mylife-deletion':'failed-1'}))
         r,_=self.go('handed_over_challenge');self.assertEqual((r['needs_owner'],self.state()),(1,{'mylife-deletion':'owner'}))
     def test_cap_permission_and_pause(self):
         self.ready()

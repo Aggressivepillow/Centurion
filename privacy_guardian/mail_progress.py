@@ -2,9 +2,14 @@
 import hmac
 import json
 import re
+from datetime import datetime,timedelta
 from pathlib import Path
 
 FILE='inbox-progress.json'
+
+def imap_day(at):
+    """An IMAP date. English month names whatever the PC's language is."""
+    return f"{at.day:02d}-{'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()[at.month-1]}-{at.year}"
 
 def number(conn,name):
     _,values=conn.response(name)
@@ -13,7 +18,8 @@ def number(conn,name):
     return int(values[0])
 
 class Progress:
-    def __init__(self,root,vault,mailbox):
+    def __init__(self,root,vault,mailbox,since=None):
+        self.since=imap_day(datetime.fromisoformat(since)-timedelta(days=2)) if since else None
         self.root=Path(root)
         self.key=vault.key
         self.mailbox=mailbox.casefold()
@@ -38,10 +44,10 @@ class Progress:
                 if type(n) is int and 0<=n<=end and hmac.compare_digest(data['mac'],_mac(self.key,['uid',self.scope,n])):
                     self.last=n
             except (ValueError,KeyError,TypeError):pass
-        self.end=min(end,self.last+50000)
+        self.end=end if self.since else min(end,self.last+50000)
         if self.end<=self.last:return
         guard()
-        status,rows=conn.uid('SEARCH',None,'UID',f'{self.last+1}:{self.end}')
+        status,rows=conn.uid('SEARCH',None,*(('SINCE',self.since) if self.since else ()),'UID',f'{self.last+1}:{self.end}')
         if status!='OK' or not rows or not isinstance(rows[0],bytes):raise ValueError('Mailbox search failed')
         ids=sorted({int(x) for x in rows[0].split()})
         if ids and (ids[0]<=self.last or ids[-1]>self.end):raise ValueError('Mailbox changed')

@@ -10,6 +10,7 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
   on a PC, look for uncommitted or unpushed work in the local clone.
 - **Build:** each merge that changes the app publishes a Release, so the newest Release is the current build.
 - **Plan:** every roadmap phase and later addition is built. See [ROADMAP.md](ROADMAP.md) for the list with a document for each.
+- **Automation review:** on January 2, 2027 the daily jobs were reviewed for wrong, repeated, missed and hidden results. Regression tests are in `tests/test_automation_safety.py`.
 - **Testing:** everything was tested with fictional data, fake servers and made-up pages. That is not proof of a real removal.
 - **Catalog:** 220 form procedures, 63 email procedures that can be used (32 of them for automatic sending) and letter wording for 20 places.
   `outbound.PROCEDURES` holds 68, because the five in `expanded_routes.NO_EMAIL` no longer take email. Count from the code before quoting.

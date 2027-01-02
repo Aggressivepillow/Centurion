@@ -142,7 +142,17 @@ def mark_reviewed(ledger,vault,item,*,confirmed=False):
                            (item['key'],item['action'],item['seen']))
         if changed.rowcount!=1:raise ValueError('Reply changed during review')
 
-class Oversized(ValueError):pass
+class Oversized(ValueError):
+    """This message can never be read whole, so waiting for another run does not help."""
+
+# What the sentence reading in reply_sort must agree with before a phrase counts. "Once your information has been removed" has the phrase, not the meaning.
+MEANS={'possible_acknowledgment':'received','possible_completion_claim':'done','information_requested':'more_info','possible_denial':'denied'}
+
+def agrees(category,text):
+    from .reply_sort import guess,suggest
+    want=MEANS.get(category)
+    if want is None:return True
+    return guess(text)==want or want!='done' and not set(suggest(text))-{want,'received'}
 
 def _fetch(connection,uid):
     from .reply_detail import MAX_MESSAGE
@@ -153,10 +163,11 @@ def _fetch(connection,uid):
     metadata,raw=payloads[0]
     sizes=re.findall(rb'\bRFC822\.SIZE (\d+)\b',metadata) if isinstance(metadata,bytes) else []
     if len(sizes)==1 and int(sizes[0])>MAX_MESSAGE:raise Oversized('Oversized message')
-    if not isinstance(raw,bytes) or len(sizes)!=1 or int(sizes[0])!=len(raw) or len(raw)>MAX_MESSAGE:raise ValueError('Incomplete or oversized message')
+    if isinstance(raw,bytes) and len(sizes)==1 and int(sizes[0])!=len(raw):raise Oversized('Message size differs')
+    if not isinstance(raw,bytes) or len(sizes)!=1 or len(raw)>MAX_MESSAGE:raise ValueError('Incomplete or oversized message')
     return raw
 
-def _handle(root,vault,ledger,raw,request_id,links_left,opener,now,guard):
+def _handle(root,vault,ledger,raw,request_id,links_left,opener,now,guard,claim=lambda:None):
     from .controls import require_running
     from .outbound import PROCEDURES
     from .mail import MailPolicy
@@ -175,6 +186,7 @@ def _handle(root,vault,ledger,raw,request_id,links_left,opener,now,guard):
     from .reply_detail import hint_text
     text=hint_text(view['plain_text'])
     if 'rate the support' in text or 'rate our service' in text:return category,True,'owner_unclear',0
+    if not agrees(category,view['plain_text']):return category,True,'owner_unclear',0
     if category=='unclassified' and not re.search(r"\b(?:unless|if|pending|dispute|unable|cannot|except|verify|must|additional|please provide)\b",text):
         if meaning=='received' and not re.search(r'\b(?:not|never)\b',text) and re.search(r"\bhas been received and is being reviewed\b",text):
             category='possible_acknowledgment'
@@ -191,7 +203,7 @@ def _handle(root,vault,ledger,raw,request_id,links_left,opener,now,guard):
             from . import confirm_links
             url=confirm_links.choose(message,procedure['sender_domain']) if confirm_links.allowed(root) else None
             if not url or links_left<1 or vault.pilot() in ('Assisted','Manual'):return category,True,'owner_confirmation',0
-            require_running(root);guard();active_self(vault,row['profile_id'])
+            require_running(root);guard();active_self(vault,row['profile_id']);claim()
             return category,True,('link_opened' if confirm_links.follow(url,procedure['sender_domain']) else 'owner_link'),1
         from .outbound import procedure as reviewed_procedure
         try:reviewed_procedure(row['procedure_id'],now.date())
@@ -203,6 +215,7 @@ def _handle(root,vault,ledger,raw,request_id,links_left,opener,now,guard):
         guard()
         active_self(vault,row['profile_id'])
         if vault.pilot() in ("Assisted","Manual"):return category,True,"owner_link",0
+        claim()
         try:code=opener(allowed[0])
         except Exception:code=0
         return category,True,('link_opened' if 200<=code<300 else 'owner_link'),1
@@ -241,7 +254,8 @@ def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=ope
     with connect('gmail',mailbox,token,mail_factory) as connection:
         guard()
         from .mail_progress import Progress
-        progress=Progress(root,vault,mailbox)
+        # No answer is older than the first request, so a mailbox with years of mail is not read from its start.
+        progress=Progress(root,vault,mailbox,since=min((r['created'] for r in ledger.list()),default=now.isoformat()))
         stop=None
         candidates=[c for c in scan(connection,ledger,vault,mailbox,now,guard,progress) if c['classification']=='possible_reply']
         attempts=0  # link attempts count against the cap whatever their outcome
@@ -270,11 +284,14 @@ def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=ope
             with ledger.connect() as db:
                 if db.execute('SELECT 1 FROM inbox_findings WHERE key=?',(key,)).fetchone():result['already_seen']+=1;continue
             result['checked']+=1
+            def claim(key=key,request=c['request_id']):
+                # Saved before the click, so a crash or a pause right after it never opens the link again.
+                with ledger.connect() as db:db.execute('INSERT INTO inbox_findings VALUES (?,?,?,?,?,?)',(key,request,'confirmation_requested',1,'owner_link',now.isoformat()))
             try:
                 if c.get('review_only'):
                     from .mail_routes import review
                     category,auth,action,tried=review(BytesParser(policy=policy.default).parsebytes(raw),c)
-                else:category,auth,action,tried=_handle(root,vault,ledger,raw,c['request_id'],0 if manual else MAX_LINKS-attempts,opener,now,guard)
+                else:category,auth,action,tried=_handle(root,vault,ledger,raw,c['request_id'],0 if manual else MAX_LINKS-attempts,opener,now,guard,claim)
             except (ValueError,KeyError,LookupError,StopIteration):category,auth,action,tried='unreadable',False,'owner_unclear',0
             guard()
             attempts+=tried
@@ -282,7 +299,7 @@ def run_with_vault(root,vault,*,refresh_google=None,mail_factory=None,opener=ope
             elif action.startswith('recorded_'):result['recorded']+=1
             elif action!='link_opened':result['needs_owner']+=1
             with ledger.connect() as db:
-                db.execute('INSERT OR IGNORE INTO inbox_findings VALUES (?,?,?,?,?,?)',(key,c['request_id'],category,int(auth),action,now.isoformat()))
+                db.execute('INSERT INTO inbox_findings VALUES (?,?,?,?,?,?) ON CONFLICT(key) DO UPDATE SET category=excluded.category,authenticated=excluded.authenticated,action=excluded.action',(key,c['request_id'],category,int(auth),action,now.isoformat()))
         guard()
         progress.finish(result,stop)
         from . import confirm_links
@@ -321,6 +338,8 @@ def run_once(root,*,backend=None,refresh_google=None,mail_factory=None,opener=op
         status['status']='held'
     except Exception:
         status['status']='unavailable'
+    from .popups import trouble
+    trouble(root,STATUS,status,now,show)
     try:_atomic(root,STATUS,status)
     except OSError:pass
     return status

@@ -128,6 +128,7 @@ def run(root,vault,registry,profile_id,key,broker_ids,*,confirmed=False,billing_
         # Preparing a search takes a moment. If the owner stops or closes the window meanwhile, the name is not sent.
         if stop.is_set():raise ValueError('Stopped')
         return (transport or search_api.request_api)(payload,secret)
+    shorter=bool(search_api.short_name(profile))
     for i in broker_ids:
         if not ended:
             if stop.is_set():ended='stopped'
@@ -143,8 +144,12 @@ def run(root,vault,registry,profile_id,key,broker_ids,*,confirmed=False,billing_
             emit({'broker_id':i,'result':'unchecked','leads':[]});continue
         asked+=1
         try:
-            leads=search(root,vault,profile_id,allowed[i],key,confirmed=True,billing_confirmed=True,transport=send,
-                         now=clock(),gap=RUN_GAP,place=place,inspect=previewed)['leads']
+            look=lambda **short:search(root,vault,profile_id,allowed[i],key,confirmed=True,billing_confirmed=True,transport=send,
+                                       now=clock(),gap=RUN_GAP,place=place,inspect=previewed,**short)['leads']
+            leads=look()
+            if not leads and shorter:
+                # Nothing under the full name is not an answer yet: most sites leave the middle name out.
+                sleep(RUN_GAP+0.1);leads=look(short=True)
             failures=0
             emit({'broker_id':i,'result':leads[0]['result'] if leads else 'none','leads':leads})
         except Exception as error:
@@ -487,8 +492,8 @@ def dialog(app,transport=None,*,due_only=False):
             try:left=SearchBudget(app.core.root).remaining()
             except Exception:left=0
             if left<1:return message.set(ENDINGS['limit'])
-            if saved and not messagebox.askyesno(TITLE,f'Search {len(todo)} sites by itself? This takes about {max(1,round(len(todo)*RUN_GAP/50))} minutes.\n\nCenturion sends your legal name'+
-                    (' with your city and state' if near.get() and area else '')+f' and each site’s address to Brave, one search per site. {left} of {MAX_MONTHLY} searches are left this month.\n\n'
+            if saved and not messagebox.askyesno(TITLE,f'Search {len(todo)} sites by itself? This takes about {max(1,round(len(todo)*RUN_GAP/50))} minutes{', or up to twice that, because a site without an answer is asked again without your middle name' if search_api.short_name(person) else ''}.\n\nCenturion sends your legal name'+
+                    (' with your city and state' if near.get() and area else '')+f' and each site’s address to Brave, one{' or two searches' if search_api.short_name(person) else ' search'} per site. {left} of {MAX_MONTHLY} searches are left this month.\n\n'
                     'This uses your free Brave credit. Go on only if your prepaid amount there is still $0 and auto-reload is off.',parent=d):return
             if not extra.winfo_manager():paid()
             events=SimpleQueue();state['stop']=Event();total=len(todo);done=[0]
