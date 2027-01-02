@@ -1,5 +1,7 @@
 # Monthly re-checks (roadmap Phase 4, opt-in, off by default)
 
+[Options](options.md) can change how often pages are checked and which companies are left alone. Below are the usual settings.
+
 Added December 19, 2026 under the owner's "Build all 5 phases" decision (docs/ROADMAP.md). Code:
 `privacy_guardian/recheck.py`; tests: `tests/test_recheck.py`; UI: Removal plan > **Monthly re-checks**.
 

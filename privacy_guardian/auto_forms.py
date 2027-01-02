@@ -6,6 +6,7 @@ and asks to delete or stop selling. Before anything is entered it stops at a hum
 so a crash or an unclear answer is never followed by a second request.
 """
 import sys
+import time
 from datetime import datetime,timedelta,timezone
 from pathlib import Path
 from types import SimpleNamespace
@@ -14,6 +15,7 @@ from .autopilot import guard as pilot_guard,Held
 STATUS='auto-forms-status.json'
 MAX_PER_DAY=5
 WINDOW=timedelta(hours=20)
+BUDGET=8*60  # seconds after which a run opens no new form: Windows ends the whole job after 14 minutes
 NOTES={'sending':'Centurion started sending this form but was interrupted, so it may have arrived. Look for an email from them before sending it again.',
        'unconfirmed':'Centurion sent this form, but the site did not clearly say it was accepted. Look for an email from them before sending it again.',
        'owner':'This form has something only you can answer, such as a robot check or a question Centurion does not know, so Centurion did not send it.'}
@@ -38,24 +40,27 @@ def waiting(core,vault,profile,*,today=None):
     """[(row key, row, details)] for forms the run may try: a saved page, nothing sent or tried yet, every detail in the profile."""
     from . import by_hand,form_fill,search_flow
     from .exposure import active_self
-    person=active_self(vault,profile);tried={r['procedure_id'] for r in attempts(core.delivery)};found=[]
+    from . import options
+    chosen=options.load(vault);person=active_self(vault,profile);tried={r['procedure_id'] for r in attempts(core.delivery)};found=[]
     for key,row in search_flow.steps(SimpleNamespace(core=core),vault,profile,today=today)[1].items():
         if row['kind']!='form' or row['status']!=search_flow.TODO or not row['ready'] or not row['pages'] or key in tried or key in form_fill.CHOICE:continue
         values=by_hand.entries(person,row,key)
-        if values:found.append((key,row,values))
+        if values and not set(values)&set(chosen['hold']):found.append((key,row,values))
     return found
 
-def run_with_vault(root,vault,*,now=None,today=None,session=None,guard=lambda:None):
-    from . import form_fill,search_flow,standing
+def run_with_vault(root,vault,*,now=None,today=None,session=None,guard=lambda:None,clock=time.monotonic):
+    from . import form_fill,options,search_flow,standing
     from .desktop_core import DesktopCore
     from .playwright_assist import SUBMITTED
     from .removal import stamp
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc);core=DesktopCore(root);app=SimpleNamespace(core=core)
     result={'sent':0,'check_email':0,'needs_owner':0,'uncertain':0,'failed':0}
-    left=MAX_PER_DAY-sum(r['tried']>stamp(now-WINDOW) for r in attempts(core.delivery))
+    chosen=options.load(vault)
+    if not options.sends_today(chosen,now):return dict(result,resting=True)
+    started=clock();left=chosen['forms']-sum(r['tried']>stamp(now-WINDOW) for r in attempts(core.delivery))
     for profile in sorted(vault.active_self_ids()):
         for key,row,values in waiting(core,vault,profile,today=today):
-            if left<1:return result
+            if left<1 or clock()-started>BUDGET:return result
             guard()
             if not standing.allowed(root,vault,'forms'):return result
             left-=1;state={'outcome':'owner'}

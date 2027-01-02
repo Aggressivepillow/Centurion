@@ -44,15 +44,15 @@ def prepare_emails(root,vault,*,now=None,today=None):
 
     Companies without a saved page are never included: they might hold nothing, and an email tells them a name and address."""
     from types import SimpleNamespace
-    from . import auto_send,search_flow
+    from . import auto_send,options,search_flow
     from .desktop_core import DesktopCore
     from .oauth_store import OAuthStore
     if not sends_first_emails(root,vault):return 0
     vault.require_external_actions()
-    core=DesktopCore(root);store=OAuthStore(root,vault);done=0
+    core=DesktopCore(root);store=OAuthStore(root,vault);done=0;cap=options.load(vault)['emails']
     for profile in sorted(vault.active_self_ids()):
         emails,_=search_flow.steps(SimpleNamespace(core=core),vault,profile,today=today)
-        todo=[pid for pid,r in emails.items() if r['status']==search_flow.TODO and r['pages']][:auto_send.MAX_PER_RUN-done]
+        todo=[pid for pid,r in emails.items() if r['status']==search_flow.TODO and r['pages']][:cap-done]
         if not todo:continue
         try:
             ready={r['procedure_id']:r['digest'] for r in auto_send.initial_candidates(root,vault,core.delivery,store,profile,today=today)}
