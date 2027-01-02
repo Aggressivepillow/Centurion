@@ -30,7 +30,7 @@ FORM_HOSTS={
     'peopleconnect-suppression':'suppression.peopleconnect.us',
     'pdl-sale-optout':'www.peopledatalabs.com',
     'pdl-privacy':'privacy.peopledatalabs.com',
-    'acxiom-us-privacy':'enterpriseot-privacy.my.onetrust.com',
+    'acxiom-us-privacy':'www.acxiom.com',
     'liveramp-us-optout':'liveramp.com',
     'atdata-optout':'instantdata.atdata.com',
     'transunion-privacy':'www.transunion.com',

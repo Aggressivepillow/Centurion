@@ -27,6 +27,8 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 ### Known problems and limits
 - People Data Labs changed its form, so the older email prefill and One-click opt-out refuse it. See [form-fill.md](form-fill.md#checked-and-left-out).
 - Fill it in for me covers 85 of the 220 forms. None has been tried with real details. Nearly every other form was checked and left out.
+- All 288 broker routes were checked again on January 2, 2027. 39 could not be confirmed that day, and the app says so beside each. See
+  [broker-data-check.md](broker-data-check.md).
 - Of the 61 forms checked on January 1, 2027, 16 can be sent without the owner. The rest have a human check or another question.
 - No reviewed broker confirmation-link route exists. Since January 1, 2027 `confirm_links.py` opens other confirmation links under strict checks. No real one has been opened.
 - The local review key for scheduled jobs expires every 30 days, and Home warns in the last 7. Google OAuth clients in "Testing" expire sign-ins
@@ -54,9 +56,9 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 |---|---|
 | Home and daily use | [privacy-home.md](privacy-home.md), [todays-work.md](todays-work.md) |
 | Setup, Gmail, installing and updating | [auto-email-setup.md](auto-email-setup.md), [gmail-app-password.md](gmail-app-password.md), [install.md](install.md), [one-folder-updates.md](one-folder-updates.md), [restore-backup.md](restore-backup.md) |
-| Modes and scheduled work | [hands-off.md](hands-off.md), [autopilot.md](autopilot.md), [auto-send.md](auto-send.md), [inbox-automation.md](inbox-automation.md), [monthly-rechecks.md](monthly-rechecks.md) |
+| Modes and scheduled work | [hands-off.md](hands-off.md), [options.md](options.md), [autopilot.md](autopilot.md), [auto-send.md](auto-send.md), [inbox-automation.md](inbox-automation.md), [monthly-rechecks.md](monthly-rechecks.md) |
 | Finding listings | [self-search.md](self-search.md), [first-listing.md](first-listing.md), [opt-out-checklist.md](opt-out-checklist.md) |
-| Requests and forms | [next-steps.md](next-steps.md), [form-fill.md](form-fill.md), [registry-companies.md](registry-companies.md), [coverage-expansion.md](coverage-expansion.md) |
+| Requests and forms | [next-steps.md](next-steps.md), [form-fill.md](form-fill.md), [registry-companies.md](registry-companies.md), [broker-data-check.md](broker-data-check.md), [coverage-expansion.md](coverage-expansion.md) |
 | Replies and results | [reply-sort.md](reply-sort.md), [check-back.md](check-back.md), [removal-evidence.md](removal-evidence.md), [google-cleanup.md](google-cleanup.md), [page-screenshots.md](page-screenshots.md) |
 | Other tools | [records-check.md](records-check.md), [breach-assistance.md](breach-assistance.md), [photo-check.md](photo-check.md), [account-cleanup.md](account-cleanup.md), [account-tools.md](account-tools.md) |
 | Security review | [authorization-audit.md](authorization-audit.md), [speed-and-stability.md](speed-and-stability.md) |

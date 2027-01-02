@@ -6,7 +6,7 @@ one day if missing. Only repeated URL unavailability is measured. The default pa
 Off by default. When on, a daily scheduled run looks at recorded listings (exposures) of active self profiles whose
 broker has a mapped reviewed route and where a request was made (email request accepted, acknowledged or claimed
 complete; or the mapped form tracked as submitted, acknowledged or claimed complete). Each listing is checked at most
-once every 30 days, at most MAX_PER_RUN per run, with the existing one-shot HTTPS HEAD probe (listing_probe: exact
+once every 30 days (or as often as the owner chose in Options), at most MAX_PER_RUN per run, with the existing one-shot HTTPS HEAD probe (listing_probe: exact
 recorded URL on the broker's own domain, no redirects, no body, no retries).
 
 The result is only a hint and is stored as such: 404/410 -> "page missing", 2xx -> "may be back", anything else ->
@@ -31,7 +31,6 @@ from cryptography.hazmat.primitives.kdf.hkdf import HKDF
 
 SETTINGS='recheck.json'
 STATUS='recheck-status.json'
-INTERVAL=timedelta(days=30)
 MAX_PER_RUN=10
 GAP_SECONDS=5
 EMAIL_STATES=('smtp_accepted','acknowledged','completion_claimed')
@@ -127,6 +126,8 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     ledger=ExposureLedger(root/'exposures.vault',vault.key);brokers={b.id:b for b in registry.list()};last=_last(delivery)
     closed=refusing(vault,ledger,delivery)
+    from . import options
+    chosen=options.load(vault);usual=timedelta(days=chosen['recheck_days'])
     out=[]
     emails={(r['exposure_id'],r['profile_id'],r['procedure_id']):r for r in delivery.list()
             if r['state'] in EMAIL_STATES}
@@ -157,7 +158,7 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
         # check. The first check after that claim resets the ordinary cadence.
         if verify and evidence!='url_missing' and (not prior or req[3]=='completion_claimed' and req[4]>prior['checked']):
             base=None
-        interval=timedelta(days=1) if evidence=='url_missing' else INTERVAL
+        interval=timedelta(days=1) if evidence=='url_missing' else usual
         if hint=='may_be_back' and row['state'] in ('observed_present','observed_recurrence','operator_observed_absent'):
             # A later conclusive observation supersedes this hint without changing its audit trail or due date.
             if data['updated']>prior['checked']:hint='reviewed'
@@ -168,7 +169,7 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
                     'was_absent':row['state']=='operator_observed_absent',
                     'last_checked':prior['checked'] if prior else None,'last_result':hint,
                     'broker_id':broker.id,'blocked':broker.id in closed,
-                    'manual_only':manual,'due':not manual and broker.id not in closed and (not base or base<=stamp(now-interval))})
+                    'manual_only':manual,'due':not manual and not options.skips_site(chosen,broker.domain) and broker.id not in closed and (not base or base<=stamp(now-interval))})
         if manual and hint is None:out[-1]['last_result']='manual'
         if broker.id in closed and hint in (None,'unknown'):out[-1]['last_result']='blocked'
     from .listing_verification import all_followup_rows

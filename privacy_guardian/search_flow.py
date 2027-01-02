@@ -10,13 +10,14 @@ from .exposure import active_self
 from .local_storage import reading
 from .operations import PROCEDURES as FORMS
 from .outbound import PROCEDURES as EMAILS
+from .expanded_routes import EMAIL_NOTES
 from .planning import DO_FIRST,PLANNING_ROUTES,first_rank
 from .research_handoff import lead
 from .service_cases import ServiceCases
 from . import reply_sort
 
 TITLE='Next steps'
-TODO,SENT,DONE,CHECK='To do','Sent, waiting','Site says done','Check the reply'
+TODO,SENT,DONE,CHECK,ALONE='To do','Sent, waiting','Site says done','Check the reply','You leave it alone'
 FORM_STATES={'submitted':SENT,'acknowledged':SENT,'completion_claimed':DONE,'manual_review':CHECK}
 CASE_STATES={'submitted':SENT,'provider_claimed':DONE,'review_required':CHECK,'observed_listing_absent':DONE}
 EMAIL_STATES={'smtp_accepted':SENT,'delivery_uncertain':'Unclear, do not resend','reserved':'Unclear, do not resend','completion_claimed':DONE,'acknowledged':SENT,'followup_reserved':SENT}
@@ -36,7 +37,7 @@ def _fresh(value,today):return 0<=(today-date.fromisoformat(value)).days<=90
 @reading()
 def steps(app,v,profile,*,today=None):
     """Split saved pages into (emails, by hand). One row per company request, however many pages it covers."""
-    from . import auto_forms,auto_send
+    from . import auto_forms,auto_send,options
     today=today or date.today();emails={};manual={}
     sent={r['procedure_id']:r['state'] for r in app.core.delivery.list() if r['profile_id']==profile}
     try:approved={a['procedure_id'] for a in auto_send.pending(app.core.root,v) if a['profile_id']==profile}
@@ -59,7 +60,7 @@ def steps(app,v,profile,*,today=None):
             row={'sites':[],'pages':[],'domain':broker.domain,'kind':'page','procedure':pid,'target':target,'ready':True,'status':CASE_STATES.get(case.get('state'),TODO),
                  'due':(case.get('next_review') or '')[:10] if case.get('state') in CASE_STATES else ''}
             if kind=='email':
-                row.update(to=EMAILS[pid]['recipient'],what='Email '+EMAILS[pid]['recipient']+' yourself',link=EMAILS[pid]['source'],note='The link is the company’s own privacy page. Check there that the address is still right.')
+                row.update(to=EMAILS[pid]['recipient'],what='Email '+EMAILS[pid]['recipient']+' yourself',link=EMAILS[pid]['source'],note='The link is the company’s own privacy page. Check there that the address is still right.'+' '*(pid in EMAIL_NOTES)+EMAIL_NOTES.get(pid,''))
             elif found and _fresh(found['research_date'],today):
                 row.update(what='Fill in the opt-out form (link not confirmed)',link=found['form'],note=found.get('tip','')+' '*('tip' in found)+'Centurion could not confirm this form on the site itself. Check that you are on the right site before entering anything.')
             else:row.update(what='Find the opt-out link on the page',link=data['url'],note='Centurion knows no opt-out page for this site. Look for "Do not sell" or "Privacy" at the bottom of the page.')
@@ -69,6 +70,10 @@ def steps(app,v,profile,*,today=None):
     _replies(app,profile,emails,manual,today)
     for key,tried in auto_forms.attempts(app.core.delivery,profile).items():
         if key in manual and manual[key]['status']==TODO and tried['outcome'] in auto_forms.NOTES:manual[key]['note']=(auto_forms.NOTES[tried['outcome']]+' '+manual[key]['note']).strip()
+    chosen=options.load(v)
+    for kind,group in (('email',emails),('form',manual)):
+        for key,r in group.items():
+            if r['status'] in (TODO,'Approved, not sent yet') and (options.skips(chosen,kind,key) if r.get('kind')!='page' else options.skips_site(chosen,r['domain'])):r['status']=ALONE
     for r in manual.values():r['first']=r['domain'] in DO_FIRST
     return dict(sorted(emails.items(),key=lambda x:first_rank(EMAILS[x[0]]['target']))),dict(sorted(manual.items(),key=lambda x:first_rank(x[1]['domain'])))
 
@@ -100,7 +105,7 @@ def form_link(pid,today):
     return EMAILS[pid]['source'],' Centurion knows only their privacy page. Look for the opt-out form there.'
 
 def progress(emails,manual):
-    rows=[*emails.values(),*manual.values()];left=sum(r['status']==TODO for r in rows)
+    rows=[r for r in (*emails.values(),*manual.values()) if r['status']!=ALONE];left=sum(r['status']==TODO for r in rows)
     if not rows:return 'No saved pages yet. Search, tick the pages that are yours and save them first.'
     return f'{len(rows)-left} of {len(rows)} requests started. '+(f'{left} still to do.' if left else 'Nothing left to do for now. Check back for replies.')
 
@@ -157,7 +162,8 @@ def dialog(app,v,profile):
     def by_itself():return standing.sends_first_emails(app.core.root,v)
     def refresh():
         emails.clear();manual.clear();messages.clear()
-        a,b=steps(app,v,profile);emails.update(a);manual.update(b);problem=''
+        from . import options
+        daily=options.load(v)['emails'];a,b=steps(app,v,profile);emails.update(a);manual.update(b);problem=''
         if any(r['status']==TODO for r in emails.values()):
             try:messages.update({r['procedure_id']:r for r in auto_send.initial_candidates(app.core.root,v,app.core.delivery,store(),profile) if r['procedure_id'] in emails})
             except Exception:problem='External actions are paused. Resume them on Removal plan first.' if app.core.is_paused() else 'Add your email address to your profile first.' if not v.get(profile)['attributes'].get('emails') else 'Finish Setup checklist first, then come back here.'
@@ -170,7 +176,7 @@ def dialog(app,v,profile):
             if tree.chosen and tree.exists(tree.chosen):tree.selection_set(tree.chosen)
         message.set(progress(emails,manual));each.configure(state='normal' if by_hand.waiting(manual) else 'disabled')
         waiting=sum(r['status']=='Approved, not sent yet' for r in emails.values())
-        note.set(problem or ('The daily run sends these by itself, up to 3 a day.' if by_itself() and any(r['status']==TODO for r in emails.values()) else f'{waiting} approved. Setup checklist sends them.' if waiting else 'None of your saved sites accept email.' if not emails else ''))
+        note.set(problem or ('The daily run sends these by itself, up to '+str(daily)+' a day.' if by_itself() and any(r['status']==TODO for r in emails.values()) else f'{waiting} approved. Setup checklist sends them.' if waiting else 'None of your saved sites accept email.' if not emails else ''))
         every.configure(state='normal' if len(ready())>1 else 'disabled')
         approve.configure(state='normal' if included else 'disabled',text=f'Approve included ({len(included)})' if included else 'Approve included')
         select()

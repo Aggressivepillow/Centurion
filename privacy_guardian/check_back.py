@@ -108,6 +108,7 @@ def _plan(row,now):
     """Fill in when to act and what to do. One next step per row, most useful first."""
     from .auto_send import DESTINATIONS
     from .auto_followup import GRACE
+    patience=GRACE+row.get('wait',timedelta(0))
     r=row['request'];listing=row['listing'];late=r['status']==LATE;fresh=bool(row['seen']) and row['seen']>=r['updated']
     open_request=r['status'] in (WAITING,WORKING,LATE)
     def step(text,due,**more):row.update(next=text,due=due,**more)
@@ -132,8 +133,8 @@ def _plan(row,now):
         else:step('Check it yourself. '+look,r['updated'])
     elif not late and row.get('emailed')=='owner':step('They may have emailed a link to confirm. Look in your opt-out Gmail.',r['due'])
     elif not late:step('Nothing now. Wait for them until this date.',r['due'])
-    elif row.get('auto') and not row['followed_up'] and listing!=BACK and r['kind']=='email' and r['pid'] in DESTINATIONS and _after(r['due'],GRACE)>stamp(now):
-        step('Centurion sends the follow-up by itself.',_after(r['due'],GRACE))
+    elif row.get('auto') and not row['followed_up'] and listing!=BACK and r['kind']=='email' and r['pid'] in DESTINATIONS and _after(r['due'],patience)>stamp(now):
+        step('Centurion sends the follow-up by itself.',_after(r['due'],patience))
     elif row['approved']:step('Your follow-up is approved. Setup checklist sends it.',None)
     elif listing!=NO_PAGE and not (row['seen'] and row['seen']>=r['due']):step('They are late. '+look,r['due'])
     elif listing==UNSURE:step('Try again. '+look,_after(row['seen'],RETRY))
@@ -150,10 +151,12 @@ def rows(core,v,profile,*,now=None):
     try:approved={a['request_id'] for a in auto_send.pending(core.root,v,now=now) if a.get('kind')=='followup'}
     except ValueError:approved=set()
     names={b.domain:b.name for b in core.registry.list()};out={};covered=set();auto=auto_followup.active(core.root,v,now)
-    from . import confirm_links
+    from . import confirm_links,options
+    try:chosen=options.load(v)
+    except ValueError:chosen=options.checked({});auto=False
     emailed=confirm_links.notes(core.delivery,(now-confirm_links.WINDOW).isoformat())
     def base(r,site):return {'emailed':emailed.get(r['pid']) if r['kind']=='form' else None,'site':site,'request':r,'exposure':None,'data':None,'listing':NO_PAGE,'seen':'','hint':False,'ask':False,'followup':False,
-                             'approved':r['key'] in approved,'auto':auto,'followed_up':r['kind']=='email' and core.delivery.followup_used(r['key'])}
+                             'approved':r['key'] in approved,'auto':auto and not options.skips(chosen,r['kind'],r['pid']),'wait':options.wait(chosen),'followed_up':r['kind']=='email' and core.delivery.followup_used(r['key'])}
     if (core.root/'exposures.vault').is_file():
         brokers={b.id:b for b in core.registry.list()};seen=looks(core.delivery);hints=recheck._last(core.delivery);blocked=recheck.blocked(core.delivery)
         for i,data in core.exposure_ledger(v).active_snapshot(v):

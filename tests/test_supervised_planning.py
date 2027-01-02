@@ -5,7 +5,7 @@ from privacy_guardian.desktop_core import DesktopCore
 from privacy_guardian.batch_review import prepare
 from privacy_guardian.auto_send import DESTINATIONS
 from privacy_guardian.vault import Vault,generate_key
-from privacy_guardian.expanded_routes import CHECKED,EMAILS,ASSISTED,FORM_REVIEWED,MANUAL_FORMS,NO_EMAIL,NOT_RETRIED,PEOPLE_SEARCH,RECHECKED,UNCONFIRMED,ADDED,MOVED,SHARES
+from privacy_guardian.expanded_routes import CHECKED,EMAILS,ASSISTED,FORM_REVIEWED,MANUAL_FORMS,NO_EMAIL,NOT_RETRIED,PEOPLE_SEARCH,RECHECKED,UNCONFIRMED,ADDED,MOVED,SHARES,AUDITED,NOT_OPENED,FORM_UNSEEN,EMAIL_NOTES,check_note
 
 class Planning(unittest.TestCase):
     def test_manual_routes(self):
@@ -95,10 +95,29 @@ class Planning(unittest.TestCase):
         # Every form says whether the last check reached it, and an unconfirmed one keeps its older review date.
         self.assertTrue(set(UNCONFIRMED)<=set(FORMS)|set(EMAILS))
         for pid,p in FORMS.items():
-            day=CHECKED if pid in NOT_RETRIED else RECHECKED if pid in UNCONFIRMED else FORM_REVIEWED.get(pid,CHECKED)
-            self.assertIn(('Not confirmed on ' if pid in UNCONFIRMED else 'The page opened on ')+day,p['note'])
+            if pid in UNCONFIRMED:text='Not confirmed on '+(CHECKED if pid in NOT_RETRIED else RECHECKED)
+            elif pid in NOT_OPENED:text='The page last opened on '+FORM_REVIEWED.get(pid,CHECKED)+'. Not confirmed on '+AUDITED+': '+NOT_OPENED[pid]
+            else:text='The page opened on '+AUDITED
+            self.assertIn(text,p['note'])
+            self.assertEqual(pid in FORM_UNSEEN,'Its form was not read that day' in p['note'])
         self.assertNotIn('mylife-deletion',UNCONFIRMED);self.assertIn('birth year',FORMS['mylife-deletion']['note'])
         for pid in UNCONFIRMED:self.assertLess({**FORMS,**EMAILS}[pid]['reviewed'],CHECKED)
+
+    def test_broker_data_check(self):
+        from privacy_guardian.operations import PROCEDURES as FORMS
+        from privacy_guardian.form_fill import READY
+        known=set(FORMS)|set(EMAILS)
+        for group in (NOT_OPENED,FORM_UNSEEN,EMAIL_NOTES):self.assertTrue(set(group)<=known)
+        # Each route has one result, and a form whose boxes were matched live is never called unread.
+        self.assertFalse(set(NOT_OPENED)&(FORM_UNSEEN|set(UNCONFIRMED)))
+        self.assertFalse(set(READY)&(set(NOT_OPENED)|FORM_UNSEEN|set(UNCONFIRMED)))
+        self.assertEqual(EMAILS['privacy-ispot-tv']['recipient'],'privacy+ispot@ispot.tv')
+        self.assertEqual(FORMS['acxiom-us-privacy']['form'],'https://www.acxiom.com/optout/')
+        self.assertIn('read on '+AUDITED+' and gives this address',check_note('privacy-circana-com'))
+        self.assertIn('Not confirmed on '+AUDITED,check_note('privacy-beenverified-com'))
+        self.assertIn('advertising ID',check_note('privacy-azira-com'))
+        # Nobody who needs an advertising ID, which the letter lacks, is emailed automatically.
+        self.assertFalse({p for p,n in EMAIL_NOTES.items() if 'advertising ID' in n}&set(DESTINATIONS))
 
     def test_review_ready_and_separate_from_automation(self):
         extra=set(PLANNING_ROUTES)-set(ROUTES)

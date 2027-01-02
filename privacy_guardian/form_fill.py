@@ -12,7 +12,7 @@ from .playwright_assist import same_page,validate_email,safe_field_form,challeng
 
 # Forms whose boxes find() matched on the live site. Pages were read only: nothing was typed or sent. Add one only after the same check.
 # The boxes can be fewer than by_hand.ASKS when the site shows the rest later or asks for one of them twice.
-CHECKED='2027-01-01'  # the newest check; docs/form-fill.md says which forms were checked when
+CHECKED='2027-01-02'  # the newest check; docs/form-fill.md says which forms were checked when
 _FULL=('name','email','street','city','state','zip')
 _ARRESTS=('alabama alaska arkansas california colorado fl georgia hawaii illinois iowa kansas kentucky louisiana maine michigan minnesota missouri '
           'montana ms nebraska nevada nh nj nm ny pennsylvania ri sc tennessee texas utah washington wisconsin wv wyoming').split()

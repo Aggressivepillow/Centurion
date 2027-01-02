@@ -45,6 +45,11 @@ def task_state(name=TASK,*,platform=None,query=_query):
     enabled=tree.find('t:Settings/t:Enabled',ns)
     return 'off' if enabled is not None and (enabled.text or '').strip().casefold()=='false' else 'on'
 
+def daily_limit(vault):
+    from . import options
+    try:return options.load(vault)['emails']
+    except ValueError:return 0
+
 def _sign_in_ended(root):
     """The last run could not sign in and no newer sign-in has been saved since."""
     from . import auto_send
@@ -144,7 +149,7 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
     if vault.pilot() in ('Manual','Assisted'):
         add('daily','done','Scheduled sending is held. Use Send approved in Autopilot to send yourself.','')
         rows[-1]['held']=True
-    elif task=='on':add('daily','done','Turned on in Windows. Sends at most '+str(auto_send.MAX_PER_RUN)+' approved emails a day while you are signed in.'+note,'Turn off')
+    elif task=='on':add('daily','done','Turned on in Windows. Sends at most '+str(daily_limit(vault))+' approved emails a day while you are signed in.'+note,'Turn off')
     elif task=='unknown':add('daily','check','Centurion could not ask Windows whether the daily run is on. Look for '+TASK+' in Task Scheduler.'+note,'Turn on')
     else:add('daily','todo' if ok else 'blocked',('Registered but disabled in Windows.' if task=='off' else 'Not turned on yet.')+' Without it, approved emails are not sent automatically.'+note,'Turn on')
     return rows

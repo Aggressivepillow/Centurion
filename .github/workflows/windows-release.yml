@@ -217,6 +217,20 @@ jobs:
             if ($task.Actions[0].Arguments -notmatch ('-Action Task -Job ' + $expected[1] + ';') -or $task.Triggers[0].StartBoundary -notmatch $expected[2]) { throw "Unexpected daily task: $($expected[0])" }
             if ((Run @('-Action','Unschedule','-Job',$expected[1])) -ne 0) { throw "Daily unschedule failed: $($expected[1])" }
           }
+          # Options moves only the jobs that exist, keeps a disabled one disabled, and can go back to the usual times.
+          if ((Run @('-Action','Schedule','-Job','Inbox','-Yes')) -ne 0) { throw 'Inbox schedule failed' }
+          Disable-ScheduledTask -TaskName 'PrivacyGuardian-InboxAuto' -TaskPath '\' | Out-Null
+          foreach ($case in @(@('T18:45', @('-At','18:15')), @('T11:15', @()))) {
+            if ((Run (@('-Action','Schedule','-Job','Times','-Confirmed') + $case[1])) -ne 0) { throw 'Changing times failed' }
+            $task = Get-ScheduledTask -TaskName 'PrivacyGuardian-InboxAuto' -TaskPath '\'
+            if ($task.Triggers[0].StartBoundary -notmatch $case[0] -or $task.State -ne 'Disabled') { throw "Unexpected time or state: $($task.Triggers[0].StartBoundary) $($task.State)" }
+          }
+          if (Get-ScheduledTask -TaskName 'PrivacyGuardian-AutoSend' -TaskPath '\' -ErrorAction SilentlyContinue) { throw 'Changing times registered a new job' }
+          if ((Run @('-Action','Schedule','-Job','Daily','-Confirmed','-At','18:15')) -ne 0) { throw 'Daily schedule at a chosen time failed' }
+          foreach ($expected in @(@('AutoSend','AutoSend','T18:15'), @('InboxAuto','Inbox','T18:45'), @('Recheck','Recheck','T19:15'), @('AutoForms','Forms','T19:45'))) {
+            if ((Get-ScheduledTask -TaskName ('PrivacyGuardian-' + $expected[0]) -TaskPath '\').Triggers[0].StartBoundary -notmatch $expected[2]) { throw "Unexpected chosen time: $($expected[0])" }
+            if ((Run @('-Action','Unschedule','-Job',$expected[1])) -ne 0) { throw "Unschedule failed: $($expected[1])" }
+          }
           if ((Run @('-Action','Schedule','-Job','Backup','-Yes')) -ne 0) { throw 'Backup schedule failed' }
           $task = Get-ScheduledTask -TaskName 'PrivacyGuardian-ScheduledBackup' -TaskPath '\'
           $arg = $task.Actions[0].Arguments
