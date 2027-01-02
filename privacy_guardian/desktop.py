@@ -13,6 +13,7 @@ from .outbound import PROCEDURES
 from .monitor import write_status,read_status
 from .review_queue import queue as review_queue
 from .data_location import data_root
+from .error_help import because
 import json
 
 # The pages used for the normal flow: search, tick, send, then finish the rest by hand.
@@ -235,7 +236,7 @@ class App:
                         if not messagebox.askyesno('Record actual review',item.verification+'\n\n'+('Confirm you actually observed the described outcome?' if kind=='observed' else 'Confirm this item needs further review?'),parent=dialog):return
                         prevention.record(self.core.root,v,profile,r,observed=kind=='observed',attested=True)
                     refresh()
-                except Exception:messagebox.showerror('Prevention checklist','Action unavailable or case changed; refresh.',parent=dialog)
+                except Exception as e:messagebox.showerror('Prevention checklist',because(e,'Action unavailable or case changed; refresh.'),parent=dialog)
             bar=ttk.Frame(dialog);bar.pack(fill='x',pady=5)
             for label,kind in [('Track item','enroll'),('Official guide','guide'),('Record actual review','observed'),('Needs review','required')]:
                 ttk.Button(bar,text=label,command=lambda k=kind:act(k)).pack(side='left',padx=4)
@@ -383,7 +384,7 @@ class App:
             def visit(kind):
                 if messagebox.askyesno('Official site','Open the fixed public page? No phone number or other profile data is included in the URL. Enter your own details only if needed.',parent=dialog):
                     try:phone.open_guide(self.core.root,kind,confirmed=True)
-                    except Exception:messagebox.showerror('Phone privacy','Visit rejected or unavailable.',parent=dialog)
+                    except Exception as e:messagebox.showerror('Phone privacy',because(e,'Visit rejected or unavailable.'),parent=dialog)
             for buttons in ((('Federal register / verify / report','federal'),('PA register','pennsylvania'),('PA verify','pa_verify'),('PA complaint','pa_complaint')),(('FCC unwanted calls / texts','fcc'),('FTC fraud report','fraud'),('FTC blocking guide','filter')),(('Spam texts / 7726','texts'),('iPhone call screening','iphone'),('Verizon Call Filter','verizon'))):
                 bar=ttk.Frame(dialog);bar.pack(fill='x',pady=3)
                 for label,kind in buttons:ttk.Button(bar,text=label,command=lambda k=kind:visit(k)).pack(side='left',padx=4)
@@ -428,7 +429,7 @@ class App:
             if r['status']=='known_exposed_password':
                 messagebox.showwarning('Known exposed password','This password appears in the HIBP corpus. Replace it wherever used with a unique generated password, and enable MFA. This does not identify a breached account.')
             else:messagebox.showinfo('Password check','No match in the returned range. This does not prove the password is safe or an account is uncompromised.')
-        except Exception:messagebox.showerror('Password check','Check rejected or unavailable. No password details logged.')
+        except Exception as e:messagebox.showerror('Password check',because(e,'Check rejected or unavailable. No password details logged.'))
         finally:del secret
     def service_name(self,service_id):
         from .services import service
@@ -813,7 +814,7 @@ class App:
         if i and messagebox.askyesno('Open official form','Open the reviewed website in your browser? No information will be filled or submitted.'):
             try:
                 if not self.core.launch(i,confirmed=True):raise ValueError('Browser unavailable')
-            except Exception:messagebox.showerror('Unable to open','Procedure is stale or browser unavailable. Review the official procedure manually.')
+            except Exception as e:messagebox.showerror('Unable to open',because(e,'Procedure is stale or browser unavailable. Review the official procedure manually.'))
     def show_form_worksheet(self):
         from .form_worksheet import FIELDS,prepare
         from .playwright_assist import select_email
@@ -1222,7 +1223,7 @@ class App:
                         names,addresses=chosen
                         session.launch(bid,engine,confirmed=True,approved_names=names,approved_addresses=addresses,address_confirmed=addresses is not None)
                     refresh()
-                except Exception:messagebox.showerror('Guided review','Visit unavailable, not supported for this broker, or watch changed. Reopen if needed.',parent=dialog)
+                except Exception as e:messagebox.showerror('Guided review',because(e,'Visit unavailable, not supported for this broker, or watch changed. Reopen if needed.'),parent=dialog)
             def contact(kind):
                 bid=self.chosen(tree,'a broker')
                 if not bid:return
@@ -1242,7 +1243,7 @@ class App:
                     try:
                         session.launch_contact(bid,kind,choice.get(),engine.get(),confirmed=True,contact_confirmed=True)
                         pick.destroy();refresh()
-                    except Exception:messagebox.showerror('Contact search','Search rejected or watch changed.',parent=pick)
+                    except Exception as e:messagebox.showerror('Contact search',because(e,'Search rejected or watch changed.'),parent=pick)
                 ttk.Button(pick,text='Open approved search',command=approve,style='Primary.TButton').pack(anchor='w',padx=12,pady=5)
                 ttk.Button(pick,text='Cancel',command=pick.destroy).pack(anchor='e',padx=12,pady=8)
                 pick.transient(dialog);pick.grab_set();dialog.wait_window(pick);dialog.grab_set()
@@ -1297,7 +1298,7 @@ class App:
                 i=chosen()
                 if i and messagebox.askyesno('Visit broker','Open the known homepage? No identity data is included in the link. Review the site and its terms before typing your own details.',parent=dialog):
                     try:direct.open_home(self.core.root,v,self.core.registry,profile,i,confirmed=True)
-                    except Exception:messagebox.showerror('Discovery','Visit rejected or unavailable.',parent=dialog)
+                    except Exception as e:messagebox.showerror('Discovery',because(e,'Visit rejected or unavailable.'),parent=dialog)
             def contact(kind):
                 i=chosen()
                 if not i:return
@@ -1316,11 +1317,11 @@ class App:
                         try:
                             direct.contact_search(self.core.root,v,self.core.registry,profile,[i],kind,selected.get(),engine.get(),confirmed=True,contact_confirmed=True)
                             pick.destroy()
-                        except Exception:messagebox.showerror('Contact search','Search rejected or unavailable.',parent=pick)
+                        except Exception as e:messagebox.showerror('Contact search',because(e,'Search rejected or unavailable.'),parent=pick)
                     ttk.Button(pick,text='Open approved contact search',command=approve).pack(pady=6)
                     ttk.Button(pick,text='Cancel',command=pick.destroy).pack(anchor='e',padx=12,pady=8)
                     pick.transient(dialog);pick.grab_set();dialog.wait_window(pick);dialog.grab_set()
-                except Exception:messagebox.showerror('Contact search','Search unavailable.',parent=dialog)
+                except Exception as e:messagebox.showerror('Contact search',because(e,'Search unavailable.'),parent=dialog)
             def record():
                 i=chosen()
                 if not i:return
@@ -1620,7 +1621,7 @@ class App:
                 if not visit.get():return messagebox.showinfo('Due review','This task has no page to open here. Use its original tracker.',parent=dialog)
                 if not messagebox.askyesno('Browser handoff','Open the selected listing or guide, or disclose your name and broker domain to the selected search engine? No request submitted or task completed.',parent=dialog):return
                 try:desk.visit(r,visit.get(),confirmed=True)
-                except Exception:messagebox.showerror('Due review','Visit rejected or unavailable.',parent=dialog)
+                except Exception as e:messagebox.showerror('Due review',because(e,'Visit rejected or unavailable.'),parent=dialog)
             actionbox.pack(side='left',padx=4);ttk.Button(bar,text='Record what happened',command=record).pack(side='left',padx=4)
             visitbox.pack(side='left',padx=4);ttk.Button(bar,text='Open selected',command=launch).pack(side='left',padx=4)
             ttk.Label(dialog,text='If what happened is not listed, record it on the page where the item is kept.',wraplength=900).pack(anchor='w',padx=10,pady=6)
@@ -2122,7 +2123,7 @@ class App:
             def visit(kind):
                 if messagebox.askyesno('Research handoff','Open this fixed research link in your normal browser? No automatic submission.\n'+r[kind],parent=dialog):
                     try:open_lead(self.core.root,v,self.core.registry,i,kind,confirmed=True)
-                    except Exception:messagebox.showerror('Research','Visit rejected or unavailable.',parent=dialog)
+                    except Exception as e:messagebox.showerror('Research',because(e,'Visit rejected or unavailable.'),parent=dialog)
             for label,kind in [('Primary research source','source'),('Supporting research','secondary'),('Investigate possible form','form')]:
                 ttk.Button(dialog,text=label,command=lambda k=kind:visit(k)).pack(anchor='w',padx=10,pady=4)
             ttk.Button(dialog,text='Close',command=dialog.destroy).pack(anchor='e',padx=10,pady=8)
@@ -2697,7 +2698,7 @@ class App:
                 require_running(self.core.root)
                 import webbrowser
                 webbrowser.open(r['release_page'])
-        except Exception:messagebox.showerror('Release check','Version check unavailable.')
+        except Exception as e:messagebox.showerror('Release check',because(e,'Version check unavailable.'))
     def enroll_service_key(self):
         if sys.platform not in ('win32','linux'):return messagebox.showinfo('Local review','No supported OS credential provider. Continue using locked or manually unlocked monitoring.')
         if not messagebox.askyesno('Let Centurion run on its own','Save a key so the daily runs you turn on can open your details without your passphrase? It lasts 30 days.\n\n'
@@ -2708,7 +2709,7 @@ class App:
             from .service_credentials import enroll
             r=enroll(self.core.root,secret,confirmed=True)
             messagebox.showinfo('Local review','Credential enrolled until '+str(when(r['expires']))+'. Register the optional scheduled task separately.')
-        except Exception:messagebox.showerror('Local review','Enrollment rejected. Revoke any existing enrollment before retrying.')
+        except Exception as e:messagebox.showerror('Local review',because(e,'Enrollment rejected. Revoke any existing enrollment before retrying.',passphrase=True))
     def revoke_service_key(self):
         if not messagebox.askyesno('Revoke local review','Delete the local protected credential and its last status? Stop any running scheduled review first. Copies and previously unlocked processes are unaffected.'):return
         try:
@@ -2739,7 +2740,7 @@ class App:
         try:
             result=self.core.stage_rotation(Path(parent)/name,old,new,confirmed=True,include_operations=True)
             messagebox.showinfo('Rotation','Authenticated migration inspection copy created, including operational ledgers. Original vault unchanged. Do not activate this copy; reconcile current authorization and request ledgers first.')
-        except Exception:messagebox.showerror('Rotation','Staging rejected or unavailable. Original vault not replaced.')
+        except Exception as e:messagebox.showerror('Rotation',because(e,'Staging rejected or unavailable. Original vault not replaced.',passphrase=True))
     def show_scheduled_status(self):
         r=read_status(self.core.root)
         change=r.get('change')
@@ -2768,7 +2769,7 @@ class App:
                 except Exception:messagebox.showwarning('Vault','Unlock needs your new passphrase next time.',parent=self.w)
             messagebox.showinfo('Passphrase','Passphrase changed. Older backups still require their original passphrase.')
             self.refresh_health()
-        except Exception:messagebox.showerror('Passphrase','Change rejected or failed. Check the current passphrase and backup. Do not remove a stale lock until all instances are closed.')
+        except Exception as e:messagebox.showerror('Passphrase',because(e,'Change rejected or failed. Check the current passphrase and backup. Do not remove a stale lock until all instances are closed.',passphrase=True))
     def build_profiles(self):
         from .privacy_home import Overview
         self.overview=Overview(self)

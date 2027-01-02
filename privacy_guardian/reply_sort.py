@@ -201,7 +201,9 @@ def dialog(app,v,profile,*,text='',procedure=None,saved=None):
     """Paste a reply, check the suggestion, save. `saved` runs with a short message once something was recorded."""
     from .search_flow import saved as pages
     sent=requests(app,profile)
-    if not sent:return messagebox.showinfo(TITLE,'Centurion has not sent any emails for you yet, so there is no reply to sort.',parent=app.w)
+    if not sent:
+        messagebox.showinfo(TITLE,'Centurion has not sent any emails for you yet, so there is no reply to sort.',parent=app.w)
+        return None  # Callers wait for the window this returns.
     d=tk.Toplevel(app.w);d.title(TITLE);d.geometry('760x600');d.minsize(700,540);d.transient(app.w)
     frame=ttk.Frame(d,padding=16);frame.pack(fill='both',expand=True)
     bar=ttk.Frame(frame);bar.pack(side='bottom',fill='x',pady=(10,0))

@@ -7,6 +7,6 @@ $action = New-ScheduledTaskAction -Execute $exe -Argument '--scheduled-backup-on
 $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $daily = New-ScheduledTaskTrigger -Daily -At $At
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -StartWhenAvailable
+$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName 'PrivacyGuardian-ScheduledBackup' -Action $action -Trigger @($daily) -Principal $principal -Settings $settings -Description 'Optional daily authenticated encrypted backup to the configured folder; no network, no external actions'
 Write-Host 'Remove with Unregister-ScheduledTask -TaskName PrivacyGuardian-ScheduledBackup -Confirm:$true'

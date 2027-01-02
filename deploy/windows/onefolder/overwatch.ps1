@@ -96,7 +96,7 @@ function Write-Id([string]$Name, [string]$Value) {
 function Install-VerifiedDirectory([string]$Source, [string]$Target) {
     if (-not (Test-Path -LiteralPath $Target)) { [IO.Directory]::Move($Source, $Target); return }
     if (Test-Reparse (Get-Item -LiteralPath $Target -Force)) { throw 'Linked build refused.' }
-    $saved = Join-Path $VersionsDir ('.replaced-' + [Guid]::NewGuid().ToString('N'))
+    $saved = Join-Path $VersionsDir (New-ShortName '.replaced-')
     [IO.Directory]::Move($Target, $saved)
     try { [IO.Directory]::Move($Source, $Target) }
     catch {
@@ -198,6 +198,19 @@ function Test-Build([string]$Dir) {
         if ($ui.format -cne 'PG-OWNER-UI-CHECKS-1' -or $ui.failed -ne 0 -or $ui.blocked -ne 0 -or $ui.network_attempts -ne 0 -or $ui.browser_opens -ne 0) { throw 'Automated owner checks did not all pass.' }
         Say "  owner checks: $($ui.passed) passed"
     } finally { Remove-Item -LiteralPath $json -Force -ErrorAction SilentlyContinue }
+}
+
+# Windows PowerShell stops at 260 characters a file (248 a folder), and the package holds long names. Folders made
+# while unpacking therefore have short names, and a place that is still too deep is refused before anything changes.
+function New-ShortName([string]$Prefix) { $Prefix + [Guid]::NewGuid().ToString('N').Substring(0, 8) }
+function Assert-PathLength([string]$ZipPath, [string]$Folder) {
+    $archive = [IO.Compression.ZipFile]::OpenRead($ZipPath)
+    try { $names = @($archive.Entries | ForEach-Object { $_.FullName }) } finally { $archive.Dispose() }
+    foreach ($n in $names) {
+        if (($Folder.Length + 1 + $n.Length) -gt 259 -or ($Folder.Length + 1 + $n.LastIndexOf('/')) -gt 247) {
+            throw "This folder is too deep for Windows: $OwRoot. Close Centurion, move the whole Centurion folder somewhere shorter, such as directly into Documents, and update from there."
+        }
+    }
 }
 
 function Assert-ZipEntries([string]$ZipPath, [string]$Id) {
@@ -304,7 +317,7 @@ function Invoke-Update {
         if (-not $Confirmed -and -not (Confirm-Step "Download and install Centurion build $id (currently $current)?")) { Say 'No changes made.'; return }
         $download = Join-Path $VersionsDir ('.download-' + [Guid]::NewGuid().ToString('N') + '.zip')
     }
-    $staging = Join-Path $VersionsDir ('.staging-' + [Guid]::NewGuid().ToString('N'))
+    $staging = Join-Path $VersionsDir (New-ShortName '.s-')
     try {
         if ($download) {
             Say "Downloading $AssetName ..."
@@ -313,6 +326,7 @@ function Invoke-Update {
             $zipPath = $download
         }
         Assert-ZipEntries $zipPath $id
+        Assert-PathLength $zipPath $staging
         [IO.Compression.ZipFile]::ExtractToDirectory($zipPath, $staging)
         $newDir = Join-Path $staging "Centurion\versions\$id"
         $release = Read-Release $newDir
@@ -454,9 +468,23 @@ function Register-DailyJob([string]$Name, [string]$Time) {
     $user = [Security.Principal.WindowsIdentity]::GetCurrent().Name
     $trigger = New-ScheduledTaskTrigger -Daily -At $Time
     $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -StartWhenAvailable
+    $settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 15) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
     Register-ScheduledTask -TaskName $j.Task -Action $action -Trigger @($trigger) -Principal $principal -Settings $settings -Description $j.Description -Force | Out-Null
     Say "Turned on: $($j.Task) runs daily at $Time while you are signed in. Turn it off with the same window's Unschedule action or Task Scheduler."
+}
+
+# Jobs registered before January 2, 2027 kept the Windows default, which skips them while a laptop is on battery.
+# Every Start corrects this folder's own jobs and leaves their time, account and everything else as they are.
+function Repair-JobPower {
+    $mine = $OwRoot.Replace("'", "''") + '\'
+    foreach ($task in @(Get-ScheduledTask -TaskPath '\' -ErrorAction SilentlyContinue | Where-Object { $_.TaskName -like 'PrivacyGuardian-*' })) {
+        $arguments = [string]$task.Actions[0].Arguments
+        if ($arguments -notmatch '-Action Task -Job ' -or $arguments.IndexOf($mine, [StringComparison]::OrdinalIgnoreCase) -lt 0) { continue }
+        if (-not $task.Settings.DisallowStartIfOnBatteries -and -not $task.Settings.StopIfGoingOnBatteries) { continue }
+        $task.Settings.DisallowStartIfOnBatteries = $false
+        $task.Settings.StopIfGoingOnBatteries = $false
+        Set-ScheduledTask -TaskName $task.TaskName -TaskPath '\' -Settings $task.Settings | Out-Null
+    }
 }
 
 function Invoke-Unschedule {
@@ -497,7 +525,7 @@ function Copy-Build([string]$Id) {
     if (Test-Path -LiteralPath $InstallDir) { throw "$InstallDir already exists but is not a working installation. Rename it and try again." }
     $parent = Split-Path -Parent $InstallDir
     [void][IO.Directory]::CreateDirectory($parent)
-    $staging = Join-Path $parent ('.centurion-install-' + [Guid]::NewGuid().ToString('N'))
+    $staging = Join-Path $parent (New-ShortName '.centurion-')
     try {
         [void][IO.Directory]::CreateDirectory((Join-Path $staging 'versions'))
         Copy-Item -LiteralPath $VersionDir -Destination (Join-Path $staging "versions\$Id") -Recurse
@@ -679,6 +707,7 @@ try {
             Start-Process -FilePath $exe -WorkingDirectory (Join-Path $VersionDir 'app')
             try { Update-Shortcuts (Join-Path $OwRoot 'Start Centurion.cmd') $exe $OwRoot ([Environment]::GetFolderPath('Desktop')) ([Environment]::GetFolderPath('Startup')) }
             catch { Say "Shortcut icon not updated: $($_.Exception.Message)" }
+            try { Repair-JobPower } catch { Say "Daily jobs not checked: $($_.Exception.Message)" }
             if ($OwRoot -ieq $InstallDir) {
                 try { Update-InstalledIcon $exe ([Environment]::GetFolderPath('Programs')) $UninstallKey }
                 catch { Say "Start menu icon not updated: $($_.Exception.Message)" }

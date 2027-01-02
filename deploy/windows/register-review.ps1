@@ -22,7 +22,7 @@ $hourly = New-ScheduledTaskTrigger -Once -At (Get-Date).AddMinutes(1) -Repetitio
 $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $logon = New-ScheduledTaskTrigger -AtLogOn -User $user
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -StartWhenAvailable
+$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 2) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName $TaskName -Action $action -Trigger @($hourly,$logon) -Principal $principal -Settings $settings -Description 'Locked local request due-count snapshot; no vault unlock, network or submissions'
 Write-Host 'Registered hourly and logon checks while signed in. Inspect Maintenance / Scheduled monitor status.'
 Write-Host "Remove with Unregister-ScheduledTask -TaskName $TaskName -Confirm:`$true"

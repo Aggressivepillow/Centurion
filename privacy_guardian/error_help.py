@@ -5,7 +5,14 @@ import traceback
 from pathlib import Path
 
 SETUP='Open Home, More tools, then Setup checklist, and connect your Gmail.'
+PAUSED='External actions are paused, so nothing was opened or sent. Click Resume external actions on Removal plan, then try again.'
 REASONS={
+    'External operations are paused':PAUSED,
+    'Choose a different passphrase':'The new passphrase is the same as the old one. Choose a different one.',
+    'Use a unique passphrase of at least 12 characters':'Use at least 12 characters for the passphrase.',
+    'Password range service unavailable; no automatic retry':'The password list could not be reached. Check your internet connection and try again.',
+    'Release service unavailable':'GitHub could not be reached. Check your internet connection and try again.',
+    'Inspection recovery: external actions disabled':'This is a recovery copy, so it cannot open or send anything.',
     'No enrolled mailbox':'No mailbox is connected yet. '+SETUP,
     'Saved Gmail sign-in unavailable; nothing was sent':'The saved Gmail sign-in did not work, so nothing was sent. '+SETUP,
     'Exposure is not ready for an initial email request':'This listing cannot be sent by email right now. Click Next steps to see what to do for it.',
@@ -28,6 +35,11 @@ def explain(error):
     if kind.__module__=='imaplib':return 'The mail server did not accept the request. Try again later. If it happens again: '+SETUP
     if isinstance(error,(ConnectionError,TimeoutError)) or kind.__name__ in ('gaierror','herror') or kind.__module__=='ssl':
         return 'The website or mail server could not be reached. Check your internet connection and try again.'
+
+def because(error,text,*,passphrase=False):
+    """The reason for a stopped step when it is known, otherwise the step's own text. passphrase=True only where one was just typed."""
+    if passphrase and type(error).__name__=='InvalidTag':return 'That passphrase is not right, so nothing was changed. Check it and try again.'
+    return explain(error) or text
 
 def place(trace):
     """The last line of Centurion's own code, such as desktop.py:120."""
