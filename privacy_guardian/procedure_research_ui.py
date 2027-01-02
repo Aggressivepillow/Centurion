@@ -2,6 +2,7 @@
 import tkinter as tk
 from tkinter import ttk,messagebox,filedialog
 from .desktop_layout import Choice,words
+from .error_help import because
 from .procedure_research import Research,SCOPES,REQUIREMENTS,OUTCOMES
 
 def show(parent,root,registry,broker_id):

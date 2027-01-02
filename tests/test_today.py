@@ -71,6 +71,11 @@ class Window(search.Window):
             self.button(d,'Windows pop-ups').invoke()
             self.assertTrue(monitoring.settings(self.core.root)['popups'])
             d.destroy()
+    def test_approved_email_before_a_first_one_is_proven_points_to_autopilot(self):
+        for mode,expected in (('Assisted','pilot'),('Manual','pilot')):
+            self.v.pilot(mode,confirmed=True)
+            with mock.patch('privacy_guardian.auto_send.pending',return_value=[{'profile_id':self.pid,'procedure_id':'fictional-company'}]):jobs=today.gather(self.app,self.v,self.pid)[0]
+            self.assertEqual([j[0] for j in jobs if 'approved' in j[1]],[expected],mode)
     def test_home_shows_every_button_when_something_is_due(self):
         self.email();self.app.refresh_due();home=self.app.overview
         for width in (1250,1000):

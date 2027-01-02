@@ -95,6 +95,21 @@ class AppTest(unittest.TestCase):
         with mock.patch('privacy_guardian.breach.assess',lambda *a,**k:(time.sleep(0.9),{'status':'none'})[1]),mock.patch.object(messagebox,'askyesno',return_value=True),mock.patch.object(messagebox,'showinfo') as info:
             self.app.check_password_breach()
         info.assert_called_once();self.assertGreater(len(beats),5)
+    def test_research_visit_while_paused_says_so(self):
+        from tkinter import ttk
+        from privacy_guardian import procedure_research_ui
+        core=self.app.core;core.set_paused(True,confirmed=True)
+        def walk(w):
+            yield w
+            for c in w.winfo_children():yield from walk(c)
+        def press():
+            d=[c for c in self.w.winfo_children() if isinstance(c,tk.Toplevel)][-1]
+            try:next(b for b in walk(d) if isinstance(b,ttk.Button) and b.cget('text')=='Open broker homepage').invoke()
+            finally:d.destroy()
+        self.w.after(50,press)  # The window waits until it is closed.
+        with mock.patch.object(messagebox,'askyesno',return_value=True),mock.patch.object(messagebox,'showerror') as error:
+            procedure_research_ui.show(self.w,core.root,core.registry,core.registry.list()[0].id)
+        self.assertIn('paused',error.call_args.args[1])
     def test_failed_reminder_check_is_shown_and_tried_again(self):
         self.w.after_cancel(self.app._poll_id)
         with mock.patch.object(self.app.core,'due',side_effect=sqlite3.OperationalError('database is locked')):self.app.poll()
