@@ -123,8 +123,11 @@ class RestoreTests(Base):
 
 class WindowTests(Base):
     def setUp(self):
-        super().setUp();self.sent(SECOND,NOW-timedelta(days=1));self.restore()
-        self.window=tk.Tk();self.addCleanup(lambda:self.window.destroy());self.core,self.v=self.reopen()
+        super().setUp()
+        try:self.window=tk.Tk()
+        except tk.TclError as e:self.skipTest('No Tk display: '+str(e))
+        self.addCleanup(lambda:self.window.destroy());self.sent(SECOND,NOW-timedelta(days=1));self.restore()
+        self.core,self.v=self.reopen()
         self.app=desktop.App(self.window,self.core);self.app.open_desktop_vault=lambda dialog=None:self.v
     def walk(self,w):
         yield w
