@@ -14,7 +14,7 @@ This deliberately relaxes the per-send human approval rule, at the owner's expli
 - Every existing control still applies at send time: external-action pause, recovery and
   migration blocks, active-self authorization, 90-day procedure review, duplicate guard,
   saved-mailbox revision checks and delivery-uncertain handling (no retries).
-- A cap of 3 per run and per day for the scheduled run. Send all now (send_next) is started by a person,
+- A cap per run and per day for the scheduled run, 3 unless the owner chose another number in Options (options.py). Send all now (send_next) is started by a person,
   sends one approved message per call and has its own daily cap. Unattended runs need the optional OS-protected local review
   key and an enrolled saved Gmail mailbox. Status files contain counts only.
 
@@ -158,10 +158,11 @@ def _initial_message(vault,store,profile_id,procedure_id,today):
 def initial_candidates(root,vault,delivery,store,profile_id,*,today=None):
     """Reviewed email procedures with no request yet for this self profile, with exact messages."""
     from .outbound import procedure
-    used={r['procedure_id'] for r in delivery.list() if r['profile_id']==profile_id}
+    from . import options
+    used={r['procedure_id'] for r in delivery.list() if r['profile_id']==profile_id};chosen=options.load(vault)
     rows=[]
     for pid in DESTINATIONS:
-        if pid in used:continue
+        if pid in used or options.skips(chosen,'email',pid):continue
         try:procedure(pid,today)
         except ValueError:continue  # needs revalidation: never pre-approve a stale route
         msg=_initial_message(vault,store,profile_id,pid,today)
@@ -280,7 +281,8 @@ def send_next(root,vault,*,confirmed=False,**kwargs):
     if not proven(DesktopCore(root).delivery):raise ValueError('Send one email with the daily run first')
     return run_with_vault(root,vault,limit=1,per_day=MANUAL_PER_DAY,window=timedelta(hours=24),**kwargs)
 
-def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,now=None,limit=MAX_PER_RUN,per_day=MAX_PER_RUN,window=CAP_WINDOW,scheduled=False):
+def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,now=None,limit=None,per_day=None,window=CAP_WINDOW,scheduled=False):
+    from . import options
     from .desktop_core import DesktopCore
     from .oauth_store import OAuthStore
     from .removal import stamp
@@ -289,7 +291,8 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
     core=DesktopCore(root);store=OAuthStore(root,vault)
     approvals=[a for a in _read(root,vault.key) if scheduled or not a.get('auto')]
     remaining=[];result={'sent':0,'uncertain':0,'skipped':0,'expired':0,'failed':0}
-    if type(limit) is not int or not 0<=limit<=MAX_PER_RUN:raise ValueError('Invalid send limit')
+    chosen=options.load(vault);cap=chosen['emails'];limit=cap if limit is None else limit;per_day=cap if per_day is None else per_day
+    if type(limit) is not int or not 0<=limit<=cap:raise ValueError('Invalid send limit')
     rows=core.delivery.list();used={(r['profile_id'],r['procedure_id']) for r in rows}
     # A second run on the same day shares the first run's allowance. Requests and follow-ups sent by hand count too.
     since=stamp(now-window)
@@ -304,6 +307,7 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
         if key in seen or pair[1] not in DESTINATIONS or datetime.fromisoformat(a['granted'])>now:
             result['skipped']+=1;continue
         seen.add(key)
+        if options.skips(chosen,'email',pair[1]):continue  # the owner leaves this company alone: the approval is dropped
         if not follow and pair in used:result['skipped']+=1;continue  # already requested another way: never a second email
         if stop or attempts>=limit:remaining.append(a);continue
         initial=a.get('kind')=='initial'
@@ -360,7 +364,7 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
     root=Path(root).resolve();now=clock()
     status={'format':'PG-AUTO-SEND-STATUS-1','checked_at':now.isoformat(),'status':'unavailable'};text='';short='';more=''
     try:
-        from . import auto_followup,standing
+        from . import auto_followup,options,standing
         if not any((root/f).is_file() for f in (APPROVALS,auto_followup.SETTINGS,standing.name('emails'),standing.name('key'))):
             status['status']='not_enabled'
         else:
@@ -372,9 +376,12 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
             except Exception:status['key_renewed']=False  # Home warns in the last 7 days
             auto_followup.clear(root,vault)
             try:
-                issues=[];standing.prepare_emails(root,vault,now=now,issues=issues);auto_followup.prepare(root,vault,now=now)
-                status.update(run_with_vault(root,vault,refresh_google=refresh_google,transport=transport,now=now,scheduled=True),status='ok')
-                if issues:status.setdefault('problem','prepare')
+                # On a day the owner did not choose, the run only keeps the key and reminders going.
+                if not options.sends_today(options.load(vault),now):status.update(sent=0,uncertain=0,skipped=0,expired=0,failed=0,status='ok',resting=True)
+                else:
+                    issues=[];standing.prepare_emails(root,vault,now=now,issues=issues);auto_followup.prepare(root,vault,now=now)
+                    status.update(run_with_vault(root,vault,refresh_google=refresh_google,transport=transport,now=now,scheduled=True),status='ok')
+                    if issues:status.setdefault('problem','prepare')
             finally:auto_followup.clear(root,vault)
             if status['sent'] or status['uncertain']:
                 text=('Automatic sending: '+str(status['sent'])+' removal email(s) accepted by the mail server'+

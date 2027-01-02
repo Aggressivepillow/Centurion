@@ -107,7 +107,9 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
             new={};strong=0;returns=0
             try:
                 from .autopilot import rotate
-                items=session.items()
+                from . import options
+                chosen=options.load(vault)
+                items=[i for i in session.items() if not options.skips_site(chosen,i['domain'])]
                 if vault.pilot()!='Custom':items=rotate(items,cfg['limit'],started)
                 for index,item in enumerate(items[:cfg['limit']]):
                     if index:sleep(GAP_SECONDS)

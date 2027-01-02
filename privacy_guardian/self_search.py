@@ -220,12 +220,13 @@ def dialog(app,transport=None,*,due_only=False):
         if profile is None:return
         person=active_self(v,profile);area=places(person)
         forms={b:pid for b,(method,pid) in PLANNING_ROUTES.items() if method=='form' and pid in app.procedure_rows}
-        rows=sites(app.core.registry,states={p[-2:] for p in area});known={b.id:b for b,_ in rows}
+        from . import options
+        chosen=options.load(v);rows=[r for r in sites(app.core.registry,states={p[-2:] for p in area}) if not options.skips_site(chosen,r[0].domain)];known={b.id:b for b,_ in rows}
         due=None
         if due_only:
             try:due=DueSearch(app.core,v,profile)
             except Exception:return app.show_info(TITLE,'Check the Discovery mode, pause setting and watch dates before searching.')
-            known={i:b for i,(_,b) in due.tasks.items()}
+            known={i:b for i,(_,b) in due.tasks.items() if not options.skips_site(chosen,b.domain)}
             if not known:return app.show_info(TITLE,'No eligible watches are due. Manage watches shows upcoming dates and sites needing review.')
         searchable=set(known);status={i:None for i in known};leads={};ticked=set();agreed_terms=set()
         state={'stop':Event(),'poll':None,'saved':saved_urls(app,v,profile),'steps':None,'listen':None,'number':None,'key':None if due else search_key.load(app.core.root,v)}
