@@ -51,18 +51,18 @@ def links(check,profile):
     direct=[STATE_LINKS[check,s] for s in states if (check,s) in STATE_LINKS]
     return tuple(direct)+LINKS.get(check,(('Find the official page',service(check).guide_url),))
 
-def snapshot(root,vault,profile_id,*,now=None):
+def snapshot(root,vault,profile_id,*,now=None,checks=CHECKS):
     now=now or datetime.now(timezone.utc);t=stamp(now)
     active_self(vault,profile_id)
     cases={}
     if (root/'exposures.vault').is_file():
         store=ServiceCases(root,vault)
         for row in store.list(now,profile_id=profile_id):
-            if row['service_id'] in CHECKS:cases[row['service_id']]=row
+            if row['service_id'] in checks:cases[row['service_id']]=row
     result=[]
-    for check in CHECKS:
+    for check in checks:
         row=cases.get(check);state=row['state'] if row else None
-        status='none' if not row or state=='planned' else 'clear' if state==OUTCOMES['records_review'] else 'found' if state in ('review_required','recurrence') else 'other'
+        status='none' if not row or state=='planned' else 'clear' if state==OUTCOMES[service(check).scope] else 'found' if state in ('review_required','recurrence') else 'other'
         result.append({'id':check,'case':row['id'] if row else None,'status':status,'next':row['next_review'] if row and status!='none' else None,
                        'due':bool(row and status!='none' and row['next_review']<=t)})
     return result

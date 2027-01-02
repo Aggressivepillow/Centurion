@@ -142,6 +142,7 @@ def steps(root,vault,core,*,now=None,backend=None,task=None):
             skipped=last.get('skipped');sent=last.get('sent')
             note=' Last run '+day+': '+str(sent if type(sent) is int else 0)+' sent.'
             if last.get('problem')=='sign_in':note+=' Gmail sign-in failed: reconnect Gmail above. Unsent emails stay approved.'
+            elif last.get('problem')=='prepare':note+=' The first emails could not be prepared: check your profile and Gmail above.'
             elif last.get('problem'):note+=' The mail server could not be reached or refused the sign-in. Unsent emails stay approved for the next run.'
             if type(last.get('uncertain')) is int and last['uncertain']:note+=' '+str(last['uncertain'])+' may or may not have been sent: check Email requests and do not resend.'
             if type(skipped) is int and skipped:note+=' '+str(skipped)+' skipped because the email or request had changed: check your approved emails.'

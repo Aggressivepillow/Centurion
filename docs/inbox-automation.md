@@ -7,7 +7,7 @@ Added December 19, 2026 under the owner's "Build all 5 phases" decision (docs/RO
 ## What it does
 A daily scheduled run (`PrivacyGuardian-InboxAuto`, default 11:15) opens the enrolled Gmail mailbox **read-only**
 over IMAP. It checks up to 250 recent headers in Sent, then up to 250 in All Mail (Inbox if that is unavailable), oldest first,
-and remembers where it stopped so the next run continues from there. Each run handles at most 10 new replies. Previously handled
+and remembers where it stopped so the next run continues from there. The first run starts two days before the first request, not at the oldest mail. Each run handles at most 10 new replies. Previously handled
 messages do not count. See [Standalone review](autopilot.md#standalone-review) for the checkpoint and what it cannot read.
 
 1. **Correlate.** Only replies whose `In-Reply-To`/`References` name exactly one of our sent requests and whose
@@ -17,7 +17,8 @@ messages do not count. See [Standalone review](autopilot.md#standalone-review) f
    domain. Lower `Authentication-Results` headers can be written by the sender and are ignored. Anything that fails
    this goes to the owner.
 3. **Classify** the plain-text body (bounded, quoted text and signatures dropped, HTML not interpreted) with the
-   existing `reply_detail.category_hint` phrases. Any negation or conditional wording makes it ambiguous.
+   existing `reply_detail.category_hint` phrases. Any negation or conditional wording makes it ambiguous. The sentence reading in `reply_sort` must agree, so
+   "once your information has been removed" or a partial removal is never recorded as done. A disagreement goes to the owner.
 4. **Record** an unambiguous category in the tracker:
 
    | Reply says | Tracker state |
@@ -51,7 +52,8 @@ It covers answers to requests Centurion emailed, and new emails from companies w
 - exactly one link on the company's own site says confirm or verify, and that link says nothing like cancel, sign in or "not me".
 
 Anything else is left for the owner. Each message is tried once, recorded before the click, at most 3 a run. Centurion makes one request, follows at most
-3 redirects inside the same site, and sends no cookies or forms. Links through a mailing service, and pages that need a button pressed, still need the owner:
+3 redirects inside the same site, and sends no cookies or forms. A page that says the link expired, or that still has a confirm button, counts as not opened.
+Oldest forms come first. A link still waiting for the daily limit five days after its form goes to the owner, because it may run out. Links through a mailing service, and pages that need a button pressed, still need the owner:
 [Check back](check-back.md) then says to look in Gmail. An opened link does not prove that the company confirmed anything, and no request changes status because of it.
 
 The optional `form_confirmations` table in `delivery.db` holds a keyed hash of the message, the form, the result and the time. Builds from before this one

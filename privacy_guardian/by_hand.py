@@ -311,12 +311,17 @@ def dialog(app,v,profile,*,start=None,closed=None):
     def fillable(key,row):
         from .form_fill import available
         return bool(row and row['link'] and not row.get('to') and not row.get('bounce')) and available(form_id(key,row))
+    def before(key):
+        from . import auto_forms
+        return auto_forms.attempts(app.core.delivery,profile).get(key,{}).get('outcome')
     def auto_send(key):
         """What form_fill.session needs to press send itself, or nothing when the owner has not turned that on."""
         from . import auto_forms,standing
         from .autopilot import permitted
         from .playwright_assist import SUBMITTED
         if not (standing.allowed(app.core.root,v,'forms') and permitted(v.pilot(),'Forms')) or state['row']['kind']!='form':return {},[]
+        # Sent before with an unclear answer: only the owner may send it again.
+        if before(key) in auto_forms.SENT:return {},[]
         heard=[]
         def sending(outcome):
             heard.append(outcome)
@@ -361,10 +366,12 @@ def dialog(app,v,profile,*,start=None,closed=None):
         """[(key, details to enter)] from here on, for checked forms the profile can fill completely."""
         try:person=active_self(v,profile)
         except Exception:return []
+        from .auto_forms import SENT
         found=[]
         for key in queue[state['at']:]:
             row=state['manual'].get(key)
-            if not row or key in recorded or not fillable(key,row):continue
+            # One that may have arrived already is looked at on its own, with its note, never in a row.
+            if not row or key in recorded or not fillable(key,row) or before(key) in SENT:continue
             values=entries(person,row,form_id(key,row))
             if values:found.append((key,values))
         return found[:BATCH]

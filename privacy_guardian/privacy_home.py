@@ -94,7 +94,7 @@ class Overview:
         if installable(script):
             ttk.Button(row,text='Install on this PC',command=app.install_on_this_pc).pack(side='left',padx=4)
         self.more=More(row,(('Setup and automatic runs',(('Setup checklist',app.automatic_email_setup),('Automate everything',lambda:app.automate_everything()),('Options',lambda:app.run_options()),('Autopilot',lambda:app.autopilot()),('Activity',app.automation_dashboard))),
-                            ('You',(('Show my details',self.toggle_details),('Records and breaches',app.records_check)))))
+                            ('You',(('Show my details',self.toggle_details),('Records and breaches',app.records_check),('Other places',app.other_places)))))
         self.details=next(b for b in self.more.tools if b.cget('text')=='Show my details')
         self.tools_end=ttk.Label(app.profiles,text='Search for me finds pages about you. Next steps asks those sites to remove you. '
                   'Emails shows what was sent. Check back says when to look.',wraplength=930,justify='left',style='Muted.TLabel')

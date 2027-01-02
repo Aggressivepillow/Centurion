@@ -11,6 +11,7 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 - **Build:** each merge that changes the app publishes a Release, so the newest Release is the current build.
 - **Backups:** since January 2, 2027 a backup can be put back into use, paused until the owner says what was emailed after it. See [restore-backup.md](restore-backup.md).
 - **Plan:** every roadmap phase and later addition is built. See [ROADMAP.md](ROADMAP.md) for the list with a document for each.
+- **Automation review:** on January 2, 2027 the daily jobs were reviewed for wrong, repeated, missed and hidden results. Regression tests are in `tests/test_automation_safety.py`.
 - **Testing:** everything was tested with fictional data, fake servers and made-up pages. That is not proof of a real removal.
 - **Catalog:** 220 form procedures, 63 email procedures that can be used (32 of them for automatic sending) and letter wording for 20 places.
   `outbound.PROCEDURES` holds 68, because the five in `expanded_routes.NO_EMAIL` no longer take email. Count from the code before quoting.
@@ -60,7 +61,7 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 | Finding listings | [self-search.md](self-search.md), [first-listing.md](first-listing.md), [opt-out-checklist.md](opt-out-checklist.md) |
 | Requests and forms | [next-steps.md](next-steps.md), [form-fill.md](form-fill.md), [registry-companies.md](registry-companies.md), [broker-data-check.md](broker-data-check.md), [coverage-expansion.md](coverage-expansion.md) |
 | Replies and results | [reply-sort.md](reply-sort.md), [check-back.md](check-back.md), [removal-evidence.md](removal-evidence.md), [google-cleanup.md](google-cleanup.md), [page-screenshots.md](page-screenshots.md) |
-| Other tools | [records-check.md](records-check.md), [breach-assistance.md](breach-assistance.md), [photo-check.md](photo-check.md), [account-cleanup.md](account-cleanup.md), [account-tools.md](account-tools.md) |
+| Other tools | [records-check.md](records-check.md), [other-places.md](other-places.md), [breach-assistance.md](breach-assistance.md), [photo-check.md](photo-check.md), [account-cleanup.md](account-cleanup.md), [account-tools.md](account-tools.md) |
 | Security review | [authorization-audit.md](authorization-audit.md), [speed-and-stability.md](speed-and-stability.md) |
 
 ## How to pick up the work

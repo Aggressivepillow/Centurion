@@ -24,11 +24,14 @@ from urllib.parse import urljoin,urlsplit
 
 OFF='confirm-links-off'
 WINDOW=timedelta(days=7)  # how long after a form its confirmation email is expected
-MAX_LOOKS=15              # messages read for forms in one run
+MAX_LOOKS=350             # messages read for forms in one run: every form of a week at 5 a day
+PER_FORM=10               # newest messages read from one company
+LAST_DAYS=timedelta(days=5)  # a form this old is handed to the owner instead of waiting for tomorrow's limit
 MAX_HOPS=3
 ASKS=re.compile(r'\b(?:confirm|verify|validate|complete)\b.{0,40}\b(?:your|this|the) (?:[a-z-]+ ){0,3}(?:request|email|e-mail|opt[- ]?out|removal|deletion|submission)\b|\bconfirmation (?:link|required)\b|\bverification link\b')
 OWNER=re.compile(r"\b(?:identity|passport|licen[cs]e|password|social security|date of birth|notari[sz]ed|(?:verification|security|one-time|access) code|upload|attach|payment|create an? account|subscription)\b")
 WANT=re.compile(r'(?<![a-z])(?:confirm(?:ation|ed)?|verif(?:y|ication)|validate)(?![a-z])')
+POLICY=re.compile(r'(?<![a-z])(?:privacy|policy|policies|terms|legal|contact|about|help|support|faq)(?![a-z])')
 NEVER=re.compile(r"(?<![a-z])(?:cancel|deny|reject|decline|unsubscribe|subscribe|newsletter|log-?in|sign-?in|sign-?up|register|upload|not me|not you|did(?: not|n.t))(?![a-z])")
 
 def allowed(root):return not (Path(root)/OFF).exists() and not (Path(root)/OFF).is_symlink()
@@ -80,19 +83,27 @@ def choose(message,domain):
     wanted={u for u,label in links if says(WANT,u,label)}
     # A link that says something else anywhere, such as cancel, is never the one.
     wanted-={u for u,label in links if says(NEVER,u,label)}
-    if not wanted and not pages and len(links)==1 and not says(NEVER,*links[0]):wanted={links[0][0]}
+    if not wanted and not pages and len(links)==1 and not says(NEVER,*links[0]) and not POLICY.search(urlsplit(links[0][0]).path.casefold()):wanted={links[0][0]}
     return wanted.pop() if len(wanted)==1 else None
+
+STALE=re.compile(r"\b(?:link|request|token|page|session)\b.{0,40}\b(?:expired|invalid|not valid|no longer (?:valid|active|available)|not found)\b|\bsomething went wrong\b")
+PRESS=re.compile(r'<button\b[^>]*>(?:(?!</button).){0,300}?\b(?:confirm|verify|submit)\b|<input\b(?=[^>]*\btype\s*=\s*["\']?submit)[^>]*\bvalue\s*=\s*["\']?[^"\'>]*\b(?:confirm|verify|submit)\b',re.I|re.S)
+
+def finished(body):
+    """False when the page says the link is dead, or still asks for a button to be pressed. Reads only."""
+    page=_Page();page.feed(body);page.close()
+    return not STALE.search(' '.join(' '.join(page.text).casefold().split())) and not PRESS.search(body)
 
 class _NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self,*args,**kwargs):return None
 
 def _get(url,*,timeout=20):
-    """(status, where it redirects to). The page itself is discarded."""
+    """(status, where it redirects to). Status 0 means the page opened but did not finish. The page itself is discarded."""
     if any(not ipaddress.ip_address(a[4][0]).is_global for a in socket.getaddrinfo(urlsplit(url).hostname,443,type=socket.SOCK_STREAM)):raise ValueError('Not a public address')
     opener=urllib.request.build_opener(_NoRedirect,urllib.request.HTTPSHandler(context=ssl.create_default_context()))
     opener.addheaders=[('User-Agent','Centurion')]
     try:
-        with opener.open(urllib.request.Request(url,method='GET'),timeout=timeout) as r:r.read(65536);return r.status,None
+        with opener.open(urllib.request.Request(url,method='GET'),timeout=timeout) as r:body=r.read(262144).decode('utf-8','replace');return r.status if finished(body) else 0,None
     except urllib.error.HTTPError as e:
         try:return e.code,e.headers.get('Location')
         finally:e.close()
@@ -130,38 +141,41 @@ def sent_forms(core,now):
 def run(root,vault,core,connection,*,now,left,guard):
     """Look for confirmation emails of forms sent this week. left is how many links may still be opened in this run."""
     from .inbox_auto import _fetch,_key,sender_authenticated
+    from .mail_progress import imap_day
+    from .reply_sort import guess
     result={'opened':0,'owner':0}
     if not vault.active_self_ids():return result
     forms=sent_forms(core,now)
     if not forms:return result
     guard()
     if connection.select('INBOX',readonly=True)[0]!='OK':raise ValueError('Mailbox unavailable')
+    with core.delivery.connect() as db:_table(db);handled={r[0] for r in db.execute('SELECT key FROM form_confirmations')}
     hkey=_key(vault.key,b'PG-CONFIRM-SEEN-1');looks=0
-    for domain,(pid,at) in sorted(forms.items()):
+    # Oldest form first: its link runs out first.
+    for domain,(pid,at) in sorted(forms.items(),key=lambda x:(x[1][1],x[0])):
         guard()
-        # English month names whatever the PC's language is.
-        day=at-timedelta(days=1);since=f"{day.day:02d}-{'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split()[day.month-1]}-{day.year}"
-        status,rows=connection.uid('SEARCH','SINCE',since,'FROM','"'+domain+'"')
+        status,rows=connection.uid('SEARCH','SINCE',imap_day(at-timedelta(days=1)),'FROM','"'+domain+'"')
         if status!='OK':continue
         uids=[u.decode() for u in (rows[0] or b'').split() if re.fullmatch(rb'[1-9]\d{0,9}',u)] if rows else []
-        for uid in uids[-5:]:
+        for uid in uids[-PER_FORM:]:
             if looks>=MAX_LOOKS or not allowed(root):return result
             looks+=1;guard()
             try:
-                raw=_fetch(connection,uid);message=BytesParser(policy=policy.default).parsebytes(raw)
+                raw=_fetch(connection,uid);key=hmac.new(hkey,raw,hashlib.sha256).hexdigest()
+                if key in handled:continue
+                handled.add(key);message=BytesParser(policy=policy.default).parsebytes(raw)
                 senders=getaddresses(message.get_all('From',[]));sender=senders[0][1].casefold().rpartition('@')[2] if len(senders)==1 else ''
                 sent=parsedate_to_datetime(str(message['Date']))
                 if sent.tzinfo is None:sent=sent.replace(tzinfo=timezone.utc)
-                if message.defects or not on_site(sender,domain) or sent<at-timedelta(minutes=10):continue
+                if message.defects or not on_site(sender,domain) or sent<at-timedelta(hours=2):continue
                 text=' '.join(str(p.get_content()) for p in message.walk() if p.get_content_type() in ('text/plain','text/html') and p.get_content_disposition()!='attachment')
             except (ValueError,TypeError,LookupError,IndexError):continue
-            if not ASKS.search(' '.join(text.casefold().split())):continue
-            key=hmac.new(hkey,raw,hashlib.sha256).hexdigest()
+            if not ASKS.search(' '.join(text.casefold().split())) and guess(text)!='confirm':continue
             url=choose(message,domain) if sender_authenticated(message,sender) else None
             with core.delivery.connect() as db:
-                _table(db)
-                if db.execute('SELECT 1 FROM form_confirmations WHERE key=?',(key,)).fetchone():continue
-                if url and left<1:continue  # over today's limit: tried in the next run
+                if url and left<1:
+                    if now-at<LAST_DAYS:continue  # over today's limit: tried in the next run
+                    url=None
                 # Saved before the click, so a crash is never followed by a second one.
                 db.execute('INSERT INTO form_confirmations VALUES (?,?,?,?)',(key,pid,'trying' if url else 'owner',now.isoformat()))
             if url:

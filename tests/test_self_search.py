@@ -81,12 +81,12 @@ class Running(Base):
         self.assertFalse((self.core.root/'exposures.vault').exists())
         for f in self.core.root.iterdir():
             if f.is_file():self.assertNotIn(b'private preview',f.read_bytes())
-        self.assertEqual(SearchBudget(self.core.root).remaining(self.now),MAX_MONTHLY-4)
+        self.assertEqual(SearchBudget(self.core.root).remaining(self.now),MAX_MONTHLY-5)  # the site without an answer was asked again without the middle name
 
     def test_place_is_sent_only_when_chosen_and_must_be_in_profile(self):
         sent=[]
         self.go(lambda p,k:sent.append(p['q']) or answer(),['spokeo'],place='Sampletown PA')
-        self.assertEqual(sent,['site:spokeo.com "Fictional Q Searcher" Sampletown PA'])
+        self.assertEqual(sent,['site:spokeo.com "Fictional Q Searcher" Sampletown PA','site:spokeo.com "Fictional Searcher" Sampletown PA'])
         self.assertEqual(self.go(lambda p,k:self.fail(),['spokeo'],place='Otherville OH')[1][0]['result'],'unchecked')
 
     def test_consent_pause_and_unknown_sites(self):
@@ -194,15 +194,15 @@ class Window(Base):
         self_search.dialog(self.app,transport=fake);d=self.top(self_search.TITLE);every=self.button(d,'Search all sites')
         d.update();self.assertFalse(self.button(d,'Copy pages myself').winfo_ismapped())
         self.button(d,'Search by itself').invoke();next(w for w in self.walk(d) if type(w) is ttk.Entry).insert(0,'fake-key')
-        self.button(d,'Send my name').invoke();self.button(d,'Start search').invoke();self.pump(lambda:str(every.cget('state'))=='normal' and len(used)==2)
+        self.button(d,'Send my name').invoke();self.button(d,'Start search').invoke();self.pump(lambda:str(every.cget('state'))=='normal' and len(used)==4)  # two sites, each with and without the middle name
         self.assertEqual(search_key.load(self.core.root,self.v),'fake-key');d.update();self.assertTrue(self.button(d,'Copy pages myself').winfo_ismapped());self.assertFalse(self.button(d,'Start search').winfo_ismapped())
         for f in self.core.root.iterdir():
             if f.is_file():self.assertNotIn(b'fake-key',f.read_bytes(),f.name)
         d.destroy();self_search.dialog(self.app,transport=fake);d=self.top(self_search.TITLE);every=self.button(d,'Search all sites')
         with mock.patch.object(self_search.messagebox,'askyesno',return_value=False) as ask:every.invoke()
-        self.assertIn('$0',ask.call_args[0][1]);self.assertEqual(len(used),2)  # nothing is sent without a yes
+        self.assertIn('$0',ask.call_args[0][1]);self.assertEqual(len(used),4)  # nothing is sent without a yes
         with mock.patch.object(self_search.messagebox,'askyesno',return_value=True),mock.patch('webbrowser.open',side_effect=AssertionError):
-            every.invoke();self.pump(lambda:str(every.cget('state'))=='normal' and len(used)==4)
+            every.invoke();self.pump(lambda:str(every.cget('state'))=='normal' and len(used)==8)
         self.assertEqual({k for k,_ in used},{'fake-key'})
         with mock.patch.object(self_search.messagebox,'askyesno',return_value=True):self.button(d,'Forget my key').invoke()
         self.assertIsNone(search_key.load(self.core.root,self.v));self.assertFalse((self.core.root/search_key.NAME).exists())

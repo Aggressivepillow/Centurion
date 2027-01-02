@@ -3,6 +3,7 @@
 Without the setting, or if Windows refuses, the small reminder window from review_notify is shown instead.
 """
 import sys
+from datetime import timedelta
 from .monitoring import settings
 
 def notify(text,*,seconds=30,factory=None):
@@ -28,6 +29,24 @@ def show(root,text,short=None):
         except Exception:pass
     from . import review_notify
     review_notify.show_window(text)
+
+REMIND=timedelta(days=7)
+
+def trouble(root,name,status,now,show=None):
+    """Say so when a daily run has failed for a second day, then once a week. All jobs share one message. Never raises."""
+    from .automation_dashboard import JOBS,_status,_when
+    from .controls import RECOVERY,paused,present
+    try:
+        if status['status']!='unavailable' or paused(root) or present(root,RECOVERY):return
+        prior=_status(root,name) or {};since=_when(prior.get('failing_since')) or now;told=_when(prior.get('told'))
+        status['failing_since']=since.isoformat()
+        if told:status['told']=told.isoformat()
+        if now-since<timedelta(hours=20) or not settings(root)['popups']:return
+        others=[_when((_status(root,f) or {}).get('told')) for _,_,f,_ in JOBS if f!=name]
+        if any(t and now-t<REMIND for t in (told,*others)):return
+        status['told']=now.isoformat()
+        (show or (lambda text:globals()['show'](root,text)))('A daily Centurion run has not worked since '+since.astimezone().date().isoformat()+'. Open Autopilot in Centurion.')
+    except Exception:pass
 
 def extras(root,vault):
     """Extra sentences for a daily run: what needs the owner, and a new monthly report. Never raises."""

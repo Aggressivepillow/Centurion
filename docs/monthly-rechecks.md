@@ -50,3 +50,6 @@ Maintenance (this applies to every scheduled job).
 ## What is stored
 `listing_rechecks` in `delivery.db` (optional table): exposure id, time, hint and HTTP status. No URLs, names or page
 content. `recheck-status.json` and the notification hold counts only.
+
+## When a site does not answer
+A check that gets no answer, or a 500, 502, 503 or 504, is not a result. It is repeated the next day, at most three times in a row, and then again after 30 days.
