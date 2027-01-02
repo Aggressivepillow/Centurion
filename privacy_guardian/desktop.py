@@ -1660,6 +1660,10 @@ class App:
         from .hands_off import show
         if not self.core.vaultfile.exists():return self.automatic_email_setup()
         self.with_vault(lambda v:show(self,v))
+    def run_options(self):
+        from .options import dialog
+        if not self.core.vaultfile.exists():return self.automatic_email_setup()
+        self.with_vault(lambda v:dialog(self,v))
     def todays_work(self):
         from .today import show
         show(self)
@@ -2348,7 +2352,7 @@ class App:
     def automatic_email_requests(self,hub=False):
         """Phase 1: review every not-yet-used reviewed email request for one self profile and pre-approve them."""
         def run(v):
-            from . import auto_send
+            from . import auto_send,options
             from .oauth_store import OAuthStore
             from .outbound import BY_EMAIL,ProfileIssue
             ids=sorted(v.active_self_ids())
@@ -2372,7 +2376,7 @@ class App:
             approved,recorded=auto_send.request_status(self.core.root,v,self.core.delivery,pid,rows)
             if not rows and not recorded:return messagebox.showinfo('Automatic email requests','Every reviewed email route already has a request for this profile.')
             d=tk.Toplevel(self.w);d.title('Automatic email requests — exact messages');d.transient(self.w)
-            ttk.Label(d,text='Read each email, then choose Include or Skip. Included emails are sent from your saved Gmail by the scheduled task, at most '+str(auto_send.MAX_PER_RUN)+' per run. Each is sent once, exactly as shown, within 30 days. Each email gives that company your name and email (people-search sites also get your city and state), even if it has no record of you. All of them are on California\'s 2026 data broker registry, meaning they told the state they sell personal data. Any change to your profile or mailbox cancels it. Pause external actions to stop everything.',wraplength=760,justify='left').pack(anchor='w',padx=10,pady=6)
+            ttk.Label(d,text='Read each email, then choose Include or Skip. Included emails are sent from your saved Gmail by the scheduled task, at most '+str(options.load(v)['emails'])+' a day. Each is sent once, exactly as shown, within 30 days. Each email gives that company your name and email (people-search sites also get your city and state), even if it has no record of you. All of them are on California\'s 2026 data broker registry, meaning they told the state they sell personal data. Any change to your profile or mailbox cancels it. Pause external actions to stop everything.',wraplength=760,justify='left').pack(anchor='w',padx=10,pady=6)
             def idle(k):return 'Approved '+when(approved[k])[:10]+', not sent yet' if k in approved else 'Not included'
             chosen={};count=tk.StringVar(value='0 of '+str(len(rows))+' included')
             tree=Table(d,columns=('to','by','choice'),show='headings',height=8,selectmode='browse')
@@ -2512,11 +2516,11 @@ class App:
     def monthly_rechecks(self):
         """Phase 4: turn monthly listing re-checks on or off, see the hints, and confirm a listing that came back."""
         def run(v):
-            from . import recheck
-            on=recheck.enabled(self.core.root,v)
+            from . import options,recheck
+            on=recheck.enabled(self.core.root,v);often=options.often(options.load(v)).lower()
             rows=recheck.listings(self.core.root,v,self.core.registry,self.core.delivery,self.core.operations)
             d=tk.Toplevel(self.w);d.title('Monthly re-checks');d.transient(self.w)
-            ttk.Label(d,text=('On. ' if on else 'Off. ')+'The daily task checks eligible pages monthly, up to '+
+            ttk.Label(d,text=('On. ' if on else 'Off. ')+'The daily task checks eligible pages '+often+', up to '+
                       str(recheck.MAX_PER_RUN)+' per run. Verify URL adds a second check after at least 24 hours if a page is missing. A missing URL cannot establish database deletion. '
                       'If a listing may be back, open it, and click "It\'s back" only if you really see yourself there; that reopens the request.',wraplength=720,justify='left').pack(anchor='w',padx=10,pady=6)
             tree=Table(d,columns=('broker','request','checked','result','evidence'),show='headings',height=10)

@@ -53,7 +53,7 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 |---|---|
 | Home and daily use | [privacy-home.md](privacy-home.md), [todays-work.md](todays-work.md) |
 | Setup, Gmail, installing and updating | [auto-email-setup.md](auto-email-setup.md), [gmail-app-password.md](gmail-app-password.md), [install.md](install.md), [one-folder-updates.md](one-folder-updates.md) |
-| Modes and scheduled work | [hands-off.md](hands-off.md), [autopilot.md](autopilot.md), [auto-send.md](auto-send.md), [inbox-automation.md](inbox-automation.md), [monthly-rechecks.md](monthly-rechecks.md) |
+| Modes and scheduled work | [hands-off.md](hands-off.md), [options.md](options.md), [autopilot.md](autopilot.md), [auto-send.md](auto-send.md), [inbox-automation.md](inbox-automation.md), [monthly-rechecks.md](monthly-rechecks.md) |
 | Finding listings | [self-search.md](self-search.md), [first-listing.md](first-listing.md), [opt-out-checklist.md](opt-out-checklist.md) |
 | Requests and forms | [next-steps.md](next-steps.md), [form-fill.md](form-fill.md), [registry-companies.md](registry-companies.md), [coverage-expansion.md](coverage-expansion.md) |
 | Replies and results | [reply-sort.md](reply-sort.md), [check-back.md](check-back.md), [removal-evidence.md](removal-evidence.md), [complaints.md](complaints.md), [google-cleanup.md](google-cleanup.md), [page-screenshots.md](page-screenshots.md) |
