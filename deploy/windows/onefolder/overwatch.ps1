@@ -21,8 +21,8 @@ data lives in a separate data directory and is never read or changed by this scr
 [CmdletBinding()]
 param(
     [ValidateSet('Start', 'Update', 'Rollback', 'Check', 'Schedule', 'Unschedule', 'Task', 'Install', 'Uninstall')][string]$Action = 'Start',
-    # Scheduled jobs that run the active build unattended (Schedule/Unschedule/Task). Daily is for Schedule only.
-    [ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery', 'Backup', 'Forms', 'Daily')][string]$Job,
+    # Scheduled jobs that run the active build unattended (Schedule/Unschedule/Task). Daily and Times are for Schedule only.
+    [ValidateSet('AutoSend', 'Inbox', 'Recheck', 'Discovery', 'Backup', 'Forms', 'Daily', 'Times')][string]$Job,
     [ValidatePattern('^([01][0-9]|2[0-3]):[0-5][0-9]$')][string]$At = '10:15',
     [switch]$Yes,
     # Test hooks for CI: update from a local release ZIP with an explicit digest instead of GitHub.
@@ -387,16 +387,16 @@ $Jobs = @{
                      Warning = 'Sends your enrolled name and broker domains to Brave Search (up to five due watches). Requires separate local review enrollment. Check your provider spending limit.'
                      Description = 'Centurion daily discovery for enrolled watches, notification only' }
     'AutoSend' = @{ Task = 'PrivacyGuardian-AutoSend'; Flags = @('--auto-send-once'); Confirm = 'REGISTER'
-                    Warning = 'This SENDS REAL EMAILS from your saved Gmail: the removal requests you approved in Centurion, one by one or with Automate everything, at most 3 per day, each once. Pause external actions in the app to stop it at any time.'
+                    Warning = 'This SENDS REAL EMAILS from your saved Gmail: the removal requests you approved in Centurion, one by one or with Automate everything, up to the daily number you chose in the app (3 unless you changed it), each once. Pause external actions in the app to stop it at any time.'
                     Description = 'Centurion: daily send of owner-approved, single-use removal emails (Phase 1); pause external actions to stop' }
     'Inbox'    = @{ Task = 'PrivacyGuardian-InboxAuto'; Flags = @('--inbox-auto-once'); Confirm = 'REGISTER'; DefaultAt = '11:15'
                     Warning = 'This READS broker replies in your saved Gmail (read-only), records clear ones in the tracker and opens only reviewed confirmation links. Everything else is left for you. Pause external actions in the app to stop it at any time.'
                     Description = 'Centurion: daily read-only handling of broker replies (Phase 2); pause external actions to stop' }
     'Forms'    = @{ Task = 'PrivacyGuardian-AutoForms'; Flags = @('--auto-forms-once'); Confirm = 'REGISTER'; DefaultAt = '15:15'
-                    Warning = 'This SENDS OPT-OUT FORMS with your details, at most 5 per day, only to sites where you saved a page as yours. A browser window opens while it works. It does nothing until you allow it in Automate everything. Pause external actions in the app to stop it at any time.'
+                    Warning = 'This SENDS OPT-OUT FORMS with your details, up to the daily number you chose in the app (5 unless you changed it), only to sites where you saved a page as yours. A browser window opens while it works. It does nothing until you allow it in Automate everything. Pause external actions in the app to stop it at any time.'
                     Description = 'Centurion: daily sending of checked opt-out forms the owner allowed; never answers human checks; pause external actions to stop' }
     'Recheck'  = @{ Task = 'PrivacyGuardian-Recheck'; Flags = @('--recheck-once'); Confirm = 'REGISTER'; DefaultAt = '12:15'
-                    Warning = 'This checks, once a month per listing, whether broker pages you were removed from answer again (one status request each, at most 10 per day). It only notifies you. Pause external actions in the app to stop it at any time.'
+                    Warning = 'This checks, once a month per listing unless you chose another pace in the app, whether broker pages you were removed from answer again (one status request each, at most 10 per day). It only notifies you. Pause external actions in the app to stop it at any time.'
                     Description = 'Centurion: monthly per-listing re-check after removal requests (Phase 4); notifies only; pause external actions to stop' }
 }
 
@@ -413,12 +413,29 @@ function Get-JobTime([string]$Name) {
     return '10:15'
 }
 
+function Get-SpacedTime([string]$Name) {
+    # A chosen start time is for the first daily job. The others follow 30 minutes apart.
+    return ([datetime]::ParseExact($At, 'HH:mm', [Globalization.CultureInfo]::InvariantCulture)).AddMinutes(30 * [array]::IndexOf($DailyJobs, $Name)).ToString('HH:mm', [Globalization.CultureInfo]::InvariantCulture)
+}
+
+function Set-JobTimes {
+    # Changes only the time of jobs that are already registered, and keeps a disabled one disabled.
+    foreach ($name in $DailyJobs) {
+        $task = Get-ScheduledTask -TaskName $Jobs[$name].Task -TaskPath '\' -ErrorAction SilentlyContinue
+        if (-not $task) { continue }
+        $time = if ($script:AtGiven) { Get-SpacedTime $name } elseif ($Jobs[$name].ContainsKey('DefaultAt')) { $Jobs[$name]['DefaultAt'] } else { '10:15' }
+        Set-ScheduledTask -TaskName $Jobs[$name].Task -TaskPath '\' -Trigger (New-ScheduledTaskTrigger -Daily -At $time) | Out-Null
+        Say "$($Jobs[$name].Task) now runs daily at $time."
+    }
+}
+
 function Invoke-Schedule {
     if (-not $Job) { throw 'Choose a job.' }
+    if ($Job -eq 'Times') { Set-JobTimes; return }
     if ($Job -eq 'Daily') {
         foreach ($name in $DailyJobs) { Say $Jobs[$name].Warning }
         if (-not $Yes -and -not $Confirmed -and (Read-Host 'Type REGISTER to turn on these daily runs') -cne 'REGISTER') { Say 'Not registered.'; return }
-        foreach ($name in $DailyJobs) { Register-DailyJob $name (Get-JobTime $name) }
+        foreach ($name in $DailyJobs) { Register-DailyJob $name $(if ($script:AtGiven) { Get-SpacedTime $name } else { Get-JobTime $name }) }
         return
     }
     $j = $Jobs[$Job]
@@ -443,14 +460,14 @@ function Register-DailyJob([string]$Name, [string]$Time) {
 }
 
 function Invoke-Unschedule {
-    if (-not $Job -or $Job -eq 'Daily') { throw 'Choose one job.' }
+    if (-not $Job -or $Job -in 'Daily', 'Times') { throw 'Choose one job.' }
     $name = $Jobs[$Job].Task
     if (Get-ScheduledTask -TaskName $name -TaskPath '\' -ErrorAction SilentlyContinue) { Unregister-ScheduledTask -TaskName $name -TaskPath '\' -Confirm:$false; Say "Turned off $name." }
     else { Say "$name was not registered." }
 }
 
 function Invoke-Task {
-    if (-not $Job -or $Job -eq 'Daily') { throw 'Choose one job.' }
+    if (-not $Job -or $Job -in 'Daily', 'Times') { throw 'Choose one job.' }
     if ((Read-Id 'current.txt') -cne (Split-Path -Leaf $VersionDir)) { throw 'Scheduled run is not using the active build.' }
     $r = Read-Release $VersionDir
     [void](Assert-Payload $VersionDir $r)

@@ -5,11 +5,11 @@ Added January 1, 2027 at the owner's request to automate as much as possible. Co
 
 ## One button for the daily jobs
 Open **Home > More tools > Automate everything**, Autopilot, **Do today's work** or Ctrl+K. It lists what runs by itself as On or Off,
-with **Turn off** beside each permission.
+with **Turn off** or **Turn on** beside each step. **Options** sets how many, on which days and who to leave alone: see [Options](options.md).
 That includes [opening confirmation links](inbox-automation.md#confirmation-links).
 **Turn on everything** shows one agreement, then:
 
-- sets Autopilot to Automatic, and turns on inbox handling, monthly re-checks, automatic follow-ups, first emails, form sending,
+- sets Autopilot to Automatic (**Turn on** beside one step uses Assisted when that is enough), and turns on inbox handling, monthly re-checks, automatic follow-ups, first emails, form sending,
   key renewal and count-only Windows pop-ups;
 - registers the email, inbox, re-check and form (3:15 PM) jobs with Windows in one window (`overwatch.ps1 -Action Schedule -Job Daily`). A time chosen
   earlier is kept. It does not set up discovery or backups, which need a search key or a folder first.
@@ -26,7 +26,7 @@ The owner asked for these on January 1, 2027. Each is a standing permission in `
 the vault key, so an edited or copied file counts as off.
 
 - **First emails.** The daily email run approves and sends the initial request by itself, only to companies on the
-  [automatic list](auto-send.md) where the owner saved a page as theirs. The usual checks and the shared limit of 3 a day apply, after the
+  [automatic list](auto-send.md) where the owner saved a page as theirs. The usual checks and the shared limit (3 a day unless changed in [Options](options.md)) apply, after the
   owner's own approvals. Approvals it did not use are removed at the end of the run.
 - **Forms.** The form run opens up to 5 [checked forms](form-fill.md) a day in a visible Edge window, only for saved pages, and sends each
   once. It stops **before entering anything** at a human check (also an invisible one), a sign-in, a legal statement, or any question without a
@@ -48,7 +48,7 @@ fixed wording is shown in the agreement and the recipients are only the companie
   mailbox first. An answer from an address Centurion cannot match to the request can still be missed, so a follow-up may cross with one;
 - Autopilot is not Manual or Assisted.
 
-Follow-ups share the limit of 3 emails a day, after the owner's own approvals. The run writes its approval just before sending and removes what it did
+Follow-ups share the daily email limit, after the owner's own approvals. The run writes its approval just before sending and removes what it did
 not use, so Send all now never uses one. Check back shows "Centurion sends the follow-up by itself" for 7 days, then asks the owner.
 The setting is `auto-followup.json`, authenticated with a key derived from the vault key. An edited or copied file counts as off.
 

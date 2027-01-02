@@ -343,6 +343,19 @@ class Vault:
             db.execute("INSERT OR REPLACE INTO metadata VALUES ('release_watch',?)",(_seal(self.key,b'on' if enable else b'off',aad),))
             return enable
 
+    def options(self,choice=None):
+        """The owner's run options as saved, or None. options.py checks them; they never grant a permission."""
+        import json
+        aad=b'pg-options-v1'
+        with self._db() as db:
+            if choice is not None:db.execute('BEGIN IMMEDIATE')
+            self._check(db)
+            if choice is not None:
+                db.execute("INSERT OR REPLACE INTO metadata VALUES ('options',?)",(_seal(self.key,json.dumps(choice,sort_keys=True).encode(),aad),))
+                return choice
+            row=db.execute("SELECT value FROM metadata WHERE name='options'").fetchone()
+            return json.loads(_open(self.key,row[0],aad)) if row else None
+
     def rotate(self,new_key):
         """Caller must securely persist the new key before rotation; retain old key for old backups."""
         _cipher(new_key)
@@ -364,6 +377,10 @@ class Vault:
             if policy:
                 aad=b'pg-autopilot-v1'
                 db.execute("UPDATE metadata SET value=? WHERE name='autopilot'",(_seal(new_key,_open(self.key,policy[0],aad),aad),))
+            chosen=db.execute("SELECT value FROM metadata WHERE name='options'").fetchone()
+            if chosen:
+                aad=b'pg-options-v1'
+                db.execute("UPDATE metadata SET value=? WHERE name='options'",(_seal(new_key,_open(self.key,chosen[0],aad),aad),))
             db.execute("UPDATE metadata SET value=? WHERE name='key_check'",(_seal(new_key,b'vault-ready',CHECK_AAD),))
         self.key=new_key
 
