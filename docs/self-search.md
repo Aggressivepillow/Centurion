@@ -128,11 +128,12 @@ The owner chose this on January 1, 2027. **Search by itself** shows the setup:
 2. Create an API key there, paste it, tick the agreement and click **Start search**.
 
 Once Brave accepts the key it is kept, unless you untick that. From then on **Search all sites** asks once and searches every site, one search
-per site, about 7 minutes for all of them. Results, ticking and saving work as above. **Copy pages myself** is still there, and **Forget my key** removes it.
+per site, about 7 minutes for all of them. With a middle name in the legal name, a site that shows nothing is asked once more with first and last name only, because most
+sites leave the middle name out. That can double the time and the searches used. Results, ticking and saving work as above. **Copy pages myself** is still there, and **Forget my key** removes it.
 
 - Each search sends your legal name and one site, plus your city and state only if ticked. Brave keeps searches for
   [up to 90 days](https://api-dashboard.search.brave.com/privacy-policy).
-- Centurion stops at 400 searches per UTC month, shared with the other Brave searches: two full passes. That is its own count, not a billing limit.
+- Centurion stops at 400 searches per UTC month, shared with the other Brave searches: two full passes. That is its own count, not a billing limit. With a middle name one pass can use up to two searches per site.
 - It waits 2 seconds between sites, and stops when Brave refuses the key or fails three times in a row. Stop, closing the window and Pause external
   actions end it, and a search that was still being prepared is not sent.
 - The key is in `search-key.vault` in the data folder, sealed with a key derived from the vault key. It opens only while Centurion is unlocked, is not in

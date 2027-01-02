@@ -33,6 +33,11 @@ def _when(value):
     try:return datetime.fromisoformat(str(value)).astimezone(timezone.utc)
     except (ValueError,TypeError):return None
 
+def emails_standing(root):
+    """True when the daily email run has work without any approval on file: first emails or follow-ups by itself."""
+    from . import auto_followup,standing
+    return any((Path(root)/f).is_file() for f in (standing.name('emails'),auto_followup.SETTINGS))
+
 def ran(root,*,now=None,vault=None):
     """What each automatic job did on its last run."""
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc);out=[]
@@ -42,6 +47,7 @@ def ran(root,*,now=None,vault=None):
             # A signed empty list remains on disk after revocation or consumption.
             try:on=vault is not None and bool(auto_send.pending(root,vault,now=now))
             except (ValueError,TypeError,KeyError,OSError):on=False
+            on=on or emails_standing(root)
         else:on=(Path(root)/setting).is_file()
         st=_status(root,status_file)
         when=_when(st.get('checked_at') or st.get('completed_at') or st.get('finished_at')) if st else None
@@ -50,7 +56,7 @@ def ran(root,*,now=None,vault=None):
             state=st.get('status')
             if state in ('not_enabled','not_enrolled'):result='Off'
             elif state=='held':result='Held by Autopilot'
-            elif state=='ok' and st.get('problem'):result='Stopped: '+('Gmail sign-in' if st['problem']=='sign_in' else 'mail server connection')+' failed ('+str(st.get('sent',0))+' sent)'
+            elif state=='ok' and st.get('problem'):result='Emails could not be prepared. Check Setup checklist' if st['problem']=='prepare' else 'Stopped: '+('Gmail sign-in' if st['problem']=='sign_in' else 'mail server connection')+' failed ('+str(st.get('sent',0))+' sent)'
             elif state=='ok':
                 parts=[str(st[k])+' '+label for k,label in COUNTS if type(st.get(k)) is int and st.get(k)]
                 if st.get('more') is True:parts.append('mail remains. Use Catch up now')
@@ -70,9 +76,9 @@ def key_alert(root,*,now=None,backend=None):
     if paused(root) or present(root,RECOVERY) or migration_blocked(root):return None
     on=False
     for _,setting,_,_ in JOBS:
-        if not (Path(root)/setting).is_file():continue
         # An empty approval list stays on disk after every email was sent or cleared.
-        if setting==APPROVALS and approved(root,now)==0:continue
+        if setting==APPROVALS and emails_standing(root):on=True
+        if not (Path(root)/setting).is_file() or setting==APPROVALS and approved(root,now)==0:continue
         on=True
     if not on:return None
     k=key_status(root,now=now,backend=backend)

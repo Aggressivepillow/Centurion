@@ -13,9 +13,13 @@ from .autopilot import guard as pilot_guard,Held
 
 STATUS='auto-forms-status.json'
 MAX_PER_DAY=5
+MAX_TRIES=3  # days a form that does not open is tried before the owner gets it
+SENT=('sending','unconfirmed','sent')  # a request may have left: never sent again by Centurion
 WINDOW=timedelta(hours=20)
 NOTES={'sending':'Centurion started sending this form but was interrupted, so it may have arrived. Look for an email from them before sending it again.',
        'unconfirmed':'Centurion sent this form, but the site did not clearly say it was accepted. Look for an email from them before sending it again.',
+       'sent':'Centurion sent this form and the site accepted it, but could not record it here. Click I sent it. Do not send it again.',
+       'failed':'Centurion could not open this form on three days. Try it yourself.',
        'owner':'This form has something only you can answer, such as a robot check or a question Centurion does not know, so Centurion did not send it.'}
 
 def _table(db):db.execute('CREATE TABLE IF NOT EXISTS form_attempts(procedure_id TEXT NOT NULL, profile_id TEXT NOT NULL, tried TEXT NOT NULL, outcome TEXT NOT NULL, PRIMARY KEY(procedure_id,profile_id))')
@@ -38,12 +42,12 @@ def waiting(core,vault,profile,*,today=None):
     """[(row key, row, details)] for forms the run may try: a saved page, nothing sent or tried yet, every detail in the profile."""
     from . import by_hand,form_fill,search_flow
     from .exposure import active_self
-    person=active_self(vault,profile);tried={r['procedure_id'] for r in attempts(core.delivery)};found=[]
+    person=active_self(vault,profile);rows=attempts(core.delivery);tried={r['procedure_id'] for r in rows if not r['outcome'].startswith('failed-')};failed={r['procedure_id']:r['tried'] for r in rows};found=[]
     for key,row in search_flow.steps(SimpleNamespace(core=core),vault,profile,today=today)[1].items():
         if row['kind']!='form' or row['status']!=search_flow.TODO or not row['ready'] or not row['pages'] or key in tried or key in form_fill.CHOICE:continue
         values=by_hand.entries(person,row,key)
         if values:found.append((key,row,values))
-    return found
+    return sorted(found,key=lambda x:failed.get(x[0],''))  # one that did not open waits behind the others, longest ago first
 
 def run_with_vault(root,vault,*,now=None,today=None,session=None,guard=lambda:None):
     from . import form_fill,search_flow,standing
@@ -70,9 +74,15 @@ def run_with_vault(root,vault,*,now=None,today=None,session=None,guard=lambda:No
                 vault.require_external_actions()  # paused meanwhile: stop the whole run
                 if state['outcome'] not in ('sending','unconfirmed','sent'):
                     # Nothing was sent. The site or the connection may be down today, so the form is tried again another day.
+                    # After MAX_TRIES days the owner gets it, so a dead form cannot use up the daily limit for ever.
+                    last=attempts(core.delivery,profile).get(key,{}).get('outcome','');n=int(last[7:])+1 if last.startswith('failed-') else 1
+                    mark(core.delivery,key,profile,'failed' if n>=MAX_TRIES else f'failed-{n}',now)
                     result['failed']+=1;continue
             if state['outcome']=='sent':
-                search_flow.mark_sent(app,vault,profile,key,row);result['sent']+=1;result['check_email']+=state.get('raw')=='submitted_check_email'
+                result['sent']+=1
+                try:search_flow.mark_sent(app,vault,profile,key,row)
+                except Exception:result['unrecorded']=result.get('unrecorded',0)+1  # its note in Next steps says so
+                result['check_email']+=state.get('raw')=='submitted_check_email'
             elif state['outcome']=='owner':mark(core.delivery,key,profile,'owner',now);result['needs_owner']+=1
             else:result['uncertain']+=1
     return result
@@ -101,9 +111,13 @@ def run_once(root,*,backend=None,session=None,clock=lambda:datetime.now(timezone
                 if status['check_email']:parts.append(str(status['check_email'])+' of them emailed you a link to confirm.')
                 if status['uncertain']:parts.append(n(status['uncertain'])+' sent without a clear answer. Do not resend: look for an email first.')
                 if status['needs_owner']:parts.append(n(status['needs_owner'])+(' needs' if status['needs_owner']==1 else ' need')+' you. Open Next steps.')
+                if status.get('unrecorded'):parts.append(n(status['unrecorded'])+' could not be recorded. Open Next steps.')
+                if status['failed']:parts.append(n(status['failed'])+' did not open. Centurion tries again on up to three days.')
                 text=' '.join(parts)
     except Held:status['status']='held'
     except Exception:status['status']='unavailable'
+    from .popups import trouble
+    trouble(root,STATUS,status,now,show)
     try:_atomic(root,STATUS,status)
     except OSError:pass
     if text:

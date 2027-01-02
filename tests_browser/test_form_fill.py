@@ -108,7 +108,7 @@ class FormFillTests(unittest.TestCase):
     def test_sends_once_when_nothing_else_is_asked(self):
         plain='<button>Send</button>'
         for after,outcome in {'<p>Thank you. Your request was received.</p>':'submitted','<p>Check your email to confirm your request</p>':'submitted_check_email','<p>Error, try again. Your request was received.</p>':'handed_over_unconfirmed',
-                '<p>Thanks for contacting us! We will be in touch with you shortly.</p>':'submitted','<p>Hello</p>':'handed_over_unconfirmed','<div class="g-recaptcha"></div>':'handed_over_challenge_after_click'}.items():
+                '<p>Thanks for contacting us! We will be in touch with you shortly.</p>':'submitted','<p>Hello</p>':'handed_over_unconfirmed','<p>Once your request has been received, we look for your record.</p>':'handed_over_unconfirmed','<div class="g-recaptcha"></div>':'handed_over_challenge_after_click'}.items():
             with self.subTest(after),mock.patch.object(form_fill,'WAIT_MS',2000):
                 s=Answering(self.url,after,extra=plain);heard,_=self.send(s);self.assertEqual(heard,['sending',outcome]);self.assertEqual(len(s.posts),1)
                 self.assertIn('Sampletown',s.posts[0]);self.assertEqual(self.problem,'not called' if outcome.startswith('submitted') else form_fill.UNCLEAR)

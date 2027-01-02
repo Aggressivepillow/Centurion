@@ -200,7 +200,11 @@ BUTTON="""el => Array.from(el.form.elements).find(e => (e.tagName === 'BUTTON' &
 ACCEPTED=re.compile(r"\b(?:request|form|submission|information|opt[- ]out)(?: request)? (?:was|has been|is) (?:successfully )?(?:received|submitted|sent)\b|"
                     r"\bwe (?:have )?(?:successfully )?received your (?:[a-z-]+ ){0,3}(?:request|submission|information|form)\b|"
                     r"\bthank(?:s| you) for (?:submitting|contacting us|your (?:request|submission))\b")
+# "Once your request has been received" on the next page is an explanation, not an answer.
+NOT_YET=re.compile(r"\b(?:if|once|when|whenever|after|until|unless|before|whether)\b[^.!?]*$")
 WAIT_MS=15000
+
+def says_accepted(text):return any(not NOT_YET.search(text[:m.start()]) for m in ACCEPTED.finditer(text))
 
 # An invisible human check shows nothing until its script has run, or nothing at all when it is slow or blocked.
 HUMAN_SCRIPT=('script[src*="recaptcha/api"], script[src*="recaptcha/enterprise"], script[src*="hcaptcha.com"], '
@@ -239,14 +243,14 @@ def send(page,url,boxes,*,guard,sending,pid=None):
                 # Only what the page says now and did not say before counts as its answer.
                 text=' . '.join(sorted(_lines(page)-before))
             except Exception:continue  # the next page is still loading
-            if ACCEPTED.search(text) or EMAIL_STEP.search(text) or FAILURE.search(text):break
+            if says_accepted(text) or EMAIL_STEP.search(text) or FAILURE.search(text):break
         if urlsplit(page.url).hostname!=urlsplit(url).hostname or FAILURE.search(text):return 'handed_over_unconfirmed'
         try:still=one.is_visible() and bool(one.input_value())
         except Exception:still=False  # the form is gone
         if still:return 'handed_over_unconfirmed'
     except Exception:return 'handed_over_unconfirmed'  # the request may already have left
     if EMAIL_STEP.search(text):return 'submitted_check_email'
-    return 'submitted' if ACCEPTED.search(text) else 'handed_over_unconfirmed'
+    return 'submitted' if says_accepted(text) else 'handed_over_unconfirmed'
 
 def watcher(page,url,box):
     """A function that waits a moment and says whether the site now accepts the form the owner sent. Reads only, and says no when in doubt."""
@@ -259,7 +263,7 @@ def watcher(page,url,box):
         if before is None:return False
         try:
             text=' . '.join(sorted(_lines(page,1000)-before))
-            if urlsplit(page.url).hostname!=urlsplit(url).hostname or FAILURE.search(text) or not (ACCEPTED.search(text) or EMAIL_STEP.search(text)):return False
+            if urlsplit(page.url).hostname!=urlsplit(url).hostname or FAILURE.search(text) or not (says_accepted(text) or EMAIL_STEP.search(text)):return False
         except Exception:return False  # the next page is still loading
         try:return not (box.is_visible() and box.input_value())
         except Exception:return True  # the form is gone

@@ -288,7 +288,7 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
     now=(now or datetime.now(timezone.utc)).astimezone(timezone.utc)
     core=DesktopCore(root);store=OAuthStore(root,vault)
     approvals=[a for a in _read(root,vault.key) if scheduled or not a.get('auto')]
-    remaining=[];result={'sent':0,'uncertain':0,'skipped':0,'expired':0}
+    remaining=[];result={'sent':0,'uncertain':0,'skipped':0,'expired':0,'failed':0}
     if type(limit) is not int or not 0<=limit<=MAX_PER_RUN:raise ValueError('Invalid send limit')
     rows=core.delivery.list();used={(r['profile_id'],r['procedure_id']) for r in rows}
     # A second run on the same day shares the first run's allowance. Requests and follow-ups sent by hand count too.
@@ -320,7 +320,7 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
         except LookupError:
             result['skipped']+=1;continue  # changed message or answered request: drop the approval, never send a different text
         except Exception:
-            result['skipped']+=1;remaining.append(a);continue
+            result['skipped']+=1;result['failed']+=1;remaining.append(a);continue
         attempts+=1
         try:
             def current_approval(item=a):
@@ -343,7 +343,7 @@ def run_with_vault(root,vault,*,refresh_google=None,transport=None,today=None,no
         except SignInFailed:
             result['problem']='sign_in';stop=True;remaining.append(a);continue
         except Exception:
-            result['skipped']+=1;continue  # consumed: a refused attempt is not retried automatically
+            result['skipped']+=1;result['failed']+=1;continue  # consumed: a refused attempt is not retried automatically
         if r['state']=='smtp_accepted':result['sent']+=1
         elif r['state']=='not_sent':result['problem']='mail_server';stop=True;remaining.append(a)
         elif r['state']=='delivery_uncertain':result['uncertain']+=1;stop=True  # do not repeat a failing send today
@@ -372,8 +372,9 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
             except Exception:status['key_renewed']=False  # Home warns in the last 7 days
             auto_followup.clear(root,vault)
             try:
-                standing.prepare_emails(root,vault,now=now);auto_followup.prepare(root,vault,now=now)
+                issues=[];standing.prepare_emails(root,vault,now=now,issues=issues);auto_followup.prepare(root,vault,now=now)
                 status.update(run_with_vault(root,vault,refresh_google=refresh_google,transport=transport,now=now,scheduled=True),status='ok')
+                if issues:status.setdefault('problem','prepare')
             finally:auto_followup.clear(root,vault)
             if status['sent'] or status['uncertain']:
                 text=('Automatic sending: '+str(status['sent'])+' removal email(s) accepted by the mail server'+
@@ -381,7 +382,10 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
                       '. Acceptance is not removal. Review Email requests.')
                 short=(str(status['sent'])+' removal email'+('' if status['sent']==1 else 's')+' sent today.'+
                        (' '+str(status['uncertain'])+' uncertain: do not resend, check Centurion.' if status['uncertain'] else ''))
-            if status.get('problem'):
+            if status.get('problem')=='prepare' or status['failed']:
+                text+=(' ' if text else '')+'Some emails could not be prepared, so they were not sent. Open Setup checklist in Centurion.'
+                short+=(' ' if short else '')+'Some emails could not be prepared. Open Centurion.'
+            if status.get('problem') in ('sign_in','mail_server'):
                 text+=(' ' if text else '')+('Gmail sign-in' if status['problem']=='sign_in' else 'The mail server connection or sign-in')+' failed, so the remaining approved emails were not sent. They stay approved. Open Setup checklist in Centurion.'
                 short+=(' ' if short else '')+'Some emails could not be sent. Open Centurion.'
             from . import popups
@@ -390,6 +394,8 @@ def run_once(root,*,backend=None,refresh_google=None,transport=None,clock=lambda
         status['status']='held'
     except Exception:
         status['status']='unavailable'
+    from .popups import trouble
+    trouble(root,STATUS,status,now,show)
     try:
         p=root/STATUS;fd,name=tempfile.mkstemp(prefix='as-',suffix='.tmp',dir=root)
         with os.fdopen(fd,'w',encoding='utf-8') as f:json.dump(status,f)

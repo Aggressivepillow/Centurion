@@ -39,7 +39,7 @@ def sends_first_emails(root,vault):
     from .autopilot import permitted
     return allowed(root,vault,'emails') and permitted(vault.pilot(),'AutoSend')
 
-def prepare_emails(root,vault,*,now=None,today=None):
+def prepare_emails(root,vault,*,now=None,today=None,issues=None):
     """Write single-use approvals for first emails to companies where the owner saved a page as theirs. Returns how many.
 
     Companies without a saved page are never included: they might hold nothing, and an email tells them a name and address."""
@@ -58,7 +58,8 @@ def prepare_emails(root,vault,*,now=None,today=None):
             ready={r['procedure_id']:r['digest'] for r in auto_send.initial_candidates(root,vault,core.delivery,store,profile,today=today)}
             digests={pid:ready[pid] for pid in todo if pid in ready}
             if digests:auto_send.grant_initial(root,vault,core.delivery,store,profile,digests,confirmed=True,today=today,now=now,auto=True);done+=len(digests)
-        except ValueError:continue  # a profile that needs fixing: Setup checklist says what to change
+        except ValueError:
+            if issues is not None:issues.append(profile)  # a profile or mailbox that needs fixing: Setup checklist says what to change
     return done
 
 def renew_key(root,vault,*,now=None,backend=None):

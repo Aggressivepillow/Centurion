@@ -33,11 +33,14 @@ SETTINGS='recheck.json'
 STATUS='recheck-status.json'
 INTERVAL=timedelta(days=30)
 MAX_PER_RUN=10
+RETRY=timedelta(days=1)   # when the site or the connection was down, not a result
+MAX_RETRIES=3
 GAP_SECONDS=5
 EMAIL_STATES=('smtp_accepted','acknowledged','completion_claimed')
 FORM_STATES=('submitted','acknowledged','completion_claimed')
 HINTS={'not_found_status_hint':'still_gone','reachable_status_only':'may_be_back'}
 BLOCKED=(401,403,429)
+DOWN=(500,502,503,504)
 LABELS={'manual':'Review in Check back','blocked':'Site blocks checks: look yourself','reviewed':'Reviewed since last check','still_gone':'Page missing (404 or 410)','may_be_back':'May be back: check it','unknown':'Could not tell'}
 
 LABELS.update(url_missing='URL missing once. Check again after 24 hours.',url_confirmed='URL missing on repeated checks')
@@ -92,6 +95,12 @@ def _last(delivery):
             if entry:
                 entry['signal'] = row['result']
                 entry['signal_at'] = row['checked']
+        # Checks in a row that got no answer, newest first.
+        for entry in latest.values():
+            entry['down']=0
+            for row in db.execute('SELECT http_status FROM listing_rechecks WHERE exposure_id=? ORDER BY id DESC LIMIT ?',(entry['exposure_id'],MAX_RETRIES+1)):
+                if row['http_status'] is not None and row['http_status'] not in DOWN:break
+                entry['down']+=1
         return latest
 
 def blocked(delivery):
@@ -157,7 +166,7 @@ def listings(root,vault,registry,delivery,operations,*,now=None):
         # check. The first check after that claim resets the ordinary cadence.
         if verify and evidence!='url_missing' and (not prior or req[3]=='completion_claimed' and req[4]>prior['checked']):
             base=None
-        interval=timedelta(days=1) if evidence=='url_missing' else INTERVAL
+        interval=timedelta(days=1) if evidence=='url_missing' else RETRY if prior and 0<prior['down']<=MAX_RETRIES else INTERVAL
         if hint=='may_be_back' and row['state'] in ('observed_present','observed_recurrence','operator_observed_absent'):
             # A later conclusive observation supersedes this hint without changing its audit trail or due date.
             if data['updated']>prior['checked']:hint='reviewed'
@@ -260,6 +269,8 @@ def run_once(root,*,backend=None,transport=None,clock=lambda:datetime.now(timezo
         status['status']='held'
     except Exception:
         status['status']='unavailable'
+    from .popups import trouble
+    trouble(root,STATUS,status,now,show)
     try:_atomic(root,STATUS,status)
     except OSError:pass
     return status

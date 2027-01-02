@@ -86,7 +86,15 @@ def signal_score(profile,item):
     if not r['name_match'] or r['conflicting_contacts']:return 0
     return 1+int(r['phone_match'])+int(r['email_match'])
 
-def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=False,transport=None,now=None,rank=False,gap=MIN_GAP,place='',inspect=None):
+def short_name(profile):
+    """First and last name when the legal name has one middle part, else ''. An exact search for the full name misses pages without the middle name."""
+    from .name_variants import suggestions
+    try:names=suggestions(profile)
+    except ValueError:return ''
+    parts=names[0].split()
+    return parts[0]+' '+parts[-1] if len(parts)==3 and parts[0]+' '+parts[-1] in names else ''
+
+def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=False,transport=None,now=None,rank=False,gap=MIN_GAP,place='',inspect=None,short=False):
     # place and inspect belong to self_search: an owner-approved "City ST", and an in-memory result reader.
     if confirmed is not True or billing_confirmed is not True:
         raise ValueError('Explicit self-search consent and provider billing limit confirmation required')
@@ -104,6 +112,9 @@ def search(root,vault,profile_id,broker,key,*,confirmed=False,billing_confirmed=
     if place:
         from .self_search import places
         if place not in places(profile):raise ValueError('Place is not in the current self profile')
+    if short:
+        name=short_name(profile)
+        if not name:raise ValueError('No shorter form of this name')
     payload={'q':f'site:{broker.domain} "{name}"'+(' '+place if place else ''),'count':10,'country':'US',
              'search_lang':'en','text_decorations':False,'safesearch':'strict','result_filter':['web'],
              'spellcheck':False,'operators':True,'operators_fallback':False}
