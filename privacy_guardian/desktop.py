@@ -2155,10 +2155,21 @@ class App:
     def refresh_pause_status(self):
         self.refresh_mode()
         self.pause_button.configure(text='Resume external actions' if self.core.is_paused() else 'Pause new external actions')
-        from .controls import migration_blocked,present,RECOVERY
+        from .controls import migration_blocked,present,RECOVERY,RESTORED
         if migration_blocked(self.core.root) or present(self.core.root,RECOVERY):self.pause_status.set('This is a recovery or moved copy, so external actions cannot be resumed here.')
+        elif present(self.core.root,RESTORED):self.pause_status.set('Restored from a backup and paused. Resume asks which emails were sent after it.')
         else:self.pause_status.set('External actions are paused. Nothing is sent or opened.' if self.core.is_paused() else 'External actions are allowed. You still approve each one.')
+    def restore_backup(self):
+        if self.monitor_thread is not None and self.monitor_thread.is_alive():return messagebox.showinfo('Restore a backup','Stop the monitoring session first.')
+        from .restore_ui import run
+        if run(self.w,self.core.root):self.w.destroy()
     def change_pause(self,value):
+        from .controls import RESTORED,present
+        if not value and present(self.core.root,RESTORED):
+            from .restore_ui import confirm_sent
+            answered=[];self.with_vault(lambda v:answered.append(confirm_sent(self,v)))
+            self.refresh_pause_status();self.refresh_due()
+            if not (answered and answered[0]):return
         if not messagebox.askyesno('External actions','Pause everything Centurion sends or opens?' if value else 'Allow Centurion to send and open things again? You still approve each one.'):return
         try:
             self.core.set_paused(value,confirmed=True)
@@ -2587,7 +2598,7 @@ class App:
         install(self,bar)
         More(bar,(('Scheduled jobs',(('Scheduled run history',self.show_run_history),('Scheduled monitor status',self.show_scheduled_status),('Run locked check now',self.run_locked_check),
                     ('Enroll OS local review key',self.enroll_service_key),('Revoke local review key',self.revoke_service_key),('Run authorized review',self.run_service_review),('Toggle daily update checks',self.toggle_updates))),
-                  ('Recovery and checks',(('Change vault passphrase',self.change_passphrase),('Run local diagnostics',self.refresh_health),('Authenticate local databases',self.authenticate_databases),('Find recovery backup',self.find_backup),
+                  ('Recovery and checks',(('Change vault passphrase',self.change_passphrase),('Run local diagnostics',self.refresh_health),('Authenticate local databases',self.authenticate_databases),('Restore a backup',self.restore_backup),('Find recovery backup',self.find_backup),
                     ('Stage migration copy',self.stage_rotation),('Compare recovery copy',self.compare_recovery_copy),('Compare operational backup',self.compare_operational_backup)))))
         ttk.Label(self.maintenance,textvariable=self.update_note).pack(anchor='w')
         self.health_text=tk.StringVar(value='Health check shows whether anything needs your attention.')
@@ -3196,13 +3207,13 @@ class App:
         name=simpledialog.askstring('Backup','New folder name (letters, digits, hyphens only)',parent=self.w)
         if not name or not name.isascii() or not all(c.isalnum() or c=='-' for c in name):return
         if not messagebox.askyesno('Backup','Close other Centurion instances first. Create an encrypted identity and exposure backup set, including the wrapped key?'):return
-        include=messagebox.askyesnocancel('Optional operational backup','Include broker registry, request history and email delivery ledgers? These contain sensitive metadata and are NOT separately encrypted. Use an encrypted destination with restrictive permissions. Yes: include; No: identity/exposure only; Cancel: stop.',parent=self.w)
+        include=messagebox.askyesnocancel('Optional operational backup','Include your request history? Choose Yes if you want to be able to restore everything after losing this PC. The history shows which companies were asked and when. It is NOT encrypted, so keep the backup on an encrypted drive. Yes: include; No: only your encrypted details and listings; Cancel: stop.',parent=self.w)
         if include is None:return
         secret=self.ask_secret('Vault passphrase')
         if secret is None:return
         try:
             self.core.backup_identity(Path(parent)/name,secret,include_operations=include)
-            messagebox.showinfo('Backup','Backup set created. Recovery is inspection-only. '+('Operational request ledgers included; keep on encrypted storage.' if include else 'Operational request ledgers excluded.')+' OAuth credentials and scheduled tasks are excluded.')
+            messagebox.showinfo('Backup','Backup set created. To use it again after losing this PC, choose Restore a backup in Maintenance. '+('Your request history is included, so keep the backup on encrypted storage.' if include else 'Your request history is not included, so a restore cannot know which companies were already asked.')+' Gmail and daily runs have to be set up again after a restore.')
             return True
         except Exception:messagebox.showerror('Backup','Backup rejected or failed. Existing folders are not overwritten.')
     def refresh_due(self):
@@ -3376,11 +3387,17 @@ def main():
     report_problems(window)
     try:App(window,DesktopCore(a.root))
     except Exception as e:
-        window.withdraw()
+        window.withdraw();where=None
         try:where=a.root or data_root()
         except ValueError as missing:message=str(missing)
         else:message=start_message(where,e)
-        messagebox.showerror('Centurion could not start',message)
+        from .error_help import damaged
+        if where is not None and damaged(where):
+            # Maintenance cannot be reached when the app does not open, so a restore is offered here too.
+            if messagebox.askyesno('Centurion could not start',message+'\n\nDo you have a backup to restore now?'):
+                from .restore_ui import run as restore
+                if not restore(window,Path(where)):messagebox.showinfo('Centurion could not start','Nothing was restored. Start Centurion again to get this choice back.')
+        else:messagebox.showerror('Centurion could not start',message)
         raise SystemExit(1) from None
     window.mainloop()
 

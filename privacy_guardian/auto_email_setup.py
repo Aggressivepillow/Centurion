@@ -361,6 +361,7 @@ def show(app,vault,note=''):
         from .autopilot_ui import show as pilot
         pilot(app,vault)
     ttk.Button(bar,text='Autopilot',command=choose_mode).pack(side='left',padx=6)
+    if vault is None:ttk.Button(bar,text='Restore a backup',command=lambda:(d.destroy(),app.restore_backup())).pack(side='left',padx=6)
     ttk.Button(bar,text='Back up my details',command=lambda:go({'key':'backup','button':''})).pack(side='left',padx=6)
     ttk.Button(bar,text='Close',command=d.destroy).pack(side='right')
     d.bind('<Escape>',lambda e:d.destroy())

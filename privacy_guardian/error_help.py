@@ -12,6 +12,7 @@ REASONS={
     'Use a unique passphrase of at least 12 characters':'Use at least 12 characters for the passphrase.',
     'Password range service unavailable; no automatic retry':'The password list could not be reached. Check your internet connection and try again.',
     'Release service unavailable':'GitHub could not be reached. Check your internet connection and try again.',
+    'Restored backup: confirm earlier emails first':'This data came from a backup. Click Resume external actions on Removal plan and say which emails you sent after the backup first.',
     'Inspection recovery: external actions disabled':'This is a recovery copy, so it cannot open or send anything.',
     'No enrolled mailbox':'No mailbox is connected yet. '+SETUP,
     'Saved Gmail sign-in unavailable; nothing was sent':'The saved Gmail sign-in did not work, so nothing was sent. '+SETUP,
@@ -62,7 +63,7 @@ def report_problems(window):
         shown[where]=time.monotonic()
     window.report_callback_exception=report
 
-def _unreadable(root):
+def damaged(root):
     for name in FILES:
         path=Path(root)/name
         if not path.is_file():continue
@@ -76,9 +77,9 @@ def _unreadable(root):
 def start_message(root,error):
     if isinstance(error,sqlite3.OperationalError) and 'locked' in str(error):
         return 'Another Centurion window or a daily run is using your records. Wait a minute, then start Centurion again.'
-    name=_unreadable(root)
+    name=damaged(root)
     if name:
         return ('The file '+name+' in this folder is damaged, so Centurion cannot open:\n'+str(root)+
-            '\n\nDo not delete anything. Copy the whole folder somewhere safe first, then ask for help with restoring your latest backup.')
+            '\n\nDo not delete anything in it.')
     return ('Centurion could not open its data folder:\n'+str(root)+'\n\nCheck that the folder exists and that you can open it, then start Centurion again.'
         '\n\nIf it keeps happening, report this code. It holds no personal details:\n'+type(error).__name__+' at '+place(error.__traceback__))

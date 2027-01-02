@@ -138,8 +138,8 @@ class ErrorHelpTest(unittest.TestCase):
             DesktopCore(t);(Path(t)/'operations.db').write_bytes(b'\x00broken'*300);damaged=(Path(t)/'operations.db').read_bytes()
             window=mock.Mock()
             with mock.patch('sys.argv',['centurion','--root',t]),mock.patch('privacy_guardian.desktop.tk.Tk',return_value=window),mock.patch('privacy_guardian.desktop_layout.sharp_text'),\
-                 mock.patch.object(messagebox,'showerror') as box,self.assertRaises(SystemExit) as end:main()
-            self.assertEqual(end.exception.code,1);self.assertIn('operations.db',box.call_args.args[1]);window.mainloop.assert_not_called()
+                 mock.patch.object(messagebox,'askyesno',return_value=False) as box,mock.patch.object(messagebox,'showerror'),mock.patch('privacy_guardian.restore_ui.run') as restore,self.assertRaises(SystemExit) as end:main()
+            self.assertEqual(end.exception.code,1);self.assertIn('operations.db',box.call_args.args[1]);window.mainloop.assert_not_called();restore.assert_not_called()
             self.assertEqual((Path(t)/'operations.db').read_bytes(),damaged)
 
 if __name__=='__main__':unittest.main()

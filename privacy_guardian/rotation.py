@@ -74,7 +74,7 @@ def stage(root,destination,old_passphrase,new_passphrase,*,confirmed=False,inclu
     root=Path(root).resolve();dest=Path(destination)
     if dest.resolve()==root or root in dest.resolve().parents or dest.resolve() in root.parents:
         raise ValueError('Separate new destination outside the source required')
-    if any((root/n).exists() or (root/n).is_symlink() for n in ('RECOVERY_REVIEW_REQUIRED','identity.key.rewrap-lock','MIGRATION_RETIRED')):
+    if any((root/n).exists() or (root/n).is_symlink() for n in ('RECOVERY_REVIEW_REQUIRED','RESTORE_REVIEW_REQUIRED','identity.key.rewrap-lock','MIGRATION_RETIRED')):
         raise ValueError('Resolve recovery or key maintenance first')
     from .verification_attempts import require_rotation_safe
     from .attempt_migration import NAME as ATTEMPTS
