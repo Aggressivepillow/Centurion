@@ -151,6 +151,28 @@ class OneFolderScriptContractTests(unittest.TestCase):
             self.assertIn('versions\\%CUR%\\tools\\overwatch.ps1" -Action ' + action, text)
             self.assertIn('%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe', text)
 
+    def test_updates_fit_the_windows_path_limit(self):
+        # Windows PowerShell stops at 260 characters. Unpacking must add little to the folder's own length.
+        self.assertIn("(New-ShortName '.s-')", self.ps)
+        self.assertNotRegex(self.ps, r"'\.(staging|replaced|centurion-install)-' \+ \[Guid\]")
+        update = self.ps.split('function Invoke-Update', 1)[1]
+        self.assertLess(update.index('Assert-PathLength $zipPath $staging'), update.index('ExtractToDirectory'))
+        build = (ROOT / '.github' / 'workflows' / 'windows-browser-build.yml').read_text(encoding='utf-8')
+        self.assertLess(build.index('driver/package/lib/tools/skills'), build.index('package_integrity create'))
+        self.assertIn('$_.Length -gt 105', build)
+        # Updaters already installed use a 50-character folder; a default extraction to Downloads must still fit.
+        old = len(r'C:\Users\Twentycharacteruser1\Downloads\Centurion-Windows-x64\Centurion') + 50 + len(r'\Centurion\versions\0123456789ab\app') + 1 + 98
+        self.assertLessEqual(old, 259)
+
+    def test_daily_jobs_also_run_on_battery(self):
+        flags = '-AllowStartIfOnBatteries -DontStopIfGoingOnBatteries'
+        self.assertIn(flags, self.ps)
+        for script in (ROOT / 'deploy' / 'windows').glob('register-*.ps1'):
+            self.assertIn(flags, script.read_text(encoding='utf-8'), script.name)
+        repair = self.ps.split('function Repair-JobPower', 1)[1].split('function ', 1)[0]
+        self.assertIn("-notmatch '-Action Task -Job '", repair)
+        self.assertNotIn('Register-ScheduledTask', repair)
+
     def test_release_workflow_tests_before_publishing(self):
         wf = (ROOT / '.github' / 'workflows' / 'windows-release.yml').read_text(encoding='utf-8')
         self.assertIn("permissions:\n  contents: read", wf)

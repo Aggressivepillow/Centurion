@@ -122,6 +122,14 @@ class ErrorHelpTest(unittest.TestCase):
         self.assertIn('daily run',error_help.explain(sqlite3.OperationalError('database is locked')))
         self.assertIn('internet',error_help.explain(TimeoutError()))
         self.assertIsNone(error_help.explain(ValueError('anything else')));self.assertIsNone(error_help.explain(KeyError('No enrolled mailbox')))
+    def test_stopped_step_says_why_when_it_is_known(self):
+        from cryptography.exceptions import InvalidTag
+        because=error_help.because
+        self.assertIn('paused',because(ValueError('External operations are paused'),'Visit rejected.'))
+        self.assertIn('same as the old one',because(ValueError('Choose a different passphrase'),'Change rejected.'))
+        self.assertIn('passphrase is not right',because(InvalidTag(),'Change rejected.',passphrase=True))
+        self.assertEqual(because(InvalidTag(),'Visit rejected.'),'Visit rejected.')
+        self.assertEqual(because(ValueError('private detail'),'Visit rejected.'),'Visit rejected.')
     def test_every_reason_still_exists_in_the_code(self):
         code=''.join(p.read_text(encoding='utf-8') for p in Path(error_help.__file__).parent.glob('*.py') if p.name!='error_help.py')
         for reason in error_help.REASONS:self.assertIn("'"+reason+"'",code)

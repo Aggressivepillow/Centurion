@@ -7,6 +7,6 @@ $action = New-ScheduledTaskAction -Execute $exe -Argument '--auto-send-once' -Wo
 $user = [System.Security.Principal.WindowsIdentity]::GetCurrent().Name
 $daily = New-ScheduledTaskTrigger -Daily -At $At
 $principal = New-ScheduledTaskPrincipal -UserId $user -LogonType Interactive -RunLevel Limited
-$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -StartWhenAvailable
+$settings = New-ScheduledTaskSettingsSet -MultipleInstances IgnoreNew -ExecutionTimeLimit (New-TimeSpan -Minutes 5) -StartWhenAvailable -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries
 Register-ScheduledTask -TaskName 'PrivacyGuardian-AutoSend' -Action $action -Trigger @($daily) -Principal $principal -Settings $settings -Description 'Optional daily send of single-use, owner pre-approved initial removal emails; no follow-ups, forms or retries'
 Write-Host 'Remove with Unregister-ScheduledTask -TaskName PrivacyGuardian-AutoSend -Confirm:$true'

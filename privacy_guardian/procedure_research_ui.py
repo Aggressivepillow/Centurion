@@ -13,7 +13,7 @@ def show(parent,root,registry,broker_id):
     def visit(kind):
         if messagebox.askyesno('Research','Open the fixed public research destination? No profile information is added to the URL.',parent=dialog):
             try:research.visit(broker_id,kind,confirmed=True)
-            except Exception:messagebox.showerror('Research','Visit blocked or candidate unavailable.',parent=dialog)
+            except Exception as e:messagebox.showerror('Research',because(e,'Visit blocked or candidate unavailable.'),parent=dialog)
     ttk.Button(bar,text='Open broker homepage',command=lambda:visit('homepage')).pack(side='left',padx=3)
     ttk.Button(bar,text='Open curated candidate',command=lambda:visit('candidate')).pack(side='left',padx=3)
     previous=research.history(broker_id);latest=previous[0] if previous else {}
