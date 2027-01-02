@@ -6,6 +6,7 @@ Added January 1, 2027 at the owner's request to automate as much as possible. Co
 ## One button for the daily jobs
 Open **Home > More tools > Automate everything**, Autopilot, **Do today's work** or Ctrl+K. It lists what runs by itself as On or Off,
 with **Turn off** beside each permission.
+That includes [opening confirmation links](inbox-automation.md#confirmation-links).
 **Turn on everything** shows one agreement, then:
 
 - sets Autopilot to Automatic, and turns on inbox handling, monthly re-checks, automatic follow-ups, first emails, form sending,

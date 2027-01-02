@@ -18,7 +18,7 @@ def missing(root,v,core,*,backend=None):
 
 def status(root,v,*,state=None,backend=None):
     """[(what runs by itself, on, switch)]. switch names the permission its Turn off button withdraws, if it has one."""
-    from . import auto_followup,inbox_auto,monitoring,recheck,service_credentials,standing
+    from . import auto_followup,confirm_links,inbox_auto,monitoring,recheck,service_credentials,standing
     from .auto_email_setup import task_state
     from .autopilot import permitted
     mode=v.pilot();tasks=[(state or task_state)(n)=='on' for n in TASKS]
@@ -29,6 +29,7 @@ def status(root,v,*,state=None,backend=None):
             ('Send one polite follow-up when a company has not answered in time',on('AutoSend',0,follow and inbox_auto.enabled(root,v)),switch('followup',follow)),
             ('Fill in and send opt-out forms for pages you saved, up to 5 a day',on('Forms',3,given['forms']),switch('forms',given['forms'])),
             ('Read answers in your Gmail and update each request',on('Inbox',1,inbox_auto.enabled(root,v)),None),
+            ('Open the confirmation link a company emails after your request, up to 3 a day',on('Inbox',1,inbox_auto.enabled(root,v) and confirm_links.allowed(root)),switch('links',confirm_links.allowed(root))),
             ('Check monthly whether pages you were removed from are back',on('Recheck',2,recheck.enabled(root,v)),None),
             ('Keep the access key for the daily runs working',on('AutoSend',0,given['key'] and service_credentials.status(root,backend=backend)['valid']),switch('key',given['key'])),
             ('Tell you with a Windows pop-up when something needs you',monitoring.settings(root)['popups'],None)]
@@ -41,25 +42,26 @@ def agreement(approved):
             '• FOLLOW-UPS: one per late company, with the same details: “'+WORDING+'”\n'
             '• FORMS: once a day it SENDS OPT-OUT FORMS, at most 5, only where you saved a page as yours. Each gets only what the form asks: name, and if asked email, address and phone. '
             'A browser window opens while it works. On some forms it also answers that the request is for you and asks to delete or stop selling. It stops at robot checks, legal statements and anything else it does not know, and never sends a form twice.\n'
-            '• ANSWERS: it reads answers in that Gmail without changing them, and opens only confirmation links on a reviewed company address.\n'
+            '• ANSWERS: it reads answers in that Gmail without changing them, and opens the link a company sends to confirm your request, only when Gmail vouches for the sender and the link is on the company’s own site.\n'
             '• CHECKS: once a month it checks each page you asked to be removed.\n'
             '• ACCESS KEY: it saves a key so these runs work without your passphrase, and renews it. Programs in your Windows account could use it to read your details, including your Gmail sign-in, until you revoke it or up to 30 days after you turn this off. Only do this on your own computer.\n'
             '• Windows pop-ups show counts only.\n\n'
             'Sent emails and forms cannot be taken back. Pause external actions stops all of it at any time.')
 
 def turn_on(root,v,*,confirmed=False,backend=None):
-    from . import auto_followup,inbox_auto,monitoring,recheck,service_credentials,standing
+    from . import auto_followup,confirm_links,inbox_auto,monitoring,recheck,service_credentials,standing
     if confirmed is not True:raise ValueError('Explicit owner consent required')
     v.require_external_actions()
     service_credentials.enroll_unlocked(root,v.key,confirmed=True,backend=backend)
-    inbox_auto.enable(root,v,confirmed=True);recheck.enable(root,v,confirmed=True);auto_followup.enable(root,v,confirmed=True)
+    confirm_links.enable(root);inbox_auto.enable(root,v,confirmed=True);recheck.enable(root,v,confirmed=True);auto_followup.enable(root,v,confirmed=True)
     for kind in standing.KINDS:standing.allow(root,v,kind,confirmed=True)
     monitoring.save(root,dict(monitoring.settings(root),popups=True))
     v.pilot('Automatic',confirmed=True)  # last, so nothing is released by a half-finished change
 
 def withdraw(root,switch):
-    from . import auto_followup,standing
+    from . import auto_followup,confirm_links,standing
     if switch=='followup':auto_followup.disable(root)
+    elif switch=='links':confirm_links.disable(root)
     else:standing.withdraw(root,switch)
 
 def turn_off(root,v):

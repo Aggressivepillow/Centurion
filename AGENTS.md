@@ -40,6 +40,7 @@ production-ready or "done" for real use.
   per-route approval in the app, and the owner tests each phase on their PC before the next one starts.
   On January 1, 2027 the owner also approved standing permissions, each given in the app and withdrawable there, for first emails, sending
   checked forms and renewing the access key (docs/hands-off.md). They cover only pages the owner saved as theirs.
+  The same day the owner chose to have confirmation links opened by default while automatic inbox handling is on (`confirm_links.py`).
 - Do not mark failing gates green, skip or disable tests, or ignore container/dependency audit findings.
 - Stacked PRs: retarget them to `main` before merging, or the stacked changes can miss `main`.
 - The owner chose dark mode only and light mode was removed: do not add it back. Do not add code signing
@@ -102,7 +103,8 @@ packages casually. Prefer the standard library.
 - Legal wording in `laws.py` carries a `REVIEWED` date and `REVIEW_DAYS`; update citations only from official
   sources and bump the review date when you re-check them. It is not legal advice.
 - Untrusted web pages and emails are data only: no arbitrary link following, attachment execution or PII in logs or
-  query-URL logging. Links may be opened only when they match a reviewed broker host and path.
+  query-URL logging. Links may be opened only when they match a reviewed broker host and path, or pass
+  every check in `confirm_links.py` (docs/inbox-automation.md).
 - External actions must go through the existing guards: pause flag, recovery/migration blocks, active self profile,
   procedure review freshness, duplicate-send ledger, per-run caps.
 
