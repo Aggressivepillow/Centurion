@@ -65,6 +65,7 @@ def _requests(core,v,profile,now):
         meaning=replies.get(r['id'])
         if meaning and meaning['current'] and meaning['kind']=='bounced' and r['state']=='manual_review':
             out[('email',r['id'])].update(failure=True,status='Delivery failed')
+        if meaning and meaning['current'] and meaning['kind']=='denied':out[('email',r['id'])]['denied']=True
         if meaning and meaning['current'] and r['state']=='completion_claimed':
             out[('email',r['id'])]['status']=reply_sort.STATUS.get(meaning['kind'],DONE)
             if meaning['kind']=='vendor_claim':out[('email',r['id'])]['vendor']=True
@@ -174,6 +175,8 @@ def rows(core,v,profile,*,now=None):
         if (kind,key) in covered or kind=='case':continue
         site=names.get(reply_sort.domain_of(r['pid']),EMAILS[r['pid']]['target']) if kind=='email' else FORMS[r['pid']]['broker']
         out[kind+':'+key]=_plan(base(r,site),now)
+    from .complaint import mark
+    mark(core,profile,out,now=now)
     return dict(sorted(out.items(),key=lambda x:(not x[1]['now'],x[1]['due'] is None,x[1]['due'] or '',x[1]['site'].casefold())))
 
 def summary(found):
@@ -267,7 +270,7 @@ def dialog(app,v,profile,*,start=None):
         on(follow,r and (r['followup'] or r['approved']));follow.configure(text='Cancel follow-up' if r and r['approved'] else 'Read follow-up')
         failure=bool(r and r['request'].get('failure'))
         on(again,r and (r['ask'] or failure));again.configure(text='Privacy page' if failure else 'Ask again')
-        on(asked,r and r['ask'])
+        on(asked,r and r['ask']);on(complain,r and r['complain'])
         if not r:return detail.set('')
         x=r['request'];parts=['Asked '+day(x['asked'])+(' by email.' if x['kind']=='email' or x.get('manual_email') else ' with their form.')]
         if r['data'] and r['data']['confidence']!='high_confidence':parts.append('Identity unverified. Check the original before recording a result.')
@@ -276,6 +279,8 @@ def dialog(app,v,profile,*,start=None):
         if r.get('blocked'):parts.append('Site blocked automated checks. Review manually.')
         if r.get('url_evidence'):parts.append('The URL returned 404 or 410. This cannot prove database deletion.')
         if r['followed_up']:parts.append('You already sent the one follow-up.')
+        if r['filed']:parts.append('You filed a complaint '+day(r['filed'])+'.')
+        elif r['complain']:parts.append({'silent':'Their time to answer is up. Send the follow-up first, then complain if they stay silent.' if r['followup'] else 'Their time to answer is up, so you can complain.','denied':'They said no, so you can complain.','still':'They said it was done but you still see it, so you can complain.'}[r['complain']])
         detail.set(' '.join(parts))
     def running():
         if not core.is_paused():return True
@@ -405,12 +410,19 @@ def dialog(app,v,profile,*,start=None):
     button(second,'Close',d.destroy,'right');button(second,'Next steps',next_steps);button(second,'Clear from Google',google)
     third=ttk.Frame(bar);third.pack(fill='x',pady=(6,0))
     ttk.Checkbutton(third,text='Needs you only',variable=needs_you,command=refresh).pack(side='left',padx=(0,6))
+    def file_complaint():
+        from . import complaint
+        r=current()
+        if not r or not r['complain']:return
+        try:complaint.dialog(app,v,profile,r,parent=d,after=lambda text:(d.grab_set(),refresh(text)))
+        except ValueError:note.set('The complaint pages are due for a fresh check, so Centurion did not open this.')
     def recover_originals():
         from .original_discovery_ui import show
         d.destroy()
         show(app,v,profile)
     button(third,'Recover original listings',recover_originals)
     button(third,'Screenshots',screenshots)
+    complain=button(third,'File a complaint',file_complaint)
     def review_reply():
         d.destroy()
         app.automatic_inbox_handling()

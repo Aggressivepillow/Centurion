@@ -56,7 +56,7 @@ Reviewed January 1, 2027 against `main` at 5dcc46c, the merge of PR #144.
 | Modes and scheduled work | [hands-off.md](hands-off.md), [autopilot.md](autopilot.md), [auto-send.md](auto-send.md), [inbox-automation.md](inbox-automation.md), [monthly-rechecks.md](monthly-rechecks.md) |
 | Finding listings | [self-search.md](self-search.md), [first-listing.md](first-listing.md), [opt-out-checklist.md](opt-out-checklist.md) |
 | Requests and forms | [next-steps.md](next-steps.md), [form-fill.md](form-fill.md), [registry-companies.md](registry-companies.md), [coverage-expansion.md](coverage-expansion.md) |
-| Replies and results | [reply-sort.md](reply-sort.md), [check-back.md](check-back.md), [removal-evidence.md](removal-evidence.md), [google-cleanup.md](google-cleanup.md), [page-screenshots.md](page-screenshots.md) |
+| Replies and results | [reply-sort.md](reply-sort.md), [check-back.md](check-back.md), [removal-evidence.md](removal-evidence.md), [complaints.md](complaints.md), [google-cleanup.md](google-cleanup.md), [page-screenshots.md](page-screenshots.md) |
 | Other tools | [records-check.md](records-check.md), [other-places.md](other-places.md), [breach-assistance.md](breach-assistance.md), [photo-check.md](photo-check.md), [account-cleanup.md](account-cleanup.md), [account-tools.md](account-tools.md) |
 | Security review | [authorization-audit.md](authorization-audit.md), [speed-and-stability.md](speed-and-stability.md) |
 

@@ -200,6 +200,6 @@ Gmail, and forms the owner sends are recorded when the site says it accepted the
 ([inbox-automation.md](inbox-automation.md#confirmation-links)). Awaiting owner test.
 
 January 2, 2027: the owner asked for research on similar programs and for what is missing. **Other places** covers specialty report files, home photos,
-caller ID, AI chatbots and public accounts by hand ([other-places.md](other-places.md)). Awaiting owner test.
+caller ID, AI chatbots and public accounts by hand ([other-places.md](other-places.md)). **File a complaint** writes up a request a company ignored or refused, for the owner to file ([complaints.md](complaints.md)). Awaiting owner test.
 
 No approved item above is left unbuilt. What remains is owner testing on a real listing, which only the owner can do.
