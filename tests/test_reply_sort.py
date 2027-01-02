@@ -165,6 +165,11 @@ class Sorting(base.Window):
         self.assertTrue(self.button(d,'Not listed there').winfo_manager())
         with mock.patch.object(search_flow.messagebox,'askyesno',return_value=True):self.button(d,'Not listed there').invoke()
         self.assertEqual(hand.get_children(),())
+    def test_nothing_sent_yet_is_said_without_an_error(self):
+        d=search_flow.dialog(self.app,self.v,self.pid)
+        with mock.patch.object(reply_sort.messagebox,'showinfo',return_value='ok') as say,mock.patch.object(self.window,'report_callback_exception') as problem:
+            self.button(d,'Sort a reply').invoke();self.window.update()
+        say.assert_called_once();self.assertIn('no reply to sort',say.call_args[0][1]);problem.assert_not_called();self.assertTrue(d.winfo_exists())
     def test_unclear_reply_is_left_blank(self):
         self.sent(LOOKER);w=reply_sort.dialog(self.app,self.v,self.pid,text='Your data has been deleted. To opt out of other brands, please use our online request form.');self.window.update()
         self.assertEqual([c.get() for c in self.walk(w) if isinstance(c,ttk.Combobox)],['PeopleLooker','']);self.assertEqual(str(self.button(w,'Save').cget('state')),'disabled')

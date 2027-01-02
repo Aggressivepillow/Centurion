@@ -71,9 +71,10 @@ def gather(app,v,profile):
     if not paused:
         try:gmail=OAuthStore(core.root,v).read('gmail') is not None
         except Exception:pass  # Setup checklist explains an unreadable sign-in.
+    proven=approved and gmail and auto_send.proven(core.delivery)
     jobs=tasks(paused=paused,saved=bool(emails or manual or any(r['exposure'] for r in found.values())),monthly_search=search_memory.due(core.root),
         replies_to_read=gmail and inbox_auto.enabled(core.root,v),replies=len(inbox_auto.pending_reviews(core.delivery,v)),
-        approved=approved,proven=approved and gmail and auto_send.proven(core.delivery),
+        approved=approved,proven=proven,
         unapproved=sum(r['status']==search_flow.TODO for r in emails.values()),gmail=gmail,
         forms=len(by_hand.waiting(manual)),due=sum(r['now'] for r in found.values()))
     from .standing import sends_first_emails
